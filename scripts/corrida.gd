@@ -1,0 +1,498 @@
+extends Node3D
+## Juiz da corrida: largada, voltas, classificação, itens, obstáculos e resultado.
+
+var pista: Pista
+var karts: Array[Kart] = []
+var eu: Kart
+var cam: CameraKart
+var hud: Control
+var valendo := false
+var t := 0.0
+var total := 0.0
+var estado := "intro"           # intro, contagem, corrida, fim
+var _tc := 0.0
+var _ult := 9
+var _larg_ac := -1.0
+var caixas := []; var moedas := []; var turbos := []; var pocas := []; var lombadas := []; var bonecos := []; var armas := []
+var chuva_t := 0.0
+var _chuva: GPUParticles3D
+var _marco := {}
+var _rng := RandomNumberGenerator.new()
+var fant_rec := []; var fant := []; var fant_no: Node3D
+var _tf := 0.0
+var _fotos := []
+var recorde_novo := false
+var efe: Efeitos
+var jogs := []                  # um por pessoa: {k, cam, hud, tela, vp}
+var humanos: Array[Kart] = []
+var restam := 0.0               # relógio regressivo (batalha, moedas) ou até a próxima eliminação
+var _ordem_fora := 0
+var encerrada := false
+var vistos := {}                # marcos visitados no passeio
+const VEZ_ELIM := 20.0
+const DUR := {"batalha": 180.0, "moedas": 120.0}
+
+func _ready() -> void:
+	_rng.seed = 11 if Jogo.args.has("pista") else Time.get_ticks_usec()
+	pista = (load("res://cenas/pista_%s.tscn" % Jogo.pista) as PackedScene).instantiate(); add_child(pista)
+	var J := pista.J; total = pista.L * float(J.voltas) if J.fechado else float(J.chegada) - float(J.largada)
+	_cria_objetos(J)
+	var ids: Array = Jogo.PILOTOS.keys(); ids.erase(Jogo.piloto); if Jogo.dois: ids.erase(Jogo.piloto2)
+	if Jogo.args.has("dois") and not Jogo.dois: Jogo.dois = true; ids.erase(Jogo.piloto2)
+	Jogo.prepara_controles(); ids.shuffle() if not Jogo.args.has("pista") else null
+	ids = ids.slice(0, 6 if Jogo.dois else 7)
+	if Jogo.modo == "copa" and Jogo.copa_pontos.size(): ids = Jogo.copa_pontos.keys(); ids.erase(Jogo.piloto)
+	if Jogo.modo in ["tempo", "passeio"]: ids = []
+	if Jogo.args.has("n"): ids = ids.slice(0, int(Jogo.args.n) - 1)
+	if Jogo.dois: ids.append(Jogo.piloto2)
+	ids.append(Jogo.piloto)
+	efe = Efeitos.new(); add_child(efe); efe.prepara(pista.noite)
+	if Jogo.modo == "copa" and Jogo.copa_etapa > 0: ids.sort_custom(func(a, b): return Jogo.copa_pontos[a] > Jogo.copa_pontos[b])
+	for i in ids.size():
+		var k := Kart.new(); add_child(k); var hum: bool = ids[i] == Jogo.piloto or (Jogo.dois and ids[i] == Jogo.piloto2); k.prepara(pista, self, ids[i], hum, Jogo.classe)
+		if hum and Jogo.args.has("auto"): k.auto = true; k.hab = .97
+		var h := pista.meia(float(J.largada)); k.posiciona(float(J.largada) - 6.0 - i * 3.4, (h * .42) * (1 if i % 2 else -1))
+		k.prog = -6.0 - i * 3.4; k.lugar = i + 1; k.evento.connect(_evento); karts.append(k)
+		if hum: humanos.insert(0 if ids[i] == Jogo.piloto else humanos.size(), k)
+		if Jogo.modo == "batalha": k.poe_vidas(3)
+	eu = humanos[0]
+	if Jogo.args.has("foto"): print("montada ms=", Time.get_ticks_msec())
+	_monta_telas()
+	_faz_chuva()
+	if Jogo.modo == "tempo": eu.item = "caldo"; eu.qtd = 3; _carrega_fantasma()
+	restam = VEZ_ELIM if Jogo.modo == "eliminacao" else DUR.get(Jogo.modo, 0.0)
+	if Jogo.modo == "moedas": _mais_moedas()
+	_tc = 6.5
+	if Jogo.args.has("foto"): _tc = .01; for v in String(Jogo.args.foto).split(","): _fotos.append(float(v))
+	Som.musica(Jogo.pista)
+
+## Uma tela por pessoa: sozinho usa a janela; em dupla, duas vistas empilhadas do mesmo mundo.
+func _monta_telas() -> void:
+	var dupla := humanos.size() > 1
+	if dupla:
+		get_viewport().disable_3d = true; var cl := CanvasLayer.new(); cl.layer = 1; add_child(cl); var fu := ColorRect.new(); fu.color = Color("#0b1c40"); fu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); cl.add_child(fu)
+		for i in 2:
+			var v := SubViewport.new(); v.own_world_3d = false; v.world_3d = get_world_3d(); v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; v.audio_listener_enable_3d = i == 0; v.size_2d_override_stretch = true; v.handle_input_locally = false; Jogo.aplica_vista(v); add_child(v)
+			var t := TextureRect.new(); t.texture = v.get_texture(); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.anchor_right = 1; t.anchor_top = i * .5; t.anchor_bottom = .5 + i * .5; t.offset_top = 2 * i; t.offset_bottom = -2 * (1 - i); cl.add_child(t); jogs.append({"vp": v})
+		_mede_telas(); get_tree().root.size_changed.connect(_mede_telas)
+	else: jogs.append({"vp": null})
+	for i in humanos.size():
+		var q: Dictionary = jogs[i]; var pai: Node = q.vp if q.vp else self; q.k = humanos[i]; q.k.jogador(i)
+		var c := CameraKart.new(); c.suf = q.k.suf; pai.add_child(c); c.alvo = q.k; c.make_current(); c.set_process(false); q.cam = c
+		if not dupla: pista.liga_reflexos(c, self)
+		var ct := CanvasLayer.new(); ct.layer = 3; pai.add_child(ct); var tl := ColorRect.new(); tl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); tl.mouse_filter = Control.MOUSE_FILTER_IGNORE; var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/velocidade.gdshader"); mt.set_shader_parameter("farinha", load("res://texturas/part_farinha.png")); mt.set_shader_parameter("ruido", load("res://texturas/ruido.png")); tl.material = mt; ct.add_child(tl); q.tela = mt; tl.visible = not Jogo.args.has("sem_pos"); q.dano = 0.0
+		var h: Control = preload("res://scripts/hud.gd").new(); h.corrida = self; h.eu = q.k; h.principal = i == 0; var cl2 := CanvasLayer.new(); cl2.layer = 5; pai.add_child(cl2); cl2.add_child(h); q.hud = h
+	cam = jogs[0].cam; hud = jogs[0].hud
+func _mede_telas() -> void:
+	var t := get_tree().root.size
+	for q in jogs:
+		if q.vp: q.vp.size = Vector2i(maxi(64, t.x), maxi(64, t.y / 2 - 2)); q.vp.size_2d_override = Vector2i(int(560.0 * t.x / maxf(1.0, t.y * .5)), 560)
+func _de(k: Kart) -> Dictionary:
+	for q in jogs: if q.k == k: return q
+	return {}
+func cam_de(k: Kart) -> Camera3D: return _de(k).get("cam")
+func avisa(k: Kart, x: String) -> void: var q := _de(k); if q: q.hud.aviso(x)
+func avisa_todos(x: String) -> void: for q in jogs: q.hud.aviso(x)
+func treme(k: Kart, v: float) -> void: var q := _de(k); if q: q.cam.treme(v); if v > .7: q.dano = 1.0
+func _telas(dt: float) -> void:
+	for q in jogs:
+		var k: Kart = q.k; var m: ShaderMaterial = q.tela; q.dano = move_toward(q.dano, 0.0, dt * 2.2); q.tb = lerpf(q.get("tb", 0.0), 1.0 if k.turbo > 0.0 else 0.0, 1.0 - exp(-9.0 * dt)); m.set_shader_parameter("vel", clampf(absf(k.vel) / 30.0, 0, 1.3)); m.set_shader_parameter("turbo", q.tb); m.set_shader_parameter("mela", clampf(k.mela / 1.6, 0, 1)); m.set_shader_parameter("chuva", clampf(chuva_t, 0, 1)); m.set_shader_parameter("dano", q.dano); m.set_shader_parameter("calor", pista.calor * (1.0 - _molha)); var gb: Basis = q.cam.global_basis; m.set_shader_parameter("horizonte", .5 - (gb.z.y / maxf(.2, Vector2(gb.z.x, gb.z.z).length())) / (2.0 * tan(deg_to_rad(q.cam.fov * .5)))); m.set_shader_parameter("efeitos", 1.0 if Jogo.cfg.get("desfoque", true) else .25); var v: Viewport = q.cam.get_viewport(); var z := v.get_visible_rect().size; m.set_shader_parameter("razao", z.x / z.y)
+func _mais_moedas() -> void:
+	var s0 := float(pista.J.largada) + 30.0; var n := 0
+	while s0 < float(pista.J.largada) + pista.L - 20.0 and n < 260:
+		var h := pista.meia(pista.enrola(s0)) - 1.0; var l := h * sin(n * 1.9)
+		for i in 5: var s1 := pista.enrola(s0 + i * 2.6); moedas.append({"s": s1, "lat": clampf(l + sin(i * .6) * .8, -h, h), "t": 0.0, "no": _mesh(Visual.malha("item_moeda"), Transform3D(Basis(), pista.ponto(s1, clampf(l + sin(i * .6) * .8, -h, h)) + Vector3.UP * .15))})
+		s0 += 34.0; n += 5
+
+func _mesh(m: Mesh, tr: Transform3D, mat: Material = null) -> MeshInstance3D:
+	var i := MeshInstance3D.new(); i.mesh = m; i.transform = tr; if mat: i.material_override = mat
+	add_child(i); return i
+func _fita(ss: float, lat: float, larg: float, comp: float, mat: Material, dy := .055) -> MeshInstance3D:
+	# tira que acompanha o relevo da rua
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := maxi(2, int(comp / 1.0)); var o := pista.ponto(ss, lat)
+	for i in n + 1:
+		var f := float(i) / n; var b := pista.base_em(pista.enrola(ss - comp / 2 + f * comp), 0.0)
+		for j in 7:
+			var l := lat + larg * (j / 6.0 - .5); var h := pista.meia(ss); var cr := .03 * (1.0 - pow(l / h, 2.0)); st.set_normal(b.basis.y); st.set_tangent(Plane(b.basis.x, 1)); st.set_uv(Vector2(j / 6.0, 1.0 - f)); st.add_vertex(b.origin + b.basis.x * l + b.basis.y * (dy + cr) - o)
+	for i in n:
+		for j in 6: var a := i * 7 + j; for q in [a, a + 7, a + 1, a + 1, a + 7, a + 8]: st.add_index(q)
+	var m := _mesh(st.commit(), Transform3D(Basis.IDENTITY, o), mat); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return m
+func _cria_objetos(J: Dictionary) -> void:
+	var tempo: bool = Jogo.modo == "tempo"
+	if not tempo:
+		for s in J.caixas:
+			var h := pista.meia(s) - 1.1; var q := 5
+			for i in q: var l := lerpf(-h, h, i / float(q - 1)); caixas.append({"s": float(s), "lat": l, "t": 0.0, "no": _mesh(Visual.malha("item_caixa"), Transform3D(Basis(), pista.ponto(s, l) + Vector3.UP * .85))})
+	for c in J.moedas:
+		for i in int(c[2]):
+			var s := pista.enrola(float(c[0]) + i * 2.6); var h := pista.meia(s) - 1.0; var l := clampf(float(c[1]) + sin(i * .5) * 1.0, -h, h); moedas.append({"s": s, "lat": l, "t": 0.0, "no": _mesh(Visual.malha("item_moeda"), Transform3D(Basis(), pista.ponto(s, l) + Vector3.UP * .15))})
+	var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/turbo.gdshader")
+	for c in J.turbos: var l := clampf(c[1], -pista.meia(c[0]) + 1.6, pista.meia(c[0]) - 1.6); turbos.append([float(c[0]), l]); _fita(c[0], l, 2.5, 5.0, mt)
+	var mp := ShaderMaterial.new(); mp.shader = load("res://shaders/poca.gdshader"); mp.set_shader_parameter("ondas", load("res://texturas/agua_nor.png")); mp.set_shader_parameter("ruido", load("res://texturas/ruido.png"))
+	for c in J.pocas: pocas.append([float(c[0]), float(c[1])]); _fita(c[0], c[1], 4.4, 6.0, mp, .05)
+	for c in J.lombadas: lombadas.append(float(c[0])); _lombada(c[0])
+	if Jogo.pista == "olinda" or Jogo.pista == "travessia":
+		for i in 3:
+			var s: float = float(J.largada) + pista.L * [.40, .62, .80][i] if J.fechado else 7560.0 + i * 95.0; bonecos.append({"s": s, "f": i * 2.1, "no": _mesh(Visual.malha("obj_boneco_a" if i % 2 == 0 else "obj_boneco_b"), Transform3D()), "lat": 0.0})
+func _lombada(s: float) -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var h := pista.meia(s); var o := pista.ponto(s); var b := pista.base_em(s); var nx := 16
+	for i in nx:
+		for j in 8:
+			var c := Color(.98, .78, .05) if i % 2 else Color(.06, .06, .07); var v := []
+			for q in [[0, 0], [1, 0], [1, 1], [0, 1]]: var x := lerpf(-h, h, (i + q[0]) / float(nx)); var a: float = (j + q[1]) / 8.0; v.append(b.basis.x * x + b.basis.z * (.9 - 1.8 * a) + Vector3.UP * (.03 + sin(a * PI) * .17))
+			for q in [0, 1, 2, 0, 2, 3]: st.set_color(c); st.add_vertex(v[q])
+	st.generate_normals(); var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = .7; m.cull_mode = BaseMaterial3D.CULL_DISABLED; _mesh(st.commit(), Transform3D(Basis(), o), m)
+
+# ------------------------------------------------------------------ laço
+func dist_s(a: float, b: float) -> float:
+	var d := a - b
+	return fposmod(d + pista.L * .5, pista.L) - pista.L * .5 if pista.fechado else d
+func _physics_process(dt: float) -> void:
+	if estado == "intro":
+		_tc -= dt; _voo(dt)
+		if _tc <= 0.0 or Input.is_action_just_pressed("acelerar") or Input.is_action_just_pressed("item"): estado = "contagem"; _tc = 3.6; for q in jogs: q.cam.set_process(true); q.cam.ini = true; q.hud.modo_corrida()
+	elif estado == "contagem":
+		_tc -= dt; var n := ceili(_tc)
+		if n != _ult and n <= 3: 
+			_ult = n; for q in jogs: q.hud.contagem(n)
+			Som.toca("bipe" if n > 0 else "largou", 1.0, -2.0)
+		for q in jogs: q.larg = (q.get("larg", -1.0) if q.get("larg", -1.0) >= 0 else _tc) if Input.is_action_pressed("acelerar" + q.k.suf) else -1.0
+		if _tc <= 0.0:
+			valendo = true; estado = "corrida"
+			for q in jogs:
+				if q.larg > .15 and q.larg < 1.05: q.k.impulso(1.3, 1.3); q.k.vel = 9.0; q.hud.aviso("Largada turbo!"); Som.toca("turbo")
+				elif q.larg > 1.9: q.k.rodando = .7; q.hud.aviso("Afogou o motor!")
+			for l in [-1.0, 1.0]: efe.estoura("chegada", pista.ponto(pista.enrola(float(pista.J.largada)), l * pista.meia(float(pista.J.largada)) * .7) + Vector3.UP * 1.2)
+			for k in karts:
+				if k.auto and _rng.randf() < .45: k.impulso(_rng.randf_range(.4, 1.1), 1.22)
+	elif valendo: t += dt
+	for k in karts: k.passo(dt, valendo)
+	if valendo: _colisoes(dt); _objetos(dt); _armas(dt); _regras(dt); _classifica()
+	_bonecos(dt); _telas(dt)
+	var alvo_m := maxf(pista.molhado, .85 if chuva_t > 0.0 else 0.0); _molha = move_toward(_molha, alvo_m, dt * (.9 if alvo_m > _molha else .12)); RenderingServer.global_shader_parameter_set("molhado", _molha)
+	if Jogo.modo == "tempo" and valendo: _fantasma(dt)
+	if _chuva and jogs.size() == 1:
+		chuva_t = maxf(0.0, chuva_t - dt); _chuva.emitting = chuva_t > 0.0; _chuva.global_position = cam.global_position + Vector3(0, 8, 0) - cam.global_basis.z * 6.0
+var _molha := 0.0
+func _voo(_d: float) -> void:
+	var k := (6.5 - _tc) / 6.5; var s0: float = pista.J.largada
+	var s := s0 + lerpf(150.0, 14.0, smoothstep(0, 1, k)); var p := pista.base_em(pista.enrola(s), lerpf(-3.0, 1.5, k)); p.origin.y += lerpf(15.0, 2.4, smoothstep(0, 1, k)); for q in jogs: q.cam.global_position = p.origin; q.cam.look_at(pista.ponto(pista.enrola(s0 - 14.0)) + Vector3.UP * lerpf(5.0, .8, k)); q.cam.fov = 62; q.cam._pos()
+func elastico(k: Kart) -> float:
+	if k.humano or eu == null: return 1.0
+	var alvo: float = eu.prog; for h in humanos: if not h.fora_jogo: alvo = maxf(alvo, h.prog)
+	if Jogo.modo in ["batalha", "moedas"]: return 1.0 + clampf((alvo - k.prog) / 120.0, -.22, .10) - [.05, .025, .0][Jogo.classe]
+	return 1.0 + clampf((alvo - k.prog) / 260.0, -.06, .05) - [.05, .025, .0][Jogo.classe]
+func desvia(k: Kart, sa: float, l: float) -> float:
+	for p in pocas:
+		if absf(dist_s(p[0], sa)) < 6.0 and absf(l - p[1]) < 2.4: l = p[1] + 2.9 * (1.0 if k.lat > p[1] else -1.0)
+	for a in armas:
+		if a.tipo in ["bolo", "tapioca"] and absf(dist_s(a.s, sa)) < 6.0 and absf(l - a.lat) < 1.5 and k.hab > .93: l = a.lat + 2.0 * (1.0 if k.lat > a.lat else -1.0)
+	for b in bonecos:
+		if absf(dist_s(b.s, sa)) < 8.0 and absf(l - b.lat) < 2.0: l = b.lat + 2.8 * (1.0 if b.lat < 0 else -1.0)
+	if Jogo.modo == "moedas":
+		var melhor := 1e9; var ml := l
+		for c in moedas:
+			if c.t > 0.0: continue
+			var d := dist_s(c.s, k.s)
+			if d > 4.0 and d < 26.0 and d + absf(c.lat - k.lat) * 2.0 < melhor: melhor = d + absf(c.lat - k.lat) * 2.0; ml = c.lat
+		if melhor < 1e8: return ml
+	if k.item == "" and Jogo.modo != "tempo":
+		for c in caixas:
+			if c.t <= 0.0 and absf(dist_s(c.s, sa)) < 8.0 and absf(c.lat - l) < 1.6: return c.lat
+	return l
+func _colisoes(dt: float) -> void:
+	for i in karts.size():
+		var a := karts[i]; var va := false
+		if a.fora_jogo: continue
+		for j in karts.size():
+			if i == j or karts[j].fora_jogo: continue
+			var b := karts[j]; var o := b.global_position - a.global_position; var d := Vector2(o.x, o.z).length(); var g := b.prog - a.prog
+			if j > i and d < 1.75 and absf(o.y) < 1.2 and d > .01:
+				var u := Vector3(o.x, 0, o.z) / d; var tot := a.peso + b.peso; var f := (1.75 - d) * 9.0; a.emp -= u * f * b.peso / tot; b.emp += u * f * a.peso / tot
+				var fa := a.galo > 0.0 or a.rojao > 0.0; var fb := b.galo > 0.0 or b.rojao > 0.0
+				if fa and not fb: _acerta(a, b)
+				elif fb and not fa: _acerta(b, a)
+				elif a.item == "manga" and a.sorteio <= 0.0 and b.imune <= 0.0 and not fb: _gasta(a); _acerta(a, b, .8)
+				elif b.item == "manga" and b.sorteio <= 0.0 and a.imune <= 0.0 and not fa: _gasta(b); _acerta(b, a, .8)
+				elif d < 1.45 and (a.humano or b.humano): _raspa(a, b); Som.toca("choque", _rng.randf_range(.9, 1.1), -9.0)
+			if g > 2.0 and g < 13.0 and absf(b.lat - a.lat) < 1.3 and a.vel > a.vmax * .7: va = true
+		a.vacuo = minf(a.vacuo + dt, 2.5) if va else maxf(0.0, a.vacuo - dt * 2.5)
+func _acerta(quem: Kart, em: Kart, forte := 1.0) -> void:
+	if em.fora_jogo: return
+	if em.atingido(forte):
+		efe.estoura("batida", em.global_position + Vector3.UP * .7); quem.acertos += 1 if quem != em else 0
+		if em.humano: treme(em, 1.0); avisa(em, "Atingido por %s!" % Jogo.PILOTOS[quem.id][0] if quem != em else "Eita!")
+		if quem.humano and quem != em: avisa(quem, "Acertou %s!" % Jogo.PILOTOS[em.id][0])
+		if Jogo.modo == "batalha" and valendo and not encerrada: em.vidas -= 1; efe.estoura("caixa", em.global_position + Vector3.UP * 1.8); if em.vidas <= 0: _tira(em, "%s estourou o último balão!")
+func _raspa(a: Kart, b: Kart) -> void:
+	if _rng.randf() < .12: efe.estoura("faisca", (a.global_position + b.global_position) * .5 + Vector3.UP * .3)
+func _gasta(k: Kart) -> void:
+	k.qtd -= 1; if k.qtd <= 0: k.item = ""; k.qtd = 0
+
+# ------------------------------------------------------------------ regras dos modos
+func _vivos() -> Array: return karts.filter(func(k): return not k.fora_jogo)
+func _tira(k: Kart, frase: String) -> void:
+	k.fora_jogo = true; k.t_fora = t; _ordem_fora += 1; k.set_meta("ordem", _ordem_fora); k.item = ""; k.vel = 0.0; efe.estoura("fumo", k.global_position + Vector3.UP * .5); efe.estoura("fogos", k.global_position + Vector3.UP * .8); k.visible = false; k.silencia(); Som.toca("batida", .8)
+	for q in jogs: q.hud.aviso(frase % Jogo.PILOTOS[k.id][0] if q.k != k else "Você está fora!")
+	var hv := humanos.filter(func(h): return not h.fora_jogo)
+	if _vivos().size() <= 1 or hv.is_empty(): _encerra()
+	elif k.humano:      # quem saiu passa a assistir ao outro jogador
+		var q := _de(k); q.cam.alvo = hv[0]; q.cam.ini = true
+func _encerra() -> void:
+	if encerrada: return
+	encerrada = true; _classifica()
+	for k in karts: if not k.fim: k.fim = true; k.tempo_final = t; k.item = ""
+	estado = "fim"; valendo = false; _terminou()
+func _regras(dt: float) -> void:
+	if encerrada: return
+	match Jogo.modo:
+		"eliminacao":
+			restam -= dt
+			if restam <= 0.0:
+				restam = VEZ_ELIM; var v := _vivos(); v.sort_custom(func(a, b): return a.prog > b.prog); _tira(v[-1], "%s foi eliminado!")
+		"batalha", "moedas":
+			restam -= dt
+			if restam <= 0.0: restam = 0.0; _encerra()
+		"passeio":
+			if vistos.size() >= _nomes_marcos().size() and not vistos.has("_fim"): vistos["_fim"] = 1; hud.marco("Passeio completo!", "Você visitou todos os pontos famosos deste circuito em %s." % Jogo.tempo(t)); efe.estoura("chegada", eu.global_position + Vector3.UP * 2.0); Som.toca("vitoria")
+	if not pista.fechado and Jogo.modo in ["eliminacao", "batalha", "moedas"]:
+		for k in karts: if not k.fora_jogo and k.prog >= total: _encerra(); break
+func _nomes_marcos() -> Array:
+	var r := []; for m in pista.J.marcos: if not m.nome in r: r.append(m.nome)
+	return r
+func _objetos(dt: float) -> void:
+	var tt := Time.get_ticks_msec() * .001
+	for c in caixas:
+		if c.t > 0.0: c.t -= dt; c.no.visible = c.t <= 0.0; continue
+		c.no.rotation = Vector3(.25, tt * 1.3 + c.lat, 0); c.no.position.y = pista.pts[pista.ind(c.s)].y + .85 + sin(tt * 2.4 + c.lat) * .1
+		for k in karts:
+			if not k.fora_jogo and absf(dist_s(k.s, c.s)) < 1.25 and absf(k.lat - c.lat) < 1.15 and k.tar < .7:
+				c.t = 4.0 if Jogo.modo != "batalha" else 2.2; c.no.visible = false; efe.estoura("caixa", c.no.global_position); if k.humano: Som.toca("caixa")
+				if k.item == "" and not k.fim: k.item = _sorteia(k); k.qtd = 3 if k.item == "manga" or (k.item == "caldo" and k.lugar > 5) else 1; k.sorteio = 1.5; k._t_item = _rng.randf_range(.8, 5.0)
+				break
+	for c in moedas:
+		if c.t > 0.0: c.t -= dt; c.no.visible = c.t <= 0.0; continue
+		c.no.rotation.y = tt * 3.0 + c.s
+		for k in karts:
+			if absf(dist_s(k.s, c.s)) < .95 and absf(k.lat - c.lat) < .95 and not k.fora_jogo and not k.fim: c.t = 14.0 if Jogo.modo != "moedas" else 9.0; c.no.visible = false; k.moedas = mini(10 if Jogo.modo != "moedas" else 999, k.moedas + 1); efe.estoura("moeda", c.no.global_position + Vector3.UP * .4); if k.humano: Som.toca("moeda", 1.0 + k.moedas * .03, -5.0)
+	for k in karts:
+		if k.fora_jogo: continue
+		if k.sorteio > 0.0: k.sorteio -= dt; if k.humano and k.sorteio <= 0.0: Som.toca("item")
+		if k.humano and not k.auto and k.item != "" and k.sorteio <= 0.0 and valendo and not k.fim and Input.is_action_just_pressed("item" + k.suf): usa_item(k)
+		if k.ar: continue
+		for q in turbos:
+			if absf(dist_s(k.s, q[0])) < 2.7 and absf(k.lat - q[1]) < 1.5:
+				if k.turbo < .5 and k.humano: Som.toca("turbo")
+				k.impulso(1.1, 1.34)
+		for q in pocas:
+			if absf(dist_s(k.s, q[0])) < 2.4 and absf(k.lat - q[1]) < 1.7 and k.imune <= 0.0 and k.vel > 12.0 and k.turbo <= 0.0: k.vel *= 1.0 - 1.1 * dt; k.mov += sin(tt * 9.0) * .5 * dt; k.motor -= 26.0 * dt; k.pneu -= 34.0 * dt; if _rng.randf() < dt * 9: efe.estoura("agua", k.global_position)
+			if absf(dist_s(k.s, q[0])) < 2.4 and absf(k.lat - q[1]) < 1.7 and k.humano and k.vel > 12.0 and _rng.randf() < dt * 5: Som.toca("agua", _rng.randf_range(.9, 1.2), -8.0)
+		for q in lombadas:
+			if absf(dist_s(k.s, q)) < .7 and k.vel > 8.0: k.salta(3.2 + k.vel * .12); if k.humano: Som.toca("pulo", 1.0, -6.0)
+func _bonecos(dt: float) -> void:
+	for b in bonecos:
+		b.f += dt * .55; var h := pista.meia(b.s); b.lat = sin(b.f) * (h - 1.0); var p := pista.base_em(pista.enrola(b.s)); var v := cos(b.f); var no: Node3D = b.no; no.global_position = p.origin + p.basis.x * b.lat + Vector3.UP * absf(sin(b.f * 9.0)) * .12; no.rotation = Vector3(0, atan2(-p.basis.x.x * signf(v), -p.basis.x.z * signf(v)) * .0 + atan2(p.basis.z.x, p.basis.z.z) + PI + sin(b.f * 4.5) * .5, sin(b.f * 9.0) * .07)
+		if not valendo: continue
+		for k in karts:
+			if absf(dist_s(k.s, b.s)) < 1.2 and absf(k.lat - b.lat) < 1.35 and k.imune <= 0.0 and not k.fim and not k.fora_jogo:
+				if k.galo > 0.0 or k.rojao > 0.0: continue
+				if k.atingido(.8): efe.estoura("batida", k.global_position + Vector3.UP * .7); if k.humano: treme(k, .8); avisa(k, "Olha o boneco!")
+
+# ------------------------------------------------------------------ itens
+func _sorteia(k: Kart) -> String:
+	if Jogo.args.has("item") and k.humano: return Jogo.args.item
+	var f := float(k.lugar - 1) / maxf(1, karts.size() - 1); var P := {"bolo": lerpf(30, 2, f), "sombrinha": lerpf(24, 8, f), "coco": lerpf(28, 12, f), "moeda": lerpf(14, 0, f), "caranguejo": 26.0 * smoothstep(.1, .5, f), "caldo": lerpf(6, 34, f), "toro": 12.0 * smoothstep(.45, .8, f), "tubarao": 10.0 * smoothstep(.4, .75, f), "galo": 22.0 * smoothstep(.6, 1.0, f), "manga": lerpf(16, 20, f), "clarim": lerpf(14, 9, f), "tapioca": lerpf(22, 3, f), "melamela": 13.0 * smoothstep(.2, .6, f), "rojao": 15.0 * smoothstep(.7, 1.0, f)}
+	if Jogo.modo == "batalha": P = {"coco": 26, "manga": 26, "caranguejo": 20, "bolo": 14, "clarim": 14, "sombrinha": 12, "tapioca": 8, "melamela": 6, "galo": 5}
+	elif Jogo.modo == "moedas": P = {"coco": 20, "manga": 18, "caranguejo": 18, "clarim": 16, "caldo": 14, "sombrinha": 12, "moeda": 14, "tapioca": 8, "rojao": 5}
+	if t < 20.0: P.erase("tubarao"); P.erase("galo"); P.erase("toro"); P.erase("rojao")
+	var tot := 0.0
+	for q in P: tot += P[q]
+	var r := _rng.randf() * tot
+	for q in P: r -= P[q]; if r <= 0.0: return q
+	return "coco"
+func usa_item(k: Kart) -> void:
+	var it := k.item
+	if it == "" or k.rodando > 0.0: return
+	_gasta(k); var meu := k.humano
+	match it:
+		"caldo": k.impulso(1.35, 1.36); k.motor = maxf(60.0, k.motor - 22.0); if meu: Som.toca("turbo")
+		"moeda": k.moedas = mini(10 if Jogo.modo != "moedas" else 999, k.moedas + 3); if meu: Som.toca("moeda")
+		"sombrinha": k.escudo = 14.0; if meu: Som.toca("escudo")
+		"galo": k.galo = 6.5; k.rodando = 0.0; Som.toca("galo", 1.0, 0.0 if meu else -10.0); if meu: avisa(k, "Galo da Madrugada!")
+		"toro":
+			Som.toca("trovao"); chuva_t = 5.5
+			for o in karts: 
+				if o == k or o.galo > 0.0 or o.rojao > 0.0 or o.fim or o.fora_jogo: continue
+				if o.escudo > 0.0: o.escudo = 0.0
+				else: o.molhado = 5.0; o.vel *= .7
+			avisa_todos("Toró no Recife!" if Jogo.pista != "olinda" else "Toró em Olinda!")
+		"bolo": _arma(k, "bolo", -1.9); if meu: Som.toca("solta")
+		"coco": _arma(k, "coco", 2.0); if meu: Som.toca("lanca")
+		"manga": _arma(k, "manga", 2.0); if meu: Som.toca("lanca", 1.2)
+		"tapioca": _arma(k, "tapioca", -2.2); if meu: Som.toca("solta", .8)
+		"rojao": k.rojao = 3.4; k.rodando = 0.0; k.grudado = 0.0; efe.estoura("fumo", k.global_position); Som.toca("turbo", .7); if meu: avisa(k, "Rojão!")
+		"clarim":      # o sopro empurra e desequilibra quem estiver em volta e limpa a rua
+			efe.estoura("onda", k.global_position + Vector3.UP * .6); Som.toca("galo", 1.5, 0.0 if meu else -8.0); if meu: treme(k, .5)
+			for o in karts:
+				if o == k or o.fim or o.fora_jogo or absf(o.prog - k.prog) > 17.0: continue
+				var dv := o.global_position - k.global_position; dv.y = 0.0; _acerta(k, o, .55); o.emp += dv.normalized() * 9.0
+			for a in armas: if a.dono != k and a.p.distance_to(k.global_position) < 18.0 or a.tipo in ["bolo", "tapioca"] and absf(dist_s(a.s, k.s)) < 17.0: a.t = 999.0; a.vivo = false; efe.estoura("fumo", a.no.global_position)
+		"melamela":
+			Som.toca("solta", 1.3); avisa_todos("Mela-mela!")
+			for o in karts:
+				if o == k or o.fim or o.fora_jogo or o.prog < k.prog or o.galo > 0.0 or o.rojao > 0.0: continue
+				if o.escudo > 0.0: o.escudo = 0.0; continue
+				o.mela = 5.0; efe.estoura("farinha", o.global_position + Vector3.UP * .9); var q := _de(o); if q: q.tela.set_shader_parameter("semente", _rng.randf() * 90.0)
+		"caranguejo", "tubarao": _arma(k, it, 2.2); if meu: Som.toca("lanca")
+func _arma(k: Kart, tipo: String, dif: float) -> void:
+	var no := _mesh(Visual.malha("item_" + tipo), Transform3D(Basis(), k.global_position)); var a := {"tipo": tipo, "dono": k, "s": pista.enrola(k.s + dif), "lat": k.lat, "no": no, "t": 0.0, "prog": k.prog + dif, "p": k.global_position + k.frente(k.yaw) * dif, "yaw": k.yaw, "v": maxf(k.vel, 8.0) + 17.0, "q": 0, "idx": k.idx, "vivo": true}
+	no.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON; armas.append(a)
+	if tipo == "tubarao": no.scale = Vector3.ONE * 1.25; a.v = 52.0
+	if tipo == "manga": a.v += 7.0; no.scale = Vector3.ONE * .85
+	if tipo == "tapioca": no.scale = Vector3(2.5, 1.2, 2.5)
+	if tipo == "caranguejo": a.v = maxf(k.vel + 9.0, 36.0)
+	_poe_arma(a, 0.0); no.reset_physics_interpolation()
+func _poe_arma(a: Dictionary, _dt: float) -> void:
+	var no: Node3D = a.no; var e: Vector3 = no.scale; var p := pista.base_em(a.s, a.lat)
+	match a.tipo:
+		"coco", "manga": no.global_position = Vector3(a.p.x, p.origin.y + .05, a.p.z); no.rotation = Vector3(-a.t * 16.0, a.yaw, 0)
+		"bolo", "tapioca": no.global_position = p.origin; no.rotation = p.basis.get_euler()
+		"caranguejo": no.global_position = p.origin + Vector3.UP * absf(sin(a.t * 14.0)) * .14; no.rotation = p.basis.get_euler() + Vector3(0, PI / 2 * .0, sin(a.t * 18.0) * .14)
+		"tubarao": no.global_position = p.origin + Vector3.UP * (.15 + sin(a.t * 7.0) * .32); no.rotation = p.basis.get_euler() + Vector3(cos(a.t * 7.0) * .18, sin(a.t * 11.0) * .16, 0)
+	no.scale = e
+func _armas(dt: float) -> void:
+	for a in armas:
+		a.t += dt; var tp: String = a.tipo
+		if tp == "coco" or tp == "manga":
+			a.p += Vector3(-sin(a.yaw), 0, -cos(a.yaw)) * a.v * dt; var q := pista.projeta(a.p, a.idx, 9); a.s = q.x; a.lat = q.y; a.idx = pista.ind(q.x); var lim := pista.limite(q.x, q.y) + .2
+			if absf(q.y) > lim: 
+				var r := pista.nrm[a.idx]; a.p -= r * (q.y - signf(q.y) * lim); var dv := Vector3(-sin(a.yaw), 0, -cos(a.yaw)).bounce(r); a.yaw = atan2(-dv.x, -dv.z); a.q += 1
+			if a.t > 7.0 or a.q > (4 if tp == "coco" else 1): a.vivo = false
+		elif tp == "caranguejo" or tp == "tubarao":
+			var alvo: Kart = null; var md := 1e9
+			if tp == "tubarao": alvo = karts.filter(func(k): return not k.fim and not k.fora_jogo and k != a.dono).reduce(func(x, y): return y if x == null or y.prog > x.prog else x, null)
+			else:
+				for k in karts:
+					var g: float = k.prog - a.prog
+					if k != a.dono and not k.fim and not k.fora_jogo and g > -1.0 and g < md and g < 260.0: md = g; alvo = k
+			var va: float = a.v * dt; a.prog += va; a.s = pista.enrola(a.s + va)
+			var la := pista.linha_em(a.s)
+			if alvo and absf(alvo.prog - a.prog) < 40.0: la = alvo.lat
+			a.lat = clampf(move_toward(a.lat, la, 11.0 * dt), -pista.meia(a.s), pista.meia(a.s))
+			if alvo and a.prog > alvo.prog + 6.0 or a.t > 32.0 or (not pista.fechado and a.s > float(pista.J.chegada)): a.vivo = false
+		elif a.t > (60.0 if tp == "bolo" else 28.0): a.vivo = false
+		_poe_arma(a, dt)
+		for k in karts:
+			if not a.vivo: break
+			if k.fora_jogo or k == a.dono and a.t < (.9 if tp != "bolo" else .8): continue
+			if tp == "tapioca":
+				if absf(dist_s(k.s, a.s)) < 1.7 and absf(k.lat - a.lat) < 1.7 and k.tar < .3 and k.grudado <= 0.0 and k.imune <= 0.0 and k.galo <= 0.0 and k.rojao <= 0.0:
+					k.grudado = 1.5; k.vel *= .55; k.imune = 2.2; k.turbo = 0.0; efe.estoura("farinha", k.global_position + Vector3.UP * .2); if k.humano: avisa(k, "Grudou na tapioca!"); Som.toca("solta", .6)
+				continue
+			var rr := 1.15 if tp != "tubarao" else 1.5
+			if absf(dist_s(k.s, a.s)) < rr and absf(k.lat - a.lat) < rr and k.tar < .55:
+				if tp == "tubarao" and k == a.dono: continue
+				_acerta(a.dono, k, 1.0 if tp != "tubarao" else 1.35); a.vivo = tp == "tubarao" and k.lugar > 1; if k.humano or a.dono.humano: Som.toca("batida")
+		if not a.vivo: a.no.queue_free()
+	armas = armas.filter(func(x): return x.vivo)
+
+# ------------------------------------------------------------------ classificação
+func _antes(a: Kart, b: Kart) -> bool:
+	if a.fora_jogo != b.fora_jogo: return b.fora_jogo
+	if a.fora_jogo: return a.get_meta("ordem") > b.get_meta("ordem")
+	if Jogo.modo == "batalha": return a.vidas > b.vidas if a.vidas != b.vidas else a.acertos > b.acertos if a.acertos != b.acertos else a.prog > b.prog
+	if Jogo.modo == "moedas": return a.moedas > b.moedas if a.moedas != b.moedas else a.prog > b.prog
+	if Jogo.modo == "eliminacao": return a.prog > b.prog
+	return a.tempo_final < b.tempo_final if a.fim and b.fim else a.fim if a.fim != b.fim else a.prog > b.prog
+func _classifica() -> void:
+	var o := karts.duplicate(); o.sort_custom(_antes)
+	var corre: bool = Jogo.modo in ["rapida", "copa", "tempo"]
+	for i in o.size():
+		var k: Kart = o[i]; k.lugar = i + 1
+		if k.fim: continue
+		if pista.fechado:
+			var v := int(floor(k.prog / pista.L)) + 1 if k.prog >= 0 else 0
+			if v > k.volta:
+				k.volta = v
+				if v > 1:
+					k.voltas_t.append(k.t_volta); 
+					if k.humano and v <= int(pista.J.voltas) and corre: _de(k).hud.volta(v, k.t_volta); Som.toca("volta"); if v == int(pista.J.voltas): Som.acelera(1.12)
+					k.t_volta = 0.0
+		else: k.volta = 1
+		if k.prog >= total and (corre or (Jogo.modo == "passeio" and not pista.fechado)):
+			k.fim = true; k.tempo_final = t; k.item = ""; efe.estoura("chegada", k.global_position + Vector3.UP * 1.5); if k.humano: efe.estoura("fogos", k.global_position + Vector3.UP * 4.0)
+			if k.humano:
+				k.auto = true; k.hab = .97; _de(k).hud.chegou(k.lugar)
+				if humanos.all(func(h): return h.fim): _terminou()
+	if humanos.all(func(h): return h.fim) and estado == "corrida": estado = "fim"
+	for m in pista.J.marcos:
+		if absf(dist_s(float(m.s), eu.s + 22.0)) < 4.0 and not _marco.has([m.nome, eu.volta]) and not _marco.has([m.nome, eu.volta - 1]): _marco[[m.nome, eu.volta]] = 1; vistos[m.nome] = 1; hud.marco(m.nome, m.texto)
+func _terminou() -> void:
+	recorde_novo = Jogo.modo in ["rapida", "copa", "tempo"] and not Jogo.dois and Jogo.recorde(Jogo.pista, eu.tempo_final); eu.auto = true; eu.hab = .97; Som.acelera(1.0); Som.toca("vitoria" if eu.lugar <= 3 or Jogo.modo in ["tempo", "passeio"] else "derrota")
+	if encerrada: for q in jogs: q.hud.chegou(q.k.lugar)
+	if Jogo.modo == "tempo" and recorde_novo: _grava_fantasma()
+	await get_tree().create_timer(3.2).timeout
+	hud.resultado(tabela())
+func tabela() -> Array:
+	var o := karts.duplicate(); o.sort_custom(func(a, b): return a.lugar < b.lugar); var r := []; var ult := t
+	var corre: bool = Jogo.modo in ["rapida", "copa", "tempo", "passeio"]
+	for k in o:
+		# estima o tempo de quem ainda está na rua
+		var tf: float = k.tempo_final if k.fim else maxf(ult + .2, t + (total - k.prog) / (k.vmax * .86)); ult = tf; r.append([k.id, tf, k.humano, Jogo.PONTOS[r.size()], Jogo.tempo(tf) if corre else "%d %s" % [k.moedas, "moeda" if k.moedas == 1 else "moedas"] if Jogo.modo == "moedas" else ("%d %s" % [k.vidas, "balão" if k.vidas == 1 else "balões"] if not k.fora_jogo else "caiu em " + Jogo.tempo(k.t_fora)) if Jogo.modo == "batalha" else ("sobreviveu" if not k.fora_jogo else "caiu em " + Jogo.tempo(k.t_fora))])
+	return r
+func _evento(k: Kart, tp: String) -> void:
+	match tp:
+		"parede": efe.estoura("faisca", k.global_position + k.global_basis.x * signf(k.lat) * .8 + Vector3.UP * .35, -k.global_basis.x * signf(k.lat) + Vector3.UP * .5)
+		"pouso": efe.estoura("pouso", k.global_position)
+		"escudo": efe.estoura("caixa", k.global_position + Vector3.UP * 1.4)
+	if not k.humano: return
+	match tp:
+		"parede": Som.toca("choque", _rng.randf_range(.8, 1.0), -4.0); treme(k, .45)
+		"batida": Som.toca("batida"); treme(k, .9)
+		"faisca": Som.toca("faisca", .9 + k.nivel() * .18, -6.0)
+		"turbo": Som.toca("turbo", 1.0, -3.0)
+		"manobra": Som.toca("manobra", 1.0, -4.0)
+		"pouso": Som.toca("pouso", 1.0, -8.0); treme(k, .18)
+		"escudo": Som.toca("escudo_quebra")
+func _faz_chuva() -> void:
+	_chuva = GPUParticles3D.new(); _chuva.amount = 1400; _chuva.lifetime = .75; _chuva.emitting = false; _chuva.visibility_aabb = AABB(Vector3(-22, -22, -22), Vector3(44, 44, 44)); var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(16, .5, 16); m.direction = Vector3(.12, -1, 0); m.initial_velocity_min = 20; m.initial_velocity_max = 26; m.spread = 2; _chuva.process_material = m
+	var q := QuadMesh.new(); q.size = Vector2(.018, .75); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.albedo_color = Color(.82, .9, 1, .38); mt.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; q.material = mt; _chuva.draw_pass_1 = q; add_child(_chuva)
+
+# ------------------------------------------------------------------ fantasma do contrarrelógio
+func _arq() -> String: return "user://fantasma_%s.json" % Jogo.pista
+func _carrega_fantasma() -> void:
+	if not FileAccess.file_exists(_arq()): return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(_arq()))
+	if d == null or not Jogo.PILOTOS.has(d.id): return
+	fant = d.q; fant_no = (load("res://modelos/kart_%s.glb" % d.id) as PackedScene).instantiate(); add_child(fant_no); Visual.veste(fant_no); _translucido(fant_no); fant_no.scale = Vector3.ONE * 1.12; fant_no.visible = false
+func _translucido(x: Node) -> void:
+	if x is MeshInstance3D: x.transparency = .62; x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for f in x.get_children(): _translucido(f)
+func _fantasma(dt: float) -> void:
+	_tf += dt
+	if _tf >= .1 and not eu.fim: _tf -= .1; var p := eu.global_position; fant_rec.append([snappedf(p.x, .01), snappedf(p.y, .01), snappedf(p.z, .01), snappedf(eu.yaw + eu._esq, .001)])
+	if fant_no and fant.size() > 1:
+		var q := t / .1; var i := int(q); fant_no.visible = i + 1 < fant.size()
+		if fant_no.visible: var a: Array = fant[i]; var b: Array = fant[i + 1]; var f := q - i; fant_no.global_position = Vector3(a[0], a[1], a[2]).lerp(Vector3(b[0], b[1], b[2]), f); fant_no.rotation.y = lerp_angle(a[3], b[3], f)
+func _grava_fantasma() -> void:
+	var f := FileAccess.open(_arq(), FileAccess.WRITE); if f: f.store_string(JSON.stringify({"id": Jogo.piloto, "q": fant_rec}))
+
+func _process(_d: float) -> void:
+	if not _fotos.is_empty(): _tira_foto()
+var _nf := 0
+func _tira_foto() -> void:   # modo de teste: --foto=5,20,40 --saida=/pasta (adianta a simulação sem desenhar)
+	var p := 0
+	while t < _fotos[0] and p < 2400: p += 1; _physics_process(1.0 / 120.0); cam._process(1.0 / 120.0)
+	if t < _fotos[0]: return
+	if _nf == 0:
+		for q in jogs: q.cam.ini = true; q.cam._fov = 74.0
+	if Jogo._tela: Jogo._tela.visible = false
+	hud._cont.modulate.a = 0.0
+	for k in karts: k.reset_physics_interpolation()
+	_nf += 1
+	if _nf < 9: return
+	_nf = 0; get_viewport().get_texture().get_image().save_jpg("%s/corrida_%s_%d.jpg" % [Jogo.args.saida, Jogo.pista, int(_fotos[0])], .9); _fotos.pop_front()
+	if _fotos.is_empty(): get_tree().quit()
+func _exit_tree() -> void:
+	if get_viewport(): get_viewport().disable_3d = false
+	RenderingServer.global_shader_parameter_set("molhado", 0.0)

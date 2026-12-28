@@ -1,0 +1,53 @@
+extends Control
+## Minimapa com as ruas e a água reais, girando com o jogador.
+var corrida: Node
+var eu: Kart
+var mundo: Control
+var esc := .42
+func _ready() -> void:
+	clip_contents = true; mundo = Control.new(); mundo.mouse_filter = MOUSE_FILTER_IGNORE; add_child(mundo); mundo.draw.connect(_des_mundo); var c := Control.new(); c.set_anchors_and_offsets_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE; add_child(c); c.draw.connect(_marcas.bind(c)); set_meta("m", c)
+var _anc := Vector2.INF   # centro da janela já desenhada
+const JAN := 520.0         # meia largura da janela, em metros
+## Só desenha o que está perto do jogador: um item do tamanho da cidade inteira é descartado pelo Godot.
+func _des_mundo() -> void:
+	if _anc == Vector2.INF: return
+	var p: Pista = corrida.pista; var jan := PackedVector2Array([_anc + Vector2(-JAN, -JAN), _anc + Vector2(JAN, -JAN), _anc + Vector2(JAN, JAN), _anc + Vector2(-JAN, JAN)])
+	for a in p.J.agua: _pol(a, jan, Color("#3aa0dc"))
+	for a in p.J.ilhas: _pol(a, jan, Color("#1b4a8f"))
+	for r in p.J.mapa:
+		var q := PackedVector2Array(); var perto := false
+		for v in r: var w := Vector2(v[0], v[1]) - _anc; q.append(w); perto = perto or (absf(w.x) < JAN and absf(w.y) < JAN)
+		if perto and q.size() > 1: mundo.draw_polyline(q, Color(1, 1, 1, .30), 5.0)
+	var t := PackedVector2Array(); var T := []; var n := p.pts.size()
+	for i in range(0, n + (4 if p.fechado else 0), 4):
+		var v: Vector3 = p.pts[i % n if p.fechado else i]; var w := Vector2(v.x, v.z) - _anc
+		if absf(w.x) < JAN * 1.1 and absf(w.y) < JAN * 1.1: t.append(w)
+		else:
+			if t.size() > 1: T.append(t)
+			t = PackedVector2Array()
+	if t.size() > 1: T.append(t)
+	for q in T: mundo.draw_polyline(q, Color("#0b1c40"), 21.0)
+	for q in T: mundo.draw_polyline(q, Color.WHITE, 13.0)
+	var l := p.base_em(p.enrola(p.J.largada)); var a := Vector2(l.origin.x, l.origin.z) - _anc; var r2 := Vector2(l.basis.x.x, l.basis.x.z) * 13
+	if a.length() < JAN: mundo.draw_line(a - r2, a + r2, Visual.VM, 7.0)
+func _pol(a: Array, jan: PackedVector2Array, c: Color) -> void:
+	var q := PackedVector2Array()
+	for v in a: q.append(Vector2(v[0], v[1]))
+	if q.size() < 4: return
+	if q[0] == q[-1]: q.remove_at(q.size() - 1)
+	for z in Geometry2D.intersect_polygons(q, jan):
+		if Geometry2D.is_polygon_clockwise(z): continue
+		for i in z.size(): z[i] -= _anc
+		if Geometry2D.triangulate_polygon(z).size(): mundo.draw_colored_polygon(z, c)
+func _na_tela(o: Vector3) -> Vector2: return mundo.position + ((Vector2(o.x, o.z) - _anc) * esc).rotated(mundo.rotation)
+func _process(_d: float) -> void:
+	var e: Kart = eu; var o3 := e.get_global_transform_interpolated().origin; var o := Vector2(o3.x, o3.z)
+	if _anc == Vector2.INF or o.distance_to(_anc) > 110.0: _anc = o; mundo.queue_redraw()
+	mundo.scale = Vector2.ONE * esc; mundo.rotation = e.mov if not e.fim else mundo.rotation; mundo.position = size * Vector2(.5, .62) - ((o - _anc) * esc).rotated(mundo.rotation); get_meta("m").queue_redraw()
+func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), Color("#1b4a8f"))
+func _marcas(c: Control) -> void:
+	for k: Kart in corrida.karts:
+		if k == eu or k.fora_jogo: continue
+		var o := k.get_global_transform_interpolated().origin; var q := _na_tela(o); c.draw_circle(q, 6.5, Color("#0b1c40")); c.draw_circle(q, 5, cor(k.id))
+	var m := size * Vector2(.5, .62); c.draw_colored_polygon([m + Vector2(0, -12), m + Vector2(9, 9), m + Vector2(0, 4), m + Vector2(-9, 9)], Visual.VM); c.draw_polyline([m + Vector2(0, -12), m + Vector2(9, 9), m + Vector2(0, 4), m + Vector2(-9, 9), m + Vector2(0, -12)], Color.WHITE, 2, true); c.draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE, false, 5)
+static func cor(id: String) -> Color: return {"passista": Color("#e4262c"), "caboclo": Color("#1f64d6"), "boneco": Color("#1c9a55"), "ursa": Color("#a4653a"), "galo": Color("#ffc713"), "tubarao": Color("#7fb2d6"), "caranguejo": Color("#ff6a3d"), "papangu": Color("#a94be0"), "quackbo": Color("#7f9150"), "sahur": Color("#c98a52")}[id]

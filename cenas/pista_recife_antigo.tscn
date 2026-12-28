@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/pista.gd" id="1"]
+[ext_resource type="PackedScene" path="res://modelos/pista_recife_antigo.glb" id="2"]
+
+[node name="Pista" type="Node3D"]
+script = ExtResource("1")
+id = "recife_antigo"
+
+[node name="Cenario" parent="." instance=ExtResource("2")]

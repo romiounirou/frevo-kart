@@ -1,0 +1,386 @@
+class_name Kart extends Node3D
+## Kart: física de arcade sobre a rua real, derrapagem com turbo, itens recebidos e piloto automático.
+
+signal evento(k: Kart, tipo: String)
+
+var pista: Pista
+var corrida: Node
+var id := "passista"
+var humano := false
+var auto := false               # IA dirige
+var lugar := 1
+# desempenho
+var vmax := 25.0
+var acel := 14.0
+var giro := 1.7
+var peso := 1.0
+# estado
+var vel := 0.0                  # velocidade escalar
+var yaw := 0.0
+var mov := 0.0                  # direção real do movimento
+var emp := Vector3.ZERO         # empurrões
+var vy := 0.0
+var ar := false
+var tar := 0.0
+var manobra := false
+var s := 0.0
+var lat := 0.0
+var idx := 0
+var prog := 0.0                 # distância total percorrida (m)
+var volta := 0
+var fim := false
+var tempo_final := 0.0
+var voltas_t: Array[float] = []
+var t_volta := 0.0
+var contramao := 0.0
+# derrapagem
+var der := 0
+var carga := 0.0
+var turbo := 0.0
+var forca_turbo := 1.0
+# itens
+var item := ""
+var qtd := 0
+var sorteio := 0.0
+var moedas := 0
+var escudo := 0.0
+var galo := 0.0
+var molhado := 0.0
+var rodando := 0.0
+var imune := 0.0
+var vacuo := 0.0
+var rojao := 0.0                # piloto automático em chamas
+var grudado := 0.0              # preso na tapioca
+var mela := 0.0                 # goma na cara
+var pneu := 60.0                # temperatura dos pneus, em graus
+var motor := 82.0               # temperatura do motor
+var aderencia := 1.0
+var na_sombra := 0.0
+var vidas := 0                  # batalha
+var acertos := 0
+var fora_jogo := false
+var t_fora := 0.0
+var suf := ""                   # sufixo das ações do segundo jogador
+var camada := 0                 # camada de desenho da cabeça, escondida da própria câmera na visão interna
+# entrada
+var e_ac := 0.0
+var e_fr := 0.0
+var e_vi := 0.0
+var e_de := false
+var _de_ant := false
+# visual
+var corpo: Node3D
+var _rodas: Array[Node3D] = []
+var _piloto: Node3D
+var _cabeca: Node3D
+var _volante: Node3D
+var _bracos := []               # por lado: braço, antebraço, ombro, cotovelo e pulso em repouso
+var _vol := 0.0                 # ângulo do volante
+var _quer := 0.0                # comando de direção cru: a derrapagem começa na hora, sem esperar a suavização
+var _vira := 0.0                # comando de direção já suavizado
+const VOL_TOMBO := 1.012        # inclinação do volante (igual a tools/03_modelos.py)
+const PULSO := Vector3(.197, .062, .022)
+var _rg := 0.0
+var _incl := Vector2.ZERO
+var _esq := 0.0
+var _pulo := 0.0
+var _dy := 0.0
+var _vapor: GPUParticles3D
+var _orbita: Node3D
+var _baloes: Array[Node3D] = []
+var _agua: Array[GPUParticles3D] = []
+var _mk := [Vector3.ZERO, Vector3.ZERO]; var _mkok := false; var _cor_f := Color.WHITE
+var _chao_ant := 0.0
+var _gv := 0.0
+var _faiscas: Array[GPUParticles3D] = []
+var _fumaca: Array[GPUParticles3D] = []
+var _fogo: Array[GPUParticles3D] = []
+var _sombrinha: MeshInstance3D
+var _luz: OmniLight3D
+var _motor: AudioStreamPlayer3D
+var _chiado: AudioStreamPlayer3D
+# IA
+var hab := 0.9
+var desvio := 0.0
+var _t_desv := 0.0
+var _t_item := 0.0
+var _preso := 0.0
+var rng := RandomNumberGenerator.new()
+const CORES := [Color(.35, .7, 1), Color(1, .62, .1), Color(1, .25, .75)]
+
+func prepara(p: Pista, c: Node, quem: String, h: bool, classe: int) -> void:
+	pista = p; corrida = c; id = quem; humano = h; auto = not h
+	var d: Array = Jogo.PILOTOS[quem]
+	vmax = Jogo.VEL[classe] * (1.0 + (d[2] - 3) * .022); acel = 10.5 + d[3] * 1.5; giro = 1.50 + d[4] * .085; peso = .7 + d[5] * .12
+	rng.seed = hash(quem) + Time.get_ticks_usec() * (0 if Jogo.args.has("pista") else 1)
+	hab = rng.randf_range(.90, .99)
+	corpo = (load("res://modelos/kart_%s.glb" % quem) as PackedScene).instantiate(); add_child(corpo); Visual.veste(corpo)
+	for r in ["roda_fe", "roda_fd", "roda_te", "roda_td"]: _rodas.append(corpo.find_child(r, true, false))
+	_piloto = corpo.find_child("piloto", true, false); _cabeca = corpo.find_child("cabeca", true, false)
+	corpo.scale = Vector3.ONE * 1.12; _volante = corpo.find_child("volante", true, false)
+	for l in [["e", -1.0], ["d", 1.0]]:
+		var b: Node3D = corpo.find_child("braco_" + l[0], true, false); var a: Node3D = corpo.find_child("ante_" + l[0], true, false)
+		if b and a and _volante: _bracos.append([b, a, b.position, a.position, _pulso(l[1], 0.0), l[1]])
+	_sombrinha = MeshInstance3D.new(); _sombrinha.mesh = Visual.malha("item_sombrinha"); _sombrinha.position = Vector3(0, 1.35, .1); _sombrinha.scale = Vector3.ONE * 1.7; _sombrinha.visible = false; corpo.add_child(_sombrinha)
+	for x in [-.62, .62]:
+		_faiscas.append(_part(Vector3(x, .08, .85), 34, .34, Vector3(0, 2.6, 2.4), 1.7, .05, Color.WHITE, true, .5))
+		_fumaca.append(_part(Vector3(x, .12, .9), 26 if h else 14, .95, Vector3(0, .9, 1.2), .7, .62, Color(1, 1, 1, .34), false, 0.0)); _agua.append(_part(Vector3(x, .10, .95), 30 if h else 14, .5, Vector3(0, 2.3, 2.6), .9, .16, Color(.86, .92, .97, .5), false, 1.2, 3))
+	for x in [-.32, .32]: _fogo.append(_part(Vector3(x, .66, 1.3), 24, .2, Vector3(0, .3, 5.0), .4, .17, Color(1, .6, .15), true, .0))
+	_luz = OmniLight3D.new(); _luz.position = Vector3(0, .6, 1.4); _luz.omni_range = 5.0; _luz.light_energy = 0.0; _luz.light_color = Color(1, .6, .2); add_child(_luz)
+	if pista.noite > .3 and (h or int(Jogo.cfg.qualidade) > 1):
+		var f := SpotLight3D.new(); f.position = Vector3(0, .5, -1.1); f.rotation.x = -.09; f.spot_range = 34; f.spot_angle = 34; f.light_energy = 7.0 if h else 3.0; f.light_color = Color(1, .93, .78); f.shadow_enabled = false; corpo.add_child(f)
+	pneu = p.asf + 14.0; motor = 74.0 + (p.ar - 26.0) * 1.4
+	_vapor = _part(Vector3(0, .78, .85), 22 if h else 10, 1.1, Vector3(0, 1.7, .8), .5, .55, Color(1, 1, 1, .38), false, -.05)
+	_orbita = Node3D.new(); _orbita.position.y = .35; add_child(_orbita); _orbita.visible = false
+	for i in 3: var mg := MeshInstance3D.new(); mg.mesh = Visual.malha("item_manga"); mg.position = Vector3(cos(i * TAU / 3), 0, sin(i * TAU / 3)) * 1.35; mg.scale = Vector3.ONE * .8; _orbita.add_child(mg)
+	_motor = Som.no3d(self, "motor", -9.0 if h else -13.0); _chiado = Som.no3d(self, "pneu", -60.0)
+
+func _pulso(lado: float, ang: float) -> Vector3: return _volante.position + Basis(Vector3.RIGHT, VOL_TOMBO) * (Basis(Vector3.UP, ang) * (PULSO * Vector3(lado, 1, 1)))
+## Gira o volante e dobra braço e antebraço para as mãos continuarem no aro.
+func _anima_volante(dt: float) -> void:
+	if _volante == null: return
+	var alvo := clampf(e_vi - der * .55, -1.0, 1.0) * .98
+	if rodando > 0.0: alvo = sin(rodando * 16.0) * .9
+	_vol = lerpf(_vol, alvo, 1.0 - exp(-13.0 * dt)); var eixo := Basis(Vector3.RIGHT, VOL_TOMBO) * Vector3.UP
+	var tremor := sin(_rg * 3.1) * clampf(vel / vmax, 0, 1.3) * .006 if not ar else 0.0
+	_volante.basis = Basis(eixo, _vol + tremor); var pt := _piloto.transform * Transform3D(Basis(), -_piloto.get_meta("p0", _piloto.position)) if _piloto else Transform3D()
+	for q in _bracos:
+		var o: Vector3 = pt * q[2]; var w := _pulso(q[5], _vol + tremor); var a: float = (q[3] - q[2]).length(); var b: float = (q[4] - q[3]).length(); var dv := w - o; var u := dv.normalized(); var d := minf(dv.length(), (a + b) * .999)
+		var x := (a * a - b * b + d * d) / (2.0 * d); var h := sqrt(maxf(a * a - x * x, 0.0)); var hv := Vector3(q[5] * .8, -1, .15); hv = (hv - u * hv.dot(u)).normalized(); var c := o + u * x + hv * h
+		q[0].transform = Transform3D(Basis(Quaternion((q[3] - q[2]).normalized(), (c - o).normalized())), o)
+		var est := (w - c).length() / b; var r0: Vector3 = (q[4] - q[3]).normalized(); var r1 := (w - c).normalized(); q[1].transform = Transform3D(Basis(Quaternion(r0, r1)).scaled(Vector3.ONE * lerpf(1.0, est, 1.0)), c)
+
+## Na visão de dentro do kart a própria cabeça some só para a câmera do jogador.
+var _dentro := false
+func primeira_pessoa(v: bool) -> void:
+	_dentro = v
+	var c: Camera3D = corrida.cam_de(self) if corrida else null
+	if c: c.set_cull_mask_value(11 + camada, not v)
+func _camada_cabeca(x: Node) -> void:
+	if x is VisualInstance3D: x.layers = 1 << (10 + camada)
+	for f in x.get_children(): _camada_cabeca(f)
+func jogador(i: int) -> void:
+	suf = "" if i == 0 else "_2"; camada = 1 + i; if _cabeca: _camada_cabeca(_cabeca)
+func poe_vidas(q: int) -> void:
+	vidas = q; var cor: Color = preload("res://scripts/minimapa.gd").cor(id)
+	for i in q: var b := MeshInstance3D.new(); b.mesh = Visual.malha("item_balao"); b.position = Vector3([-.34, 0, .34][i], 1.62, .92); b.scale = Vector3.ONE * 1.15; var m := StandardMaterial3D.new(); m.albedo_color = cor; m.roughness = .18; m.clearcoat_enabled = true; m.rim_enabled = true; m.rim = .4; m.subsurf_scatter_enabled = true; m.subsurf_scatter_strength = .4; b.material_override = m; corpo.add_child(b); _baloes.append(b)
+func _part(pos: Vector3, qt: int, vida: float, v: Vector3, esp: float, tam: float, cor: Color, luz: bool, grav: float, fm := -1) -> GPUParticles3D:
+	var g := GPUParticles3D.new(); g.amount = qt; g.lifetime = vida; g.emitting = false; g.position = pos; g.local_coords = false; g.visibility_aabb = AABB(Vector3(-8, -3, -8), Vector3(16, 8, 16))
+	var m := ParticleProcessMaterial.new(); m.direction = v.normalized(); m.initial_velocity_min = v.length() * .6; m.initial_velocity_max = v.length() * 1.2; m.spread = 12.0 + esp * 22.0; m.gravity = Vector3(0, -9.8 * grav * 1.6, 0); m.scale_min = .6; m.scale_max = 1.3
+	var c := Curve.new(); c.add_point(Vector2(0, .5 if not luz else 1.0)); c.add_point(Vector2(1, 1.6 if not luz else 0.0)); var ct := CurveTexture.new(); ct.curve = c; m.scale_curve = ct
+	var gr := Gradient.new(); gr.set_color(0, cor); gr.set_color(1, Color(cor, 0.0)); var gt := GradientTexture1D.new(); gt.gradient = gr; m.color_ramp = gt
+	g.process_material = m
+	var q := QuadMesh.new(); q.size = Vector2.ONE * tam; var mt := StandardMaterial3D.new(); mt.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.vertex_color_use_as_albedo = true; mt.albedo_texture = Som.bolinha()
+	if luz: mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; mt.albedo_color = Color(2.2, 2.2, 2.2)
+	q.material = mt; g.draw_pass_1 = q
+	if fm >= 0 or not luz:
+		var f := Efeitos.forma(maxi(fm, 0) if fm >= 0 else 4, tam, false, lerpf(1.0, .42, pista.noite)); g.draw_pass_1 = f; m.angle_min = -180; m.angle_max = 180
+		if fm < 0: m.anim_offset_min = 0.0; m.anim_offset_max = 1.0; m.angular_velocity_min = -50; m.angular_velocity_max = 50; m.damping_min = .6; m.damping_max = 1.4; m.scale_max = 1.7
+	elif tam < .08:      # faísca esticada na direção do voo
+		q.size = Vector2(tam * .55, tam * 3.4); mt.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; g.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	add_child(g); return g
+
+func posiciona(ss: float, l: float) -> void:
+	s = pista.enrola(ss); lat = l; idx = pista.ind(s); prog = ss; var t := pista.base_em(s, l); global_position = t.origin; var d := pista.direcao(s); yaw = atan2(-d.x, -d.z); mov = yaw; _chao_ant = global_position.y; rotation.y = yaw; reset_physics_interpolation()
+
+func frente(a: float) -> Vector3: return Vector3(-sin(a), 0, -cos(a))
+
+func le_entrada() -> void:
+	e_ac = Input.get_action_strength("acelerar" + suf); e_fr = Input.get_action_strength("frear" + suf); var bruto := Input.get_action_strength("esquerda" + suf) - Input.get_action_strength("direita" + suf); e_de = Input.is_action_pressed("derrapar" + suf)
+	if Som.toque.size() and suf == "": e_ac = maxf(e_ac, Som.toque.get("ac", 0.0)); e_fr = maxf(e_fr, Som.toque.get("fr", 0.0)); bruto = clampf(bruto + Som.toque.get("vi", 0.0), -1, 1); e_de = e_de or Som.toque.get("de", false)
+	# o volante leva um instante para chegar ao batente e volta ao centro mais depressa: dá para dosar a curva no teclado
+	bruto = signf(bruto) * pow(absf(bruto), 1.25); var rapido: float = [6.0, 9.0, 16.0][int(Jogo.cfg.get("direcao", 1))]
+	if bruto * _vira < 0.0 or absf(bruto) < absf(_vira): rapido *= 1.7
+	_vira = move_toward(_vira, bruto, rapido * get_physics_process_delta_time()); e_vi = _vira; _quer = bruto
+
+func impulso(t: float, f: float) -> void:
+	turbo = maxf(turbo, t); forca_turbo = maxf(forca_turbo if turbo > 0.05 else 1.0, f)
+
+func atingido(forte := 1.0) -> bool:
+	if imune > 0.0 or galo > 0.0 or rojao > 0.0 or fora_jogo: return false
+	if escudo > 0.0: escudo = 0.0; imune = 1.0; evento.emit(self, "escudo"); return false
+	rodando = 1.05 * forte; imune = rodando + 1.6; der = 0; carga = 0.0; turbo = 0.0; vacuo = 0.0
+	var p := mini(3 if Jogo.modo != "moedas" else 6, moedas); moedas -= p; vy = 4.2; ar = true
+	evento.emit(self, "batida"); return true
+
+func passo(dt: float, livre: bool) -> void:
+	t_volta += dt if livre and not fim else 0.0
+	if fora_jogo: return
+	for k in ["escudo", "galo", "molhado", "rodando", "imune", "rojao", "grudado", "mela"]: set(k, maxf(0.0, get(k) - dt))
+	if turbo > 0.0: turbo -= dt
+	else: forca_turbo = 1.0
+	if auto or fim or rojao > 0.0: _ia(dt)
+	else: le_entrada()
+	if not livre: e_ac = 0.0; e_fr = 0.0; e_vi = 0.0; e_de = false
+	if rodando > 0.0: e_ac = 0.0; e_vi = 0.0; e_de = false
+	if galo > 0.0: impulso(.1, 1.32)
+	if rojao > 0.0: impulso(.1, 1.62); e_ac = 1.0; e_fr = 0.0; e_de = false
+	if auto and mela > 0.0: e_vi = clampf(e_vi + sin(mela * 5.0 + peso * 9.0) * .32, -1, 1)
+	# --- derrapagem ---
+	var ap := e_de and not _de_ant; _de_ant = e_de
+	if ap and ar and tar > .06 and not manobra: manobra = true; evento.emit(self, "manobra")
+	if ap and not ar and vel > 7.0 and rodando <= 0.0:
+		_pulo = .16; if absf(e_vi) > .25 or absf(_quer) > .25: der = int(signf(_quer if absf(_quer) > .25 else e_vi)); carga = 0.0
+	if e_de and der == 0 and not ar and (absf(e_vi) > .35 or absf(_quer) > .35) and vel > 9.0 and _pulo <= 0.0: der = int(signf(_quer if absf(_quer) > .35 else e_vi)); carga = 0.0
+	if der != 0:
+		var n0 := nivel(); carga += dt * (1.25 + .75 * maxf(0.0, e_vi * der)) * (vel / vmax) * (1.0 + clampf((pneu - 86.0) * .006, 0.0, .16))
+		if nivel() > n0: evento.emit(self, "faisca")
+		if not e_de or vel < 7.0:
+			var nv := nivel()
+			if nv > 0 and not e_de: impulso([0.0, .7, 1.25, 1.9][nv], [1.0, 1.24, 1.30, 1.36][nv]); evento.emit(self, "turbo")
+			der = 0; carga = 0.0
+	_pulo = maxf(0.0, _pulo - dt)
+	_esquenta(dt)
+	# --- velocidade ---
+	var alvo := vmax * (1.0 + .008 * mini(moedas, 10)) * (.80 if molhado > 0.0 else 1.0) * (.48 if grudado > 0.0 and rojao <= 0.0 else 1.0) * (.90 if auto and mela > 0.0 else 1.0) * (1.0 - clampf((motor - 108.0) * .0032, 0.0, .075)) * lerpf(.97, 1.0, clampf((aderencia - .8) * 5.0, 0.0, 1.0))
+	if auto and corrida: alvo *= corrida.elastico(self)
+	var fora := absf(lat) > pista.meia(s) + .1
+	if fora and galo <= 0.0 and turbo <= 0.0: alvo *= .80
+	if turbo > 0.0: alvo *= forca_turbo
+	if vacuo > 1.0: alvo *= 1.07
+	var d := pista.direcao(s); var ladeira := d.y * signf(frente(mov).dot(d))
+	alvo *= clampf(1.0 - ladeira * .75, .82, 1.16)
+	if rodando > 0.0: vel = move_toward(vel, vel * .2, 26.0 * dt)
+	elif e_fr > .1: vel = move_toward(vel, -6.0, (30.0 if vel > 0 else 9.0) * e_fr * dt)
+	elif e_ac > .05:
+		if vel < alvo: vel += (acel * (1.0 - pow(clampf(vel / alvo, 0, 1), 2.2)) + (34.0 if turbo > 0.0 else .6)) * e_ac * dt; vel = minf(vel, alvo)
+		else: vel = move_toward(vel, alvo, 9.0 * dt)
+	else: vel = move_toward(vel, 0.0, 6.5 * dt)
+	# --- direção ---
+	var k := clampf(absf(vel) / 7.0, 0, 1) * lerpf(1.12, .84, clampf(vel / 34.0, 0, 1)); var gy := 0.0
+	if der != 0: gy = der * (.98 + 1.02 * e_vi * der) * giro * .82 * k
+	else: gy = e_vi * giro * k * signf(vel + .01)
+	gy *= lerpf(.86, 1.0, clampf((aderencia - .80) / .20, 0.0, 1.0))
+	if ar: gy *= .45
+	yaw += gy * dt
+	mov = lerp_angle(mov, yaw, 1.0 - exp(-((4.6 if der != 0 else 13.0) * aderencia * aderencia if not ar else 1.5) * dt))
+	emp = emp.lerp(Vector3.ZERO, 1.0 - exp(-5.0 * dt))
+	var p := global_position + (frente(mov) * vel + emp) * dt
+	# --- posição na rua ---
+	var q := pista.projeta(p, idx); var ds := q.x - s
+	if pista.fechado: ds = fposmod(ds + pista.L * .5, pista.L) - pista.L * .5
+	prog += ds; s = q.x; lat = q.y; idx = pista.ind(s); var h := pista.meia(s); var lim := pista.limite(s, lat)
+	if absf(lat) > lim:
+		var r := pista.nrm[idx]; var sg := signf(lat); p -= r * (lat - sg * lim); lat = sg * lim
+		var td := pista.direcao(s); var ty := atan2(-td.x, -td.z); var df := wrapf(mov - ty, -PI, PI); var rv := absf(df) > PI * .5
+		if rv: ty += PI; df = wrapf(mov - ty, -PI, PI)
+		var imp := absf(sin(df)) * absf(vel)
+		if imp > 2.5: evento.emit(self, "parede"); vel *= clampf(1.0 - imp / 38.0, .45, 1.0); emp -= r * sg * minf(imp * .28, 4.0); if imp > 8.0: der = 0; carga = 0.0
+		else: vel *= 1.0 - .55 * dt
+		mov = lerp_angle(mov, ty, .45); yaw = lerp_angle(yaw, ty, clampf(6.0 * dt, 0, 1))
+	contramao = contramao + dt if vel > 4.0 and frente(yaw).dot(pista.dir[idx]) < -.35 else 0.0
+	# --- altura e saltos ---
+	var chao := q.z + (.15 if fora else 0.0); var gv := (chao - _chao_ant) / dt; _chao_ant = chao; gv = clampf(gv, -14, 14)
+	if ar:
+		tar += dt; vy -= 25.0 * dt; p.y = global_position.y + vy * dt
+		if p.y <= chao: 
+			p.y = chao; ar = false; _dy = clampf(vy, -12, 0)
+			if tar > .18: evento.emit(self, "pouso")
+			if manobra: impulso(.9, 1.25); evento.emit(self, "turbo")
+			manobra = false; tar = 0.0
+	else:
+		if _gv - gv > 4.6 and vel > 16.0 and _gv > .8: ar = true; tar = 0.0; vy = _gv; p.y = maxf(chao, global_position.y + vy * dt)
+		else: p.y = chao
+	_gv = lerpf(_gv, gv, clampf(14 * dt, 0, 1))
+	global_position = p
+	_anima(dt, d, ladeira, fora)
+
+func salta(v: float) -> void:
+	if ar: return
+	ar = true; tar = 0.0; vy = v
+
+## Calor: o asfalto do horário aquece os pneus e o ar aquece o motor; sombra, água e vento refrescam.
+## Pneu frio (abaixo de 60 graus) ou quente demais (acima de 90) escorrega; motor acima de 108 graus perde força.
+func _esquenta(dt: float) -> void:
+	na_sombra = lerpf(na_sombra, pista.sombra(s, lat), 1.0 - exp(-3.0 * dt)); var umido: bool = pista.molhado > .3 or molhado > 0.0 or (corrida and corrida.chuva_t > 0.0); var v := clampf(absf(vel) / vmax, 0.0, 1.4)
+	var chao := lerpf(pista.asf, pista.ar + 5.0, na_sombra * .7); if umido: chao = minf(chao, pista.ar + 1.0)
+	var alvo_p := chao + 14.0 + v * 17.0 + (4.0 if turbo > 0.0 else 0.0) - (5.0 if ar else 0.0); pneu += (alvo_p - pneu) * (.055 if alvo_p > pneu else .10) * dt
+	if der != 0 and not ar: pneu += (7.5 if not umido else 4.0) * v * dt
+	if e_fr > .3 and vel > 8.0: pneu += 5.0 * dt
+	if umido: pneu -= (pneu - chao) * .05 * dt
+	pneu = clampf(pneu, 20.0, 135.0); var g := 1.0 - clampf((60.0 - pneu) * .0045, 0.0, .11) - clampf((pneu - 90.0) * .0055, 0.0, .17); aderencia = g * (.94 if umido else 1.0)
+	var alvo_m := 72.0 + (pista.ar - 26.0) * 2.0 + e_ac * 15.0 + (46.0 if turbo > 0.0 else 0.0) + (9.0 if vacuo > .4 else 0.0) - na_sombra * 5.0 - v * 5.0 - (22.0 if umido else 0.0); motor += (alvo_m - motor) * (.085 if alvo_m > motor else .11) * dt; motor = clampf(motor, 30.0, 140.0)
+	if _vapor: _vapor.emitting = motor > 106.0; _vapor.amount_ratio = clampf((motor - 104.0) / 16.0, .15, 1.0)
+
+func silencia() -> void:
+	if _motor: _motor.stop(); _motor = null
+	if _chiado: _chiado.stop(); _chiado = null
+
+func nivel() -> int: return 0 if carga < .75 else 1 if carga < 1.75 else 2 if carga < 3.0 else 3
+
+func _anima(dt: float, d: Vector3, ladeira: float, fora: bool) -> void:
+	rotation = Vector3(0, yaw, 0)
+	var k := 1.0 - exp(-9.0 * dt); _esq = lerpf(_esq, der * .36, 1.0 - exp(-8.0 * dt)); _incl.x = lerpf(_incl.x, asin(clampf(ladeira, -.6, .6)) + (.10 if turbo > 0 else 0.0) - (.08 if e_fr > .1 and vel > 4 else 0.0) + (clampf(vy * .025, -.25, .25) if ar else 0.0), k); _incl.y = lerpf(_incl.y, clampf(e_vi * vel / vmax, -1, 1) * (-.07 if der == 0 else .08), k); _dy = lerpf(_dy, 0.0, k)
+	var g := 0.0; if rodando > 0.0: g = rodando / 1.05 * TAU * 2.0
+	var mg := (1.0 - clampf(tar / .5, 0, 1)) * TAU if manobra else 0.0
+	corpo.rotation = Vector3(_incl.x, _esq + g + mg, _incl.y); corpo.position.y = sin(clampf(_pulo / .16, 0, 1) * PI) * .28 + (randf() * .025 if fora and vel > 5 else 0.0)
+	corpo.scale = Vector3(1.0 - _dy * .012, 1.0 + _dy * .022, 1.0 - _dy * .012) * 1.12
+	_rg -= vel * dt / .3
+	for i in 4:
+		if _rodas[i]: _rodas[i].rotation = Vector3(_rg, (e_vi * .42 - der * .25) if i < 2 else 0.0, 0)
+	if _piloto: _piloto.rotation = Vector3(-.05 * e_ac, 0, e_vi * .10 + der * .07)
+	_anima_volante(dt)
+	if _cabeca: _cabeca.rotation = Vector3(0, e_vi * .38, e_vi * .10); _cabeca.position.y = _cabeca.get_meta("y0", _cabeca.position.y); _cabeca.set_meta("y0", _cabeca.position.y); _cabeca.position.y += sin(_rg * .5) * .008
+	_sombrinha.visible = escudo > 0.0; _sombrinha.rotation.y += dt * 4.0
+	var nv := nivel()
+	for f in _faiscas: 
+		f.emitting = der != 0 and nv > 0 and not ar
+		if nv > 0: (f.draw_pass_1.material as StandardMaterial3D).albedo_color = CORES[nv - 1] * 2.6
+	# poeira conforme o piso: areia clara na calçada, pó cinza no paralelepípedo, fumaça de borracha na derrapagem e água no molhado
+	var umido: float = maxf(pista.molhado, .8 if molhado > 0.0 else 0.0); var deriva := (der != 0 and not ar) or rodando > 0.0; var cf := Color(.93, .93, .95) if deriva else Color(.80, .70, .54)
+	_cor_f = _cor_f.lerp(cf, k)
+	for f in _fumaca: f.emitting = (deriva and umido < .3) or (fora and vel > 8.0 and umido < .3) or (vel > 6.0 and e_ac > .5 and vel < vmax * .38 and not ar); (f.draw_pass_1.material as StandardMaterial3D).albedo_color = _cor_f * lerpf(1.0, .42, pista.noite)
+	for f in _agua: f.emitting = umido > .3 and vel > 7.0 and not ar; f.amount_ratio = clampf(vel / vmax, .2, 1.0)
+	for f in _fogo: f.emitting = turbo > 0.0
+	if corrida and corrida.efe and not ar:      # marcas de pneu
+		var forte := .55 if deriva else .34 if (e_fr > .5 and vel > 6.0) or (e_ac > .6 and vel < 6.0 and vel > .8) else 0.0
+		for i in 2:
+			var w := to_global(Vector3([-.72, .72][i], 0, .82).rotated(Vector3.UP, _esq)); if _mkok and forte > 0.0 and w.distance_to(_mk[i]) > .16: corrida.efe.marca(_mk[i], w, .22, forte * (.55 if umido > .3 else 1.0)); _mk[i] = w
+			elif forte <= 0.0 or not _mkok: _mk[i] = w
+		_mkok = forte > 0.0
+	else: _mkok = false
+	if _orbita:
+		_orbita.visible = item == "manga" and sorteio <= 0.0; _orbita.rotation.y += dt * 3.6
+		for i in 3: _orbita.get_child(i).visible = i < qtd
+	for i in _baloes.size(): _baloes[i].visible = i < vidas; _baloes[i].rotation = Vector3(.18 + sin(_rg * .02 + i) * .05 + clampf(vel / vmax, 0, 1.2) * .45, 0, [-.35, 0, .35][i] + sin(Time.get_ticks_msec() * .003 + i * 2.0) * .06)
+	var le := 0.0
+	if turbo > 0.0: le = 2.5; _luz.light_color = Color(1, .6, .2)
+	elif der != 0 and nv > 0: le = 1.6; _luz.light_color = CORES[nv - 1]
+	if galo > 0.0: le = 4.0; _luz.light_color = Color.from_hsv(fmod(Time.get_ticks_msec() * .001, 1.0), .7, 1)
+	_luz.light_energy = lerpf(_luz.light_energy, le, k)
+	if _motor: _motor.pitch_scale = clampf(.55 + absf(vel) / 30.0 * 1.15 + (.12 if turbo > 0 else 0.0) + (.05 * sin(_rg * .02)), .4, 2.4)
+	if _chiado: _chiado.volume_db = lerpf(_chiado.volume_db, -10.0 if (der != 0 and not ar) or rodando > 0 else -60.0, 1.0 - exp(-12.0 * dt)); _chiado.pitch_scale = .9 + carga * .06
+
+# ------------------------------------------------------------------ IA
+func _ia(dt: float) -> void:
+	_t_desv -= dt
+	if _t_desv <= 0.0: _t_desv = rng.randf_range(1.2, 3.0); desvio = rng.randf_range(-1.5, 1.5) * (1.3 - hab)*3.0
+	var h := pista.meia(s) - .9; var fr := clampf(6.0 + vel * .42, 7, 22); var sa := s + fr
+	var alvo_lat := pista.linha_em(sa) + desvio
+	# contorna quem está logo à frente e obstáculos
+	if corrida:
+		for o: Kart in corrida.karts:
+			if o == self: continue
+			var dd := o.prog - prog
+			if dd > 0.0 and dd < 7.0 and absf(o.lat - lat) < 1.5 and o.vel < vel + 1.0: alvo_lat += 2.2 * (1.0 if lat >= o.lat else -1.0)
+		alvo_lat = corrida.desvia(self, sa, alvo_lat)
+	alvo_lat = clampf(alvo_lat, -h, h)
+	var alvo := pista.ponto(pista.enrola(sa), alvo_lat); var o2 := alvo - global_position; var ay := atan2(-o2.x, -o2.z); var er := wrapf(ay - yaw, -PI, PI)
+	e_vi = clampf(er * 3.4, -1, 1)
+	# velocidade segura nas curvas à frente
+	var vs := 99.0
+	for q in [4.0, 10.0, 18.0, 28.0]:
+		var rr := pista.raio_em(pista.enrola(s + q)); var vc := sqrt(rr * 40.0) * lerpf(.88, 1.04, (hab - .9) / .09); vs = minf(vs, sqrt(vc * vc + 2.0 * 16.0 * q))
+	e_ac = 1.0; e_fr = 0.0
+	if vel > vs + 1.0: e_ac = 0.0; e_fr = clampf((vel - vs) * .18, 0, 1)
+	if fim: e_ac = .55 if vel < vmax * .6 else 0.0
+	e_de = false
+	if der != 0: e_de = nivel() < 2 and signf(er) * der > -.5 and absf(er) > .05
+	elif absf(er) > .40 and vel > 13.0 and hab > .92: e_de = true
+	# preso na parede
+	if vel < 2.0 and corrida and corrida.valendo and rodando <= 0.0: _preso += dt
+	else: _preso = maxf(0.0, _preso - dt * 2.0)
+	if _preso > 1.6: e_ac = 0.0; e_fr = 1.0; e_vi = -e_vi; if _preso > 2.8: _preso = 0.0
+	if item != "" and sorteio <= 0.0 and corrida:
+		_t_item -= dt
+		if _t_item <= 0.0: _t_item = rng.randf_range(1.2, 5.0); corrida.usa_item(self)

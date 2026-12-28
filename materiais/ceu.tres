@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://shaders/ceu.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://texturas/ruido.png" id="ruido"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("s")
+shader_parameter/ruido = ExtResource("ruido")

@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" load_steps=9 format=3]
+
+[ext_resource type="Shader" path="res://shaders/pista.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://texturas/asfalto_cor.png" id="asf_cor"]
+[ext_resource type="Texture2D" path="res://texturas/asfalto_nor.png" id="asf_nor"]
+[ext_resource type="Texture2D" path="res://texturas/asfalto_rug.png" id="asf_rug"]
+[ext_resource type="Texture2D" path="res://texturas/paralelo_cor.png" id="par_cor"]
+[ext_resource type="Texture2D" path="res://texturas/paralelo_nor.png" id="par_nor"]
+[ext_resource type="Texture2D" path="res://texturas/paralelo_rug.png" id="par_rug"]
+[ext_resource type="Texture2D" path="res://texturas/ruido.png" id="ruido"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("s")
+shader_parameter/asf_cor = ExtResource("asf_cor")
+shader_parameter/asf_nor = ExtResource("asf_nor")
+shader_parameter/asf_rug = ExtResource("asf_rug")
+shader_parameter/par_cor = ExtResource("par_cor")
+shader_parameter/par_nor = ExtResource("par_nor")
+shader_parameter/par_rug = ExtResource("par_rug")
+shader_parameter/ruido = ExtResource("ruido")

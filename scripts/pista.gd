@@ -1,0 +1,284 @@
+@tool
+class_name Pista extends Node3D
+## Carrega o traçado real (dados/pista_*.json), veste o cenário e responde consultas da corrida.
+
+@export var id := "recife_antigo"
+var J := {}
+var n := 0
+var L := 0.0
+var passo := 2.0
+var fechado := true
+var pts := PackedVector3Array()
+var dir := PackedVector3Array()
+var nrm := PackedVector3Array()
+var hw := PackedFloat32Array()
+var linha := PackedFloat32Array()
+var raio := PackedFloat32Array()
+var par := PackedFloat32Array()
+var calc := [2.2, 2.2]
+var ambiente: Environment
+var sol: DirectionalLight3D
+var noite := 0.0
+var raios := 0.0            # força dos raios de sol na tela
+var molhado := 0.0
+var _mat_agua: ShaderMaterial
+var _lamp := PackedVector3Array()
+var _luzes: Array[OmniLight3D] = []
+var _tl := 0.0
+
+## elevação e azimute do sol, cores e clima de cada circuito
+const CLIMA := {
+	"recife_antigo": {"cb": .92, "cs": 1.35, "luz": [Color(.96,.98,1.06), Color(1.06,1.0,.90), 1.06, 1.12], "gr": .55, "el": 24.0, "az": 100.0, "sol": Color(1, .80, .55), "e": 1.75, "topo": Color(.13, .31, .62), "hor": Color(.98, .80, .60), "nuv": Color(1, .90, .78), "snuv": Color(.60, .55, .66), "cob": .50, "amb": .95, "fog": Color(.93, .76, .62), "fd": .00055, "noite": .0, "raso": Color(.14, .44, .52), "fundo": Color(.05, .27, .42), "cl": .35, "onda": .5},
+	"pontes": {"cb": 1.0, "cs": 1.15, "luz": [Color(.92,.98,1.12), Color(1.08,1.0,.90), 1.03, 1.16], "gr": 0.0, "el": 32.0, "az": -120.0, "sol": Color(.55, .68, 1.0), "e": .62, "topo": Color(.012, .022, .075), "hor": Color(.13, .11, .22), "nuv": Color(.16, .16, .27), "snuv": Color(.05, .055, .12), "cob": .40, "amb": 2.6, "fog": Color(.10, .09, .17), "fd": .0014, "noite": 1.0, "raso": Color(.05, .12, .13), "fundo": Color(.01, .03, .05), "cl": 1.2, "onda": .55, "estrelas": 1.0},
+	"boa_viagem": {"cb": 1.12, "cs": 1.12, "luz": [Color(.95,1.0,1.05), Color(1.03,1.005,.95), 1.07, 1.12], "gr": .32, "el": 57.0, "az": 60.0, "sol": Color(1, .965, .88), "e": 1.95, "topo": Color(.07, .30, .72), "hor": Color(.66, .85, .95), "nuv": Color(1, 1, 1), "snuv": Color(.62, .71, .82), "cob": .42, "amb": 1.0, "fog": Color(.72, .86, .94), "fd": .0008, "noite": 0.0, "raso": Color(.22, .74, .68), "fundo": Color(.015, .23, .36), "cl": .75, "onda": 1.15},
+	"olinda": {"cb": 1.02, "cs": 1.10, "luz": [Color(.96,.99,1.05), Color(1.05,1.0,.93), 1.07, 1.12], "gr": .40, "el": 43.0, "az": 72.0, "sol": Color(1, .93, .80), "e": 1.9, "topo": Color(.09, .32, .70), "hor": Color(.74, .87, .94), "nuv": Color(1, .99, .96), "snuv": Color(.62, .69, .80), "cob": .47, "amb": 1.0, "fog": Color(.78, .86, .90), "fd": .0008, "noite": 0.0, "raso": Color(.18, .62, .58), "fundo": Color(.015, .20, .32), "cl": .8, "onda": 1.1},
+	"via_mangue": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .55},
+	"travessia": {"cb": .72, "cs": 1.75, "luz": [Color(.95,.95,1.10), Color(1.10,.99,.86), 1.07, 1.12], "gr": .80, "el": 9.5, "az": 104.0, "sol": Color(1, .58, .30), "e": 1.75, "topo": Color(.13, .17, .42), "hor": Color(1, .56, .33), "nuv": Color(1, .66, .48), "snuv": Color(.42, .30, .45), "cob": .52, "amb": 1.05, "fog": Color(.86, .52, .42), "fd": .0013, "noite": .55, "raso": Color(.14, .30, .32), "fundo": Color(.03, .09, .14), "cl": .8, "onda": .9},
+}
+
+## Horário da corrida: relógio, temperatura do ar e do asfalto (estimativas para um dia de verão no Recife), céu e posição do sol.
+const HORAS := {
+	"manha": {"nome": "Manhã", "rel": "8:30", "ar": 27.5, "asf": 37.0, "de": "via_mangue", "az": -80.0},
+	"meio": {"nome": "Meio-dia", "rel": "12:00", "ar": 32.0, "asf": 58.0, "de": "boa_viagem", "az": 15.0},
+	"tarde": {"nome": "Tarde", "rel": "16:00", "ar": 30.5, "asf": 47.0, "de": "recife_antigo", "az": 100.0},
+	"por": {"nome": "Pôr do sol", "rel": "17:15", "ar": 28.5, "asf": 39.0, "de": "travessia", "az": 104.0},
+	"noite": {"nome": "Noite", "rel": "20:30", "ar": 26.5, "asf": 29.0, "de": "pontes", "az": -120.0},
+}
+const HORA_PADRAO := {"recife_antigo": "por", "pontes": "noite", "boa_viagem": "meio", "olinda": "manha", "via_mangue": "manha", "travessia": "por"}
+var hora := "tarde"
+var ar := 30.0
+var asf := 45.0
+var calor := 0.0                # 0 fresco, 1 sol a pino
+func _clima() -> Dictionary:
+	hora = Jogo.hora if not Engine.is_editor_hint() and HORAS.has(Jogo.hora) else HORA_PADRAO[id]; var h: Dictionary = HORAS[hora]; var c: Dictionary = CLIMA[id].duplicate(); var de: String = h.de
+	if hora == HORA_PADRAO[id]: de = id
+	else:
+		for k in CLIMA[de]: if not k in ["raso", "fundo", "cl", "onda"]: c[k] = CLIMA[de][k]
+		if not CLIMA[de].has("estrelas"): c.erase("estrelas")
+	c["ceu"] = de; c["giro"] = float(h.az) - float(CLIMA[de].az); c["az"] = h.az; ar = h.ar; asf = h.asf; calor = clampf((asf - 38.0) / 20.0, 0.0, 1.0); return c
+## Hora dourada: perto do pôr do sol, nos trechos em que a rua real aponta para o poente e o sol não está tapado, a corrida fica em contraluz.
+var dourado := 0.0
+var _exp0 := 1.0
+var _den0 := .001
+var _brilho0 := .5
+var _amb0 := 1.0
+var _nev0 := .0045
+func contraluz(frente: Vector3, d: float, ss: float, llat: float) -> float:
+	var alvo := 0.0
+	if hora in ["por", "tarde"]:
+		var ds := sol.global_basis.z; var a := Vector2(frente.x, frente.z).normalized().dot(Vector2(ds.x, ds.z).normalized()); alvo = smoothstep(.70, .95, a) * (1.0 - .75 * sombra(ss, llat)) * (1.0 if hora == "por" else .45)
+	dourado = lerpf(dourado, alvo, 1.0 - exp(-1.9 * d)); return dourado
+func aplica_dourado() -> void:
+	RenderingServer.global_shader_parameter_set("dourado", dourado); var e := ambiente; e.glow_intensity = _brilho0 * (1.0 - .5 * dourado); e.tonemap_exposure = _exp0 * (1.0 - .16 * dourado); e.ambient_light_energy = _amb0 * (1.0 - .15 * dourado); e.fog_sun_scatter = .22 - .12 * dourado; e.volumetric_fog_density = _nev0 * (1.0 - .45 * dourado); e.fog_density = _den0 * (1.0 - .45 * dourado); sol.light_volumetric_fog_energy = 1.6 - .9 * dourado
+## 1 quando aquele ponto da rua está na sombra de um prédio neste horário
+func sombra(s: float, lat: float) -> float:
+	if not J.has("sombra") or not J.sombra.has(hora): return 1.0 if hora == "noite" else 0.0
+	var t: String = J.sombra[hora]; var i := int(ind(s) / float(J.passo_sombra)) * 3 + (0 if lat < -1.5 else 2 if lat > 1.5 else 1); return 1.0 if i < t.length() and t[i] == "1" else 0.0
+func _ready() -> void:
+	carrega(); monta()
+
+func carrega() -> void:
+	J = JSON.parse_string(FileAccess.get_file_as_string("res://dados/pista_%s.json" % id))
+	n = J.x.size(); fechado = J.fechado; calc = J.get("calc", [2.2, 2.2]); passo = J.passo; L = J.comprimento if fechado else passo * (n - 1)
+	if fechado: passo = L / n
+	pts.resize(n); dir.resize(n); nrm.resize(n); hw.resize(n); linha.resize(n); raio.resize(n); par.resize(n)
+	for i in n: pts[i] = Vector3(J.x[i], J.y[i], J.z[i]); hw[i] = J.hw[i]; linha[i] = J.linha[i]; raio[i] = J.raio[i]; par[i] = J.par[i]
+	for i in n:
+		var a := pts[viz(i - 1)]; var b := pts[viz(i + 1)]
+		dir[i] = (b - a).normalized(); nrm[i] = Vector3(-(b - a).z, 0, (b - a).x).normalized()
+
+func viz(i: int) -> int: return posmod(i, n) if fechado else clampi(i, 0, n - 1)
+func ind(s: float) -> int: return viz(int(floor(s / passo)))
+func enrola(s: float) -> float: return fposmod(s, L) if fechado else clampf(s, 0.0, L)
+func _f(a: PackedFloat32Array, s: float) -> float:
+	var q := s / passo; var i := int(floor(q)); return lerpf(a[viz(i)], a[viz(i + 1)], q - i)
+func meia(s: float) -> float: return _f(hw, s)
+## até onde o kart pode ir para cada lado (meia largura + calçada - folga do corpo)
+func limite(s: float, lado: float) -> float: return _f(hw, s) + float(calc[0 if lado < 0.0 else 1]) - 1.15
+func linha_em(s: float) -> float: return _f(linha, s)
+func raio_em(s: float) -> float: return _f(raio, s)
+func direcao(s: float) -> Vector3:
+	var q := s / passo; var i := int(floor(q)); return dir[viz(i)].lerp(dir[viz(i + 1)], q - i).normalized()
+func ponto(s: float, lat := 0.0) -> Vector3:
+	var q := s / passo; var i := int(floor(q)); var f := q - i; var a := viz(i); var b := viz(i + 1)
+	return pts[a].lerp(pts[b], f) + nrm[a].lerp(nrm[b], f).normalized() * lat
+func base_em(s: float, lat := 0.0) -> Transform3D:
+	var d := direcao(s); var r := Vector3(-d.z, 0, d.x).normalized(); var u := r.cross(d).normalized()
+	return Transform3D(Basis(r, u, -d), ponto(s, lat))
+## devolve (s, lateral, altura) do ponto mais próximo, procurando a partir do índice dado
+func projeta(p: Vector3, i0: int, jan := 7) -> Vector3:
+	var mi := i0; var md := 1e12
+	for k in range(-jan, jan + 1):
+		var i := viz(i0 + k); var dx := p.x - pts[i].x; var dz := p.z - pts[i].z; var d := dx * dx + dz * dz
+		if d < md: md = d; mi = i
+	var o := Vector3(p.x - pts[mi].x, 0, p.z - pts[mi].z); var t := dir[mi]; var h := Vector2(t.x, t.z).length()
+	var av := (o.x * t.x + o.z * t.z) / maxf(h * h, .01) ; var s := mi * passo + clampf(av * h, -passo, passo)
+	if not fechado: s = clampf(s, 0.0, L)
+	var q := s / passo; var i := int(floor(q)); var f := q - i; var a := viz(i); var b := viz(i + 1); var m := pts[a].lerp(pts[b], f); var r := nrm[a].lerp(nrm[b], f).normalized()
+	return Vector3(enrola(s), (p.x - m.x) * r.x + (p.z - m.z) * r.z, m.y)
+func indice_global(p: Vector3) -> int:
+	var mi := 0; var md := 1e12
+	for i in n:
+		var d := Vector2(p.x - pts[i].x, p.z - pts[i].z).length_squared()
+		if d < md: md = d; mi = i
+	return mi
+func rua(s: float) -> String:
+	var i := ind(s); var r := ""
+	for q in J.ruas:
+		if int(q[0]) <= i: r = q[1]
+		else: break
+	return r
+
+# ---------------------------------------------------------------- cenário
+func monta() -> void:
+	for f in get_children():
+		if f.name.begins_with("Cenario"): Visual.veste(f)
+	var c := _clima(); noite = c.noite
+	RenderingServer.global_shader_parameter_set("noite", noite)
+	raios = c.gr; molhado = .55 if id == "pontes" and hora == "noite" else .0; RenderingServer.global_shader_parameter_set("calor", calor); RenderingServer.global_shader_parameter_set("molhado", molhado)
+	_ceu(c); _agua(c); _instancias(); _publico(); _placas(); _barcos()
+	if noite > .1 and not Engine.is_editor_hint():
+		for i in (6 if Jogo.cfg.qualidade == 0 else 12):
+			var o := OmniLight3D.new(); o.light_color = Color(1, .74, .42); o.omni_range = 23.0; o.light_energy = 0.0; o.omni_attenuation = 1.15; o.shadow_enabled = false; o.light_specular = .6; add_child(o); _luzes.append(o)
+
+func _q() -> int: return 2 if Engine.is_editor_hint() else int(Jogo.cfg.qualidade)
+func _ceu(c: Dictionary) -> void:
+	sol = DirectionalLight3D.new(); add_child(sol)
+	sol.rotation = Vector3(-deg_to_rad(c.el), -deg_to_rad(c.az), 0)
+	sol.light_color = c.sol; sol.light_energy = c.e; sol.light_angular_distance = .5; sol.shadow_enabled = true
+	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _q() > 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sol.directional_shadow_max_distance = [90.0, 150.0, 220.0, 320.0][_q()]; sol.directional_shadow_split_1 = .06; sol.directional_shadow_split_2 = .18; sol.directional_shadow_split_3 = .45; sol.directional_shadow_blend_splits = _q() > 1
+	sol.shadow_bias = .04; sol.shadow_normal_bias = 1.2; sol.directional_shadow_fade_start = .85
+	sol.light_angular_distance = [.5, .8, 1.3, 1.6][_q()] if noite < .9 else 1.0; sol.shadow_blur = [1.0, 1.1, 1.25, 1.35][_q()]; sol.light_volumetric_fog_energy = 1.6; sol.light_indirect_energy = 1.15
+	var m: ShaderMaterial = Visual.material("ceu").duplicate(); var nome := {"cor_sol": c.sol, "brilho": c.cb, "satur": c.cs, "estrelas": c.get("estrelas", 0.0), "chao": c.fog * .55, "hdr": load("res://texturas/ceus/%s.hdr" % c.ceu), "giro": deg_to_rad(c.giro)}
+	for k in nome: m.set_shader_parameter(k, nome[k])
+	var ceu := Sky.new(); ceu.sky_material = m; ceu.radiance_size = Sky.RADIANCE_SIZE_256 if _q() > 1 else Sky.RADIANCE_SIZE_128; ceu.process_mode = Sky.PROCESS_MODE_QUALITY
+	var e := Environment.new(); ambiente = e; var q := _q()
+	e.background_mode = Environment.BG_SKY; e.sky = ceu; e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_energy = c.amb; e.ambient_light_sky_contribution = .5; e.ambient_light_color = (c.hor as Color).lerp(Color(1, .96, .90), .6) if noite < .9 else Color(.40, .43, .66)
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES; e.tonemap_exposure = 1.0 if noite < .9 else 2.15; e.tonemap_white = 5.5
+	e.glow_enabled = q > 0; e.glow_intensity = .55 if noite < .5 else .85; e.glow_bloom = .04; e.glow_hdr_threshold = 1.05; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT if noite < .5 else Environment.GLOW_BLEND_MODE_SCREEN
+	e.ssao_enabled = q > 0; e.ssao_radius = 1.5; e.ssao_intensity = 2.6; e.ssao_power = 1.45; e.ssao_detail = .7; e.ssao_light_affect = .15; e.ssao_ao_channel_affect = .4
+	e.ssil_enabled = q > 2; e.ssr_enabled = q > 2; e.ssr_max_steps = 48; e.sdfgi_enabled = q > 2; e.sdfgi_cascades = 4; e.sdfgi_min_cell_size = .35; e.sdfgi_use_occlusion = true; e.sdfgi_energy = 1.0
+	e.fog_enabled = true; e.fog_light_color = c.fog; e.fog_density = c.fd; e.fog_sky_affect = 0.0; e.fog_sun_scatter = .22; e.fog_aerial_perspective = .35; e.fog_light_energy = 1.0 if noite < .9 else .6
+	e.volumetric_fog_enabled = q > 1; e.volumetric_fog_density = .0045 if noite < .5 else .013; e.volumetric_fog_albedo = c.fog.lerp(Color.WHITE, .4); e.volumetric_fog_length = 110.0; e.volumetric_fog_detail_spread = 1.6; e.volumetric_fog_gi_inject = .6; e.volumetric_fog_sky_affect = 0.0; e.volumetric_fog_anisotropy = .55; e.volumetric_fog_ambient_inject = .15
+	e.fog_height = 1.5; e.fog_height_density = .010 if id == "via_mangue" else .003; e.adjustment_enabled = true; e.adjustment_color_correction = _lut(c.luz)
+	if hora in ["por", "tarde"]: e.glow_intensity = .42; e.glow_bloom = .0; e.glow_hdr_threshold = 1.35; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	_den0 = e.fog_density; _brilho0 = e.glow_intensity; _exp0 = e.tonemap_exposure; _amb0 = e.ambient_light_energy; _nev0 = e.volumetric_fog_density; RenderingServer.global_shader_parameter_set("dourado", 0.0)
+	var w := WorldEnvironment.new(); w.environment = e; add_child(w)
+	var at := CameraAttributesPractical.new(); w.camera_attributes = at
+## correção de cor: tabela 3D (32 x 32 x 32) com tom das sombras, tom das luzes, contraste em S e saturação próprios de cada circuito
+func _lut(l: Array) -> ImageTexture3D:
+	var n3 := 32; var im: Array[Image] = []; var so: Color = l[0]; var al: Color = l[1]
+	for b in n3:
+		var d := PackedByteArray(); d.resize(n3 * n3 * 3); var i := 0
+		for g in n3:
+			for r in n3:
+				var c := Vector3(r, g, b) / float(n3 - 1); var y := c.dot(Vector3(.299, .587, .114)); var t := smoothstep(.12, .82, y)
+				c = Vector3(c.x * lerpf(so.r, al.r, t), c.y * lerpf(so.g, al.g, t), c.z * lerpf(so.b, al.b, t)); y = c.dot(Vector3(.299, .587, .114)); var s2: float = l[3] * lerpf(1.10, .92, smoothstep(.0, .75, maxf(c.x, maxf(c.y, c.z)) - minf(c.x, minf(c.y, c.z)))); c = Vector3(y, y, y) + (c - Vector3(y, y, y)) * s2
+				for k in 3: var v := clampf(c[k], 0.0, 1.0); v = lerpf(v, v * v * (3.0 - 2.0 * v), (l[2] - 1.0) * 3.0); d[i] = int(clampf(v, 0.0, 1.0) * 255.0 + .5); i += 1
+		im.append(Image.create_from_data(n3, n3, false, Image.FORMAT_RGB8, d))
+	var tx := ImageTexture3D.new(); tx.create(Image.FORMAT_RGB8, n3, n3, n3, false, im); return tx
+## liga os reflexos planares de uma câmera: água na qualidade Alta, água e rua molhada na Ultra (em pista molhada a rua tem prioridade)
+func liga_reflexos(cam: CameraKart, pai: Node) -> void:
+	var q := _q(); if q < 2 or not Jogo.avancado() or DisplayServer.get_name() == "headless" or Jogo.args.has("sem_reflexo"): return
+	var rua := molhado > .1; var lista := ["rua", "agua"] if q > 2 and rua else ["rua"] if rua else ["agua"]
+	for t: String in lista:
+		var r := Reflexo.new(cam, .5 if q == 2 else .75, get_world_3d(), ambiente); pai.add_child(r); cam.reflexos.append(r); r.name = "reflexo_" + t
+		for m in ([_mat_agua] if t == "agua" else [Visual.material("pista"), _mat_poca]): if m: m.set_shader_parameter("espelho", r.get_texture()); m.set_shader_parameter("tem_espelho", 1.0)
+		if t == "rua": cam.reflexo_rua = r
+static var _mat_poca: ShaderMaterial
+static func material_poca() -> ShaderMaterial:
+	_mat_poca = ShaderMaterial.new(); _mat_poca.shader = load("res://shaders/poca.gdshader"); _mat_poca.set_shader_parameter("ondas", load("res://texturas/agua_nor.png")); _mat_poca.set_shader_parameter("ruido", load("res://texturas/ruido.png")); return _mat_poca
+func _exit_tree() -> void:
+	for m in [Visual.material("pista"), _mat_poca]: if m: m.set_shader_parameter("tem_espelho", 0.0); m.set_shader_parameter("espelho", null)
+func _agua(c: Dictionary) -> void:
+	var a := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); a.mesh = pm; a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m: ShaderMaterial = Visual.material("agua").duplicate(); m.set_shader_parameter("raso", c.raso); m.set_shader_parameter("fundo", c.fundo); m.set_shader_parameter("clareza", c.cl); m.set_shader_parameter("onda", c.onda); m.set_shader_parameter("passos", [0, 10, 18, 26][_q()]); m.set_shader_parameter("espuma", 1.0 if id == "boa_viagem" else .6)
+	_mat_agua = m; a.layers = Reflexo.CAMADA; a.material_override = m; a.position.y = .02; add_child(a)
+	var f := MeshInstance3D.new(); var p2 := PlaneMesh.new(); p2.size = Vector2(9000, 9000); f.mesh = p2; f.position.y = -4.0; var mf := StandardMaterial3D.new(); mf.albedo_color = c.fundo.lerp(Color(.35, .32, .22), .35); mf.roughness = 1.0; f.material_override = mf; add_child(f)
+func multi(malha: Mesh, T: Array, vis := 0.0, sombra := true, mat: Material = null) -> void:
+	var g := {}
+	for t: Transform3D in T:
+		var k := Vector2i(floori(t.origin.x / 170.0), floori(t.origin.z / 170.0))
+		if not g.has(k): g[k] = []
+		g[k].append(t)
+	for k in g:
+		var l: Array = g[k]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = malha; mm.instance_count = l.size()
+		var o := Vector3((k.x + .5) * 170.0, 0, (k.y + .5) * 170.0)
+		for i in l.size(): mm.set_instance_transform(i, Transform3D(l[i].basis, l[i].origin - o))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = o
+		if vis > 0.0: mi.visibility_range_end = vis + 120.0; mi.visibility_range_end_margin = 20.0
+		if not sombra: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mat: mi.material_override = mat
+		add_child(mi)
+func _instancias() -> void:
+	var g := {}
+	for q in J.inst:
+		if not g.has(q[0]): g[q[0]] = []
+		var o := Vector3(q[1], q[3], q[2]); var b := Basis(Vector3.UP, q[5]).scaled(Vector3.ONE * float(q[4]))
+		g[q[0]].append(Transform3D(b, o))
+		match q[0]:
+			"poste": _lamp.append(o + b * Vector3(1.9, 7.6, 0))
+			"poste_colonial": _lamp.append(o + Vector3(0, 3.6, 0))
+			"poste_ponte": _lamp.append(o + Vector3(0, 4.6, 0))
+	var arv := ["mangue_a", "mangue_b", "arvore", "mangueira", "coqueiro", "imperial", "baoba"]
+	for k in g: multi(Visual.malha("obj_" + k), g[k], 0.0 if k in arv else 260.0, true)
+const GESTOS := [4, 0, 1, 3, 2, 5, 6, 0, 1, 2]
+func _gente(i: int) -> ShaderMaterial: var m: ShaderMaterial = Visual.material("gente").duplicate(); m.set_shader_parameter("gesto", GESTOS[i]); return m
+func _publico() -> void:
+	var g := GESTOS.map(func(_x): return []); var r := RandomNumberGenerator.new(); r.seed = 5; var lim: int = [350, 700, 1300, 1800][_q()]; var pl: int = maxi(1, ceili(float(J.publico.size()) / lim)); var c := 0
+	for q in J.publico:
+		c += 1
+		if c % pl: continue
+		var e := r.randf_range(.92, 1.1); g[r.randi() % GESTOS.size()].append(Transform3D(Basis(Vector3.UP, float(q[3]) + PI + r.randf_range(-.4, .4)).scaled(Vector3.ONE * e), Vector3(q[0], q[1], q[2])))
+	for i in GESTOS.size():
+		if g[i].size(): multi(Visual.malha("obj_publico_%d" % i), g[i], 60.0, _q() > 0, _gente(i))
+func _placas() -> void:
+	var T := []
+	for q in J.placas:
+		var t := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3])); T.append(t)
+		for s in [1.0, -1.0]:
+			var l := Label3D.new(); l.text = q[0]; l.font = Visual.fonte_texto(); l.font_size = 64; l.outline_size = 0; l.pixel_size = min(.0036, 1.55 / maxf(1.0, l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x)); l.shaded = noite < .5; l.modulate = Color.WHITE; l.double_sided = false; l.visibility_range_end = 70.0
+			l.transform = t * Transform3D(Basis(Vector3.UP, 0.0 if s > 0 else PI), Vector3(0, 2.75, .024 * s)); add_child(l)
+	if T.size(): multi(Visual.malha("obj_placa_rua"), T, 160.0)
+var _poli: Array = []; var _ilhas: Array = []
+func na_agua(p: Vector2) -> bool:
+	if _poli.is_empty():
+		for a in J.agua: _poli.append(_p2(a))
+		for a in J.ilhas: _ilhas.append(_p2(a))
+	for a in _ilhas: 
+		if Geometry2D.is_point_in_polygon(p, a): return false
+	for a in _poli:
+		if Geometry2D.is_point_in_polygon(p, a): return true
+	return false
+func _p2(a: Array) -> PackedVector2Array:
+	var r := PackedVector2Array()
+	for q in a: r.append(Vector2(q[0], q[1]))
+	return r
+func _barcos() -> void:
+	var T := []; var r := RandomNumberGenerator.new(); r.seed = 9; var jang := id in ["boa_viagem", "olinda"]
+	for t in 90:
+		if T.size() > 13: break
+		var i := r.randi() % n; var o := pts[i] + nrm[i] * r.randf_range(35, 130 if not jang else 330) * (1 if r.randf() < .5 else -1); var ok := true
+		for a in 6: ok = ok and na_agua(Vector2(o.x, o.z) + Vector2.from_angle(a * PI / 3) * (24.0 if jang else 13.0))
+		for k in range(0, n, 6): ok = ok and Vector2(pts[k].x - o.x, pts[k].z - o.z).length() > 26.0
+		for q: Transform3D in T: ok = ok and q.origin.distance_to(o) > 30.0
+		if ok: T.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * (1.15 if jang else .9)), Vector3(o.x, .0, o.z)))
+	if T.size(): multi(Visual.malha("obj_jangada" if jang else "obj_catamara"), T)
+
+func _process(d: float) -> void:
+	if _luzes.is_empty(): return
+	_tl -= d
+	if _tl > 0.0: return
+	_tl = .12
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	var o := cam.global_position - cam.global_basis.z * 16.0; var l := []
+	for p in _lamp:
+		var q := p.distance_squared_to(o)
+		if q < 4900.0: l.append([q, p])
+	l.sort_custom(func(a, b): return a[0] < b[0])
+	for i in _luzes.size():
+		var z := _luzes[i]
+		if i < l.size(): z.position = l[i][1]; z.light_energy = 9.0 * noite * clampf((4600.0 - l[i][0]) / 2600.0, 0.0, 1.0)
+		else: z.light_energy = 0.0
