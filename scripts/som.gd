@@ -1,6 +1,6 @@
 extends Node
 ## Músicas e efeitos (sintetizados por tools/05_sons.py) e a partícula macia usada pelos karts.
-const MUSICA := {"recife_antigo": "musica_frevo", "olinda": "musica_frevo", "travessia": "musica_frevo", "pontes": "musica_mangue", "via_mangue": "musica_mangue", "boa_viagem": "musica_ciranda", "menu": "musica_menu"}
+const MUSICA := {"recife_antigo": "musica_frevo", "olinda": "musica_frevo", "travessia": "musica_frevo", "pontes": "musica_mangue", "via_mangue": "musica_mangue", "boa_viagem": "musica_ciranda", "jaqueira": "musica_ciranda", "casa_forte": "musica_frevo", "derby": "musica_mangue", "bairro_novo": "musica_ciranda", "retornos": "musica_mangue", "menu": "musica_menu"}
 var toque := {}
 var _c := {}
 var _voz: Array[AudioStreamPlayer] = []

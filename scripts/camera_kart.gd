@@ -16,6 +16,9 @@ var ini := true
 var _tf := 0.0                  # tempo desde a chegada
 func _ready() -> void:
 	far = 4500.0; near = .12; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; process_priority = 100; modo = int(Jogo.cfg.get("camera", 0)); if Jogo.args.has("cam"): modo = int(Jogo.args.cam)
+	muda_qualidade()
+func muda_qualidade() -> void:
+	compositor = null; borrao = null
 	if Jogo.avancado() and int(Jogo.cfg.qualidade) > 0 and DisplayServer.get_name() != "headless" and not Jogo.args.has("sem_pos"):
 		borrao = EfeitoDesfoque.new(); borrao.amostras = [0, 7, 10, 16][int(Jogo.cfg.qualidade)]; var co := Compositor.new(); co.compositor_effects = [borrao]; compositor = co
 func treme(v: float) -> void: _tr = maxf(_tr, v)

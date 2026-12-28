@@ -128,9 +128,10 @@ class Malha:
         return _T(s,np.eye(3) if M is None else np.asarray(M,float),np.asarray(t,float))
     def grava(s,arq,mats=None):
         nos={}; bv=[];ac=[];ms=[];mi={};blob=bytearray()
-        def put(a,alvo,tipo,ct,mm=False,norm=False):
+        def put(a,alvo,tipo,ct,mm=False,norm=False,passo=0):
             while len(blob)%4: blob.append(0)
             bv.append(dict(buffer=0,byteOffset=len(blob),byteLength=a.nbytes,target=alvo)); blob.extend(a.tobytes()); d=dict(bufferView=len(bv)-1,componentType=ct,count=len(a) if a.ndim>1 else a.size,type=tipo)
+            if passo: bv[-1]['byteStride']=passo
             if mm: d['min']=a.min(0).tolist(); d['max']=a.max(0).tolist()
             if norm: d['normalized']=True
             ac.append(d); return len(ac)-1
@@ -138,13 +139,13 @@ class Malha:
         for (no,mat),(P,N,U,C,I,_) in s.b.items():
             P,N,U,C,I=map(np.concatenate,(P,N,U,C,I)); nt+=len(I)//3
             if mat not in mi: mi[mat]=len(ms); ms.append(dict(name=mat,pbrMetallicRoughness=dict(baseColorFactor=[1,1,1,1],metallicFactor=0,roughnessFactor=.8),doubleSided=mat.startswith(('folha','tecido','gradil'))))
-            nos.setdefault(no,[]).append(dict(attributes=dict(POSITION=put(P,34962,'VEC3',5126,True),NORMAL=put(N,34962,'VEC3',5126),TEXCOORD_0=put(U,34962,'VEC2',5126),COLOR_0=put(C,34962,'VEC4',5121,norm=True)),indices=put(I.astype('u2'),34963,'SCALAR',5123) if len(P)<65535 else put(I.astype('u4'),34963,'SCALAR',5125),material=mi[mat]))
+            nos.setdefault(no,[]).append(dict(attributes=dict(POSITION=put(P,34962,'VEC3',5126,True),NORMAL=put(np.c_[np.round(np.clip(N,-1,1)*127),np.zeros(len(N))].astype('i1'),34962,'VEC3',5120,norm=True,passo=4),TEXCOORD_0=put(U,34962,'VEC2',5126),COLOR_0=put(C,34962,'VEC4',5121,norm=True)),indices=put(I.astype('u2'),34963,'SCALAR',5123) if len(P)<65535 else put(I.astype('u4'),34963,'SCALAR',5125),material=mi[mat]))
         nodes=[];meshes=[];piv=getattr(s,'pivos',{})
         for no,pr in nos.items():
             meshes.append(dict(name=no,primitives=pr)); d=dict(name=no,mesh=len(meshes)-1)
             if no in piv: d['translation']=[float(v) for v in piv[no]]
             nodes.append(d)
-        g=dict(asset=dict(version='2.0',generator='frevo-kart'),scene=0,scenes=[dict(nodes=list(range(len(nodes))))],nodes=nodes,meshes=meshes,materials=ms,accessors=ac,bufferViews=bv,buffers=[dict(byteLength=len(blob))])
+        g=dict(asset=dict(version='2.0',generator='frevo-kart'),extensionsUsed=['KHR_mesh_quantization'],scene=0,scenes=[dict(nodes=list(range(len(nodes))))],nodes=nodes,meshes=meshes,materials=ms,accessors=ac,bufferViews=bv,buffers=[dict(byteLength=len(blob))])
         j=json.dumps(g,separators=(',',':')).encode(); j+=b' '*(-len(j)%4); blob+=b'\0'*(-len(blob)%4)
         with open(arq,'wb') as f: f.write(struct.pack('<III',0x46546C67,2,28+len(j)+len(blob))+struct.pack('<II',len(j),0x4E4F534A)+j+struct.pack('<II',len(blob),0x004E4942)+blob)
         return nt

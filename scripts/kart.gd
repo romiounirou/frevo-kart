@@ -93,6 +93,7 @@ var _tam := 1.0
 var _incl := Vector2.ZERO
 var _esq := 0.0
 var _pulo := 0.0
+var _vez := 0
 var _dy := 0.0
 var _vapor: GPUParticles3D
 var _orbita: Node3D
@@ -194,10 +195,19 @@ func frente(a: float) -> Vector3: return Vector3(-sin(a), 0, -cos(a))
 func le_entrada() -> void:
 	e_ac = Input.get_action_strength("acelerar" + suf); e_fr = Input.get_action_strength("frear" + suf); var bruto := Input.get_action_strength("esquerda" + suf) - Input.get_action_strength("direita" + suf); e_de = Input.is_action_pressed("derrapar" + suf)
 	if Som.toque.size() and suf == "": e_ac = maxf(e_ac, Som.toque.get("ac", 0.0)); e_fr = maxf(e_fr, Som.toque.get("fr", 0.0)); bruto = clampf(bruto + Som.toque.get("vi", 0.0), -1, 1); e_de = e_de or Som.toque.get("de", false)
+	if Jogo.cfg.acelera and e_fr < .1: e_ac = 1.0      # acelerador automático: o freio continua mandando
+	if Jogo.cfg.ajuda: bruto = _apoio(bruto)
 	# o volante leva um instante para chegar ao batente e volta ao centro mais depressa: dá para dosar a curva no teclado
 	bruto = signf(bruto) * pow(absf(bruto), 1.25); var rapido: float = [6.0, 9.0, 16.0][int(Jogo.cfg.get("direcao", 1))]
 	if bruto * _vira < 0.0 or absf(bruto) < absf(_vira): rapido *= 1.7
 	_vira = move_toward(_vira, bruto, rapido * get_physics_process_delta_time()); e_vi = _vira; _quer = bruto
+
+## Ajuda de direção: aponta o kart de leve para dentro da rua. Quanto mais a pessoa vira, menos ela interfere.
+func _apoio(b: float) -> float:
+	if der != 0 or vel < 4.0: return b
+	var sa := s + clampf(5.0 + vel * .40, 7.0, 20.0); var h := pista.meia(s) * .55; var o2 := pista.ponto(pista.enrola(sa), clampf(lat, -h, h)) - global_position; var er := wrapf(atan2(-o2.x, -o2.z) - yaw, -PI, PI)
+	if absf(er) > 1.4: return b
+	return clampf(b + clampf(er * 2.6, -.75, .75) * (1.0 - absf(b)), -1.0, 1.0)
 
 func nk(x: String) -> bool: return x.ends_with("arretada")
 func forte() -> bool: return galo > 0.0 or rojao > 0.0 or gigante > 0.0
@@ -221,11 +231,12 @@ func atingido(forte := 1.0) -> bool:
 func passo(dt: float, livre: bool) -> void:
 	t_volta += dt if livre and not fim else 0.0
 	if fora_jogo: return
-	for k in ["escudo", "galo", "molhado", "rodando", "imune", "rojao", "grudado", "mela", "gigante", "t_combo"]: set(k, maxf(0.0, get(k) - dt))
+	escudo = maxf(0.0, escudo - dt); galo = maxf(0.0, galo - dt); molhado = maxf(0.0, molhado - dt); rodando = maxf(0.0, rodando - dt); imune = maxf(0.0, imune - dt)
+	rojao = maxf(0.0, rojao - dt); grudado = maxf(0.0, grudado - dt); mela = maxf(0.0, mela - dt); gigante = maxf(0.0, gigante - dt); t_combo = maxf(0.0, t_combo - dt); _vez += 1
 	if turbo > 0.0: turbo -= dt
 	else: forca_turbo = 1.0
-	if auto or fim or rojao > 0.0: _ia(dt)
-	else: le_entrada()
+	if auto or fim or rojao > 0.0: if _vez % 2 == 0: _ia(dt * 2.0)      # a IA decide a cada dois passos
+	if not (auto or fim or rojao > 0.0): le_entrada()
 	if not livre: e_ac = 0.0; e_fr = 0.0; e_vi = 0.0; e_de = false
 	if rodando > 0.0: e_ac = 0.0; e_vi = 0.0; e_de = false
 	if galo > 0.0: impulso(.1, 1.32)
@@ -234,7 +245,7 @@ func passo(dt: float, livre: bool) -> void:
 	espera = maxf(0.0, espera - dt)
 	if rajada > 0: t_rajada -= dt; if t_rajada <= 0.0: t_rajada = .17; rajada -= 1; corrida.dispara(self)
 	if rojao > 0.0: impulso(.1, 1.62); e_ac = 1.0; e_fr = 0.0; e_de = false
-	if auto and mela > 0.0: e_vi = clampf(e_vi + sin(mela * 5.0 + peso * 9.0) * .32, -1, 1)
+	if auto and mela > 0.0 and _vez % 2 == 0: e_vi = clampf(e_vi + sin(mela * 5.0 + peso * 9.0) * .32, -1, 1)
 	# --- derrapagem ---
 	var ap := e_de and not _de_ant; _de_ant = e_de
 	if ap and ar and tar > .06 and not manobra: manobra = true; evento.emit(self, "manobra")
@@ -291,8 +302,9 @@ func passo(dt: float, livre: bool) -> void:
 		var td := pista.direcao(s); var ty := atan2(-td.x, -td.z); var df := wrapf(mov - ty, -PI, PI); var rv := absf(df) > PI * .5
 		if rv: ty += PI; df = wrapf(mov - ty, -PI, PI)
 		var imp := absf(sin(df)) * absf(vel)
-		if imp > 2.5: evento.emit(self, "parede"); vel *= clampf(1.0 - imp / 38.0, .45, 1.0); emp -= r * sg * minf(imp * .28, 4.0); if imp > 8.0: der = 0; carga = 0.0
+		if imp > 2.5: evento.emit(self, "parede"); vel *= clampf(1.0 - imp / 38.0, .45, 1.0); emp -= r * sg * minf(imp * .28, 4.0)
 		else: vel *= 1.0 - .55 * dt
+		if imp > 8.0: der = 0; carga = 0.0
 		mov = lerp_angle(mov, ty, .45); yaw = lerp_angle(yaw, ty, clampf(6.0 * dt, 0, 1))
 	contramao = contramao + dt if vel > 4.0 and frente(yaw).dot(pista.dir[idx]) < -.35 else 0.0
 	# --- altura e saltos ---
@@ -309,7 +321,11 @@ func passo(dt: float, livre: bool) -> void:
 		else: p.y = chao
 	_gv = lerpf(_gv, gv, clampf(14 * dt, 0, 1))
 	global_position = p
-	_anima(dt, d, ladeira, fora)
+	# quem está longe da câmera é animado uma vez a cada quatro passos
+	var ca: Camera3D = null if humano or corrida == null else corrida.cam
+	if ca == null or ca.global_position.distance_squared_to(p) < 3600.0: _anima(dt, d, ladeira, fora)
+	elif _vez % 4 == 0: _anima(dt * 4.0, d, ladeira, fora)
+	else: rotation = Vector3(0, yaw, 0)
 
 func salta(v: float) -> void:
 	if ar: return
@@ -372,7 +388,7 @@ func _anima(dt: float, d: Vector3, ladeira: float, fora: bool) -> void:
 	if turbo > 0.0: le = 2.5; _luz.light_color = Color(1, .6, .2)
 	elif der != 0 and nv > 0: le = 1.6; _luz.light_color = CORES[nv - 1]
 	if galo > 0.0: le = 4.0; _luz.light_color = Color.from_hsv(fmod(Time.get_ticks_msec() * .001, 1.0), .7, 1)
-	_luz.light_energy = lerpf(_luz.light_energy, le, k)
+	var l2 := lerpf(_luz.light_energy, le, k); _luz.visible = l2 > .03; _luz.light_energy = l2      # luz apagada ainda custa: some da cena
 	if _motor: _motor.pitch_scale = clampf(.55 + absf(vel) / 30.0 * 1.15 + (.12 if turbo > 0 else 0.0) + (.05 * sin(_rg * .02)), .4, 2.4)
 	if _chiado: _chiado.volume_db = lerpf(_chiado.volume_db, -10.0 if (der != 0 and not ar) or rodando > 0 else -60.0, 1.0 - exp(-12.0 * dt)); _chiado.pitch_scale = .9 + carga * .06
 

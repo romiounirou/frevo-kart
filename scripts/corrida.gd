@@ -80,7 +80,7 @@ func _monta_telas() -> void:
 		var q: Dictionary = jogs[i]; var pai: Node = q.vp if q.vp else self; q.k = humanos[i]; q.k.jogador(i)
 		var c := CameraKart.new(); c.suf = q.k.suf; pai.add_child(c); c.alvo = q.k; c.make_current(); c.set_process(false); q.cam = c
 		if not dupla: pista.liga_reflexos(c, self)
-		var ct := CanvasLayer.new(); ct.layer = 3; pai.add_child(ct); var tl := ColorRect.new(); tl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); tl.mouse_filter = Control.MOUSE_FILTER_IGNORE; var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/velocidade.gdshader"); mt.set_shader_parameter("farinha", load("res://texturas/part_farinha.png")); mt.set_shader_parameter("ruido", load("res://texturas/ruido.png")); tl.material = mt; ct.add_child(tl); q.tela = mt; tl.visible = not Jogo.args.has("sem_pos"); q.dano = 0.0
+		var ct := CanvasLayer.new(); ct.layer = 3; pai.add_child(ct); var tl := ColorRect.new(); tl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); tl.mouse_filter = Control.MOUSE_FILTER_IGNORE; var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/velocidade%s.gdshader" % ("" if Jogo.avancado() else "_leve")); mt.set_shader_parameter("farinha", load("res://texturas/part_farinha.png")); mt.set_shader_parameter("ruido", load("res://texturas/ruido.png")); tl.material = mt; ct.add_child(tl); q.tela = mt; q.pano = tl; tl.visible = not Jogo.args.has("sem_pos"); q.dano = 0.0
 		var h: Control = preload("res://scripts/hud.gd").new(); h.corrida = self; h.eu = q.k; h.principal = i == 0; var cl2 := CanvasLayer.new(); cl2.layer = 5; pai.add_child(cl2); cl2.add_child(h); q.hud = h
 	cam = jogs[0].cam; hud = jogs[0].hud
 func _mede_telas() -> void:
@@ -94,8 +94,17 @@ func cam_de(k: Kart) -> Camera3D: return _de(k).get("cam")
 func avisa(k: Kart, x: String) -> void: var q := _de(k); if q: q.hud.aviso(x)
 func avisa_todos(x: String) -> void: for q in jogs: q.hud.aviso(x)
 func treme(k: Kart, v: float) -> void: var q := _de(k); if q: q.cam.treme(v); if v > .7: q.dano = 1.0
+## Qualidade trocada na pausa: luz, público, água, reflexos e desfoque acompanham na hora.
+func muda_qualidade() -> void:
+	pista.muda_qualidade()
+	for q in jogs:
+		q.cam.muda_qualidade(); for r in q.cam.reflexos: r.queue_free()
+		q.cam.reflexos.clear(); q.cam.reflexo_rua = null; pista.apaga_espelhos(); if q.vp == null: pista.liga_reflexos(q.cam, self)
+		else: Jogo.aplica_vista(q.vp)
 func _telas(dt: float) -> void:
 	for q in jogs:
+		if not Jogo.avancado():      # no celular o filtro só existe quando há algo para mostrar
+			var k0: Kart = q.k; q.pano.visible = not Jogo.args.has("sem_pos") and (k0.turbo > 0.0 or q.get("tb", 0.0) > .02 or absf(k0.vel) > 22.0 or k0.mela > 0.0 or q.dano > .01); if not q.pano.visible: q.dano = 0.0; continue
 		var k: Kart = q.k; var m: ShaderMaterial = q.tela; q.dano = move_toward(q.dano, 0.0, dt * 2.2); q.tb = lerpf(q.get("tb", 0.0), 1.0 if k.turbo > 0.0 else 0.0, 1.0 - exp(-9.0 * dt)); m.set_shader_parameter("vel", clampf(absf(k.vel) / 30.0, 0, 1.3)); m.set_shader_parameter("turbo", q.tb); m.set_shader_parameter("mela", clampf(k.mela / 1.6, 0, 1)); m.set_shader_parameter("chuva", clampf(chuva_t, 0, 1)); m.set_shader_parameter("dano", q.dano); m.set_shader_parameter("calor", pista.calor * (1.0 - _molha)); var gb: Basis = q.cam.global_basis; m.set_shader_parameter("horizonte", .5 - (gb.z.y / maxf(.2, Vector2(gb.z.x, gb.z.z).length())) / (2.0 * tan(deg_to_rad(q.cam.fov * .5)))); m.set_shader_parameter("efeitos", 1.0 if not Jogo.args.has("cine") and Jogo.cfg.get("desfoque", true) else (.08 if Jogo.args.has("cine") else .25)); var v: Viewport = q.cam.get_viewport(); var z := v.get_visible_rect().size; m.set_shader_parameter("razao", z.x / z.y)
 func _mais_moedas() -> void:
 	var s0 := float(pista.J.largada) + 30.0; var n := 0
@@ -199,13 +208,13 @@ func desvia(k: Kart, sa: float, l: float) -> float:
 		if absf(dist_s(b.s, sa)) < 8.0 and absf(l - b.lat) < 2.0: l = b.lat + 2.8 * (1.0 if b.lat < 0 else -1.0)
 	if Jogo.modo == "moedas":
 		var melhor := 1e9; var ml := l
-		for c in moedas:
+		for c in perto(_tmo, k.s, k.s + 27.0):
 			if c.t > 0.0: continue
 			var d := dist_s(c.s, k.s)
 			if d > 4.0 and d < 26.0 and d + absf(c.lat - k.lat) * 2.0 < melhor: melhor = d + absf(c.lat - k.lat) * 2.0; ml = c.lat
 		if melhor < 1e8: return ml
 	if k.item == "" and Jogo.modo != "tempo":
-		for c in caixas:
+		for c in perto(_tcx, sa - 8.0, sa + 8.0):
 			if c.t <= 0.0 and absf(dist_s(c.s, sa)) < 8.0 and absf(c.lat - l) < 1.6: return c.lat
 	return l
 func _colisoes(dt: float) -> void:
@@ -269,21 +278,36 @@ func _regras(dt: float) -> void:
 func _nomes_marcos() -> Array:
 	var r := []; for m in pista.J.marcos: if not m.nome in r: r.append(m.nome)
 	return r
+## Moedas e caixas ficam guardadas por trecho de 8 m: cada kart só confere o que está ao lado dele, e só gira o que está perto de alguém.
+const TRECHO := 8.0
+var _tmo := {}; var _tcx := {}; var _nob := -1; var _dorme := []; var _ntr := 1
+func _trechos() -> void:
+	_nob = moedas.size() + caixas.size(); _tmo.clear(); _tcx.clear(); _ntr = int(pista.L / TRECHO) + 1
+	for x in [[moedas, _tmo], [caixas, _tcx]]:
+		for c in x[0]:
+			var i := int(float(c.s) / TRECHO); if not x[1].has(i): x[1][i] = []
+			x[1][i].append(c)
+func perto(g: Dictionary, a: float, b: float) -> Array:
+	if _nob != moedas.size() + caixas.size(): _trechos()
+	var r := []
+	for i in range(floori(a / TRECHO), floori(b / TRECHO) + 1): var q = g.get(posmod(i, _ntr) if pista.fechado else i); if q != null: r.append_array(q)
+	if pista.fechado and (b >= pista.L - TRECHO or a < TRECHO): var q = g.get(0 if b >= pista.L - TRECHO else _ntr - 1); if q != null: for c in q: if not c in r: r.append(c)
+	return r
 func _objetos(dt: float) -> void:
 	var tt := Time.get_ticks_msec() * .001
-	for c in caixas:
-		if c.t > 0.0: c.t -= dt; c.no.visible = c.t <= 0.0; continue
-		c.no.rotation = Vector3(.25, tt * 1.3 + c.lat, 0); c.no.position.y = pista.pts[pista.ind(c.s)].y + .85 + sin(tt * 2.4 + c.lat) * .1
-		for k in karts:
-			if not k.fora_jogo and absf(dist_s(k.s, c.s)) < 1.25 and absf(k.lat - c.lat) < 1.15 and k.tar < .7:
-				c.t = 4.0 if Jogo.modo != "batalha" else 2.2; c.no.visible = false; efe.estoura("caixa", c.no.global_position); if k.humano: Som.toca("caixa")
+	for c in _dorme: c.t -= dt; c.no.visible = c.t <= 0.0
+	_dorme = _dorme.filter(func(c): return c.t > 0.0)
+	for h in humanos:
+		for c in perto(_tcx, h.s - 14.0, h.s + 90.0): if c.t <= 0.0: c.no.rotation = Vector3(.25, tt * 1.3 + c.lat, 0); c.no.position.y = pista.pts[pista.ind(c.s)].y + .85 + sin(tt * 2.4 + c.lat) * .1
+		for c in perto(_tmo, h.s - 14.0, h.s + 80.0): if c.t <= 0.0: c.no.rotation.y = tt * 3.0 + c.s
+	for k in karts:
+		for c in perto(_tcx, k.s - 1.3, k.s + 1.3):
+			if c.t <= 0.0 and not k.fora_jogo and absf(dist_s(k.s, c.s)) < 1.25 and absf(k.lat - c.lat) < 1.15 and k.tar < .7:
+				c.t = 4.0 if Jogo.modo != "batalha" else 2.2; _dorme.append(c); c.no.visible = false; efe.estoura("caixa", c.no.global_position); if k.humano: Som.toca("caixa")
 				if k.item == "" and not k.fim: k.item = _sorteia(k); k.qtd = 3 if k.item == "manga" or (k.item == "caldo" and k.lugar > 5) else 1; k.sorteio = 1.5; k._t_item = _rng.randf_range(.8, 5.0)
 				break
-	for c in moedas:
-		if c.t > 0.0: c.t -= dt; c.no.visible = c.t <= 0.0; continue
-		c.no.rotation.y = tt * 3.0 + c.s
-		for k in karts:
-			if absf(dist_s(k.s, c.s)) < .95 and absf(k.lat - c.lat) < .95 and not k.fora_jogo and not k.fim: c.t = 14.0 if Jogo.modo != "moedas" else 9.0; c.no.visible = false; k.moedas = mini(10 if Jogo.modo != "moedas" else 999, k.moedas + 1); efe.estoura("moeda", c.no.global_position + Vector3.UP * .4); k.ferve(.018); if k.humano: Som.toca("moeda", 1.0 + k.moedas * .03, -5.0)
+		for c in perto(_tmo, k.s - 1.0, k.s + 1.0):
+			if c.t <= 0.0 and absf(dist_s(k.s, c.s)) < .95 and absf(k.lat - c.lat) < .95 and not k.fora_jogo and not k.fim: c.t = 14.0 if Jogo.modo != "moedas" else 9.0; _dorme.append(c); c.no.visible = false; k.moedas = mini(10 if Jogo.modo != "moedas" else 999, k.moedas + 1); efe.estoura("moeda", c.no.global_position + Vector3.UP * .4); k.ferve(.018); if k.humano: Som.toca("moeda", 1.0 + k.moedas * .03, -5.0)
 	for k in karts:
 		if k.fora_jogo: continue
 		if k.sorteio > 0.0: k.sorteio -= dt; if k.humano and k.sorteio <= 0.0: Som.toca("item")
@@ -337,7 +361,7 @@ func _efeito(k: Kart, it: String) -> void:
 				if o == k or o.forte() or o.fim or o.fora_jogo: continue
 				if o.escudo > 0.0: o.escudo = 0.0
 				else: o.molhado = 5.0; o.vel *= .7
-			avisa_todos("Toró no Recife!" if Jogo.pista != "olinda" else "Toró em Olinda!")
+			avisa_todos("Toró no Recife!" if not Jogo.pista in ["olinda", "bairro_novo"] else "Toró em Olinda!")
 		"bolo": _arma(k, "bolo", -1.9); if meu: Som.toca("solta")
 		"coco": _arma(k, "coco", 2.0); if meu: Som.toca("lanca")
 		"manga": _arma(k, "manga", 2.0); if meu: Som.toca("lanca", 1.2)
@@ -532,10 +556,10 @@ func _evento(k: Kart, tp: String) -> void:
 		"escudo": efe.estoura("caixa", k.global_position + Vector3.UP * 1.4)
 	if not k.humano: return
 	match tp:
-		"parede": Som.toca("choque", _rng.randf_range(.8, 1.0), -4.0); treme(k, .45)
-		"batida": Som.toca("batida"); treme(k, .9)
-		"faisca": Som.toca("faisca", .9 + k.nivel() * .18, -6.0)
-		"turbo": Som.toca("turbo", 1.0, -3.0)
+		"parede": Som.toca("choque", _rng.randf_range(.8, 1.0), -4.0); treme(k, .45); Jogo.treme_mao(.35, .5, .14, k.suf)
+		"batida": Som.toca("batida"); treme(k, .9); Jogo.treme_mao(.8, 1.0, .35, k.suf)
+		"faisca": Som.toca("faisca", .9 + k.nivel() * .18, -6.0); Jogo.treme_mao(.3, .0, .07, k.suf)
+		"turbo": Som.toca("turbo", 1.0, -3.0); Jogo.treme_mao(.5, .15, .2, k.suf)
 		"manobra": Som.toca("manobra", 1.0, -4.0); Som.narra("tapete")
 		"pouso": Som.toca("pouso", 1.0, -8.0); treme(k, .18)
 		"escudo": Som.toca("escudo_quebra"); Som.narra("escudo")

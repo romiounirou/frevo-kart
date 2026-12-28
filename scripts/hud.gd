@@ -27,7 +27,7 @@ func _ready() -> void:
 	var v2 := VBoxContainer.new(); v2.add_theme_constant_override("separation", 0); _marco.add_child(v2); _mn = Visual.rotulo("", 29, Color("#b81d23"), true); _mt = Visual.rotulo("", 19, Color("#1b2440")); _mt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v2.add_child(_mn); v2.add_child(_mt)
 	_cont = _rot("", 190, .5, .42, Rect2(-600, -140, 1200, 280), HORIZONTAL_ALIGNMENT_CENTER, Visual.AM); _cont.add_theme_constant_override("outline_size", 34); _cont.pivot_offset = Vector2(600, 140)
 	_av = _rot("", 42, .5, .24, Rect2(-500, -30, 1000, 60), HORIZONTAL_ALIGNMENT_CENTER); _av.modulate.a = 0; _contra = _rot("Contramão!", 66, .5, .5, Rect2(-400, -50, 800, 100), HORIZONTAL_ALIGNMENT_CENTER, Visual.VM); _contra.visible = false
-	_monta_intro()
+	_monta_intro(); Jogo.mudou_controle.connect(func(on: bool): if principal: aviso("Controle conectado" if on else "Controle desconectado"); if not on and corrida.estado == "corrida" and not get_tree().paused: pausa())
 	if principal and not Jogo.dois and (DisplayServer.is_touchscreen_available() and not Jogo.args.has("pista") or Jogo.args.has("toque")): var tq: Control = preload("res://scripts/toque.gd").new(); tq._hud = self; _jogo.add_child(tq)
 func _icone(n: String) -> Texture2D:
 	var sv := SubViewport.new(); sv.size = Vector2i(200, 200); sv.transparent_bg = true; sv.own_world_3d = true; sv.render_target_update_mode = SubViewport.UPDATE_ONCE; sv.msaa_3d = Viewport.MSAA_4X; add_child(sv)
@@ -53,7 +53,7 @@ func _des_frevo() -> void:
 	for i in n:
 		var g := clampf(_fv * n - i, 0, 1); var q := Rect2(r.position.x + 9 + i * w, r.position.y + 6, w - 3, r.size.y - 12); var c := Des.OURO.lerp(Des.VERM, float(i) / n) if not cheio else Color.from_hsv(fmod(Time.get_ticks_msec() * .0006 + i * .07, 1.0), .75, 1.0)
 		_pn.draw_colored_polygon(PackedVector2Array([q.position + Vector2(4, 0), Vector2(q.end.x + 4, q.position.y), q.end, Vector2(q.position.x, q.end.y)]), Color(1, 1, 1, .13)); if g > .05: _pn.draw_colored_polygon(PackedVector2Array([q.position + Vector2(4, 0), Vector2(q.position.x + 4 + q.size.x * g, q.position.y), Vector2(q.position.x + q.size.x * g, q.end.y), Vector2(q.position.x, q.end.y)]), c)
-	if cheio: Des.texto(_pn, Des.t(), Vector2(34, 306), ("" if Som.toque.size() else "F  " if e.suf == "" else "N  ") + corrida.ESPECIAIS[e.id], 25, Des.OURO.lerp(Color.WHITE, pu), {ow = 9, inc = .12})
+	if cheio: Des.texto(_pn, Des.t(), Vector2(34, 306), Jogo.tecla("especial", e.suf != "") + corrida.ESPECIAIS[e.id], 25, Des.OURO.lerp(Color.WHITE, pu), {ow = 9, inc = .12})
 	else: Des.texto(_pn, Des.g(), Vector2(34, 300), "Frevômetro", 17, Color(1, 1, 1, .85), {ow = 6})
 	var y := 336.0
 	for q in e.ganhou: var a := clampf(float(q[1]) * 2.0, 0, 1); Des.texto(_pn, Des.t(), Vector2(34 + (1.0 - clampf((2.0 - q[1]) * 7.0, 0, 1)) * -60.0, y), q[0], 23, Color(1, 1, 1, a), {ow = 8, oc = Color(Des.TINTA, a), inc = .12}); y += 28.0
@@ -111,7 +111,10 @@ func marco(n: String, x: String) -> void: _mn.text = n; _mt.text = x; _tm = 5.0
 func chegou(l: int) -> void: _cont.text = ("Você venceu!" if l == 1 and Jogo.modo in ["eliminacao", "batalha", "moedas"] else "%dº lugar!" % l) if not Jogo.modo in ["tempo", "passeio"] else Jogo.tempo(eu.tempo_final); _cont.modulate.a = 1; _cont.scale = Vector2.ONE; _cont.add_theme_font_size_override("font_size", 150)
 func _process(_d: float) -> void:
 	var d := _d
-	if principal and Input.is_action_just_pressed("pausa") and corrida.estado != "fim": pausa()
+	_medidor(d)
+	if principal and Input.is_action_just_pressed("pausa") and corrida.estado != "fim":
+		if _opc: _fecha_opcoes()
+		elif _qf != Engine.get_process_frames(): pausa()
 	if not _jogo.visible or eu == null: return
 	var e: Kart = eu; _fv = lerpf(_fv, e.frevo, 1.0 - exp(-9.0 * _d))
 	for q in e.ganhou: q[1] -= _d
@@ -131,7 +134,17 @@ func _process(_d: float) -> void:
 	var r: String = corrida.pista.rua(e.s); if r != _rua.text: _rua.text = r; _bai.text = corrida.pista.J.bairro; _placa.reset_size()
 	var alto: bool = cam_dentro(); _marco.anchor_top = 0.0 if alto else 1.0; _marco.anchor_bottom = _marco.anchor_top; _marco.offset_top = 58.0 if alto else -128.0; _marco.offset_bottom = 152.0 if alto else -34.0
 	_tm -= d; _marco.modulate.a = move_toward(_marco.modulate.a, 1.0 if _tm > 0 else 0.0, d * 4); _ta -= d; _av.modulate.a = move_toward(_av.modulate.a, 1.0 if _ta > 0 else 0.0, d * 6)
-	_contra.visible = e.contramao > .8 and not e.fim; _pn.queue_redraw()
+	_contra.visible = e.contramao > .8 and not e.fim; _qd += 1; if Jogo.avancado() or _qd % 2 == 0: _pn.queue_redraw()      # no celular o painel é redesenhado em metade dos quadros
+var _qd := 0; var _opc: Control; var _qf := -1
+## Quadros por segundo e quanto trabalho a imagem dá, para quem liga o medidor nas opções.
+var _med: Label; var _mt2 := 0.0; var _mn2 := 0; var _pior := 0.0
+func _medidor(d: float) -> void:
+	if not principal: return
+	if _med == null: _med = Visual.rotulo("", 20, Color.WHITE, false, 6); add_child(_med); _anc(_med, .5, 0, Rect2(-450, 92, 900, 28)); _med.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _med.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; RenderingServer.viewport_set_measure_render_time(get_tree().root.get_viewport_rid(), true)
+	_med.visible = Jogo.cfg.medidor; if not _med.visible: return
+	_mt2 += d; _mn2 += 1; _pior = maxf(_pior, d); if _mt2 < .5: return
+	var v := get_tree().root; var id := v.get_viewport_rid()
+	_med.text = "%d quadros por segundo   pior %d ms   vídeo %.1f ms   jogo %.1f ms   imagem %d linhas   %d núcleos" % [roundi(_mn2 / _mt2), roundi(_pior * 1000.0), RenderingServer.viewport_get_measured_render_time_gpu(id), (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0 + RenderingServer.viewport_get_measured_render_time_cpu(id), roundi(v.size.y * v.scaling_3d_scale), OS.get_processor_count()]; _mt2 = 0.0; _mn2 = 0; _pior = 0.0
 ## Roleta do item: os ícones descem como em caça-níquel e o sorteado salta.
 func _des_item(r: Rect2) -> void:
 	var e: Kart = eu
@@ -162,8 +175,15 @@ func _painel(larg: float) -> Array:
 func _letreiro(v: VBoxContainer, txt: String, tam: int, cor := Color.WHITE) -> void:
 	var c := Control.new(); c.custom_minimum_size = Vector2(0, tam * 1.35); v.add_child(c); c.draw.connect(func(): Des.letreiro(c, Vector2(c.size.x * .5, tam * 1.05), txt, tam, cor, Des.VERM if cor == Des.OURO else Des.AZUL, 1))
 func pausa() -> void:
+	if _opc: _fecha_opcoes()
 	if _pausa: _pausa.queue_free(); _pausa = null; get_tree().paused = false; return
-	get_tree().paused = true; var p := _painel(390); _pausa = p[0]; _letreiro(p[1], "Pausa", 62, Des.OURO); var b := _botao("Continuar", pausa); p[1].add_child(b); p[1].add_child(_botao("Recomeçar", func(): Jogo.ir_corrida())); p[1].add_child(_botao("Sair para o menu", func(): Jogo.ir_menu())); b.grab_focus()
+	get_tree().paused = true; var p := _painel(390); _pausa = p[0]; _letreiro(p[1], "Pausa", 62, Des.OURO); var b := _botao("Continuar", pausa); p[1].add_child(b); p[1].add_child(_botao("Recomeçar", func(): Jogo.ir_corrida())); p[1].add_child(_botao("Opções", _abre_opcoes)); p[1].add_child(_botao("Sair para o menu", func(): Jogo.ir_menu())); b.grab_focus()
+## Opções por cima da pausa: tudo vale na hora, sem sair da corrida.
+func _abre_opcoes() -> void:
+	_pausa.visible = false; _opc = TelaOpcoes.new(); _opc.sobre = true; _opc.process_mode = PROCESS_MODE_ALWAYS; _geral().add_child(_opc); _opc.voltar.connect(_fecha_opcoes)
+func _fecha_opcoes() -> void:
+	if _opc: _opc.queue_free(); _opc = null; _qf = Engine.get_process_frames()
+	if _pausa: _pausa.visible = true; for b in _pausa.find_children("*", "Button", true, false): if b.text == "Opções" or b.get("txt") == "Opções": b.grab_focus()
 func _segue() -> void:
 	if Jogo.proxima_etapa(): Jogo.ir_corrida()
 	else: Jogo.args["podio"] = 1; Jogo.ir_menu()
@@ -174,7 +194,7 @@ func resultado(T: Array) -> void:
 	var p := _painel(780); var v: VBoxContainer = p[1]; v.add_theme_constant_override("separation", 5); var meu := -1
 	for i in T.size():
 		if T[i][2] and meu < 0: meu = i
-	_letreiro(v, "Você venceu!" if meu == 0 and not Jogo.dois and Jogo.modo != "tempo" else Jogo.MODOS[Jogo.modo][0], 58, Des.OURO if meu == 0 else Color.WHITE); var sb := Visual.rotulo(corrida.pista.J.nome if not copa else "Etapa %d de %d, %s" % [Jogo.copa_etapa + 1, Jogo.PISTAS.size(), corrida.pista.J.nome], 24, Color.WHITE, false, 7); sb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(sb)
+	_letreiro(v, "Você venceu!" if meu == 0 and not Jogo.dois and Jogo.modo != "tempo" else Jogo.MODOS[Jogo.modo][0], 58, Des.OURO if meu == 0 else Color.WHITE); var sb := Visual.rotulo(corrida.pista.J.nome if not copa else "Etapa %d de %d, %s" % [Jogo.copa_etapa + 1, Jogo.copa_pistas().size(), corrida.pista.J.nome], 24, Color.WHITE, false, 7); sb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(sb)
 	if corrida.recorde_novo: var rn := Visual.rotulo("Novo recorde seu nesta pista!", 24, Visual.AM, true, 8); rn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(rn)
 	var tb := Control.new(); tb.custom_minimum_size = Vector2(680, T.size() * 50.0 + 6.0); v.add_child(tb); var t0 := Time.get_ticks_msec(); var pts := Jogo.copa_pontos.duplicate()
 	tb.draw.connect(func():
@@ -186,6 +206,6 @@ func resultado(T: Array) -> void:
 			if copa: Des.texto(tb, Des.t(), Vector2(r.position.x + 550, r.position.y + 30), "+%d" % q[3], 25, Des.OURO if not eu2 else tx, {al = 2, ow = 7}); Des.texto(tb, Des.t(), Vector2(r.end.x - 18, r.position.y + 30), str(pts[q[0]]), 25, tx, {al = 2, ow = 7}))
 	var tw := tb.create_tween().set_loops(); tw.tween_callback(tb.queue_redraw); tw.tween_interval(.016)
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); hb.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(hb); var b: Button
-	if copa: b = _botao("Próxima etapa" if Jogo.copa_etapa < Jogo.PISTAS.size() - 1 else "Ver o pódio", _segue)
+	if copa: b = _botao("Próxima etapa" if Jogo.copa_etapa < Jogo.copa_pistas().size() - 1 else "Ver o pódio", _segue)
 	else: b = _botao("Correr de novo", func(): Jogo.ir_corrida())
 	hb.add_child(b); hb.add_child(_botao("Menu", func(): Jogo.ir_menu())); b.grab_focus()

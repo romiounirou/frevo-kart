@@ -14,8 +14,16 @@ static func material(n: String) -> Material:
 		var c := "res://materiais/%s.tres" % n
 		_mat[n] = load(c) if ResourceLoader.exists(c) else null
 		if n.begins_with("folha_") and _mat[n] and not Engine.is_editor_hint() and not Jogo.avancado(): _mat[n].shader = load("res://shaders/folha_leve.gdshader")
+		ajusta_shader(_mat[n])
 		_alta_definicao(_mat[n])
 	return _mat[n]
+## No celular, Baixa e Média usam shaders próprios, bem mais leves; Alta e Ultra usam os mesmos do computador.
+const LEVES := ["pista", "fachada", "parede", "agua"]
+static func leve() -> bool: return not Engine.is_editor_hint() and not Jogo.avancado() and int(Jogo.cfg.qualidade) < 2
+static func ajusta_shader(m: Material) -> void:
+	if not (m is ShaderMaterial) or m.shader == null or Engine.is_editor_hint(): return
+	var b: String = m.shader.resource_path.get_file().get_basename().trim_suffix("_leve")
+	if b in LEVES: var c := "res://shaders/%s%s.gdshader" % [b, "_leve" if leve() else ""]; if m.shader.resource_path != c: m.shader = load(c)
 ## Troca as texturas de 1K pelo conjunto HD (2K/4K) nas qualidades Alta e Ultra.
 static var _orig := {}
 static func hd() -> bool: return Engine.is_editor_hint() or int(Jogo.cfg.qualidade) >= 2
@@ -35,7 +43,7 @@ static func _alta_definicao(m: Material) -> void:
 			if v is Texture2D: m.set_shader_parameter(u.name, _versao(v))
 static func troca_qualidade() -> void:
 	for k in _mat:
-		if _mat[k]: _alta_definicao(_mat[k])
+		if _mat[k]: ajusta_shader(_mat[k]); _alta_definicao(_mat[k])
 	_orig = _orig.duplicate()
 static func veste(no: Node, trocas := {}) -> void:
 	if no is MeshInstance3D and no.mesh:

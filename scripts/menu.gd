@@ -147,7 +147,7 @@ func _des_logo(c: Control) -> void:
 const MODO_FOTO := {"rapida": "recife_antigo", "copa": "travessia", "tempo": "via_mangue", "eliminacao": "pontes", "batalha": "olinda", "moedas": "boa_viagem", "passeio": "recife_antigo"}
 const MODO_TX := {
 	"rapida": "Uma pista, oito karts e todos os itens liberados. Largada, derrapagem e bagunça.",
-	"copa": "As seis pistas em sequência. Cada chegada vale pontos e quem somar mais sobe no lugar mais alto do pódio.",
+	"copa": "Copa Pernambuco, com seis pistas, ou Copa dos Bairros, com cinco. Cada chegada vale pontos e quem somar mais sobe no lugar mais alto do pódio.",
 	"tempo": "Só você, três caldos de cana e o fantasma do seu recorde.",
 	"eliminacao": "A cada 20 segundos quem estiver em último sai da rua. Vence quem sobrar.",
 	"batalha": "Três balões por kart. Acerte os outros, proteja os seus e seja o último de pé.",
@@ -223,7 +223,7 @@ func ajuda() -> void:
 				for s: String in String(AJUDA[k][q]).split("  "): var w := maxf(34.0, Des.larg(Des.g(), s, 20) + 20); c.draw_style_box(Visual.caixa(Color("#aab4d6"), 6), Rect2(x, y + 6, w, 32)); c.draw_style_box(Visual.caixa(Color.WHITE, 6), Rect2(x, y + 4, w, 29)); Des.texto(c, Des.g(), Vector2(x + w * .5, y + 26), s, 20, Des.TINTA, {al = 1}); x += w + 8
 			Des.texto(c, Des.g(), Vector2(X[3], y + 29), AJUDA[k][3], 22, Color.WHITE, {ow = 6})
 		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada", "Pise no acelerador no momento em que o 1 aparecer."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Itens", "A sombrinha apara um ataque, o rojão atropela e o clarim afasta quem estiver perto."]]
-		if DisplayServer.is_touchscreen_available() or Jogo.args.has("toque"): D[1] = ["Na tela de toque", "O kart acelera sozinho. Deslize o dedo na metade esquerda para virar; os botões ficam à direita."]
+		if DisplayServer.is_touchscreen_available() or Jogo.args.has("toque"): D[1] = ["Na tela de toque", "Em Opções, Controles: vire deslizando, com setas ou inclinando o aparelho, e escolha se o kart acelera sozinho."]
 		for i in 4:
 			var p := Vector2(92 + (i % 2) * (z.x - 160) * .5, 548 + (i / 2) * 78); Des.texto(c, Des.t(), p, D[i][0], 27, Des.OURO, {ow = 9, inc = .12}); var L := Des.linhas(Des.g(), D[i][1], 20, (z.x - 220) * .5)
 			for q in L.size(): Des.texto(c, Des.g(), p + Vector2(0, 26 + q * 23), L[q], 20, Color.WHITE, {ow = 6}))
@@ -243,7 +243,7 @@ func podio() -> void:
 	for x: Node3D in _escond: x.visible = false
 	_prato = null; var c: Camera3D = _vp.get_child(0); c.position = Vector3(0, 2.9, 10.4); c.look_at_from_position(c.position, Vector3(0, 1.15, 0))
 	Jogo.cfg.copas[str(Jogo.classe)] = mini(l, int(Jogo.cfg.copas.get(str(Jogo.classe), 9))); Jogo.salva(); Som.toca("vitoria" if l <= 3 else "derrota"); if l == 1: Som.narra("copa", 2)
-	_titulo("Você venceu a copa!" if l == 1 else "%dº lugar na copa" % l); var pn := Control.new(); pn.mouse_filter = MOUSE_FILTER_IGNORE; _pag.add_child(pn); pn.set_anchors_and_offsets_preset(PRESET_FULL_RECT); var t0 := _t
+	_titulo("Você venceu a %s!" % Jogo.COPAS[Jogo.copa_qual][0] if l == 1 else "%dº lugar na copa" % l); var pn := Control.new(); pn.mouse_filter = MOUSE_FILTER_IGNORE; _pag.add_child(pn); pn.set_anchors_and_offsets_preset(PRESET_FULL_RECT); var t0 := _t
 	pn.draw.connect(func():
 		for i in o.size():
 			var eu: bool = o[i] == Jogo.piloto; var e := Des.mola((_t - t0) * 1.8 - (o.size() - 1 - i) * .16)

@@ -15,13 +15,18 @@ const TEXTOS := {
 	"boa_viagem": "Sol a pino entre a areia e os espigões. Retas longas, calçadão cheio e asfalto fervendo.",
 	"olinda": "Subida de pedra até o Alto da Sé e descida apertada pela Rua do Amparo, entre sobrados coloridos.",
 	"travessia": "Do Marco Zero ao Alto da Sé num fôlego só, com o sol se pondo atrás da ponte.",
+	"jaqueira": "Volta inteira no parque, com o Capibaribe de um lado e as torres da Zona Norte do outro.",
+	"casa_forte": "Sai da praça da Matriz, corta as mangueiras da 17 de Agosto e se aperta entre as casas antigas do Poço.",
+	"derby": "Do letreiro do Cinema São Luiz à Praça do Derby, com ônibus, comércio e prédios dos dois lados.",
+	"bairro_novo": "Beira-mar de Olinda, Getúlio Vargas e um atalho pela galeria do shopping. Cuidado com as vitrines.",
+	"retornos": "Circuito fechado na Via Mangue. Dois retornos em U decidem a corrida, com o manguezal inteiro ao lado.",
 }
-func ids() -> Array: return Jogo.PISTAS + ([] if copa else ["?"])
+func ids() -> Array: return Jogo.copa_pistas() if copa else Jogo.PISTAS + ["?"]
 func _ready() -> void:
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT); clip_contents = true; sel = maxi(0, ids().find(Jogo.pista)) if not copa else 0
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT); clip_contents = true; sel = maxi(0, ids().find(Jogo.args.get("cartao", Jogo.pista))) if not copa else 0
 	_mapa = JSON.parse_string(FileAccess.get_file_as_string("res://dados/mapa_geral.json"))
 	for i in ids().size(): _x.append(0.0); _w.append(0.0); _h.append(0.0)
-	var jan := PackedVector2Array([Vector2(-2600, -7300), Vector2(6400, -7300), Vector2(6400, 8300), Vector2(-2600, 8300)])
+	var jan := PackedVector2Array([Vector2(-4400, -8600), Vector2(6100, -8600), Vector2(6100, 8100), Vector2(-4400, 8100)])
 	for q in [[_mapa.terra, _terra], [_mapa.furos, _furos]]:
 		for p in q[0]:
 			var v := PackedVector2Array()
@@ -36,9 +41,15 @@ func _ready() -> void:
 func atual() -> String:
 	var i: String = ids()[sel]; return i if i != "?" else Jogo.PISTAS[_sorte]
 func _troca(i: int) -> void:
+	if copa and (i < 0 or i >= ids().size()): _outra_copa(i < 0); return
 	i = posmod(i, ids().size())
 	if i == sel: return
 	_ant = atual(); sel = i; _fade = 0.0; _ts = 0.0; Som.toca("clique", 1.25, -10.0)
+## Passar do último cartão (ou clicar no nome da copa) troca de copa.
+func _outra_copa(fim := false) -> void:
+	_ant = atual(); Jogo.copa_qual = posmod(Jogo.copa_qual + 1, Jogo.COPAS.size()); sel = ids().size() - 1 if fim else 0; _x.clear(); _w.clear(); _h.clear()
+	for i in ids().size(): _x.append(0.0); _w.append(0.0); _h.append(0.0)
+	_arruma(1.0); _fade = 0.0; _ts = 0.0; Som.toca("clique", 1.1, -8.0)
 func _confirma() -> void:
 	if _indo: return
 	_indo = true; Som.toca("clique", .8, -4.0); Som.toca("turbo", 1.1, -8.0)
@@ -63,7 +74,8 @@ func _gui_input(e: InputEvent) -> void:
 				if i == sel: _confirma()
 				else: _troca(i)
 				linha = 0; return
-		if _dentro(_r_voltar(), p): Som.toca("clique", .8, -6.0); voltar.emit()
+		if copa and Rect2(196, 14, 520, 56).has_point(p): _outra_copa()
+		elif _dentro(_r_voltar(), p): Som.toca("clique", .8, -6.0); voltar.emit()
 		elif _dentro(_r_correr(), p): _confirma()
 		elif _r_hora().has_point(p): linha = 1; _muda_hora(-1 if p.x < _r_hora().position.x + 44 else 1)
 		elif _r_ritmo().has_point(p): linha = 2; _muda_ritmo(-1 if p.x < _r_ritmo().position.x + 44 else 1)
@@ -93,7 +105,7 @@ func _draw() -> void:
 	Des.quad(self, [Vector2(z.x * .66, 0), Vector2(z.x, 0), Vector2(z.x, z.y), Vector2(z.x * .80, z.y)], [li, Color(T, .72), Color(T, .72), li]); Des.quad(self, [Vector2.ZERO, Vector2(z.x, 0), Vector2(z.x, 90), Vector2(0, 90)], [Color(T, .55), Color(T, .55), li, li])
 	# topo
 	var rv := _r_voltar(); Des.quadro(self, rv, Color("#33429c"), Des.NOITE, Color(1, 1, 1, .0), 0.0); Des.texto(self, Des.t(), rv.get_center() + Vector2(0, 9), "‹ Voltar", 26, Color.WHITE, {al = 1, ow = 8, inc = .12})
-	Des.texto(self, Des.t(), Vector2(204, 54), "Copa Pernambuco" if copa else "Escolha a pista", 38, Color.WHITE, {ow = 13, inc = .14})
+	Des.texto(self, Des.t(), Vector2(204, 54), "‹ %s ›" % Jogo.COPAS[Jogo.copa_qual][0] if copa else "Escolha a pista", 38, Color.WHITE, {ow = 13, inc = .14})
 	# lugar
 	var e := Des.mola(_ts * 3.0) if not sorte else 1.0; var x := 60.0 - (1.0 - e) * 260.0; var ba: String = "Recife e Olinda" if sorte else ("Etapa %d   " % (sel + 1) if copa else "") + I[1]
 	Des.quadro(self, Rect2(-60, 92, Des.larg(Des.g(), ba, 24) + 160, 40), Des.BRASA, Des.VERM, Color.WHITE, 3.0); Des.texto(self, Des.g(), Vector2(60, 120), ba, 24, Color.WHITE, {ow = 7})
@@ -103,7 +115,7 @@ func _draw() -> void:
 	var y := 146.0
 	for s in L: y += tam * .98; Des.letreiro(self, Vector2(x, y), s, tam)
 	y += 34
-	for s in Des.linhas(Des.g(), "Deixe a sorte escolher uma das seis pistas." if sorte else TEXTOS[id], 24, 500): y += 30; Des.texto(self, Des.g(), Vector2(60, y - 4), s, 24, Color(1, 1, 1, clampf(_ts * 4.0, 0, 1) if not sorte else 1.0), {ow = 8})
+	for s in Des.linhas(Des.g(), "Deixe a sorte escolher uma das onze pistas." if sorte else TEXTOS[id], 24, 500): y += 30; Des.texto(self, Des.g(), Vector2(60, y - 4), s, 24, Color(1, 1, 1, clampf(_ts * 4.0, 0, 1) if not sorte else 1.0), {ow = 8})
 	if not sorte:
 		var ch := id + ("_t" if Jogo.modo == "tempo" else ""); var ls := ["%d voltas" % I[3] if I[3] > 1 else "Ponta a ponta", str(I[4]).replace(".", ",") + " km"]
 		if Jogo.modo in ["rapida", "tempo"] and Jogo.cfg.recordes.has(ch): ls.append("Recorde " + Jogo.tempo(float(Jogo.cfg.recordes[ch])))
@@ -116,7 +128,7 @@ func _draw() -> void:
 		if Jogo.dois: Des.placa(self, Rect2(r.position.x - 12, r.end.y - 18, 40, 24), T); Des.texto(self, Des.t(), Vector2(r.position.x + 8, r.end.y), "J%d" % (i + 1), 19, Color.WHITE, {al = 1})
 		qx += 108
 	Des.texto(self, Des.g(), Vector2(qx + 2, 440), "Modo", 18, Color(1, 1, 1, .8), {ow = 6}); Des.texto(self, Des.t(), Vector2(qx - 6, 473), Jogo.MODOS[Jogo.modo][0], 28, Des.OURO, {ow = 10, inc = .12})
-	_des_mapa(Rect2(z.x - 214, 24, 168, 288), id, sorte)
+	_des_mapa(Rect2(z.x - 226, 24, 181, 288), id, sorte)
 	# hora e ritmo
 	var hh: String = Jogo.hora if Jogo.hora != "" else Pista.HORA_PADRAO[id]; var H: Dictionary = Pista.HORAS[hh]
 	_seletor(_r_hora(), "%s %s, %d °C" % [H.nome, H.rel, roundi(H.ar)] if not sorte or Jogo.hora != "" else "Hora de cada pista", linha == 1); _seletor(_r_ritmo(), "Ritmo " + Jogo.CLASSES[Jogo.classe], linha == 2)
@@ -132,20 +144,20 @@ func _draw() -> void:
 			Des.quadro(self, r, Des.AZUL, Des.NOITE, Color.WHITE.lerp(Des.OURO, p) if on else Color(1, 1, 1, 0), 5.0 if on else 0.0); Des.foto(self, Des.postal(c), r, Color.WHITE if on else Color(.56, .60, .82), Des.INC, 1.25)
 			if copa: Des.texto(self, Des.t(), r.position + Vector2(14, 34), str(i + 1), 34, Des.OURO, {ow = 12})
 			if not on and _dentro(r, get_local_mouse_position()): Des.placa(self, r, Color(1, 1, 1, .20)); var w := Des.larg(Des.g(), Jogo.INFO[c][0], 18) + 26; Des.placa(self, Rect2(r.get_center().x - w * .5, r.position.y - 34, w, 27), T); Des.texto(self, Des.g(), Vector2(r.get_center().x, r.position.y - 14), Jogo.INFO[c][0], 18, Color.WHITE, {al = 1})
-	Des.texto(self, Des.g(), Vector2(z.x * .5, 686), "Escolha com as setas ou com o mouse. Para cima, mude a hora e o ritmo." if not copa else "As seis pistas em sequência, somando pontos.", 20, Color(1, 1, 1, .88), {al = 1, ow = 7}); Des.texto(self, Des.g(), Vector2(z.x * .5, 709), "Mapa: © colaboradores do OpenStreetMap, Overture Maps Foundation", 14, Color(1, 1, 1, .55), {al = 1, ow = 4})
+	Des.texto(self, Des.g(), Vector2(z.x * .5, 686), "Escolha com as setas ou com o mouse. Para cima, mude a hora e o ritmo." if not copa else "As pistas em sequência, somando pontos. Passe do último cartão para ver a outra copa.", 20, Color(1, 1, 1, .88), {al = 1, ow = 7}); Des.texto(self, Des.g(), Vector2(z.x * .5, 709), "Mapa: © colaboradores do OpenStreetMap, Overture Maps Foundation", 14, Color(1, 1, 1, .55), {al = 1, ow = 4})
 func _seletor(r: Rect2, s: String, on: bool) -> void:
 	Des.quadro(self, r, Color("#33429c") if on else Color("#232f78"), Des.NOITE, Des.OURO if on else Color(1, 1, 1, .35), 3.0 if on else 1.5, false); var tam := 21
 	while Des.larg(Des.g(), s, tam) > r.size.x - 78: tam -= 1
 	Des.texto(self, Des.g(), r.get_center() + Vector2(0, 7), s, tam, Color.WHITE, {al = 1, ow = 5})
 	for k in 2: var c := Vector2(r.position.x + 20 if k == 0 else r.end.x - 20, r.get_center().y); var d := -1.0 if k == 0 else 1.0; draw_colored_polygon(PackedVector2Array([c + Vector2(d * 7, 0), c + Vector2(-d * 5, -9), c + Vector2(-d * 5, 9)]), Des.OURO)
 func _des_mapa(r: Rect2, id: String, sorte: bool) -> void:
-	var B := Rect2(-2600, -7300, 9000, 15600); var k := minf(r.size.x / B.size.x, r.size.y / B.size.y); var o := r.get_center() - B.get_center() * k; var q := Rect2(B.position * k + o, B.size * k)
+	var B := Rect2(-4400, -8600, 10500, 16700); var k := minf(r.size.x / B.size.x, r.size.y / B.size.y); var o := r.get_center() - B.get_center() * k; var q := Rect2(B.position * k + o, B.size * k)
 	draw_rect(q.grow(7), Des.TINTA); draw_rect(q.grow(3), Color.WHITE); draw_rect(q, Color("#2f86d6"))
 	draw_set_transform(o, 0, Vector2(k, k))
 	for p in _terra: draw_colored_polygon(p, Color("#17306e"))
 	for p in _furos: draw_colored_polygon(p, Color("#2f86d6"))
 	for c in _circ:
-		if c != id or sorte: draw_polyline(_circ[c], Color(1, 1, 1, .45), 150.0, true)
+		if c != id or sorte: draw_polyline(_circ[c], Color(1, 1, 1, .45), 165.0, true)
 	draw_set_transform(Vector2.ZERO)
 	if not sorte:
 		var v := PackedVector2Array()
@@ -155,4 +167,4 @@ func _des_mapa(r: Rect2, id: String, sorte: bool) -> void:
 		var pp := a + Vector2(0, -3.0 - absf(sin(_t * 3.0)) * 4.0)
 		for w in [[3.0, Des.TINTA], [0.0, Des.VERM]]: var g: float = w[0]; draw_colored_polygon(PackedVector2Array([pp + Vector2(0, g * 1.6), pp + Vector2(-7.5 - g, -13), pp + Vector2(7.5 + g, -13)]), w[1]); draw_circle(pp + Vector2(0, -16), 9.0 + g, w[1])
 		draw_circle(pp + Vector2(0, -16), 3.8, Color.WHITE)
-	for l in [["Olinda", Vector2(2500, -5900), 2], ["Recife", Vector2(-400, -1500), 1]]: Des.texto(self, Des.g(), l[1] * k + o, l[0], 15, Color(1, 1, 1, .92), {al = l[2], ow = 5})
+	for l in [["Olinda", Vector2(3300, -6400), 2], ["Recife", Vector2(-1500, -1500), 2]]: Des.texto(self, Des.g(), l[1] * k + o, l[0], 15, Color(1, 1, 1, .92), {al = l[2], ow = 5})

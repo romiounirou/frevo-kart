@@ -4,7 +4,7 @@ config_version=5
 [application]
 config/name="Frevo Kart"
 config/description="Corrida de kart pelas ruas reais de Recife e Olinda."
-config/version="1.0"
+config/version="1.2"
 run/main_scene="res://cenas/menu.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icone.png"
@@ -26,6 +26,10 @@ window/handheld/orientation=4
 
 [importer_defaults]
 scene={"meshes/light_baking": 0, "animation/import": false}
+
+[input_devices]
+sensors/enable_accelerometer=true
+sensors/enable_gravity=true
 
 [input]
 acelerar={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":87),Object(InputEventKey,"physical_keycode":4194320),Object(InputEventJoypadMotion,"axis":5,"axis_value":1.0),Object(InputEventJoypadButton,"button_index":0)]}
@@ -59,6 +63,7 @@ anti_aliasing/quality/use_debanding=true
 environment/subsurface_scattering/subsurface_scattering_quality=2
 environment/volumetric_fog/volume_size=96
 environment/volumetric_fog/volume_depth=80
+limits/spatial_indexer/threaded_cull_minimum_instances=400
 mesh_lod/lod_change/threshold_pixels=1.0
 lights_and_shadows/directional_shadow/size.mobile=2048
 anti_aliasing/quality/msaa_3d.mobile=1

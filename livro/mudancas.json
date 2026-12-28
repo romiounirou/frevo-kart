@@ -80,5 +80,40 @@
   "imagens": [
    "mudanca_10_o_jogo_no_celular_1.jpg"
   ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "Cinco pistas dentro dos bairros",
+  "texto": "O autor pediu corridas em Casa Forte, no Poço, na Jaqueira, em Bairro Novo, na Conde da Boa Vista até o Derby e uma volta fechada na Via Mangue pelos retornos. O jogo passou de seis para onze pistas e ganhou a Copa dos Bairros.",
+  "imagens": [
+   "casa_forte_185.jpg",
+   "derby_320.jpg",
+   "retornos_745.jpg"
+  ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "A rua ganhou vida",
+  "texto": "Ônibus, carros e motos nas ruas vizinhas, gente andando na calçada, letreiros nas lojas, aves, pipas e barcos. Nada disso atrapalha a corrida: tudo se mexe do lado de fora da mureta.",
+  "imagens": [
+   "derby_420.jpg",
+   "bairro_novo_1240.jpg"
+  ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "O celular respira",
+  "texto": "No Android o jogo engasgava e um toque perdido nas opções prendia a qualidade na Baixa. Os quatro níveis agora mudam na hora, e cada quadro ficou bem mais leve. À esquerda, Baixa; à direita, Ultra.",
+  "imagens": [
+   "mudanca_13_o_celular_respira_1.jpg"
+  ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "Cada um segura do seu jeito",
+  "texto": "Virar deslizando, com botões ou inclinando o aparelho; acelerar sozinho ou no pedal; controles externos por cabo ou Bluetooth. Tudo se escolhe também na pausa, sem sair da corrida.",
+  "imagens": [
+   "mudanca_14_cada_um_segura_do_seu_jeito_1.jpg"
+  ]
  }
 ]

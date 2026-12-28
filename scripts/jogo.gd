@@ -1,7 +1,13 @@
 extends Node
 ## Estado global: escolhas do jogador, copa, recordes, qualidade gráfica e troca de cenas.
 
-const PISTAS: Array[String] = ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia"]
+const PISTAS: Array[String] = ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia", "jaqueira", "casa_forte", "derby", "bairro_novo", "retornos"]
+## pistas que usam o cenário de outra
+const MODELO := {"retornos": "via_mangue"}
+const COPAS := [
+	["Copa Pernambuco", ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia"]],
+	["Copa dos Bairros", ["retornos", "jaqueira", "casa_forte", "derby", "bairro_novo"]],
+]
 const INFO := {
 	"recife_antigo": ["Marco Zero", "Recife Antigo", "Fim de tarde pela Alfredo Lisboa, Rua do Bom Jesus e Cais da Alfândega.", 3, 1.8],
 	"pontes": ["Pontes do Capibaribe", "Centro do Recife", "Noite de Carnaval sobre quatro pontes, passando por baixo do Galo gigante.", 2, 2.7],
@@ -9,6 +15,11 @@ const INFO := {
 	"boa_viagem": ["Orla de Boa Viagem", "Boa Viagem", "Retas longas entre os arrecifes e os espigões da Conselheiro Aguiar.", 2, 2.7],
 	"olinda": ["Ladeiras de Olinda", "Cidade Alta", "Sobe a São Francisco até a Sé e despenca pela Rua do Amparo.", 3, 2.0],
 	"travessia": ["Travessia Recife–Olinda", "Marco Zero ao Alto da Sé", "Quase 8 km num fôlego só, de uma cidade à outra, ao pôr do sol.", 1, 7.9],
+	"jaqueira": ["Volta da Jaqueira", "Jaqueira e Parnamirim", "Em torno do parque: a beira do Capibaribe, a Rosa e Silva e a Padre Roma.", 2, 2.3],
+	"casa_forte": ["Casa Forte e Poço", "Casa Forte e Poço da Panela", "Da praça de Burle Marx às ruas estreitas do Poço, sob as árvores.", 2, 3.2],
+	"derby": ["Boa Vista ao Derby", "Boa Vista e Derby", "Do Cinema São Luiz à Praça do Derby pela Conde da Boa Vista.", 1, 2.6],
+	"bairro_novo": ["Bairro Novo e Casa Caiada", "Olinda, beira-mar", "Orla, avenida Getúlio Vargas e um desvio por dentro do shopping.", 2, 3.1],
+	"retornos": ["Volta do Mangue", "Via Mangue", "Vai por uma mão e volta pela outra, pelos dois retornos do canteiro.", 3, 1.5],
 }
 ## nome, descrição, velocidade, aceleração, manobra, peso (1 a 5)
 const PILOTOS := {
@@ -30,7 +41,7 @@ const QUALIDADES := ["Baixa", "Média", "Alta", "Ultra"]
 
 const MODOS := {
 	"rapida": ["Corrida", "Uma pista, oito karts, itens liberados."],
-	"copa": ["Copa Pernambuco", "As seis pistas em sequência, somando pontos."],
+	"copa": ["Copa", "Duas copas: a Pernambuco e a dos Bairros."],
 	"tempo": ["Contra o relógio", "Só você, três caldos de cana e o fantasma do seu recorde."],
 	"eliminacao": ["Eliminação", "A cada 20 segundos o último colocado sai da rua."],
 	"batalha": ["Batalha de balões", "Três balões por kart. Acerte os outros e proteja os seus."],
@@ -46,13 +57,15 @@ var piloto := "passista"
 var pista := "recife_antigo"
 var classe := 1
 var copa_etapa := 0
+var copa_qual := 0
+func copa_pistas() -> Array: return COPAS[copa_qual][1]
 var copa_pontos := {}
-var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "recordes": {}, "copas": {}}
+var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}}
 var args := {}
 var _tela: CanvasLayer
 
 func _init() -> void:   # texturas em alta num pacote opcional ao lado do executável
-	if OS.has_feature("android"): cfg.qualidade = 0; cfg.desfoque = false
+	if OS.has_feature("mobile"): cfg.qualidade = 0; cfg.desfoque = false; cfg.acelera = true
 	if OS.has_feature("macos"): cfg.qualidade = 1      # primeira abertura no Mac: começa em Média; quem quiser sobe em Opções
 	var b := OS.get_executable_path().get_base_dir()
 	for hd: String in [b.path_join("hd.pck"), b.path_join("../../../hd.pck")]:      # no Mac o executável fica dentro do .app
@@ -67,21 +80,29 @@ func _notification(q: int) -> void:
 		if c != null and c.get("hud") != null and not get_tree().paused and c.estado == "corrida": c.hud.pausa()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.has_feature("mobile") or args.has("movel"): Engine.physics_ticks_per_second = 60; Engine.max_physics_steps_per_frame = 4      # metade dos passos da simulação, e sem bola de neve quando um quadro atrasa
+	Input.joy_connection_changed.connect(func(_i: int, on: bool): controle = on and Input.get_connected_joypads().size() > 0; mudou_controle.emit(on))
+	controle = Input.get_connected_joypads().size() > 0 and not OS.has_feature("mobile")
 	var f := FileAccess.open("user://frevo_kart.json", FileAccess.READ)
 	if f:
 		var d = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
 			for k in d:
 				if cfg.has(k): cfg[k] = d[k]
+			if OS.has_feature("mobile") and not d.has("feito"): _palpite()      # quem vem da versão antiga estava preso na Baixa
+	elif OS.has_feature("mobile"): _palpite()
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	if args.has("q"): cfg.qualidade = int(args.q)
+	if args.has("dirige"): cfg.dirige = int(args.dirige)
+	if args.has("acelera"): cfg.acelera = args.acelera == "1"
 	if args.has("piloto"): piloto = args.piloto
 	if args.has("modo"): modo = args.modo
 	if args.has("hora"): hora = args.hora
 	if args.has("dois"): dois = true; piloto2 = args.get("piloto2", "quackbo")
 	if args.has("classe"): classe = int(args.classe)
+	_controle_menu()
 	aplica_tela()
 	if args.has("pista"):
 		pista = args.pista
@@ -92,30 +113,59 @@ func salva() -> void:
 	var f := FileAccess.open("user://frevo_kart.json", FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(cfg))
 
+## Primeira abertura no celular: placas recentes começam em Média, as outras em Baixa. Depois disso vale o que a pessoa escolher.
+func _palpite() -> void:
+	var g := RenderingServer.get_video_adapter_name(); var r := RegEx.create_from_string("(?i)adreno.*?(\\d{3})").search(g); var m := RegEx.create_from_string("(?i)mali-g(\\d+)").search(g)
+	cfg.qualidade = 1 if (r and int(r.get_string(1)) >= 640) or (m and (int(m.get_string(1)) in [76, 77, 78] or int(m.get_string(1)) >= 710)) or g.containsn("immortalis") or g.containsn("xclipse") else 0
+
 func aplica_tela() -> void:
 	if DisplayServer.get_name() == "headless": return
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.tela_cheia else DisplayServer.WINDOW_MODE_WINDOWED)
+	if not OS.has_feature("mobile"): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.tela_cheia else DisplayServer.WINDOW_MODE_WINDOWED)
 	var v := get_tree().root
 	var q := int(cfg.qualidade)
 	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q] if avancado() else Viewport.MSAA_2X
 	v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if avancado() else Viewport.SCREEN_SPACE_AA_DISABLED      # nos celulares o MSAA sai quase de graça
-	_vistas = _vistas.filter(func(x): return is_instance_valid(x) and x != v); _vistas.append(v); _fluido = 1.0; _poe_escala()
+	_vistas = _vistas.filter(func(x): return is_instance_valid(x) and x != v); _vistas.append(v); _fluido = 1.0; _inutil = 0; _alivio = 0; _teste = 0.0; _poe_escala()
 	RenderingServer.global_shader_parameter_set("detalhe", float(q)); RenderingServer.sub_surface_scattering_set_quality([0, 0, 1, 2][q] as RenderingServer.SubSurfaceScatteringQuality)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED); Engine.max_fps = 60 if q < 3 else 0      # telas de 120 Hz fariam a placa trabalhar o dobro
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED); Engine.max_fps = [30, 60, 0][clampi(int(cfg.quadros), 0, 2)]      # telas de 120 Hz fariam a placa trabalhar o dobro
 	if not v.size_changed.is_connected(_mudou_janela): v.size_changed.connect(_mudou_janela)
-	v.mesh_lod_threshold = [4.0, 2.2, 1.2, 0.7][q]
-	RenderingServer.directional_shadow_atlas_set_size([1536, 2048, 4096, 8192][q], true)
+	v.mesh_lod_threshold = ([4.0, 2.2, 1.2, 0.7] if avancado() else [5.0, 3.0, 1.8, 1.0])[q]
+	RenderingServer.directional_shadow_atlas_set_size(([1536, 2048, 4096, 8192] if avancado() else [1024, 1536, 2048, 4096])[q], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
 
 ## Resolução do 3D. Em telas muito densas (Retina, 4K) ele é desenhado em menos linhas e ampliado com nitidez; a interface continua na resolução cheia.
 ## Com a fluidez automática ligada, a resolução desce um pouco quando o jogo não segura os 60 quadros e volta a subir quando sobra folga.
 var _vistas: Array[Viewport] = []; var _fluido := 1.0; var _tq := 0.0; var _nq := 0; var _bom := 0; var _espera := 6; var _ruim := 0; var _alivio := 0
+var _teste := 0.0; var _inutil := 0      # quadros antes da última queda de resolução; quantas quedas não ajudaram em nada
+## Linhas do 3D no celular em cada qualidade: é a diferença que mais se vê entre um nível e outro.
+const LINHAS := [540.0, 720.0, 900.0, 1200.0]
+## Troca de qualidade na hora, também no meio da corrida.
+func troca_qualidade() -> void:
+	aplica_tela(); Visual.troca_qualidade(); var c := get_tree().current_scene
+	if c and c.has_method("muda_qualidade"): c.muda_qualidade()
+## Último aparelho usado: some com os botões da tela quando a pessoa pega o controle, e eles voltam no primeiro toque.
+signal mudou_controle(ligou: bool)
+var controle := false
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > .5): controle = true
+	elif e is InputEventScreenTouch or e is InputEventKey: controle = false
+## Nome da tecla ou do botão, conforme o que está na mão.
+func tecla(a: String, dupla := false) -> String:
+	if controle and not dupla: return {"especial": "L3  ", "item": "LB  ", "acelerar": "RT  "}.get(a, "")
+	return "" if Som.toque.size() else ({"especial": "N  "} if dupla else {"especial": "F  "}).get(a, "")
+## Vibração no controle ou no próprio celular.
+func treme_mao(fraco: float, forte: float, t: float, suf := "") -> void:
+	if not cfg.vibra or args.has("pista"): return
+	var J := Input.get_connected_joypads()
+	if J.size() and (controle or dois): Input.start_joy_vibration(J[0] if suf == "" or J.size() < 2 else J[1], fraco, forte, t)
+	elif OS.has_feature("mobile") and suf == "": Input.vibrate_handheld(int(t * 220.0), clampf(maxf(fraco, forte) * .7, .1, 1.0))
 func _folga(altura: int) -> float: return clampf([900.0 if avancado() else 760.0, 1080.0, 1440.0, 2160.0][int(cfg.qualidade)] / maxf(1.0, altura), .35, 1.0)
 func _mudou_janela() -> void: _poe_escala()
 func _poe_escala() -> void:
 	var altura: int = get_tree().root.size.y; var q := int(cfg.qualidade); var rd := RenderingServer.get_rendering_device()
 	for v in _vistas:
 		if not is_instance_valid(v): continue
+		if not avancado(): v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = clampf(LINHAS[q] / maxf(1.0, altura) * _fluido, .3, 1.0); continue
 		var e: float = ([.7, .85, 1.0, 1.0] if v == get_tree().root else [.6, .75, .95, 1.0])[q] * _folga(altura) * _fluido
 		v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if e > .99 or rd == null or not avancado() else Viewport.SCALING_3D_MODE_METALFX_SPATIAL if rd.has_feature(RenderingDevice.SUPPORTS_METALFX_SPATIAL) else Viewport.SCALING_3D_MODE_FSR; v.fsr_sharpness = .6; v.texture_mipmap_bias = .25
 		v.scaling_3d_scale = clampf(e, .3, 1.0)
@@ -128,9 +178,13 @@ func _process(d: float) -> void:
 	var f := _nq / _tq; _tq = 0.0; _nq = 0; ajusta_fluidez(f, c)
 ## f: quadros por segundo medidos no último trecho.
 func ajusta_fluidez(f: float, c: Node) -> void:
-	var antes := _fluido; var meta := 60.0
+	var antes := _fluido; var meta := 30.0 if int(cfg.quadros) == 0 else 60.0; var piso := .55 if avancado() else .75
+	if _teste > 0.0:      # a última queda de resolução ajudou? se não, o gargalo é outro: devolve a nitidez e corta efeitos
+		_inutil = _inutil + 1 if f < _teste * 1.05 and f < meta * .92 else 0; _teste = 0.0
+		if _inutil >= 2: _fluido = 1.0; _poe_escala(); if _alivio < 2: _alivio += 1; c.alivia(_alivio)
+	if _inutil >= 2: return
 	if f < meta * .92:
-		_bom = 0; _espera = mini(40, _espera + 4); _fluido = maxf(.55, _fluido - (.14 if f < 40.0 else .07)); _ruim = _ruim + 1 if antes <= .56 else 0
+		_bom = 0; _espera = mini(40, _espera + 4); _fluido = maxf(piso, _fluido - (.14 if f < meta * .66 else .07)); _teste = f if _fluido < antes else 0.0; _ruim = _ruim + 1 if antes <= piso + .01 else 0
 		if _ruim >= 4 and _alivio < 2: _ruim = 0; _alivio += 1; c.alivia(_alivio)
 	elif f > meta * .975:
 		_ruim = 0; _bom += 1
@@ -142,15 +196,24 @@ func aplica_vista(v: Viewport) -> void:
 	var q := int(cfg.qualidade); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q]; v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA; _vistas = _vistas.filter(func(x): return is_instance_valid(x)); _vistas.append(v); _poe_escala(); v.mesh_lod_threshold = [4.0, 2.5, 1.5, 1.0][q]; v.positional_shadow_atlas_size = 1024
 ## Em dupla: jogador 1 no WASD ou primeiro controle; jogador 2 nas setas ou segundo controle.
 const TECLAS2 := {"acelerar": KEY_UP, "frear": KEY_DOWN, "esquerda": KEY_LEFT, "direita": KEY_RIGHT, "derrapar": KEY_COMMA, "item": KEY_PERIOD, "especial": KEY_N, "olhar_tras": KEY_SLASH, "camera": KEY_M}
+## A confirma e B volta, em qualquer controle: o motor só traz as setas ligadas aos menus.
+func _controle_menu() -> void:
+	for q in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var e := InputEventJoypadButton.new(); e.device = -1; e.button_index = q[1]
+		if not InputMap.action_has_event(q[0], e): InputMap.action_add_event(q[0], e)
 func prepara_controles() -> void:
-	InputMap.load_from_project_settings()
+	InputMap.load_from_project_settings(); _controle_menu()
+	if not dois:      # sozinho, qualquer controle ligado serve: no celular o primeiro nem sempre é o número 0
+		for a: StringName in InputMap.get_actions():
+			for e: InputEvent in InputMap.action_get_events(a): if e is InputEventJoypadButton or e is InputEventJoypadMotion: e.device = -1
 	for a: String in TECLAS2:
 		var b := a + "_2"
 		if InputMap.has_action(b): InputMap.erase_action(b)
 		InputMap.add_action(b, InputMap.action_get_deadzone(a))
 		if not dois: continue
 		for e: InputEvent in InputMap.action_get_events(a):
-			if e is InputEventKey: if e.physical_keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER]: InputMap.action_erase_event(a, e)
+			if e is InputEventKey:
+				if e.physical_keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER]: InputMap.action_erase_event(a, e)
 			else: var c: InputEvent = e.duplicate(); c.device = 1; InputMap.action_add_event(b, c); var d: InputEvent = e.duplicate(); d.device = 0; InputMap.action_erase_event(a, e); InputMap.action_add_event(a, d)
 		var t := InputEventKey.new(); t.physical_keycode = TECLAS2[a]; InputMap.action_add_event(b, t)
 
@@ -161,12 +224,12 @@ func inicia_copa() -> void:
 	modo = "copa"; copa_etapa = 0; copa_pontos = {}
 	var r: Array = PILOTOS.keys(); r.erase(piloto); r.shuffle(); r = r.slice(0, 7); r.append(piloto)   # os mesmos 7 rivais na copa inteira
 	for k in r: copa_pontos[k] = 0
-	pista = PISTAS[0]; hora = ""
+	pista = copa_pistas()[0]; hora = ""
 
 func proxima_etapa() -> bool:
 	copa_etapa += 1
-	if copa_etapa >= PISTAS.size(): return false
-	pista = PISTAS[copa_etapa]
+	if copa_etapa >= copa_pistas().size(): return false
+	pista = copa_pistas()[copa_etapa]
 	return true
 
 func recorde(id: String, t: float) -> bool:
@@ -193,8 +256,8 @@ func _troca(cena: String, titulo: String, sub: String) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	# carrega o modelo da pista em segundo plano, com progresso real
-	var alvo := "res://modelos/pista_%s.glb" % (pista if cena.ends_with("corrida.tscn") else PISTAS[0])
-	ResourceLoader.load_threaded_request(alvo)
+	var alvo := "res://modelos/pista_%s.glb" % (MODELO.get(pista, pista) if cena.ends_with("corrida.tscn") else PISTAS[0])
+	ResourceLoader.load_threaded_request(alvo, "", true)      # texturas, materiais e malhas em vários núcleos
 	var pr := []
 	while ResourceLoader.load_threaded_get_status(alvo, pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		c.progresso = pr[0] * 0.8; await get_tree().process_frame

@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""tools/comprime_cenas.py pasta_do_projeto : encolhe as cenas já importadas (.godot/imported/*.scn) sem mudar nada no conteúdo.
+O Godot grava essas cenas em blocos de 4 KB, que comprimem mal. Aqui os blocos passam a 1 MB, no mesmo formato, que o motor lê do mesmo jeito.
+Use só na cópia de exportação. Precisa de: pip install zstandard"""
+import glob, hashlib, os, re, struct, sys
+from concurrent.futures import ProcessPoolExecutor
+import zstandard as Z
+BLOCO = 1 << 20
+def le(b):
+    m, bs, tot = struct.unpack('<III', b[4:16])
+    if m != 2: return None      # só mexe no que já está em zstd
+    n = tot // bs + 1; tam = struct.unpack('<%dI' % n, b[16:16 + 4 * n]); p = 16 + 4 * n; d = Z.ZstdDecompressor(); o = []
+    for i, s in enumerate(tam):
+        w = bs if i < n - 1 else tot % bs
+        if w: o.append(d.decompress(b[p:p + s], max_output_size=w))
+        p += s
+    r = b''.join(o); assert len(r) == tot; return r
+def grava(r):
+    c = Z.ZstdCompressor(level=17); n = len(r) // BLOCO + 1; P = [c.compress(r[i * BLOCO:(i + 1) * BLOCO]) for i in range(n)]
+    return b'RSCC' + struct.pack('<III', 2, BLOCO, len(r)) + struct.pack('<%dI' % n, *map(len, P)) + b''.join(P) + b'RSCC'
+def um(f):
+    b = open(f, 'rb').read()
+    if b[:4] != b'RSCC' or struct.unpack('<I', b[8:12])[0] == BLOCO: return len(b), len(b)
+    r = le(b)
+    if r is None: return len(b), len(b)
+    q = grava(r); assert le(q[:-4]) == r; open(f, 'wb').write(q); m = os.path.splitext(f)[0] + '.md5'
+    if os.path.exists(m): t = open(m).read(); open(m, 'w').write(re.sub(r'dest_md5="\w+"', f'dest_md5="{hashlib.md5(q).hexdigest()}"', t))
+    return len(b), len(q)
+if __name__ == '__main__':
+    L = [f for f in glob.glob(sys.argv[1] + '/.godot/imported/*.scn') if os.path.getsize(f) > 200_000]
+    with ProcessPoolExecutor(3) as ex: R = list(ex.map(um, L))
+    print(f'{len(L)} cenas: {sum(a for a, _ in R) / 1e6:.0f} MB viraram {sum(b for _, b in R) / 1e6:.0f} MB')

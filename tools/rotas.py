@@ -3,7 +3,7 @@ import json, math, sys, os, itertools, collections
 import numpy as np, shapely, networkx as nx, pyarrow.parquet as pq
 from scipy.ndimage import gaussian_filter1d
 RAW=os.environ.get('RAW','raw')
-LARG={'trunk':14,'primary':14,'secondary':12.5,'tertiary':12,'residential':10.5,'living_street':10,'pedestrian':10.5,'unclassified':10.5,'service':10,'unknown':10}
+LARG={'trunk':14,'primary':14,'secondary':12.5,'tertiary':12,'residential':10.5,'living_street':10,'pedestrian':10.5,'unclassified':10.5,'service':10,'unknown':10,'galeria':13}
 PISTAS={
  'recife_antigo':dict(nome='Marco Zero',bairro='Recife Antigo',voltas=3,fechado=True,origem=(-34.8718,-8.0630),
    pts=[(-34.87135,-8.06335),(-34.87045,-8.06080),(-34.87085,-8.06055),(-34.87120,-8.06165),(-34.87165,-8.06262),(-34.87375,-8.06235),(-34.87440,-8.06375),(-34.87385,-8.06560),(-34.87335,-8.06610),(-34.87215,-8.06540)]),
@@ -17,6 +17,14 @@ PISTAS={
    pts=[(-34.87165,-8.06410),(-34.87135,-8.06300),(-34.87030,-8.06030),(-34.86970,-8.05700),(-34.86985,-8.05480),(-34.87330,-8.05000),(-34.87700,-8.04650),(-34.85240,-8.02095),(-34.85000,-8.01930),(-34.84850,-8.01660),(-34.84765,-8.01340),(-34.84950,-8.01370),(-34.85080,-8.01300)]),
  'via_mangue':dict(nome='Via Mangue',bairro='Do Pina a Boa Viagem',voltas=1,fechado=False,origem=(-34.8940,-8.0990),larg=10.0,
    pts=[(-34.89190,-8.08140),(-34.89084,-8.08275),(-34.89033,-8.08483),(-34.89128,-8.08742),(-34.89146,-8.08810),(-34.88998,-8.09961),(-34.89177,-8.10520),(-34.89952,-8.10988),(-34.90067,-8.11528)]),
+ 'jaqueira':dict(nome='Volta da Jaqueira',bairro='Jaqueira e Tamarineira',voltas=2,fechado=True,origem=(-34.9045,-8.0365),
+   pts=[(-34.90600,-8.03690),(-34.90500,-8.03850),(-34.90400,-8.03990),(-34.90180,-8.03877),(-34.90055,-8.03812),(-34.90160,-8.03690),(-34.90255,-8.03465),(-34.90350,-8.03320),(-34.90500,-8.03365),(-34.90670,-8.03370),(-34.90830,-8.03475),(-34.90850,-8.03455),(-34.90690,-8.03575)]),
+ 'casa_forte':dict(nome='Casa Forte e Poço',bairro='Casa Forte e Poço da Panela',voltas=2,fechado=True,origem=(-34.9220,-8.0360),
+   pts=[(-34.91960,-8.03490),(-34.91850,-8.03330),(-34.91930,-8.03285),(-34.92005,-8.03255),(-34.92080,-8.03345),(-34.92200,-8.03370),(-34.92380,-8.03225),(-34.92450,-8.03260),(-34.92530,-8.03280),(-34.92500,-8.03400),(-34.92480,-8.03540),(-34.92520,-8.03630),(-34.92540,-8.03730),(-34.92450,-8.03800),(-34.92320,-8.03900),(-34.92150,-8.03985),(-34.92050,-8.04085),(-34.92000,-8.03900),(-34.91940,-8.03760),(-34.91990,-8.03640)]),
+ 'derby':dict(nome='Boa Vista ao Derby',bairro='Do Cinema São Luiz à Praça do Derby',voltas=1,fechado=False,origem=(-34.8895,-8.0590),
+   pts=[(-34.88000,-8.05990),(-34.88170,-8.06190),(-34.88600,-8.05980),(-34.89000,-8.05750),(-34.89480,-8.05590),(-34.89800,-8.05660),(-34.89950,-8.05660),(-34.90020,-8.05725),(-34.90083,-8.05735),(-34.90083,-8.05600)]),
+ 'bairro_novo':dict(nome='Bairro Novo e Casa Caiada',bairro='Olinda, à beira-mar',voltas=2,fechado=True,origem=(-34.8405,-7.9970),atalho_nome='Shopping de Casa Caiada',atalho=[(-34.84230,-7.99240),(-34.84190,-7.99290),(-34.84150,-7.99322),(-34.84100,-7.99345),(-34.84085,-7.99400),(-34.84050,-7.99432),(-34.84008,-7.99435)],
+   pts=[(-34.83930,-8.00150),(-34.83880,-7.99800),(-34.83865,-7.99500),(-34.83870,-7.99250),(-34.84020,-7.99190),(-34.84200,-7.99155),(-34.84230,-7.99240),(-34.84085,-7.99400),(-34.84008,-7.99435),(-34.83940,-7.99500),(-34.83960,-7.99800),(-34.84030,-8.00220)]),
 }
 def proj(o):
     kx=111320*math.cos(math.radians(o[1])); ky=110574
@@ -38,6 +46,9 @@ def rota(k):
         for i in range(len(c)-1):
             d=math.hypot(x[i+1]-x[i],z[i+1]-z[i])
             g.add_edge(key[i],key[i+1],w=d*pen,nome=nome(r) or '',cls=r['class'],ponte=eh_ponte(r),mu=mao_unica(r))
+    if 'atalho' in P:      # trecho fora das ruas: a galeria do shopping
+        c=[tuple(q) for q in P['atalho']]; K=np.array(list(g.nodes)); kx=math.cos(math.radians(P['origem'][1])); pr=lambda q:tuple(K[int(np.argmin(np.hypot((K[:,0]-q[0])*kx,K[:,1]-q[1])))]); c=[pr(c[0])]+c[1:-1]+[pr(c[-1])]
+        for a_,b_ in zip(c,c[1:]): g.add_edge(a_,b_,w=.01,nome=P['atalho_nome'],cls='galeria',ponte=False,mu=False)
     for n in g: g.nodes[n]['p']=np.array([float(v) for v in f(*n)])
     main=max(nx.connected_components(g),key=len); N=[n for n in main]; A=np.array([g.nodes[n]['p'] for n in N])
     W=[N[int(np.argmin(np.hypot(*(A-np.array([float(v) for v in f(*p)])).T)))] for p in P['pts']]

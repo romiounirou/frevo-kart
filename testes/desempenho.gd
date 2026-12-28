@@ -16,6 +16,13 @@ func _cpu(c) -> void:
 	var t0 := Time.get_ticks_usec()
 	for i in 1200: c._physics_process(1.0 / 120.0)
 	print("passo da corrida: %.2f ms" % ((Time.get_ticks_usec() - t0) / 1200.0 / 1000.0))
+	var dt := 1.0 / 120.0      # quanto custa cada parte do passo
+	for q in [["karts", func(): for k in c.karts: k.passo(dt, true)], ["  só a IA", func(): for k in c.karts: k._ia(dt)], ["  só a animação", func(): for k in c.karts: k._anima(dt, Vector3.FORWARD, 0.0, false)], ["colisões", func(): c._colisoes(dt)], ["objetos", func(): c._objetos(dt)], ["armas", func(): c._armas(dt)], ["regras", func(): c._regras(dt)], ["classificação", func(): c._classifica()], ["bonecos", func(): c._bonecos(dt)], ["telas", func(): c._telas(dt)]]:
+		t0 = Time.get_ticks_usec(); for i in 400: q[1].call()
+		print("  %-16s %.3f ms" % [q[0], (Time.get_ticks_usec() - t0) / 400.0 / 1000.0])
+	var vd: Node = c.pista.get_node_or_null("Povo/Vida"); if vd: t0 = Time.get_ticks_usec(); for i in 300: vd._process(1.0 / 60.0); OS.delay_usec(1500); t0 += 1500
+	if vd: print("vida _process: %.3f ms" % ((Time.get_ticks_usec() - t0) / 300.0 / 1000.0))
+	t0 = Time.get_ticks_usec()
 	for q in [[c.hud, "painel"], [c.cam, "câmera"], [c, "corrida"], [c.pista, "pista"], [c.karts[0], "kart (um)"]]:
 		if q[0].has_method("_process"):
 			t0 = Time.get_ticks_usec()
@@ -25,6 +32,13 @@ func _cpu(c) -> void:
 			t0 = Time.get_ticks_usec()
 			for i in 300: q[0]._physics_process(1.0 / 120.0)
 			print("%s _physics_process: %.3f ms" % [q[1], (Time.get_ticks_usec() - t0) / 300.0 / 1000.0])
+	# quadro inteiro sem desenhar, com e sem cada peça da interface
+	for q in [["quadro completo", []], ["sem o painel (_pn)", [c.hud._pn]], ["sem o minimapa", c.hud.find_children("*", "Control", true, false).filter(func(x): return x.get_script() != null and "minimapa" in x.get_script().resource_path)], ["sem os botões de toque", c.hud.find_children("*", "Control", true, false).filter(func(x): return x.get_script() != null and "toque" in x.get_script().resource_path)], ["sem interface", [c.hud]], ["sem Vida", [vd]]]:
+		for x in q[1]: if x: x.visible = false; x.process_mode = Node.PROCESS_MODE_DISABLED
+		await get_tree().process_frame; await get_tree().process_frame; Engine.physics_ticks_per_second = 1; t0 = Time.get_ticks_usec()
+		for i in 120: await get_tree().process_frame
+		print("%-24s %.2f ms por quadro" % [q[0], (Time.get_ticks_usec() - t0) / 120.0 / 1000.0]); Engine.physics_ticks_per_second = 120
+		for x in q[1]: if x: x.visible = true; x.process_mode = Node.PROCESS_MODE_INHERIT
 	t0 = Time.get_ticks_usec(); c.hud._pn.queue_redraw(); await get_tree().process_frame; var P := {}
 	for i in 60:
 		await get_tree().process_frame
@@ -49,6 +63,20 @@ func _ready() -> void:
 		for i in 5:
 			if i > 1: c.cam.global_position -= c.cam.global_basis.z * .03
 			await _espera(1 if i == 1 else 2); get_viewport().get_texture().get_image().save_png("%s/t_%s_%d.png" % [A.treme, Jogo.pista, i])
+	if A.has("grupos"):      # quantas chamadas de desenho cada família de peças custa
+		var G := {}
+		for m: GeometryInstance3D in c.find_children("*", "GeometryInstance3D", true, false):
+			if not m.is_visible_in_tree(): continue
+			var k := String(m.name).rstrip("0123456789_@-"); if String(m.name).begins_with("@"): k = m.get_parent().name + "/" + m.get_class()
+			if not G.has(k): G[k] = []
+			G[k].append(m)
+		var v := get_tree().root; await _espera(2); var tot := v.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME); var res := []
+		for k in G:
+			if G[k].size() < 3: continue
+			for m in G[k]: m.visible = false
+			await _espera(2); res.append([tot - v.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), k, G[k].size()])
+			for m in G[k]: m.visible = true
+		res.sort_custom(func(a, b): return a[0] > b[0]); print("total ", tot, " grupos ", res.slice(0, 16))
 	if A.has("partes"):
 		var e: Environment = c.pista.ambiente; var sol: DirectionalLight3D = c.pista.sol; var v := get_tree().root
 		sol.shadow_enabled = false; await _mede("sem sombra do sol"); sol.shadow_enabled = true

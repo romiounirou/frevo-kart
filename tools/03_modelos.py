@@ -257,17 +257,19 @@ def sahur(m):
     a=np.linspace(-1,1,13); m.tubo('plastico',np.c_[a*.105,.085+a*a*.045,-.198+a*a*.04],.017,'#5a2a14',8); m.tubo('plastico',np.c_[a*.082,.092+a*a*.036,-.207+a*a*.032],.009,'#fff4e0',6)
 PIL=dict(quackbo=(quackbo,'#4d5b34','#d3202a'),sahur=(sahur,'#8a5428','#f0c02c'),passista=(passista,'#e4262c','#ffd21a'),caboclo=(caboclo,'#1f64d6','#e4262c'),boneco=(boneco,'#137a43','#ffd21a'),ursa=(ursa,'#6b3d1e','#f2a33a'),galo=(galinho,'#ffc713','#1f64d6'),tubarao=(tubarao,'#2e5f86','#f26a1b'),caranguejo=(caranguejo,'#d8472a','#2a8f6d'),papangu=(papangu,'#8e2fc4','#17b6c4'))
 def novo(): m=Malha(); m.pivos={}; return m
-R=[]
+R=[]; SV='so=vida' in sys.argv      # só a vida das ruas
 def fim(m,n): R.append((n,m.grava(f'{DEST}/{n}.glb')))
 import pilotos      # os nove pilotos esculpidos; o Quackbo continua com o modelo original
 pilotos.H.update(VC=VC,VM_=VM_,PULSO=PULSO,VR=VR,sombrinha=sombrinha); SO=[a for a in sys.argv[1:] if a in PIL]; pilotos.DET=1.5 if '--rascunho' in sys.argv else 1.0
 for n,(fn,c1,c2) in PIL.items():
-    if SO and n not in SO: continue
+    if SV or SO and n not in SO: continue
     m=novo(); kart(m,c1,c2); t0=time.time(); pilotos.PIL.get(n,fn)(m); fim(m,f'kart_{n}'); print(n,sum(len(np.concatenate(b[4]))//3 for b in m.b.values()),'triângulos',round(time.time()-t0,1),'s',flush=True)
 if SO: sys.exit()
 # ---- itens ----
 def item(n):
-    def d(f): m=novo(); m.no=n; f(m); fim(m,'item_'+n); return f
+    def d(f):
+        if SV: return f
+        m=novo(); m.no=n; f(m); fim(m,'item_'+n); return f
     return d
 @item('caixa')
 def _(m):
@@ -368,8 +370,11 @@ def _(m):      # saco de goma do mela-mela de carnaval
 def _(m):      # balão de vida da batalha
     m.torno('brilho',[(0,0),(.05,.02),(.17,.18),(.215,.34),(.20,.46),(.12,.56),(0,.60)],(0,0,0),'#ffffff',18,duro=70); m.tubo('plastico',[(0,.02,0),(.02,-.25,.02),(0,-.5,0)],.008,'#f4f4f4',4)
 # ---- vegetação ----
+VIDA=False
 def prop(n):
-    def d(f): m=novo(); m.no=n; f(m); fim(m,'obj_'+n); return f
+    def d(f):
+        if SV and not VIDA: return f
+        m=novo(); m.no=n; f(m); fim(m,'obj_'+n); return f
     return d
 def palma(m,p,a,L,el,larg=.95,n=6,k=1.):
     """folha em V, arqueada"""
@@ -507,7 +512,7 @@ def pessoa(m,roupa,baixo,pele,pose,cabelo='curto',chapeu=None,saia=False,fem=Fal
         elif chapeu=='oculos': m.caixa(pc,(0,1.657,-.108),(.135,.036,.02),q('#101216',3))
         # braços: ombro, cotovelo, mão com polegar
         P={'viva':[((.30,1.52,-.03),(.27,1.80,-.06)),((-.31,1.50,-.03),(-.29,1.78,-.07))],'palmas':[((.27,1.17,-.10),(.075,1.27,-.31)),((-.27,1.17,-.10),(-.075,1.27,-.31))],'aceno':[((.33,1.46,-.03),(.36,1.74,-.07)),((-.31,1.17,.05),(-.17,1.00,-.06))],
-           'celular':[((.25,1.19,-.17),(.085,1.50,-.33)),((-.25,1.19,-.17),(-.085,1.50,-.33))],'soco':[((.30,1.50,-.05),(.22,1.80,-.10)),((-.25,1.14,-.05),(-.17,1.18,-.27))],'frevo':[((.31,1.50,-.03),(.35,1.80,-.05)),((-.36,1.30,.02),(-.55,1.46,-.04))],'bandeira':[((.29,1.42,-.10),(.26,1.66,-.20)),((-.27,1.14,-.10),(-.02,1.22,-.26))]}[pose]
+           'celular':[((.25,1.19,-.17),(.085,1.50,-.33)),((-.25,1.19,-.17),(-.085,1.50,-.33))],'soco':[((.30,1.50,-.05),(.22,1.80,-.10)),((-.25,1.14,-.05),(-.17,1.18,-.27))],'andar':[((.235,1.13,.03),(.225,.92,-.05)),((-.235,1.13,.03),(-.225,.92,-.05))],'frevo':[((.31,1.50,-.03),(.35,1.80,-.05)),((-.36,1.30,.02),(-.55,1.46,-.04))],'bandeira':[((.29,1.42,-.10),(.26,1.66,-.20)),((-.27,1.14,-.10),(-.02,1.22,-.26))]}[pose]
         for (co,ma),s,pt in zip(P,(1,-1),(1,2)):
             o=np.array([s*L*1.0,1.355,0]); co,ma=np.array(co),np.array(ma); 
             m.esfera(pv,o,(.062,.064,.062),q(roupa,pt,1),9,7); m.tubo(pv,[o,o+(co-o)*.62],[.058,.060],q(roupa,pt,1),8,False); m.tubo(pc,[o,co,ma],[.043,.039,.030],q(pele,pt,0),8)
@@ -544,4 +549,5 @@ def bgig(m,roupa,pele,cab_,chapeu):
         for i in range(16): a=i*.3927; m.esfera('pelo',(math.cos(a)*.45,3.75-.25*math.sin(a)*(1 if math.sin(a)>0 else 0)*0,math.sin(a)*.3+.12),(.24,.3,.24),cab_,9,7)
         m.esfera('pelo',(0,3.85,.06),(.52,.35,.46),cab_,14,10); m.esfera('tecido_pop',(.42,3.95,-.3),(.16,.16,.1),'#ff5fa2',9,7)
 prop('boneco_a')(lambda m:bgig(m,'#137a43','#e9b48c','#17100e','#137a43')); prop('boneco_b')(lambda m:bgig(m,'#e4262c','#c68a5c','#2a1710',None))
-print(len(R),'modelos',sum(q for _,q in R),'tri; kart',R[0])
+import objetos; VIDA=True; objetos.monta(prop,pessoa,loft,PELE)
+print(len(R),'modelos',sum(q for _,q in R),'triângulos'); [print(' ',a,b) for a,b in R[-32:]]

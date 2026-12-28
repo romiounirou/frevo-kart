@@ -37,6 +37,11 @@ def ar_cond(m,x,y):
     m.caixa('ferro',(x-.09,y,.415),(.40,.40,.012),'#4a4e52',faces='Z'); m.caixa('ferro',(x,y-.30,.22),(.70,.05,.42),'#55524c',faces='xXYyZ')
 def grade_ferro(m,x0,x1,y0,y1,col='#e6e3da'):
     c=np.array([*cor(col),1.]); m.add('gradil',[(x0,y0,.03),(x1,y0,.03),(x1,y1,.03),(x0,y1,.03)],[(0,0,1)]*4,[(0,y1-y0),(x1-x0,y1-y0),(x1-x0,0),(0,0)],c,[0,1,2,0,2,3])
+NOMES=[]      # letreiros com nome, ligados só nas pistas de bairro
+def letreiro_loja(m,xc,y,passo,rng,col):
+    if not NOMES or passo<1.8: m.caixa('emissivo_suave',(xc,y,.185),(passo*.52,.16,.012),col,faces='Z'); return
+    t=NOMES[int(abs(xc*131+y*977+m.T[1][0]*17+m.T[1][2]*29))%len(NOMES)] if getattr(m,'T',None) is not None else NOMES[int(abs(xc*131))%len(NOMES)]; h=min(.34,passo*.82/(1.04*len(t)))
+    with m.com(np.eye(3),(xc,y-h/2,.19)): texto(m,'emissivo_letra',t,h,.03,col)
 def frente_loja(m,xc,ow,a,b,passo,hf,cd,rng,det):
     """térreo comercial: vitrine ou porta de enrolar, letreiro e toldo ou marquise"""
     k=rng.random(); x0,x1=xc-ow/2,xc+ow/2; ce=rng.choice(LET)
@@ -44,7 +49,7 @@ def frente_loja(m,xc,ow,a,b,passo,hf,cd,rng,det):
     else: esquadria(m,x0,x1,a,b,-.19,'#3b4046',False,3,1)
     if not det: return
     y=min(b+.38,hf-.2)
-    if rng.random()<.72: m.caixa('plastico',(xc,y,.10),(passo*.9,.58,.16),ce,faces='xXYyZ'); m.caixa('emissivo_suave',(xc,y,.185),(passo*.52,.16,.012),'#ffffff' if ce not in('#e8e4da','#f0b323') else '#20262e',faces='Z')
+    if rng.random()<.72: m.caixa('plastico',(xc,y,.10),(passo*.9,.58,.16),ce,faces='xXYyZ'); letreiro_loja(m,xc,y,passo,rng,'#ffffff' if ce not in('#e8e4da','#f0b323') else '#20262e')
     if rng.random()<.40:
         t=cor(rng.choice(LET)); P=[(xc-passo*.45,b+.04,.05),(xc+passo*.45,b+.04,.05),(xc+passo*.45,b-.42,1.15),(xc-passo*.45,b-.42,1.15)]; m.quad('tecido',P[3],P[2],P[1],P[0],t); m.quad('tecido',(P[3][0],b-.62,1.15),(P[2][0],b-.62,1.15),P[2],P[3],t)
     else: m.caixa('concreto',(xc,hf-.05,.5),(passo,.13,1.0),cd,faces='xXYyZ')

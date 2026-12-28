@@ -1,6 +1,6 @@
 # Frevo Kart
 
-Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São seis pistas, dez pilotos, sete modos, catorze itens e tela dividida para dois jogadores.
+Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São onze pistas, dez pilotos, sete modos, catorze itens e tela dividida para dois jogadores.
 
 ## Jogar
 
@@ -47,7 +47,19 @@ O primeiro controle é do jogador 1 e o segundo, do jogador 2. Os dois não pode
 
 **Câmera.** São quatro visões: perto, longe, rente ao chão e dentro do kart, com as mãos no volante.
 
-**Tela de toque.** O kart acelera sozinho. Arraste o dedo na metade esquerda para virar. À direita ficam Derrapar, Item, Golpe e Freio; a pausa fica no alto. O botão voltar do Android também pausa.
+**Tela de toque.** À direita ficam Derrapar, Item, Golpe e Freio; a pausa fica no alto, e o botão voltar do Android também pausa. Em Opções, Controles, você escolhe:
+
+| Opção | Escolhas |
+|---|---|
+| Acelerar | Automático, ou Manual com o velocímetro virando pedal. Vale também para teclado e controle |
+| Virar | Deslizar o polegar, dois botões, ou inclinar o aparelho (acelerômetro) |
+| Inclinação, Centro, Sentido | Sensibilidade, posição de descanso e inversão, no modo de inclinar |
+| Ajuda | O kart aponta de leve para dentro da rua |
+| Vibração | No controle ou no próprio celular |
+
+**Controles externos.** Qualquer controle que o sistema reconheça, por cabo ou Bluetooth, funciona também no celular. Os botões da tela somem quando ele é usado e voltam no primeiro toque. Se ele desligar no meio da corrida, o jogo pausa.
+
+**Opções na pausa.** As mesmas opções do menu abrem na pausa e valem na hora, até a qualidade dos gráficos.
 
 ## Truques
 
@@ -66,6 +78,13 @@ O primeiro controle é do jogador 1 e o segundo, do jogador 2. Os dois não pode
 | Orla de Boa Viagem | Avenida Boa Viagem e Conselheiro Aguiar | 2,7 km, 2 voltas | Meio-dia |
 | Ladeiras de Olinda | São Francisco, Alto da Sé, Rua do Amparo | 2,0 km, 3 voltas | Manhã |
 | Travessia Recife–Olinda | Do Marco Zero ao Alto da Sé | 7,9 km, ponta a ponta | Pôr do sol |
+| Volta do Mangue | Via Mangue em circuito: vai por uma mão e volta pela outra, pelos dois retornos do canteiro | 1,7 km, 3 voltas | Tarde |
+| Volta da Jaqueira | Em volta do Parque da Jaqueira | 2,3 km, 2 voltas | Manhã |
+| Casa Forte e Poço | Casa Forte e Poço da Panela | 3,2 km, 2 voltas | Tarde |
+| Boa Vista ao Derby | Do Cinema São Luiz à Praça do Derby, pela Conde da Boa Vista | 2,8 km, ponta a ponta | Manhã |
+| Bairro Novo e Casa Caiada | Bairro Novo e Casa Caiada, em Olinda, por dentro do shopping | 2,9 km, 2 voltas | Meio-dia |
+
+O traçado vem do OpenStreetMap. São **estimativas**: a largura jogável das ruas, a altura e a cor de boa parte das fachadas, o prédio usado como Quartel do Derby e todo o interior do shopping, que tem nome inventado.
 
 Na seleção de pista dá para trocar o horário e o ritmo: Passeio, Folia ou Arrastão, do mais lento ao mais rápido. No pôr do sol, os trechos em que a rua real aponta para o poente ficam em contraluz.
 
@@ -128,7 +147,8 @@ Quem termina entre os três primeiros comemora do seu jeito, com a câmera de fr
 | Modo | Como funciona | Para dois |
 |---|---|---|
 | Corrida | Uma pista, oito karts, itens liberados | Sim |
-| Copa Pernambuco | As seis pistas em sequência, somando pontos | Não |
+| Copa Pernambuco | As seis pistas clássicas em sequência, somando pontos | Não |
+| Copa dos Bairros | As cinco pistas novas em sequência, somando pontos | Não |
 | Contra o relógio | Só você, três caldos de cana e o fantasma do seu recorde | Não |
 | Eliminação | A cada 20 segundos o último colocado sai | Sim |
 | Batalha de balões | Três balões por kart, três minutos | Sim |
@@ -202,7 +222,9 @@ Para Android, além do modelo de exportação, são precisos o Java, um SDK com 
 SDK_ANDROID=/pasta/sdk CHAVE=/pasta/chave.keystore CHAVE_SENHA=senha tools/exporta_android.sh
 ```
 
-No celular o jogo usa o modo Mobile do Godot, com uma folhagem própria (`shaders/folha_leve.gdshader`).
+No celular o jogo usa o modo Mobile do Godot. A folhagem é própria (`shaders/folha_leve.gdshader`) e, em Baixa e Média, rua, paredes e água usam os shaders `*_leve`, com bem menos leituras por pixel. A resolução do 3D vai de 540 linhas (Baixa) a 1200 (Ultra), e a simulação roda a 60 passos por segundo, metade do computador. Trânsito, pedestres, aves, pipas e barcos são calculados noutro núcleo (`scripts/vida.gd`).
+
+O desenho em núcleo separado do Godot (`--render-thread separate`) foi testado e deixado de fora: o jogo trava ao fechar. Em Opções, Vídeo, o Medidor mostra quadros por segundo e onde o tempo é gasto.
 
 O `pacote_hd.gd` monta o pacote opcional de texturas em alta.
 
@@ -213,7 +235,8 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | Arquivo | O que faz |
 |---|---|
 | `01_baixar_mapa.py` | Baixa ruas, prédios, água e verde do Overture Maps |
-| `02_gerar_pistas.py` | Monta uma pista a partir do mapa. `gerar_tudo.sh` faz as seis e a linha de corrida |
+| `02_gerar_pistas.py` | Monta uma pista a partir do mapa. `gerar_tudo.sh` faz todas e a linha de corrida |
+| `retornos.py`, `bairros.py`, `ruas_vivas.py`, `objetos.py` | Usados pelo anterior: a volta fechada da Via Mangue, os marcos dos bairros, a vida das ruas e seus objetos |
 | `03_modelos.py` | Karts, pilotos, itens, árvores e mobiliário urbano |
 | `04_texturas.py` | Texturas de 1K. Com `hd`, as de 2K e 4K |
 | `05_sons.py` | Músicas e efeitos |
@@ -222,6 +245,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `08_mapa_geral.py` | Mapa das duas cidades na seleção de pistas |
 | `09_narracao.py` | Falas do narrador, com o Kokoro |
 | `10_sombras.py` | Modelos leves dos karts, usados só para a sombra |
+| `comprime_cenas.py` | Encolhe as pistas na exportação, sem perda. Precisa de `pip install zstandard` |
 | `pacote_hd.gd` | Junta as texturas em alta em `hd.pck` |
 | `rotas.py`, `marcos.py`, `linha.py` | Percursos, monumentos e linha de corrida dos rivais |
 | `esculpe.py`, `pilotos.py` | Escultura dos nove pilotos (todos, menos o Quackbo) |
@@ -288,6 +312,7 @@ godot --headless --fixed-fps 60 res://testes/volta.tscn -- --ver=olinda
 | `interface` | Percorre os menus por teclado e mouse, abre uma corrida, volta e escolhe dois jogadores. Termina em PASSOU ou FALHOU |
 | `jogador` | Joga a primeira etapa da copa só por teclas, com pausa e itens, e passa à segunda |
 | `derrapagem` | Mede os três níveis de turbo, quanto o kart escorrega de lado e o controle só com toques de tecla |
+| `controles` | Toque, pausa, opções no meio da corrida, controle externo, inclinação e os quatro níveis de qualidade. Rode com `--rendering-method mobile` e `-- --toque` |
 | `especiais` | Solta os dez golpes e confere o efeito de cada um. Termina em PASSOU ou FALHOU |
 | `volta` | Oito rivais correm uma prova inteira na pista de `--ver` |
 
