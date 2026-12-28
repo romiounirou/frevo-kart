@@ -40,5 +40,45 @@
    "nova_ui_hud_corrida.jpg",
    "final_corrida_pontes_8.jpg"
   ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "Dez golpes, dez comemorações e um narrador",
+  "texto": "Cada piloto ganhou um golpe próprio, que carrega no frevômetro: La Ursa joga moedas, o Sahur gira o taco. Quem chega ao pódio comemora do seu jeito, e um narrador acompanha a corrida.",
+  "imagens": [
+   "mudanca_06_dez_golpes_dez_comemoracoes_e_um_narrado_1.jpg",
+   "mudanca_06_dez_golpes_dez_comemoracoes_e_um_narrado_2.jpg",
+   "mudanca_06_dez_golpes_dez_comemoracoes_e_um_narrado_3.jpg"
+  ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "Pedra, asfalto e parede de novo",
+  "texto": "Paralelepípedo, asfalto, calçada, telha e reboco foram refeitos, com relevo, sujeira e desgaste, e sem a repetição que se notava na rua.",
+  "imagens": [
+   "mudanca_07_pedra_asfalto_e_parede_de_novo_1.jpg"
+  ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "Mais leve e sem pisca-pisca",
+  "texto": "O autor abriu o jogo no Mac e apontou engasgos e falhas de luz. As sombras passaram a custar um quarto do que custavam na cena de teste, os postes pararam de trocar de luz de repente e o brilho do pôr do sol deixou de pulsar.",
+  "imagens": [
+   "mudanca_08_mais_leve_e_sem_pisca_pisca_1.jpg"
+  ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "Derrapagem domada",
+  "texto": "O kart escorregava demais. O ângulo máximo entre o bico e a direção real caiu de 33 para 11 graus, e soltar ou virar o volante para fora agora corrige de verdade.",
+  "imagens": []
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "O jogo no celular",
+  "texto": "Saiu a primeira versão para Android, com botões de toque, árvores próprias para o celular e gráficos mais leves.",
+  "imagens": [
+   "mudanca_10_o_jogo_no_celular_1.jpg"
+  ]
  }
 ]

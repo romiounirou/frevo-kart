@@ -13,6 +13,7 @@ var _fov := 68.0
 var _rec := 0.0
 var _rol := 0.0
 var ini := true
+var _tf := 0.0                  # tempo desde a chegada
 func _ready() -> void:
 	far = 4500.0; near = .12; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; process_priority = 100; modo = int(Jogo.cfg.get("camera", 0)); if Jogo.args.has("cam"): modo = int(Jogo.args.cam)
 	if Jogo.avancado() and int(Jogo.cfg.qualidade) > 0 and DisplayServer.get_name() != "headless" and not Jogo.args.has("sem_pos"):
@@ -21,7 +22,7 @@ func treme(v: float) -> void: _tr = maxf(_tr, v)
 func _process(d: float) -> void:
 	if alvo == null: return
 	if alvo.humano and Input.is_action_just_pressed("camera" + suf): modo = (modo + 1) % 4; ini = true; Jogo.cfg["camera"] = modo
-	var t := alvo.get_global_transform_interpolated(); var o := t.origin; var tras := Input.is_action_pressed("olhar_tras" + suf) and alvo.humano; var dentro := modo == 3 and not tras
+	var t := alvo.get_global_transform_interpolated(); var o := t.origin; var tras := Input.is_action_pressed("olhar_tras" + suf) and alvo.humano; var dentro := modo == 3 and not tras and not alvo.fim
 	if ini: _y = alvo.yaw; _p = o; ini = false
 	var vk := clampf(absf(alvo.vel) / 30.0, 0, 1.35); var tb := 1.0 if alvo.turbo > 0 else 0.0
 	_y = lerp_angle(_y, alvo.mov if alvo.vel > 1.0 else alvo.yaw, 1.0 - exp(-7.5 * d)); _p.x = o.x; _p.z = o.z; _p.y = o.y if absf(_p.y - o.y) > 2.5 else lerpf(_p.y, o.y, 1.0 - exp(-14.0 * d)); _rec = lerpf(_rec, tb * .95 + vk * .35, 1.0 - exp(-(3.2 if tb > 0 else 2.0) * d)); _rol = lerpf(_rol, (alvo.der * .050 + alvo.e_vi * .022) * vk, 1.0 - exp(-4.5 * d))
@@ -32,6 +33,10 @@ func _process(d: float) -> void:
 		# olhos do piloto: acompanha o corpo do kart e espia para dentro da curva
 		var b := t.basis * alvo.corpo.basis.orthonormalized(); var olho := t * (alvo.corpo.transform * Vector3(0, 1.235, .20)); global_basis = b.rotated(b.y.normalized(), alvo.e_vi * .13).orthonormalized() * Basis(Vector3.RIGHT, -.27 + alvo._incl.x * -.3) * Basis(Vector3.BACK, _rol * -.5); global_position = olho + global_basis * (sac * .6)
 		_fov = lerpf(_fov, 74.0 + vk * 9.0 + tb * 9.0, 1.0 - exp(-5.0 * d)); fov = _fov
+	elif alvo.fim and alvo.humano and not alvo.fora_jogo:      # a câmera dá a volta e olha a comemoração de frente
+		_tf += d; var g := smoothstep(0.0, 1.0, _tf / 1.3); var y3 := _y + g * 2.62 + sin(_tf * .55) * .35 * g; var f3 := Vector3(-sin(y3), 0, -cos(y3)); var c3 := _p - f3 * lerpf(4.8, 3.5, g) + Vector3.UP * lerpf(1.9, 1.35, g); var q3 := alvo.pista.projeta(c3, alvo.idx, 9); var l3 := alvo.pista.limite(q3.x, q3.y) + .45
+		if absf(q3.y) > l3: c3 -= alvo.pista.nrm[alvo.pista.ind(q3.x)] * (q3.y - signf(q3.y) * l3)
+		c3.y = maxf(c3.y, q3.z + .7); global_position = c3; look_at(_p + Vector3.UP * lerpf(1.0, 1.12, g)); _fov = lerpf(_fov, 50.0, 1.0 - exp(-2.5 * d)); fov = _fov
 	else:
 		var y := _y + (PI if tras else 0.0); var f := Vector3(-sin(y), 0, -cos(y)); var m2 := modo if modo < 3 else 0; var dist: float = [4.5, 6.4, 3.4][m2] + _rec * (.9 if m2 != 2 else .5); var alt: float = [1.90, 2.75, 1.0][m2] - vk * .10
 		var c := _p - f * dist + Vector3.UP * alt; var q := alvo.pista.projeta(c, alvo.idx, 9); var lim := alvo.pista.limite(q.x, q.y) + .45
@@ -53,7 +58,7 @@ func _pos() -> void:
 	if borrao:
 		borrao.forca = .10 if Jogo.args.has("cine") else .42 if Jogo.cfg.get("desfoque", true) else 0.0; var p := alvo.pista; var ds := p.sol.global_basis.z; var al := global_position + ds * 900.0; borrao.raios = 0.0; borrao.clarao = 0.0; borrao.perto = near / 2.2 if alvo._dentro else 9.0
 		if not is_position_behind(al):
-			var v := get_viewport().get_visible_rect().size; var u := unproject_position(al) / v; borrao.sol_uv = u; borrao.cor_sol = p.sol.light_color; var fora := maxf(absf(u.x - .5), absf(u.y - .5)); borrao.raios = p.raios * (1.0 - smoothstep(.55, .95, fora)) * (.30 if p.hora in ["por", "tarde"] else 1.0); borrao.clarao = (.12 + .16 * p.dourado) * (1.0 - p.noite) * (1.0 - smoothstep(.5, .75, fora)) * (1.0 if p.hora in ["por", "tarde"] else .35)
+			var v := get_viewport().get_visible_rect().size; var u := unproject_position(al) / v; borrao.sol_uv = u; borrao.cor_sol = p.sol.light_color; var fora := maxf(absf(u.x - .5), absf(u.y - .5)); borrao.raios = p.raios * (1.0 - smoothstep(.55, .95, fora)) * (.22 if p.hora in ["por", "tarde"] else 1.0); borrao.clarao = (.03 + .06 * p.dourado) * (1.0 - p.noite) * (1.0 - smoothstep(.5, .75, fora)) * (1.0 if p.hora in ["por", "tarde"] else .35)
 	if reflexo_rua:
 		var y := alvo.pista.ponto(alvo.s, alvo.lat).y + .03; reflexo_rua.plano = lerpf(reflexo_rua.plano, y, .25) if absf(reflexo_rua.plano - y) < 3.0 else y
 		for m in [Visual.material("pista"), Pista._mat_poca]: if m: m.set_shader_parameter("plano", reflexo_rua.plano)

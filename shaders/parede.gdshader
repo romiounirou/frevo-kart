@@ -5,7 +5,7 @@ uniform sampler2D cor:source_color,filter_linear_mipmap_anisotropic,repeat_enabl
 uniform sampler2D nor:hint_normal,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform float descasca=1.0;
 varying vec4 vc; varying vec3 wp;
-float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+float vn(vec2 p){ return texture(ruido_sh,p/64.0).b; }
 void vertex(){ vc=COLOR; wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
 void fragment(){
 	vec2 u=vec2(UV.x,-UV.y); vec2 w=vec2(wp.x+wp.z,wp.y); vec3 c=lin(vc.rgb)*texture(cor,UV/4.0).rgb; float s=h21(floor(vc.rg*251.0)+floor(vc.b*83.0)); float idade=.3+.7*s;

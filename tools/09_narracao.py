@@ -14,7 +14,7 @@ FALAS={
 'pista_olinda':["Ladeiras de Olinda! Sobe, desce, e segura o freio de mão!"],
 'pista_travessia':["Travessia Recife, Olinda! Do Marco Zero ao Alto da Sé, sem escala!"],
 'piloto_passista':["Passista! Ferveu!"],'piloto_caboclo':["Caboclo de Lança! Abre caminho!"],'piloto_boneco':["Boneco Gigante! Esse não cabe no retrovisor!"],
-'piloto_ursa':["La Ursa! A La Ursa quer dinheiro, quem não dá é pirangueiro!"],'piloto_galo':["Galo da Madrugada! Acordou a cidade inteira!"],'piloto_tubarao':["Tubarão! Sai da água, minha gente!"],
+'piloto_ursa':["La Ursa! Prepara o trocado, minha gente!"],'piloto_galo':["Galo da Madrugada! Acordou a cidade inteira!"],'piloto_tubarao':["Tubarão! Sai da água, minha gente!"],
 'piloto_caranguejo':["Caranguejo! Hoje ele anda pra frente!"],'piloto_papangu':["Papangu! Quem será que está aí embaixo?"],'piloto_quackbo':["Quackbo! Missão dada é missão cumprida!"],'piloto_sahur':["Tung, tung, tung, Sahur! Esconde a janela!"],
 # largada
 'tres':["Três!"],'dois':["Dois!"],'um':["Um!"],'vai':["É hoje! Valeu!","Vai, vai, vai!","Simbora!"],
@@ -27,6 +27,7 @@ FALAS={
 'boneco':["Olha o boneco no meio da rua!"],'escudo':["A sombrinha segurou!"],'galo':["Olha o Galo da Madrugada!"],'toro':["Toró! Abre a sombrinha!"],'tubarao':["Tubarão na pista! Sai da frente!"],'melamela':["Mela, mela! Ninguém enxerga nada!"],
 'esquentou':["O motor está fervendo! Procura uma sombra!"],'tapete':["Que manobra!","Voou bonito!"],'por_do_sol':["Olha esse pôr do sol, minha gente!"],
 'combo':["Está pegando fogo!","Que sequência!"],'rival':["Olha o rival na sua cola!"],
+'pirangueiro':["A La Ursa quer dinheiro, quem não dá é pirangueiro!"],
 # fim
 'venceu':["Venceu! É campeão das ruas do Recife!","Cruzou em primeiro! Pode chamar a orquestra!"],'podio':["Subiu no pódio! Muito bem!","Está no pódio, visse!"],'perdeu_fim':["Não foi dessa vez, mas foi bonito!","Na próxima você pega!"],
 'recorde':["Novo recorde da pista!"],'eliminado':["Está fora!","Mais um que ficou no caminho!"],'copa':["É campeão da Copa Pernambuco!"],'foto':["Foi no detalhe! Quase um empate!"],

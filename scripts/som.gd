@@ -10,16 +10,17 @@ var _bola: Texture2D
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for b in ["Musica", "Efeitos"]:
+	for b in ["Musica", "Efeitos", "Narra"]:
 		AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b); AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	_mus = AudioStreamPlayer.new(); _mus.bus = "Musica"; _mus.volume_db = -5.0; add_child(_mus)
 	for i in 14:
 		var v := AudioStreamPlayer.new(); v.bus = "Efeitos"; add_child(v); _voz.append(v)
+	_loc = AudioStreamPlayer.new(); _loc.bus = "Narra"; add_child(_loc)
 	aplica()
 
 func aplica() -> void:
-	for q in [["Musica", Jogo.cfg.musica], ["Efeitos", Jogo.cfg.efeitos]]:
+	for q in [["Musica", Jogo.cfg.musica], ["Efeitos", Jogo.cfg.efeitos], ["Narra", Jogo.cfg.get("narracao", .9)]]:
 		var i := AudioServer.get_bus_index(q[0]); var v := float(q[1])
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, .001))); AudioServer.set_bus_mute(i, v < .01)
 
@@ -40,6 +41,26 @@ func no3d(pai: Node, n: String, db: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new(); p.stream = _som(n, true); p.volume_db = db; p.bus = "Efeitos"; p.unit_size = 7.0; p.max_distance = 75.0; p.max_db = 0.0; p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 	pai.add_child(p); p.play.call_deferred(randf()); return p
 
+## Narração (Kokoro, tools/09_narracao.py). peso 0: comentário, só quando há silêncio; 1: momento importante; 2: corta o que estiver sendo dito.
+var _loc: AudioStreamPlayer
+var _falas := {}; var _dita := {}; var _livre := 0.0; var _peso := 0
+func narra(n: String, peso := 0) -> bool:
+	if float(Jogo.cfg.get("narracao", .9)) < .01: return false
+	var ag := Time.get_ticks_msec() * .001
+	if _loc.playing and (peso <= _peso or peso < 2): return false
+	if peso == 0 and (ag < _livre or ag - float(_dita.get(n, -99.0)) < 22.0): return false
+	if not _falas.has(n):
+		var l := []; if ResourceLoader.exists("res://sons/narra/%s.ogg" % n): l.append("res://sons/narra/%s.ogg" % n)
+		var i := 1
+		while ResourceLoader.exists("res://sons/narra/%s_%d.ogg" % [n, i]): l.append("res://sons/narra/%s_%d.ogg" % [n, i]); i += 1
+		_falas[n] = l
+	var o: Array = _falas[n]
+	if o.is_empty(): return false
+	var a: String = o.pick_random(); if o.size() > 1 and a == _dita.get(n + "?", ""): a = o[(o.find(a) + 1) % o.size()]
+	_dita[n] = ag; _dita[n + "?"] = a; _loc.stream = load(a); _loc.play(); _peso = peso; _livre = ag + _loc.stream.get_length() + 4.5; return true
+func _process(d: float) -> void:      # a música abaixa enquanto a voz fala
+	var alvo := -12.0 if _loc.playing else -5.0; _mus.volume_db = lerpf(_mus.volume_db, alvo, 1.0 - exp(-(9.0 if _loc.playing else 2.5) * d))
+func cala() -> void: _loc.stop()
 func musica(p: String) -> void:
 	var s := _som(MUSICA.get(p, "musica_frevo"), true)
 	if s == null or (_mus.playing and _mus.stream == s): return
@@ -48,6 +69,7 @@ func acelera(f: float) -> void: _mus.pitch_scale = f
 func para_tudo() -> void:
 	_mus.stop(); _mus.pitch_scale = 1.0
 	for v in _voz: v.stop()
+	_loc.stop()
 
 func bolinha() -> Texture2D:
 	if _bola == null:

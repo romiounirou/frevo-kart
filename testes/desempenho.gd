@@ -1,0 +1,81 @@
+extends Node
+## Mede o peso de uma pista em cada qualidade: chamadas de desenho, triângulos, tempo de quadro e o custo de cada efeito.
+## godot res://testes/desempenho.tscn -- --ver=olinda [--q=1] [--onde=1200] [--partes]
+func _espera(n: int) -> void:
+	for i in n: await RenderingServer.frame_post_draw
+func _mede(nome: String) -> Dictionary:
+	var v := get_tree().root; var id := v.get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(id, true); await _espera(3)
+	var g := 0.0; var c := 0.0; var n := 3; var t0 := Time.get_ticks_usec()
+	for i in n: await RenderingServer.frame_post_draw; g += RenderingServer.viewport_get_measured_render_time_gpu(id); c += RenderingServer.viewport_get_measured_render_time_cpu(id)
+	var q := (Time.get_ticks_usec() - t0) / 1000.0 / n; var I := func(t, k): return v.get_render_info(t, k)
+	var r := {"quadro": q, "vis_ch": I.call(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), "vis_tri": I.call(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), "som_ch": I.call(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), "som_tri": I.call(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)}
+	print("%-26s quadro %7.0f ms | desenho %4d chamadas %7.2f M tri | sombra %4d chamadas %7.2f M tri | cpu %.2f ms" % [nome, q, r.vis_ch, r.vis_tri / 1e6, r.som_ch, r.som_tri / 1e6, c / n]); return r
+## Tempo de script por segundo de jogo: passo da corrida, painel e câmera (roda sem tela).
+func _cpu(c) -> void:
+	for i in 600: await get_tree().physics_frame
+	var t0 := Time.get_ticks_usec()
+	for i in 1200: c._physics_process(1.0 / 120.0)
+	print("passo da corrida: %.2f ms" % ((Time.get_ticks_usec() - t0) / 1200.0 / 1000.0))
+	for q in [[c.hud, "painel"], [c.cam, "câmera"], [c, "corrida"], [c.pista, "pista"], [c.karts[0], "kart (um)"]]:
+		if q[0].has_method("_process"):
+			t0 = Time.get_ticks_usec()
+			for i in 300: q[0]._process(1.0 / 60.0)
+			print("%s _process: %.3f ms" % [q[1], (Time.get_ticks_usec() - t0) / 300.0 / 1000.0])
+		if q[0] != c and q[0].has_method("_physics_process"):
+			t0 = Time.get_ticks_usec()
+			for i in 300: q[0]._physics_process(1.0 / 120.0)
+			print("%s _physics_process: %.3f ms" % [q[1], (Time.get_ticks_usec() - t0) / 300.0 / 1000.0])
+	t0 = Time.get_ticks_usec(); c.hud._pn.queue_redraw(); await get_tree().process_frame; var P := {}
+	for i in 60:
+		await get_tree().process_frame
+		for m in [Performance.TIME_PROCESS, Performance.TIME_PHYSICS_PROCESS]: P[m] = maxf(P.get(m, 0.0), Performance.get_monitor(m))
+	print("motor: process %.2f ms, physics %.2f ms (pior quadro)" % [P[Performance.TIME_PROCESS] * 1000.0, P[Performance.TIME_PHYSICS_PROCESS] * 1000.0]); print("nós na cena: ", c.find_children("*", "", true, false).size())
+func _ready() -> void:
+	await get_tree().process_frame; get_tree().current_scene = null; var A: Dictionary = Jogo.args.duplicate(); Jogo.pista = A.get("ver", "olinda"); Jogo.args = {"auto": "1", "pista": Jogo.pista}; if A.has("toque"): Jogo.args["toque"] = "1"
+	get_tree().change_scene_to_file("res://cenas/corrida.tscn"); var c = null
+	while c == null or c.get("karts") == null or c.karts.size() < 8: await get_tree().process_frame; c = get_tree().current_scene
+	c.set_process(false); while c.t < 4.0: c._physics_process(1.0 / 120.0); c.cam._process(1.0 / 120.0)
+	var s0 := float(A.get("onde", 600)); var ord: Array = c.karts.duplicate(); ord.erase(c.eu); ord.insert(5, c.eu)
+	for i in 8: ord[i].posiciona((c.pista.L if c.pista.fechado else 0.0) + s0 - i * 5.0, [0.0, 2.3, -2.2, 1.2, -1.4, 2.6, -2.6, .6][i]); ord[i].vel = 20.0
+	c.cam.ini = true
+	for i in 60: c._physics_process(1.0 / 120.0); c.cam._process(1.0 / 120.0)
+	if Jogo._tela: Jogo._tela.visible = false
+	if A.has("cpu"): await _cpu(c); get_tree().quit(); return
+	await _espera(4); c.process_mode = Node.PROCESS_MODE_DISABLED; await _mede("como está")
+	if A.has("saida"): get_viewport().get_texture().get_image().save_jpg(A.saida, .9)
+	if A.has("treme"):      # --treme=pasta: quadros parados (0, 1) e com a câmera andando 3 cm (2, 3, 4), para achar o que pisca
+		c.hud.visible = false; for q in c.jogs: if q.has("tela"): c.hud.visible = false
+		await _espera(3)
+		for i in 5:
+			if i > 1: c.cam.global_position -= c.cam.global_basis.z * .03
+			await _espera(1 if i == 1 else 2); get_viewport().get_texture().get_image().save_png("%s/t_%s_%d.png" % [A.treme, Jogo.pista, i])
+	if A.has("partes"):
+		var e: Environment = c.pista.ambiente; var sol: DirectionalLight3D = c.pista.sol; var v := get_tree().root
+		sol.shadow_enabled = false; await _mede("sem sombra do sol"); sol.shadow_enabled = true
+		for k in ["ssao_enabled", "volumetric_fog_enabled", "glow_enabled", "ssr_enabled", "ssil_enabled", "sdfgi_enabled"]:
+			if e.get(k): e.set(k, false); await _mede("sem " + k); e.set(k, true)
+		if c.cam.compositor: var co = c.cam.compositor; c.cam.compositor = null; await _mede("sem desfoque"); c.cam.compositor = co
+		var ms := v.msaa_3d; v.msaa_3d = Viewport.MSAA_DISABLED; await _mede("sem MSAA"); v.msaa_3d = ms
+		var vistos := {}      # custo de cada shader: troca por um liso e mede de novo
+		for m in c.find_children("*", "GeometryInstance3D", true, false):
+			var malha: Mesh = m.multimesh.mesh if m is MultiMeshInstance3D and m.multimesh else m.mesh if m is MeshInstance3D else null; if malha == null: continue
+			for i in malha.get_surface_count():
+				var mt = m.get_active_material(i) if m is MeshInstance3D else malha.surface_get_material(i)
+				if mt is ShaderMaterial and mt.shader and mt.shader.resource_path != "": vistos[mt.shader] = 1
+		for sh: Shader in vistos: var cod := sh.code; sh.code = "shader_type spatial; void fragment(){ ALBEDO=vec3(.4); ROUGHNESS=.9; }"; await _mede("liso " + sh.resource_path.get_file()); sh.code = cod
+		c.hud.visible = false; await _mede("sem painel"); c.hud.visible = true; await _mede("como está (de novo)")
+		c.pista.visible = false; await _mede("só karts e céu"); c.pista.visible = true
+		for k in c.karts: k.visible = false
+		await _mede("sem karts")
+		for k in c.karts: k.visible = true
+		var G := {}
+		for m in c.find_children("*", "GeometryInstance3D", true, false):
+			if not m.is_visible_in_tree(): continue
+			var malha: Mesh = m.multimesh.mesh if m is MultiMeshInstance3D and m.multimesh else m.mesh if m is MeshInstance3D else null; if malha == null: continue
+			var tri := 0
+			for i in malha.get_surface_count(): tri += int(RenderingServer.mesh_get_surface(malha.get_rid(), i).get("index_count", 0)) / 3
+			var qt: int = m.multimesh.instance_count if m is MultiMeshInstance3D else 1; var n := (malha.resource_path.get_file() if malha.resource_path else "") + " " + malha.resource_name + " " + String(m.name).rstrip("0123456789"); var g: Array = G.get(n, [0, 0, 0, 0, 0]); g[0] += tri * qt; g[1] += qt; g[2] += 1; g[3] += malha.get_surface_count(); g[4] += 1 if m.cast_shadow != 0 else 0; G[n] = g
+		var L := G.keys(); L.sort_custom(func(a, b): return G[a][0] > G[b][0]); print("malha: triângulos totais, cópias, nós, superfícies, nós com sombra")
+		for n in L.slice(0, 40): print("  %9d %6d %5d %5d %5d  %s" % [G[n][0], G[n][1], G[n][2], G[n][3], G[n][4], n])
+		print("nós com malha: ", G.values().reduce(func(a, b): return a + b[2], 0), " superfícies: ", G.values().reduce(func(a, b): return a + b[3], 0))
+	get_tree().quit()

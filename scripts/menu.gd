@@ -4,13 +4,13 @@ const CREDITOS := """Ruas, rios, contornos dos prédios e pontes: © colaborador
 Relevo: AWS Terrain Tiles (Mapzen/Tilezen).
 Fontes: Lilita One e Barlow Semi Condensed (SIL OFL).
 
-Quackbo é personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D. Tung Tung Tung Sahur é um meme da internet, aqui como homenagem.
+Quackbo é personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D. Tung Tung Tung Sahur é um meme da internet, aqui como homenagem. Narração: voz sintética Kokoro (Apache 2.0).
 
 Os demais modelos, texturas, sons e músicas foram criados para este jogo. O traçado das ruas é real. A altura dos prédios é a do mapa quando existe; nos demais casos, e nas fachadas, é uma estimativa. Os monumentos são interpretações.
 
 Feito com Godot Engine (licença MIT)."""
 ## ação, teclado, teclado do jogador 2, controle
-const AJUDA := [["Acelerar", "W", "↑", "RT ou A"], ["Frear e ré", "S", "↓", "LT ou B"], ["Virar", "A  D", "←  →", "Analógico esquerdo"], ["Derrapar e pular", "Espaço  Shift", ",", "RB"], ["Usar item", "E", ".", "LB ou X"], ["Olhar para trás", "Q", "/", "Y"], ["Trocar a câmera", "C", "M", "Analógico direito"], ["Pausa", "Esc", "Esc", "Start"]]
+const AJUDA := [["Acelerar", "W", "↑", "RT ou A"], ["Frear e ré", "S", "↓", "LT ou B"], ["Virar", "A  D", "←  →", "Analógico esquerdo"], ["Derrapar e pular", "Espaço  Shift", ",", "RB"], ["Usar item", "E", ".", "LB ou X"], ["Golpe especial", "F", "N", "Apertar o analógico esquerdo"], ["Olhar para trás", "Q", "/", "Y"], ["Trocar a câmera", "C", "M", "Apertar o analógico direito"], ["Pausa", "Esc", "Esc", "Start"]]
 var _pag: Control
 var _t := 0.0
 var _prato: Node3D
@@ -36,6 +36,8 @@ func _foto() -> void:
 func _process(d: float) -> void:
 	_t += d; queue_redraw()
 	if _tc < 1.0: _tc = minf(1.0, _tc + d * 2.6); _corte.queue_redraw()
+	for g: Gesto in _gestos: g.anima(d)
+	_tg = maxf(0.0, _tg - d); if _gestos.size() == 1: _gestos[0].quer = _tg > 0.0
 	if _prato: _prato.rotation.y = .62 + sin(_t * .5) * .75 + PI * _pr
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel") and _voltar.is_valid(): Som.toca("clique", .8, -6.0); _voltar.call()
@@ -74,9 +76,10 @@ func _cria_vitrine() -> void:
 	var mt := StandardMaterial3D.new(); mt.albedo_color = Color("#17307f"); mt.roughness = .32; mt.metallic = .25; b.material_override = mt; _prato.add_child(b)
 	for q in [[1.80, .05, Color("#ffd21a"), -.02], [1.62, .02, Color("#e4262c"), .005], [1.50, .02, Color("#234bb8"), .012]]: var an := MeshInstance3D.new(); var c2 := CylinderMesh.new(); c2.top_radius = q[0]; c2.bottom_radius = q[0]; c2.height = q[1]; c2.radial_segments = 64; an.mesh = c2; an.position.y = q[3] - q[1] * .5; var m2 := StandardMaterial3D.new(); m2.albedo_color = q[2]; m2.roughness = .4; an.material_override = m2; _prato.add_child(an)
 	_poe_kart(Jogo.piloto)
+var _gestos: Array[Gesto] = []; var _tg := 0.0      # comemorações na vitrine e no pódio
 func _poe_kart(id: String) -> void:
 	if _kart: _kart.queue_free()
-	_kart = (load("res://modelos/kart_%s.glb" % id) as PackedScene).instantiate(); Visual.veste(_kart); _prato.add_child(_kart); _kart.scale = Vector3.ONE * 1.12
+	_kart = (load("res://modelos/kart_%s.glb" % id) as PackedScene).instantiate(); Visual.veste(_kart); _prato.add_child(_kart); _kart.scale = Vector3.ONE * 1.12; _gestos = [Gesto.new(_kart, id)]
 func _limpa(volta := Callable()) -> Control:
 	if _pag: _pag.queue_free()
 	_voltar = volta; _pag = Control.new(); _pag.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _pag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_pag); _fundo = "frevo"; _tc = 0.0; return _pag
@@ -198,7 +201,7 @@ func pilotos() -> void:
 		else: pistas())
 	_pag.add_child(s)
 func _mostra(id: String) -> void:
-	if Jogo.piloto != id or _kart == null: Jogo.piloto = id; _poe_kart(id); _prato.scale = Vector3.ONE * .82; create_tween().tween_property(_prato, "scale", Vector3.ONE, .32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if Jogo.piloto != id or _kart == null: Jogo.piloto = id; _poe_kart(id); _tg = 2.2; Som.narra("piloto_" + id, 2); _prato.scale = Vector3.ONE * .82; create_tween().tween_property(_prato, "scale", Vector3.ONE, .32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 func _tela_pistas(copa: bool, ir: Callable) -> void:
 	_quem = 0; _limpa(pilotos); _vitrine_visivel(false); _fundo = "nada"; var s := TelaPistas.new(); s.copa = copa; s.voltar.connect(pilotos); s.correr.connect(ir); _pag.add_child(s)
 func classes() -> void: _tela_pistas(true, func(): Jogo.inicia_copa(); Jogo.ir_corrida())
@@ -212,14 +215,15 @@ func ajuda() -> void:
 		var z := c.size; Des.quadro(c, Rect2(76, 102, z.x - 152, 396), Color("#1b3a96"), Color("#101f5c"), Color(1, 1, 1, .85), 3.0, true, .045); var X := [120.0, 420.0, 640.0, 850.0]
 		for i in 4: Des.texto(c, Des.t(), Vector2(X[i], 142), ["Ação", "Teclado", "Jogador 2", "Controle"][i], 26, Des.OURO, {ow = 8, inc = .12})
 		for k in AJUDA.size():
-			var y := 152.0 + k * 41.0
-			if k % 2 == 0: Des.placa(c, Rect2(96, y + 1, z.x - 192, 40), Color(1, 1, 1, .07), Color(1, 1, 1, .07), 0.0)
+			var y := 152.0 + k * 37.5
+			if k % 2 == 0: Des.placa(c, Rect2(96, y + 1, z.x - 192, 37), Color(1, 1, 1, .07), Color(1, 1, 1, .07), 0.0)
 			Des.texto(c, Des.g(), Vector2(X[0], y + 29), AJUDA[k][0], 24, Color.WHITE, {ow = 6})
 			for q in [1, 2]:
 				var x: float = X[q]
 				for s: String in String(AJUDA[k][q]).split("  "): var w := maxf(34.0, Des.larg(Des.g(), s, 20) + 20); c.draw_style_box(Visual.caixa(Color("#aab4d6"), 6), Rect2(x, y + 6, w, 32)); c.draw_style_box(Visual.caixa(Color.WHITE, 6), Rect2(x, y + 4, w, 29)); Des.texto(c, Des.g(), Vector2(x + w * .5, y + 26), s, 20, Des.TINTA, {al = 1}); x += w + 8
 			Des.texto(c, Des.g(), Vector2(X[3], y + 29), AJUDA[k][3], 22, Color.WHITE, {ow = 6})
-		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada", "Pise no acelerador no momento em que o 1 aparecer."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Itens", "A sombrinha apara um ataque, o rojão atropela e o clarim afasta quem estiver perto."]]
+		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada", "Pise no acelerador no momento em que o 1 aparecer."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Itens", "A sombrinha apara um ataque, o rojão atropela e o clarim afasta quem estiver perto."]]
+		if DisplayServer.is_touchscreen_available() or Jogo.args.has("toque"): D[1] = ["Na tela de toque", "O kart acelera sozinho. Deslize o dedo na metade esquerda para virar; os botões ficam à direita."]
 		for i in 4:
 			var p := Vector2(92 + (i % 2) * (z.x - 160) * .5, 548 + (i / 2) * 78); Des.texto(c, Des.t(), p, D[i][0], 27, Des.OURO, {ow = 9, inc = .12}); var L := Des.linhas(Des.g(), D[i][1], 20, (z.x - 220) * .5)
 			for q in L.size(): Des.texto(c, Des.g(), p + Vector2(0, 26 + q * 23), L[q], 20, Color.WHITE, {ow = 6}))
@@ -231,14 +235,14 @@ func podio() -> void:
 	_limpa(inicio); var o: Array = Jogo.copa_pontos.keys()
 	if o.is_empty(): o = Jogo.PILOTOS.keys().slice(0, 8); for k in o: Jogo.copa_pontos[k] = 90 - o.find(k) * 9
 	o.sort_custom(func(a, b): return Jogo.copa_pontos[a] > Jogo.copa_pontos[b]); var l: int = o.find(Jogo.piloto) + 1; _vitrine_visivel(true); _kart.queue_free()
-	var _escond := _prato.get_children()
+	var _escond := _prato.get_children(); _gestos = []
 	for i in 3:
 		var n := Node3D.new(); _prato.add_child(n); var x: float = [0.0, -2.1, 2.1][i]; var alt: float = [1.0, .62, .34][i]; n.position = Vector3(x, 0, 0); var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.95, alt, 2.3); b.mesh = bm; b.position.y = alt / 2; var mt := StandardMaterial3D.new(); mt.albedo_color = [Visual.AM, Color("#dfe6ef"), Color("#d8894a")][i]; mt.roughness = .4; b.material_override = mt; n.add_child(b)
-		var k: Node3D = (load("res://modelos/kart_%s.glb" % o[i]) as PackedScene).instantiate(); Visual.veste(k); n.add_child(k); k.position.y = alt; k.rotation.y = PI + .35
+		var k: Node3D = (load("res://modelos/kart_%s.glb" % o[i]) as PackedScene).instantiate(); Visual.veste(k); n.add_child(k); k.position.y = alt; k.rotation.y = PI + .35; var g := Gesto.new(k, o[i]); g.quer = true; g.t = i * .4; _gestos.append(g)
 	_prato.rotation.y = 0.0
 	for x: Node3D in _escond: x.visible = false
 	_prato = null; var c: Camera3D = _vp.get_child(0); c.position = Vector3(0, 2.9, 10.4); c.look_at_from_position(c.position, Vector3(0, 1.15, 0))
-	Jogo.cfg.copas[str(Jogo.classe)] = mini(l, int(Jogo.cfg.copas.get(str(Jogo.classe), 9))); Jogo.salva(); Som.toca("vitoria" if l <= 3 else "derrota")
+	Jogo.cfg.copas[str(Jogo.classe)] = mini(l, int(Jogo.cfg.copas.get(str(Jogo.classe), 9))); Jogo.salva(); Som.toca("vitoria" if l <= 3 else "derrota"); if l == 1: Som.narra("copa", 2)
 	_titulo("Você venceu a copa!" if l == 1 else "%dº lugar na copa" % l); var pn := Control.new(); pn.mouse_filter = MOUSE_FILTER_IGNORE; _pag.add_child(pn); pn.set_anchors_and_offsets_preset(PRESET_FULL_RECT); var t0 := _t
 	pn.draw.connect(func():
 		for i in o.size():

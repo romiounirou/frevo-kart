@@ -28,7 +28,7 @@ func _ready() -> void:
 	_cont = _rot("", 190, .5, .42, Rect2(-600, -140, 1200, 280), HORIZONTAL_ALIGNMENT_CENTER, Visual.AM); _cont.add_theme_constant_override("outline_size", 34); _cont.pivot_offset = Vector2(600, 140)
 	_av = _rot("", 42, .5, .24, Rect2(-500, -30, 1000, 60), HORIZONTAL_ALIGNMENT_CENTER); _av.modulate.a = 0; _contra = _rot("Contramão!", 66, .5, .5, Rect2(-400, -50, 800, 100), HORIZONTAL_ALIGNMENT_CENTER, Visual.VM); _contra.visible = false
 	_monta_intro()
-	if principal and not Jogo.dois and DisplayServer.is_touchscreen_available() and not Jogo.args.has("pista"): var tq: Control = preload("res://scripts/toque.gd").new(); _jogo.add_child(tq)
+	if principal and not Jogo.dois and (DisplayServer.is_touchscreen_available() and not Jogo.args.has("pista") or Jogo.args.has("toque")): var tq: Control = preload("res://scripts/toque.gd").new(); tq._hud = self; _jogo.add_child(tq)
 func _icone(n: String) -> Texture2D:
 	var sv := SubViewport.new(); sv.size = Vector2i(200, 200); sv.transparent_bg = true; sv.own_world_3d = true; sv.render_target_update_mode = SubViewport.UPDATE_ONCE; sv.msaa_3d = Viewport.MSAA_4X; add_child(sv)
 	var m := MeshInstance3D.new(); m.mesh = Visual.malha("item_" + n); sv.add_child(m); var a := m.mesh.get_aabb(); var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; var g := a.get_center(); m.rotation.y = .5 if n != "tubarao" else -2.2
@@ -40,8 +40,23 @@ func esc() -> float: return .74 if Jogo.dois else 1.0
 var _pul_lug := 0.0; var _lug_ant := 0; var _pul_moe := 0.0; var _moe_ant := 0; var _pul_item := 0.0; var _ite_ant := ""; var _ys := {}; var _vm := 0.0
 var _txt := ""; var _tempo := ""; var _cor_t := Color.WHITE
 func _des_painel() -> void:
-	var E := esc(); _pn.scale = Vector2.ONE * E; var z := _jogo.size / E; _des_item(Rect2(34, 26, 118, 112)); _des_volta(); _des_lugar(z); _des_vel(z)
-	if not Jogo.dois and not Jogo.modo in ["tempo", "passeio"]: _des_lista(z)
+	var E := esc(); _pn.scale = Vector2.ONE * E; var z := _jogo.size / E; _des_item(Rect2(34, 26, 118, 112)); _des_volta(); _des_lugar(z); _des_vel(z); _des_frevo()
+	if not Jogo.dois and Som.toque.is_empty() and not Jogo.modo in ["tempo", "passeio"]: _des_lista(z)      # no toque, o lugar da lista é dos botões
+## Frevômetro: enche na pilotagem com estilo; cheio, pisca com o nome do especial e a tecla.
+var _fv := 0.0
+func _des_frevo() -> void:
+	var e: Kart = eu
+	if Jogo.modo == "tempo": return
+	var r := Rect2(34, 250, 214, 26); var cheio := e.frevo >= 1.0; var pu := .5 + .5 * sin(Time.get_ticks_msec() * .012)
+	Des.quadro(_pn, r, Color(Des.NOITE, .92), Color(Des.TINTA, .92), Des.OURO.lerp(Color.WHITE, pu) if cheio else Color(1, 1, 1, .7), 3.0 if cheio else 2.0)
+	var n := 10; var w := (r.size.x - 18.0) / n
+	for i in n:
+		var g := clampf(_fv * n - i, 0, 1); var q := Rect2(r.position.x + 9 + i * w, r.position.y + 6, w - 3, r.size.y - 12); var c := Des.OURO.lerp(Des.VERM, float(i) / n) if not cheio else Color.from_hsv(fmod(Time.get_ticks_msec() * .0006 + i * .07, 1.0), .75, 1.0)
+		_pn.draw_colored_polygon(PackedVector2Array([q.position + Vector2(4, 0), Vector2(q.end.x + 4, q.position.y), q.end, Vector2(q.position.x, q.end.y)]), Color(1, 1, 1, .13)); if g > .05: _pn.draw_colored_polygon(PackedVector2Array([q.position + Vector2(4, 0), Vector2(q.position.x + 4 + q.size.x * g, q.position.y), Vector2(q.position.x + q.size.x * g, q.end.y), Vector2(q.position.x, q.end.y)]), c)
+	if cheio: Des.texto(_pn, Des.t(), Vector2(34, 306), ("" if Som.toque.size() else "F  " if e.suf == "" else "N  ") + corrida.ESPECIAIS[e.id], 25, Des.OURO.lerp(Color.WHITE, pu), {ow = 9, inc = .12})
+	else: Des.texto(_pn, Des.g(), Vector2(34, 300), "Frevômetro", 17, Color(1, 1, 1, .85), {ow = 6})
+	var y := 336.0
+	for q in e.ganhou: var a := clampf(float(q[1]) * 2.0, 0, 1); Des.texto(_pn, Des.t(), Vector2(34 + (1.0 - clampf((2.0 - q[1]) * 7.0, 0, 1)) * -60.0, y), q[0], 23, Color(1, 1, 1, a), {ow = 8, oc = Color(Des.TINTA, a), inc = .12}); y += 28.0
 func _des_volta() -> void:
 	var w := Des.larg(Des.t(), _txt, 27) + 34; var x := 34.0; Des.quadro(_pn, Rect2(x, 158, w, 36), Color("#2b4fae"), Des.NOITE, Color(1, 1, 1, .85), 2.5); Des.texto(_pn, Des.t(), Vector2(x + w * .5, 186), _txt, 27, Color.WHITE, {al = 1, ow = 7, inc = .12})
 	Des.texto(_pn, Des.t(), Vector2(30, 232), _tempo, 29, _cor_t, {ow = 10, inc = .12})
@@ -94,10 +109,13 @@ func volta(v: int, tv: float) -> void: aviso(("Última volta!   " if v == int(co
 func cam_dentro() -> bool: return eu != null and eu._dentro
 func marco(n: String, x: String) -> void: _mn.text = n; _mt.text = x; _tm = 5.0
 func chegou(l: int) -> void: _cont.text = ("Você venceu!" if l == 1 and Jogo.modo in ["eliminacao", "batalha", "moedas"] else "%dº lugar!" % l) if not Jogo.modo in ["tempo", "passeio"] else Jogo.tempo(eu.tempo_final); _cont.modulate.a = 1; _cont.scale = Vector2.ONE; _cont.add_theme_font_size_override("font_size", 150)
-func _process(d: float) -> void:
+func _process(_d: float) -> void:
+	var d := _d
 	if principal and Input.is_action_just_pressed("pausa") and corrida.estado != "fim": pausa()
 	if not _jogo.visible or eu == null: return
-	var e: Kart = eu
+	var e: Kart = eu; _fv = lerpf(_fv, e.frevo, 1.0 - exp(-9.0 * _d))
+	for q in e.ganhou: q[1] -= _d
+	e.ganhou = e.ganhou.filter(func(q): return q[1] > 0.0)
 	var cont: bool = corrida.pista.fechado; var normal: String = "Volta %d de %d" % [clampi(e.volta, 1, int(corrida.pista.J.voltas)), int(corrida.pista.J.voltas)] if cont else "Faltam %.1f km" % (maxf(0, corrida.total - e.prog) / 1000.0); var tempo_txt := Jogo.tempo(maxf(.001, corrida.t if not e.fim else e.tempo_final)); var cor := Color.WHITE
 	match Jogo.modo:
 		"eliminacao": normal = "Restam %d karts" % corrida._vivos().size(); tempo_txt = "Corte em %d s" % ceili(corrida.restam); cor = Color("#ff6a5a") if corrida.restam < 6.0 else Des.OURO

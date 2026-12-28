@@ -47,15 +47,24 @@ var pista := "recife_antigo"
 var classe := 1
 var copa_etapa := 0
 var copa_pontos := {}
-var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "desfoque": true, "camera": 0, "direcao": 1, "tela_cheia": false, "recordes": {}, "copas": {}}
+var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "recordes": {}, "copas": {}}
 var args := {}
 var _tela: CanvasLayer
 
 func _init() -> void:   # texturas em alta num pacote opcional ao lado do executável
+	if OS.has_feature("android"): cfg.qualidade = 0; cfg.desfoque = false
 	if OS.has_feature("macos"): cfg.qualidade = 1      # primeira abertura no Mac: começa em Média; quem quiser sobe em Opções
 	var b := OS.get_executable_path().get_base_dir()
 	for hd: String in [b.path_join("hd.pck"), b.path_join("../../../hd.pck")]:      # no Mac o executável fica dentro do .app
 		if OS.has_feature("template") and FileAccess.file_exists(hd): ProjectSettings.load_resource_pack(hd, false); break
+## No celular: o botão voltar pausa ou volta uma tela, e sair do jogo pausa a corrida.
+func _notification(q: int) -> void:
+	if q == NOTIFICATION_WM_GO_BACK_REQUEST:
+		for a in ["pausa", "ui_cancel"]:
+			var e := InputEventAction.new(); e.action = a; e.pressed = true; Input.parse_input_event(e); var s := e.duplicate(); s.pressed = false; Input.parse_input_event.call_deferred(s)
+	elif q == NOTIFICATION_APPLICATION_PAUSED and is_inside_tree():
+		var c := get_tree().current_scene; salva()
+		if c != null and c.get("hud") != null and not get_tree().paused and c.estado == "corrida": c.hud.pausa()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var f := FileAccess.open("user://frevo_kart.json", FileAccess.READ)
@@ -88,23 +97,51 @@ func aplica_tela() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.tela_cheia else DisplayServer.WINDOW_MODE_WINDOWED)
 	var v := get_tree().root
 	var q := int(cfg.qualidade)
-	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
-	v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-	v.scaling_3d_scale = [0.7, 0.9, 1.0, 1.0][q] * _folga(v.size.y)
+	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q] if avancado() else Viewport.MSAA_2X
+	v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if avancado() else Viewport.SCREEN_SPACE_AA_DISABLED      # nos celulares o MSAA sai quase de graça
+	_vistas = _vistas.filter(func(x): return is_instance_valid(x) and x != v); _vistas.append(v); _fluido = 1.0; _poe_escala()
+	RenderingServer.global_shader_parameter_set("detalhe", float(q)); RenderingServer.sub_surface_scattering_set_quality([0, 0, 1, 2][q] as RenderingServer.SubSurfaceScatteringQuality)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED); Engine.max_fps = 60 if q < 3 else 0      # telas de 120 Hz fariam a placa trabalhar o dobro
 	if not v.size_changed.is_connected(_mudou_janela): v.size_changed.connect(_mudou_janela)
-	v.mesh_lod_threshold = [3.0, 1.5, 1.0, 0.7][q]
-	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true)
+	v.mesh_lod_threshold = [4.0, 2.2, 1.2, 0.7][q]
+	RenderingServer.directional_shadow_atlas_set_size([1536, 2048, 4096, 8192][q], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
 
-## Em telas muito densas (Retina, 4K) o 3D é desenhado em menos linhas; a interface continua na resolução cheia.
-func _folga(altura: int) -> float: return clampf([900.0, 1080.0, 1440.0, 2160.0][int(cfg.qualidade)] / maxf(1.0, altura), .35, 1.0)
-func _mudou_janela() -> void: var v := get_tree().root; v.scaling_3d_scale = [0.7, 0.9, 1.0, 1.0][int(cfg.qualidade)] * _folga(v.size.y)
+## Resolução do 3D. Em telas muito densas (Retina, 4K) ele é desenhado em menos linhas e ampliado com nitidez; a interface continua na resolução cheia.
+## Com a fluidez automática ligada, a resolução desce um pouco quando o jogo não segura os 60 quadros e volta a subir quando sobra folga.
+var _vistas: Array[Viewport] = []; var _fluido := 1.0; var _tq := 0.0; var _nq := 0; var _bom := 0; var _espera := 6; var _ruim := 0; var _alivio := 0
+func _folga(altura: int) -> float: return clampf([900.0 if avancado() else 760.0, 1080.0, 1440.0, 2160.0][int(cfg.qualidade)] / maxf(1.0, altura), .35, 1.0)
+func _mudou_janela() -> void: _poe_escala()
+func _poe_escala() -> void:
+	var altura: int = get_tree().root.size.y; var q := int(cfg.qualidade); var rd := RenderingServer.get_rendering_device()
+	for v in _vistas:
+		if not is_instance_valid(v): continue
+		var e: float = ([.7, .85, 1.0, 1.0] if v == get_tree().root else [.6, .75, .95, 1.0])[q] * _folga(altura) * _fluido
+		v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if e > .99 or rd == null or not avancado() else Viewport.SCALING_3D_MODE_METALFX_SPATIAL if rd.has_feature(RenderingDevice.SUPPORTS_METALFX_SPATIAL) else Viewport.SCALING_3D_MODE_FSR; v.fsr_sharpness = .6; v.texture_mipmap_bias = .25
+		v.scaling_3d_scale = clampf(e, .3, 1.0)
+func _process(d: float) -> void:
+	if not cfg.fluidez or args.has("pista") or d > .3 or DisplayServer.get_name() == "headless": return
+	var c := get_tree().current_scene
+	if c == null or not c.has_method("alivia") or get_tree().paused or Engine.time_scale < .9 or not c.valendo: _tq = 0.0; _nq = 0; return
+	_tq += d; _nq += 1
+	if _tq < .8: return
+	var f := _nq / _tq; _tq = 0.0; _nq = 0; ajusta_fluidez(f, c)
+## f: quadros por segundo medidos no último trecho.
+func ajusta_fluidez(f: float, c: Node) -> void:
+	var antes := _fluido; var meta := 60.0
+	if f < meta * .92:
+		_bom = 0; _espera = mini(40, _espera + 4); _fluido = maxf(.55, _fluido - (.14 if f < 40.0 else .07)); _ruim = _ruim + 1 if antes <= .56 else 0
+		if _ruim >= 4 and _alivio < 2: _ruim = 0; _alivio += 1; c.alivia(_alivio)
+	elif f > meta * .975:
+		_ruim = 0; _bom += 1
+		if _bom >= _espera and _fluido < 1.0: _bom = 0; _fluido = minf(1.0, _fluido + .05)
+	if not is_equal_approx(antes, _fluido): _poe_escala()
 
 ## qualidade de imagem de uma vista (janela ou metade da tela dividida)
 func aplica_vista(v: Viewport) -> void:
-	var q := int(cfg.qualidade); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q]; v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA; v.scaling_3d_scale = [.65, .8, 1.0, 1.0][q] * _folga(get_tree().root.size.y); v.mesh_lod_threshold = [4.0, 2.5, 1.5, 1.0][q]; v.positional_shadow_atlas_size = 1024
+	var q := int(cfg.qualidade); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q]; v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA; _vistas = _vistas.filter(func(x): return is_instance_valid(x)); _vistas.append(v); _poe_escala(); v.mesh_lod_threshold = [4.0, 2.5, 1.5, 1.0][q]; v.positional_shadow_atlas_size = 1024
 ## Em dupla: jogador 1 no WASD ou primeiro controle; jogador 2 nas setas ou segundo controle.
-const TECLAS2 := {"acelerar": KEY_UP, "frear": KEY_DOWN, "esquerda": KEY_LEFT, "direita": KEY_RIGHT, "derrapar": KEY_COMMA, "item": KEY_PERIOD, "olhar_tras": KEY_SLASH, "camera": KEY_M}
+const TECLAS2 := {"acelerar": KEY_UP, "frear": KEY_DOWN, "esquerda": KEY_LEFT, "direita": KEY_RIGHT, "derrapar": KEY_COMMA, "item": KEY_PERIOD, "especial": KEY_N, "olhar_tras": KEY_SLASH, "camera": KEY_M}
 func prepara_controles() -> void:
 	InputMap.load_from_project_settings()
 	for a: String in TECLAS2:
@@ -163,7 +200,7 @@ func _troca(cena: String, titulo: String, sub: String) -> void:
 		c.progresso = pr[0] * 0.8; await get_tree().process_frame
 	var guarda = ResourceLoader.load_threaded_get(alvo)
 	c.progresso = 0.85; await get_tree().process_frame; await get_tree().process_frame
-	get_tree().change_scene_to_file(cena)
+	_alivio = 0; _ruim = 0; get_tree().change_scene_to_file(cena)
 	for i in 4: await get_tree().process_frame
 	guarda = null
 	c.progresso = 1.0

@@ -5,12 +5,12 @@ var sel := 0; var _t := 0.0; var _e: Array[float] = []; var _arr := -1
 var L := []      # nome, tipo (lista, nivel, chave), chave do cfg, opções, explicação
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); focus_mode = FOCUS_ALL
-	L = [["Gráficos", "lista", "qualidade", Jogo.QUALIDADES, "Alta e Ultra usam texturas em 2K e 4K. Se o jogo engasgar, baixe um nível."], ["Música", "nivel", "musica", [], "Volume da orquestra de frevo."], ["Efeitos", "nivel", "efeitos", [], "Motores, itens, torcida e batidas."], ["Volante", "lista", "direcao", ["Suave", "Normal", "Rápida"], "Quanto o kart responde a cada toque na direção."], ["Desfoque", "chave", "desfoque", ["Não", "Sim"], "Borrão de movimento e linhas de velocidade."]]
+	L = [["Gráficos", "lista", "qualidade", Jogo.QUALIDADES, "Cada nível soma sombra, reflexo e nitidez. Se o jogo engasgar, baixe um nível."], ["Música", "nivel", "musica", [], "Volume da orquestra de frevo."], ["Efeitos", "nivel", "efeitos", [], "Motores, itens, torcida e batidas."], ["Narração", "nivel", "narracao", [], "A voz que conta a corrida. No zero, ela se cala."], ["Volante", "lista", "direcao", ["Suave", "Normal", "Rápida"], "Quanto o kart responde a cada toque na direção."], ["Desfoque", "chave", "desfoque", ["Não", "Sim"], "Borrão de movimento e linhas de velocidade."], ["Fluidez", "chave", "fluidez", ["Fixa", "Automática"], "Automática ajusta a nitidez sozinha para segurar 60 quadros por segundo."]]
 	if not OS.has_feature("web"): L.append(["Tela cheia", "chave", "tela_cheia", ["Não", "Sim"], "Ocupa o monitor inteiro."])
 	for i in L.size(): _e.append(0.0)
 	grab_focus.call_deferred()
-func _linha(i: int) -> Rect2: return Rect2(96 + (L.size() - 1 - i) * 82 * Des.INC, 108 + i * 82, 700, 68)
-func _campo(i: int) -> Rect2: var r := _linha(i); return Rect2(r.position.x + 232, r.position.y + 11, 446, 46)
+func _linha(i: int) -> Rect2: return Rect2(96 + (L.size() - 1 - i) * 65 * Des.INC, 92 + i * 65, 700, 55)
+func _campo(i: int) -> Rect2: var r := _linha(i); return Rect2(r.position.x + 232, r.position.y + 7, 446, 41)
 func _r_voltar() -> Rect2: return Rect2(28, 20, 146, 44)
 func _val(i: int) -> float: return float(Jogo.cfg[L[i][2]])
 func _poe(i: int, v: float) -> void:
@@ -22,8 +22,10 @@ func _poe(i: int, v: float) -> void:
 	Jogo.cfg[q[2]] = v if q[1] == "nivel" else bool(int(v)) if q[1] == "chave" else int(v); _e[i] = 1.0
 	match q[2]:
 		"qualidade": Jogo.aplica_tela(); Visual.troca_qualidade()
+		"fluidez": Jogo._fluido = 1.0; Jogo._poe_escala()
 		"tela_cheia": Jogo.aplica_tela()
 		"musica", "efeitos": Som.aplica()
+		"narracao": Som.aplica(); Som.narra("vai", 2)
 	Jogo.salva(); Som.toca("clique", 1.4, -8.0)
 func _gui_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_up", true): sel = posmod(sel - 1, L.size()); accept_event(); Som.toca("clique", 1.25, -12.0)
@@ -54,7 +56,7 @@ func _draw() -> void:
 		if on: Des.reticula(self, Rect2(r.position + Vector2(0, 30), Vector2(r.size.x, 38)), Color(Des.OURO, .18))
 		Des.texto(self, Des.t(), Vector2(r.position.x + 28, r.get_center().y + 11), q[0], 31, Color.WHITE, {ow = 10, inc = .12})
 		if q[1] == "nivel":
-			for k in 10: var b := Rect2(c.position.x + k * 38.0, c.position.y + 22 - k * 1.6, 31, 14 + k * 3.2); var ch := _val(i) * 10.0 > k + .5; Des.placa(self, b.grow(2.5), T); Des.placa(self, b, Des.OURO if ch else Color("#2b3a86"), Color("#ffb01f") if ch else Color("#222e70"))
+			for k in 10: var b := Rect2(c.position.x + k * 38.0, c.position.y + 19 - k * 1.6, 31, 14 + k * 3.2); var ch := _val(i) * 10.0 > k + .5; Des.placa(self, b.grow(2.5), T); Des.placa(self, b, Des.OURO if ch else Color("#2b3a86"), Color("#ffb01f") if ch else Color("#222e70"))
 			Des.texto(self, Des.t(), Vector2(c.end.x + 4, r.get_center().y + 10), str(roundi(_val(i) * 100)), 27, Color.WHITE, {al = 2, ow = 9})
 		else:
 			var n: int = q[3].size(); var g := 10.0; var w := (c.size.x - g * (n - 1)) / n

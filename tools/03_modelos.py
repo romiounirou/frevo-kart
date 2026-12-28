@@ -57,7 +57,7 @@ def coluna(m,c1,c2):
     m.no='chassi'
 def mao_vol(m,s,mat,c,tipo='luva'):
     """mão fechada no aro (vai no nó do volante, por isso nunca solta)"""
-    m.no='volante'; e=c; e2=cor(c,.88)
+    m.no='mao_'+('e' if s<0 else 'd'); m.pivos[m.no]=tuple(VC); e=c; e2=cor(c,.88)
     with m.com(VM_):
         if tipo=='garra':
             m.esfera(mat,(s*(VR+.055),.040,.01),(.075,.060,.085),c,16,11); m.tubo(mat,[(s*(VR+.075),.045,-.05),(s*(VR+.055),.035,-.115),(s*(VR-.005),.030,-.130),(s*(VR-.035),.025,-.105)],[.042,.036,.022,.006],c,10); m.tubo(mat,[(s*(VR+.02),.052,-.035),(s*(VR-.012),.050,-.075),(s*(VR-.02),.038,-.10)],[.030,.020,.005],cor(c,1.12),9); return

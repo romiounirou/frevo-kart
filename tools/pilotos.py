@@ -78,8 +78,8 @@ def toro_eixo(c,n,R_,r):
     def f(P): q=P-c; h=q@n; l=np.linalg.norm(q-np.outer(h,n),axis=1); return np.hypot(l-R_,h)-r
     return f
 def mao_(m,s,mat,c,tipo='luva'):
-    """mão fechada no aro, esculpida numa peça só; vai no nó do volante, por isso nunca solta"""
-    VM_,PULSO,VR=H['VM_'],H['PULSO'],H['VR']; m.no='volante'
+    """mão fechada no aro, esculpida numa peça só; nó próprio com o pivô do volante: presa nele ao dirigir, livre na comemoração"""
+    VM_,PULSO,VR=H['VM_'],H['PULSO'],H['VR']; m.no='mao_'+('e' if s<0 else 'd'); m.pivos[m.no]=tuple(H['VC'])
     with m.com(VM_):
         if tipo=='garra':
             cn=cena(m,.0062); f=Vol(elip((s*(VR+.075),.045,.030),(.075,.056,.085)),c).u(tubo(curva([(s*(VR+.085),.050,-.030),(s*(VR+.070),.044,-.115),(s*(VR+.010),.036,-.150),(s*(VR-.030),.030,-.118)],12),raios([.054,.044,.028,.006],12)),.025).u(tubo(curva([(s*(VR+.030),.055,-.010),(s*(VR-.006),.054,-.055),(s*(VR-.024),.044,-.098)],10),raios([.038,.025,.005],10)),.012).u(tubo([(s*(VR+.075),.045,.06),V(s*PULSO[0],PULSO[1],PULSO[2]+.02)],[.040,.046]),.03)
@@ -221,14 +221,18 @@ def sahur(m):
     lm=madeira(V(*lin('#b87a3e')),.8); gx=lambda P:mistura(np.tile(lin('#b87a3e'),(len(P),1)),np.tile(lin('#7d4720'),(len(P),1)),passo(np.sin(P[:,2]*95+fbm(P,20,2)*4+P[:,1]*30),.2,1)*.45)
     cn.p('toco',esp(tubo(curva([(.085,.045,-.06),(.12,.11,-.20),(.152,.145,-.325)],10),raios([.050,.042,.046],10))),gx); cn.p('toco',esp(tubo(curva([(.152,.145,-.335),(.155,.055,-.48),(.143,-.02,-.615)],10),raios([.045,.040,.034],10))),gx); cn.p('toco',esp(elip((.153,.146,-.330),.056)),'#8d5426')
     cn.p('toco',esp(Vol(elip((.143,-.048,-.655),(.050,.042,.060)),gx).u(elip((.143,-.056,-.735),(.058,.032,.060)),.03).u(une(*[elip((.143+d*.036,-.058,-.792+abs(d)*.012),(.019,.018,.024)) for d in(-1,0,1)]),.010).i(lambda P:-(P[:,1]+.080),.006)),None)
-    # taco apoiado no ombro direito
-    b=V(.295,.10,-.02); t=V(.405,1.13,.235); u=(t-b)/np.linalg.norm(t-b); R=np.linalg.norm(t-b); q=lambda r:[b+u*R*x for x in r]
-    tc=lambda P:mistura(np.tile(lin('#e3b277'),(len(P),1)),np.tile(lin('#b97b3e'),(len(P),1)),passo(np.sin((P-b)@np.cross(u,[0,0,1.])*230+fbm(P*[1,.2,1],30,2)*5),.1,1)*.5)
-    cn.p('toco',Vol(tubo(q([0,.18,.36,.55,.75,.93,.99]),[.022,.023,.028,.042,.060,.066,.050]),tc).u(elip(b-u*.006,(.036,.022,.036)),.010).t(lambda P,C:mistura(C,np.tile(lin('#8c2f1b'),(len(P),1)),passo(np.sin(((P-b)@u)*0+1),2,3))),None,.0065); cn.p('couro',desl(tubo(q([.03,.27]),[.0265,.0285]),lambda P:.0028*np.sin(((P-b)@u)*250+np.arctan2((P-b)@np.cross(u,[0,0,1.]),(P-b)@V(1,0,0))*1.0)),'#2a211d',.0052)
     cn.faz()
     def nodo(c,parte,s,e): 
         if parte=='ante': c.p('toco',elip((0,0,0),.049),'#8d5426')
     braco(m,'toco',lambda s:gx,(.046,.040,.034),(.188,.36,0),mao='#a86a34',mat_mao='toco',tipo='mao',dobras=0,enfeite=nodo,pele=None)
+    # taco dentro da mão direita: o cabo passa pelo punho fechado, no lugar do aro
+    VR=H['VR']; m.no='mao_d'; m.pivos['mao_d']=tuple(H['VC'])
+    with m.com(H['VM_']):
+      cn=cena(m,.0070)
+      b=V(VR,0,.085); t=V(VR,.0,-.93); u=(t-b)/np.linalg.norm(t-b); R=np.linalg.norm(t-b); q=lambda r:[b+u*R*x for x in r]
+      tc=lambda P:mistura(np.tile(lin('#e3b277'),(len(P),1)),np.tile(lin('#b97b3e'),(len(P),1)),passo(np.sin((P-b)@np.cross(u,[0,0,1.])*230+fbm(P*[1,.2,1],30,2)*5),.1,1)*.5)
+      cn.p('toco',Vol(tubo(q([0,.18,.36,.55,.75,.93,.99]),[.022,.023,.028,.042,.060,.066,.050]),tc).u(elip(b-u*.006,(.036,.022,.036)),.010).t(lambda P,C:mistura(C,np.tile(lin('#8c2f1b'),(len(P),1)),passo(np.sin(((P-b)@u)*0+1),2,3))),None,.0065); cn.p('couro',desl(tubo(q([.03,.27]),[.0265,.0285]),lambda P:.0028*np.sin(((P-b)@u)*250+np.arctan2((P-b)@np.cross(u,[0,0,1.]),(P-b)@V(1,0,0))*1.0)),'#2a211d',.0052)
+      cn.faz()
     # ---- cabeça: a tora continua, com o topo serrado
     DY[0]=.5; cn=no_cabeca(m,.50,.20,.0070); FA=madeira(MD,.85)
     f=Vol(torno([(.192,0),(.193,.22),(.190,.42),(.184,.485),(.172,.505)]),FA)

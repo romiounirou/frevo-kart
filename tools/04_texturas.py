@@ -6,7 +6,7 @@ from concurrent.futures import ProcessPoolExecutor
 BASE=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'texturas')
 # uso: 04_texturas.py            -> conjunto padrão 1024
 #      04_texturas.py hd [pasta] -> conjunto em alta definição (asfalto 4096, demais 2048)
-HD=len(sys.argv)>1 and sys.argv[1]=='hd'; D=(sys.argv[2] if len(sys.argv)>2 else BASE+'/hd') if HD else BASE
+HD=len(sys.argv)>1 and sys.argv[1]=='hd'; PASTA=[a for a in sys.argv[2:] if not a.startswith('so=')]; D=(PASTA[0] if PASTA else BASE+'/hd') if HD else BASE
 SO=[a[3:] for a in sys.argv if a.startswith('so=')]      # so=asfalto so=micro_pele ... gera só essas
 N=2048 if HD else 1024; K=N/1024
 def ruido(sem,b=2.0,n=None):
@@ -21,43 +21,62 @@ def salva(nm,c,h,r,forca=4.0):
     # mapa de rugosidade no canal R e oclusão de ambiente (cavidades em três escalas) no canal G
     H=(h-h.mean())/(h.std()+1e-6); ao=np.zeros_like(H)
     for e,p in((2.5*K,.10),(7*K,.10),(18*K,.07)): ao+=np.clip(gaussian_filter(H,e,mode='wrap')-H,0,3)*p*min(1.6,.6+forca/K/6)
-    R=np.clip(r,0,1); G=np.clip(1-ao,.15,1); grv(nm+'_rug',np.stack([R,G,np.zeros_like(R)],-1)*255,85)
+    R=np.clip(r,0,1); G=np.clip(1-ao,.15,1); grv(nm+'_rug',np.stack([R,G,(h-h.min())/(h.max()-h.min()+1e-9)],-1)*255,85)      # B: altura, para a paralaxe
 mix=lambda a,b,t:np.asarray(a)*(1-t[...,None])+np.asarray(b)*t[...,None]
 hexa=lambda h:np.array([int(h[i:i+2],16)/255 for i in(1,3,5)])
 def voronoi(pts,n=None):
     n=n or N
     from scipy.spatial import cKDTree
     P=np.concatenate([pts+[i*n,j*n] for i in(-1,0,1) for j in(-1,0,1)]); ids=np.tile(np.arange(len(pts)),9); y,x=np.mgrid[:n,:n]; d,i=cKDTree(P).query(np.c_[x.ravel(),y.ravel()],k=2,workers=1); return d[:,0].reshape(n,n),d[:,1].reshape(n,n),ids[i[:,0]].reshape(n,n)
-def asfalto():
+# ---- apoio dos materiais de rua: grão mineral, trincas, lascas e deformação do desenho ----
+def passo(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
+def fino(sem,e): g=gaussian_filter(np.random.default_rng(sem).random((N,N)),e*K,mode='wrap'); return (g-g.mean())/(g.std()+1e-9)
+def torce(sem,px,b=2.6): a,c=ruido(sem,b)-.5,ruido(sem+1,b)-.5; return a*px*K,c*px*K
+def trincas(sem,larg,corte=.55): q=np.abs(gaussian_filter(ruido(sem,2.9)+.006*fino(sem+50,5),1.2*K,mode='wrap')-.5); gy,gx=np.gradient(q); d=q/(np.hypot(gx,gy)+2e-4/K); return np.clip(1-d/(larg*K),0,1)*passo(corte,corte+.10,ruido(sem+1,2.8))      # d: distância em pixels até a linha
+def mineral(sem,tons,pesos,e=1.15):      # granito: cristais de feldspato, quartzo e mica
+    r=np.random.default_rng(sem); q=int(26000); d0,d1,i=voronoi(r.uniform(0,N,(q,2))); c=np.array([hexa(t) for t in tons])[r.choice(len(tons),q,p=pesos)]*r.uniform(.86,1.12,(q,1)); m=c[i]; return np.stack([gaussian_filter(m[...,k],.45*K*e,mode='wrap') for k in range(3)],-1)
+def asfalto():      # brita aparente presa no betume, polida pelo pneu
     global N,K
     if HD: N,K=4096,4
-    a=ruido(1,.2);b=ruido(2,2.4);c=ruido(3,3); g=np.random.default_rng(4).random((N,N)); g=gaussian_filter(g,.8*K*(.42 if HD else 1),mode='wrap'); g=(g-g.min())/(g.max()-g.min()); tr=np.abs(ruido(5,2.6)-.5); fenda=np.clip(1-tr/.0035,0,1)*(ruido(6,3)>.55)
-    v=.20+.10*(g-.5)*2+.07*(b-.5)+.05*(c-.5); col=np.stack([v*1.02,v,v*.985],-1)*(1-.55*fenda[...,None]); pd=np.clip((g-.72)*8,0,1)[...,None]; col=col*(1-pd*.4)+.42*pd*.4
-    salva('asfalto',col,g*.6-fenda*.8+b*.6,.82+.12*g-.12*b,3)
-def paralelo():   # paralelepípedo de granito: pedras retangulares em fiadas desencontradas
-    r=np.random.default_rng(7); lin,k=16,10; y,x=np.mgrid[:N,:N]/N; w1,w2=(gaussian_filter(ruido(q,2.6)-.5,5*K,mode='wrap') for q in(93,94))
-    yy=y*lin+w1*.55; li=np.floor(yy).astype(int); fy=yy-li; li%=lin; desl=(np.arange(lin)*.5+r.uniform(-.12,.12,lin))[li]; xx=x*k+desl+w2*.35; ci=np.floor(xx).astype(int); fx=xx-ci; ci%=k
-    jt=r.uniform(-.07,.07,(lin,k+1)); jt[:,k]=jt[:,0]; e0=fx-jt[li,ci]*.5; e1=1-fx+jt[li,ci+1]*.5; ry=r.uniform(.0,.05,(lin,k))[li,ci]
-    dx=np.minimum(e0,e1)*N/k; dy=(np.minimum(fy,1-fy)-ry)*N/lin; R=9*K; qx=np.maximum(R-dx,0); qy=np.maximum(R-dy,0); d=np.where((dx<R)&(dy<R),R-np.hypot(qx,qy),np.minimum(dx,dy))-2.6*K
-    borda=np.clip(d/8/K,0,1); alt=1-(1-borda)**2.2; tom=r.uniform(.70,1.16,(lin,k))[li,ci]; mat=r.random((lin,k))[li,ci]; f=ruido(8,1.4); g=ruido(9,.3)
-    base=mix(hexa('#7d776e'),hexa('#a8977f'),mat)*(tom*(.82+.3*f+.12*(g-.5)))[...,None]; junta=hexa('#4a4136')*(.7+.5*f)[...,None]
-    if HD: mi=np.clip(1-np.abs(ruido(90,1.9)-.5)/.006,0,1)*(ruido(91,2.6)>.56); gr=np.random.default_rng(92).random((N,N)); base=base*(1-.28*mi+.10*(gr-.5))[...,None]; alt=alt-.10*mi+.03*gr
-    t=np.clip((borda-.08)*3,0,1); col=junta*(1-t[...,None])+base*t[...,None]
-    salva('paralelo',col,alt*1.5+f*.35+.08*g,.74+.2*(1-t)-.14*f*t,6)
-def calcada():   # pedra portuguesa clara, com pedras escuras esparsas
-    r=np.random.default_rng(10); k=52; g=(np.stack(np.meshgrid(np.arange(k),np.arange(k)),-1).reshape(-1,2)+.5+r.uniform(-.27,.27,(k*k,2)))*N/k; d0,d1,i=voronoi(g); e=np.clip((d1-d0)/4/K,0,1); p=g/N
-    on=(r.random(len(g))<.07).astype(float); tom=r.uniform(.82,1.08,len(g)); c=mix(hexa('#e2dccd'),hexa('#3b3a3c'),on)*tom[:,None]; f=ruido(11,1.6); col=c[i]*(.85+.25*f)[...,None]; col=col*e[...,None]+hexa('#8d8678')*(1-e[...,None])
-    salva('calcada',col,e+.3*f,.6+.3*(1-e)+.08*f,4)
-def telha():   # telha canal: 8 fiadas x 8 colunas
-    y,x=np.mgrid[:N,:N]/N; k=8; u=(x*k)%1; v=(y*6)%1; ci=np.floor(x*k).astype(int); li=np.floor(y*6).astype(int); r=np.random.default_rng(12); tom=r.uniform(.72,1.12,(6,k))[li,ci]; hh=np.abs(np.sin(np.pi*x*k)); vale=np.clip(1-hh*2.2,0,1); f=ruido(13,1.8); g=ruido(14,.5); passo=np.clip(1-v*7,0,1)
-    col=mix(hexa('#c8623a'),hexa('#e39a6c'),np.clip(f*1.2-.2,0,1))*(tom*(.55+.5*hh**.7)*(1-.45*passo))[...,None]; mofo=np.clip((ruido(15,2.2)-.55)*4,0,1)*.45; col=col*(1-mofo[...,None])+hexa('#3e3a30')*mofo[...,None]
-    salva('telha',col*(.92+.16*g[...,None]),hh*3+v*1.2-passo+.15*g,.78+.12*g,9)
-def reboco():
-    f=ruido(16,2.2);g=ruido(17,.7);h=ruido(18,3); y=np.mgrid[:N,:N][0]/N; m=np.clip((ruido(19,2.4)-.62)*5,0,1); v=.93+.1*(f-.5)+.05*(g-.5)-.10*m; salva('reboco',np.stack([v,v*.995,v*.98],-1),g*.5+f*.8,.86+.08*g,2.2)
-def pedra():
-    f=ruido(20,1.8);g=ruido(21,.6);v=.86+.22*(f-.5)+.12*(g-.5); por=np.clip((ruido(22,.9)-.68)*7,0,1); salva('pedra',np.stack([v,v*.985,v*.95],-1)*(1-.3*por[...,None]),f+g*.6-por,.84+.1*g,3)
-def concreto():
-    f=ruido(23,2.4);g=ruido(24,.6);y,x=np.mgrid[:N,:N]/N; j=(np.minimum((x*2)%1,1-(x*2)%1)<.004)|(np.minimum((y*2)%1,1-(y*2)%1)<.004); v=.82+.2*(f-.5)+.07*(g-.5)-.2*j; salva('concreto',np.stack([v,v*.99,v*.965],-1),f*.6+g*.4-j*1.,.8+.1*g,2.5)
+    r=np.random.default_rng(4); q=15000; d0,d1,i=voronoi(r.uniform(0,N,(q,2))); beira=(d1-d0)/K; tam=r.uniform(.35,1.0,q)[i]; pedra_=passo(.5,3.4,beira*tam); fora=(r.random(q)<.56)[i]*pedra_
+    b=ruido(2,2.4); c=ruido(3,3); g=fino(5,.55); tom=r.normal(.0,.040,q)[i]+(r.random(q)<.06)[i]*.10; quente=r.normal(0,.010,q)[i]; tr=trincas(6,1.1,.60)
+    v=.125+.018*g+.05*(b-.5)+.045*(c-.5)+fora*(.085+tom); col=np.stack([v*1.03+quente*fora,v*1.0,v*.965-quente*fora],-1); po=passo(.45,.75,ruido(70,2.2))*(1-pedra_)*.35; col=mix(col,hexa('#6b6152'),po*.55); col*=(1-.70*tr)[...,None]
+    h=fora*(.55+.45*tam)+.10*g+.5*b-1.1*tr; salva('asfalto',col,gaussian_filter(h,.5*K,mode='wrap'),.90-.20*fora+.05*b+.03*g,2.3)
+def paralelo():   # granito cortado à mão: pedras de larguras diferentes, topo gasto, quinas lascadas e terra nas juntas
+    r=np.random.default_rng(7); lin=14; y,x=np.mgrid[:N,:N].astype(float); a1,a2=torce(93,30); m1,m2=torce(97,7,1.9); yy=((y+a1+m1)/N*lin); li=np.floor(yy).astype(int); fy=yy-li; li%=lin; X=((x+a2+m2)/N)%1
+    W=[]; ini=[]
+    for q in range(lin):
+        n=int(r.integers(8,11)); w=r.uniform(.72,1.35,n); w/=w.sum(); W.append(np.r_[0,np.cumsum(w)]); ini.append(r.random())
+    cid=np.zeros((N,N),int); e=np.zeros((N,N)); base_id=0
+    for q in range(lin):
+        m=li==q; xx=(X[m]+ini[q])%1; k=np.clip(np.searchsorted(W[q],xx,side='right')-1,0,len(W[q])-2); e[m]=np.minimum(xx-W[q][k],W[q][k+1]-xx)*N; cid[m]=base_id+k; base_id+=len(W[q])-1
+    enc=r.uniform(.0,3.2,base_id)[cid]*K; dx=e-enc*.6; dy=np.minimum(fy,1-fy)*N/lin-enc*.5; R=r.uniform(7,15,base_id)[cid]*K; qx=np.maximum(R-dx,0); qy=np.maximum(R-dy,0); d=np.where((dx<R)&(dy<R),R-np.hypot(qx,qy),np.minimum(dx,dy))
+    lasca=passo(.50,.80,ruido(98,1.5))*6*K; d=d-1.6*K-lasca*np.exp(-np.clip(d,0,None)/(5*K)); t=passo(0,2.4*K,d); topo=1-np.exp(-np.clip(d,0,None)/(8.5*K))
+    g=fino(99,.7); f=ruido(8,1.5); furo=passo(1.7,2.5,-fino(100,1.3)); tr=trincas(101,.8,.62); inc=(r.normal(0,1,base_id)[cid]*(fy-.5)+r.normal(0,1,base_id)[cid]*.25)*.16
+    gra=mineral(102,['#8d8983','#b0aaa0','#6d6a66','#3b3937','#a08a78'],[.36,.24,.20,.12,.08]); tom=r.normal(1,.115,base_id)[cid]; tinta=np.array([hexa(q) for q in('#8f8b86','#9a8f80','#7b7d80','#a39482')])[r.choice(4,base_id,p=[.42,.24,.22,.12])][cid]
+    col=(gra*.62+tinta*.38)*(tom*(.74+.42*f))[...,None]; gasto=passo(.55,1.,topo); col*=(.80+.24*gasto)[...,None]; col*=(1-.42*furo-.5*tr)[...,None]
+    terra=mix(hexa('#4b4032'),hexa('#6f6250'),np.clip(f+.18*g,0,1))*(.82+.16*np.clip(g,-1.5,1.5))[...,None]; musgo=passo(.60,.74,ruido(103,2.1)); terra=mix(terra,hexa('#4a5226'),musgo*.6); suja=passo(.30,.0,topo)*.55*(.4+.8*f); col=mix(col,hexa('#5b5040'),np.clip(suja,0,.7)); col=terra*(1-t[...,None])+col*t[...,None]
+    h=t*(.45+.85*topo+inc+r.uniform(-.10,.12,base_id)[cid])+.045*g-.10*furo*t-.12*tr*t+.16*f; salva('paralelo',col,h,.93-.24*gasto*t+.05*furo-.10*f*t,7.5)
+def calcada():   # pedra portuguesa: calcário partido no martelo, juntas de areia, desgaste e sujeira
+    r=np.random.default_rng(10); k=44; g=(np.stack(np.meshgrid(np.arange(k),np.arange(k)),-1).reshape(-1,2)+.5+r.uniform(-.30,.30,(k*k,2)))*N/k; d0,d1,i=voronoi(g); d=(d1-d0)/K+.8*fino(111,1.6); t=passo(1.2,3.6,d); topo=1-np.exp(-np.clip(d-1,0,None)/6)
+    on=(r.random(len(g))<.07); tom=r.normal(1,.075,len(g)); cc=np.where(on[:,None],hexa('#47474a'),np.array([hexa(q) for q in('#d3ccbc','#c7bda9','#dad6cb','#bdb4a4')])[r.choice(4,len(g),p=[.4,.25,.2,.15])])*tom[:,None]; f=ruido(11,1.7); q=fino(112,.8); suj=passo(.50,.80,ruido(113,2.4)); tr=trincas(114,.7,.6)
+    col=cc[i]*(.84+.20*f+.035*q)[...,None]*(1-.35*tr)[...,None]; col=mix(col,hexa('#8a7f6e'),(1-topo)*.45); col=mix(col,col*hexa('#8f8472'),suj*.65); j=mix(hexa('#8b7f6b'),hexa('#5f574a'),f)*(.9+.10*np.clip(q,-1.5,1.5))[...,None]; col=j*(1-t[...,None])+col*t[...,None]
+    inc=r.uniform(-.13,.13,len(g))[i]; salva('calcada',col,t*(.55+.45*topo+inc)+.05*q+.2*f,.90-.26*topo*t+.05*f,4.6)
+def telha():   # telha canal de barro: capa e canal alternados, desalinhadas, com fuligem, limo e lascas
+    y,x=np.mgrid[:N,:N]/N; r=np.random.default_rng(12); col_=np.floor(x*16).astype(int)%16; capa=(col_%2)==0; lin=6; des=np.where(capa,0,.5)+r.uniform(-.07,.07,16)[col_]; vy=y*lin+des+.10*(ruido(15,2.6)-.5); li=np.floor(vy).astype(int)%lin; v=vy-np.floor(vy); a1,_=torce(120,5); u=((x*N+a1)/N*16)%1
+    arco=np.sqrt(np.clip(1-(2*u-1)**2,0,1)); hh=np.where(capa,.42+.58*arco,.40*(1-arco)); ident=li*16+col_; nT=lin*16; tom=r.normal(1,.13,nT)[ident]; tq=r.random(nT)[ident]; f=ruido(13,1.8); g=fino(14,.8); po=passo(1.6,2.6,-fino(121,1.4))
+    base=np.where((tq<.62)[...,None],hexa('#b05f3f'),np.where((tq<.86)[...,None],hexa('#c4815c'),hexa('#8c4733'))); col=base*(tom*(.76+.42*f+.035*g))[...,None]; ponta=passo(.10,.0,v); sob=np.where(capa,passo(.06,.0,v)*.6,0); som=np.where(capa,.62+.38*arco**.6,.56+.30*(1-arco)); col*=(som*(1-.42*ponta))[...,None]
+    fu=passo(.45,.78,ruido(122,2.2)+.18*np.where(capa,0,1)); col=mix(col,hexa('#3a342d'),fu*.55); lim=passo(.60,.72,ruido(123,1.7))*passo(.3,.9,fino(124,1.2)+.8); col=mix(col,hexa('#8f8f74'),lim*.42); col*=(1-.4*po)[...,None]
+    salva('telha',col,hh*2.6+np.where(capa,.42,.2)*(1-v)*1.4-ponta*.25+.035*g-.08*po,.84+.05*g*.5+.06*fu,8)
+def reboco():      # cal desempenada à mão, várias demãos: marcas da desempenadeira, fissuras e remendos
+    f=ruido(16,2.2); g=fino(17,.7); y,x=np.mgrid[:N,:N]/N; a1,a2=torce(130,60); w=ruido(131,2.0); ar=np.sin(2*np.pi*(np.round(9)*x+np.round(5)*y)+16*(ruido(132,2.8)-.5))*passo(.35,.7,w); tr=trincas(133,.75,.52); m=passo(.58,.80,ruido(19,2.3)); re=passo(.655,.67,ruido(134,2.9)); po=passo(2.0,2.8,-fino(135,1.5))
+    v=.90+.12*(f-.5)+.012*g+.012*ar-.10*m-.05*re-.30*tr-.16*po; c=np.stack([v,v*(.994-.012*m),v*(.978-.03*m)],-1); salva('reboco',c,.016*g+.10*ar+gaussian_filter(f,2.2*K,mode='wrap')*1.3+.22*re-.40*tr-.16*po,.90+.02*g-.06*m,2.5)
+def pedra():      # lioz e arenito dos portais: picotado do cinzel e poros
+    f=ruido(20,1.8); g=fino(21,.8); pic=fino(136,2.3); por=passo(1.7,2.6,-fino(22,1.7)); vei=trincas(137,2.2,.5); m=passo(.55,.8,ruido(138,2.4)); v=.83+.22*(f-.5)+.022*g+.03*pic; c=np.stack([v,v*.975,v*.925],-1)*(1-.32*por-.10*vei)[...,None]; c=mix(c,c*hexa('#a39b8c'),m*.6); salva('pedra',c,f*1.2+.03*g+.10*pic-.4*por,.86+.03*g-.05*m,2.8)
+def concreto():      # placas moldadas: junta, veio da forma, bolhas, escorrido e fissuras
+    f=ruido(23,2.4); g=fino(24,.7); y,x=np.mgrid[:N,:N]/N; q=np.minimum(np.minimum((x*2)%1,1-(x*2)%1),np.minimum((y*2)%1,1-(y*2)%1)); j=passo(.008,.003,q); placa=np.random.default_rng(139).uniform(.93,1.05,(2,2))[(y*2).astype(int)%2,(x*2).astype(int)%2]
+    vei=gaussian_filter(np.random.default_rng(140).random((N,N)),(1.2*K,60*K),mode='wrap'); vei=(vei-vei.mean())/vei.std(); esc=gaussian_filter(np.random.default_rng(141).random((N,N)),(90*K,3*K),mode='wrap'); esc=passo(.6,2.2,(esc-esc.mean())/esc.std()); bo=passo(2.3,2.9,-fino(142,1.9)); tr=trincas(143,.7,.6)
+    v=(.76+.22*(f-.5)+.018*g+.012*vei-.10*esc)*placa*(1-.45*j)*(1-.45*bo)*(1-.40*tr); salva('concreto',np.stack([v,v*.985,v*.95],-1),f*.7+.05*g+.05*vei-1.2*j-.5*bo-.4*tr,.86+.03*g-.04*esc,3)
 def areia():
     f=ruido(25,2.2);g=np.random.default_rng(26).random((N,N)); y,x=np.mgrid[:N,:N]/N; o=np.sin(2*np.pi*(y*14+1.2*ruido(27,2.8)*3)); col=mix(hexa('#e3cd9f'),hexa('#f3e6c4'),np.clip(f+.12*o+.12*(g-.5),0,1)); salva('areia',col,o*.35+f*2+.12*g,.93+0*g,3)
 def grama():
@@ -66,8 +85,8 @@ def lama():      # lama escura do mangue, com poças e raízes finas (pneumatóf
     f=ruido(40,2.0);g=ruido(41,.7);h=ruido(42,2.6); pc=np.clip((h-.56)*9,0,1); col=mix(hexa('#3a3026'),hexa('#6b5a44'),np.clip(f*.9+.25*(g-.5),0,1)); fo=np.clip((ruido(43,1.0)-.63)*9,0,1); col=mix(col,hexa('#6f6a2c'),fo*.45); col=mix(col,hexa('#241f19'),pc*.7); salva('lama',col,f*2.2+g*.5-pc*.9,.82-.62*pc+.06*g,5)
 def mata():      # copa do mangue vista de longe: tufos de folhas
     r=np.random.default_rng(44); d0,d1,i=voronoi(r.uniform(0,N,(150,2))); e0,e1,j=voronoi(r.uniform(0,N,(5200,2))); R0=N/12.2; t=np.clip(1-d0/R0*.95,0,1); fl=np.clip(1-e0/(N/72)*.8,0,1); tom=r.uniform(.78,1.16,150)[i]*r.uniform(.72,1.25,5200)[j]; col=mix(hexa('#1c3214'),hexa('#6d9138'),np.clip(t*.75+fl*.35-.1,0,1))*tom[...,None]; salva('mata',col,t*5+fl*1.6,.86-.12*fl,5)
-def cimento():
-    f=ruido(31,2.1);g=ruido(32,.4);m=np.clip((ruido(33,2.5)-.6)*5,0,1); v=.60+.18*(f-.5)+.1*(g-.5); c=np.stack([v,v*.97,v*.9],-1); c=mix(c,hexa('#6e7046')*(.8+.5*g[...,None]),m*.5); salva('cimento',c,f+g*.6,.88+0*g,2.5)
+def cimento():      # piso cimentado: manchas de água, limo, areia aparente e fissuras
+    f=ruido(31,2.1); g=fino(32,.7); m=passo(.58,.78,ruido(33,2.4)); ag=np.random.default_rng(144).random((N,N)); ag=passo(1.6,2.4,(lambda q:(q-q.mean())/q.std())(gaussian_filter(ag,1.3*K,mode='wrap'))); tr=trincas(145,1.0,.55); mol=passo(.54,.60,ruido(146,2.7)); v=(.54+.20*(f-.5)+.022*g+.06*ag-.06*mol)*(1-.5*tr); c=np.stack([v,v*.965,v*.89],-1); c=mix(c,hexa('#5c5d3c')*(1+.05*g[...,None]),m*.42); salva('cimento',c,f+.035*g+.12*ag-.5*tr,.90-.05*mol,3)
 def rocha():
     f=ruido(34,1.7);d0,d1,i=voronoi(np.random.default_rng(35).uniform(0,N,(60,2))); e=np.clip((d1-d0)/26/K,0,1); v=.42+.4*(f-.5); salva('rocha',np.stack([v*1.05,v*.93,v*.78],-1)*(.6+.4*e[...,None]),f*4+e*2,.55+.35*f,5)
 def cais():
@@ -125,6 +144,11 @@ def gradil():
 def agua():
     h=ruido(41,2.4)*1.0+ruido(42,1.4)*.35; gx=(np.roll(h,-1,1)-np.roll(h,1,1))*26; gy=(np.roll(h,-1,0)-np.roll(h,1,0))*26; l=np.sqrt(gx*gx+gy*gy+1); Image.fromarray((np.stack([-gx/l*.5+.5,gy/l*.5+.5,1/l*.5+.5],-1)*255).astype('u1')).save(f'{D}/agua_nor.png')
     a=ruido(43,1.5); b=ruido(44,2.2); c=ruido(45,.8); Image.fromarray((np.stack([a,b,c],-1)*255).astype('u1')).save(f'{D}/ruido.png')
+def ruido_sh():      # ruído dos shaders já calculado: R = fbm de 5 oitavas, G = uma oitava, B = outra; 64 células por lado, repetível
+    n=1024; y,x=np.mgrid[:n,:n]/n*64
+    def oit(sem,f):
+        q=np.random.default_rng(sem).random((64*f,64*f)); X,Y=x*f,y*f; i,j=np.floor(X).astype(int),np.floor(Y).astype(int); u,v=X-i,Y-j; u,v=(t**3*(t*(t*6-15)+10) for t in(u,v)); m=64*f; return (q[j%m,i%m]*(1-u)+q[j%m,(i+1)%m]*u)*(1-v)+(q[(j+1)%m,i%m]*(1-u)+q[(j+1)%m,(i+1)%m]*u)*v
+    f=sum(.5**(k+1)*oit(300+k,2**k) for k in range(5)); Image.fromarray((np.stack([f,oit(310,1),oit(311,1)],-1)*255).clip(0,255).astype('u1')).save(f'{D}/ruido_sh.png')
 def particulas():      # folha 4x1 de fumaça, gota, estrela, folha e respingo de farinha
     R=np.random.default_rng(200); n=256; y,x=np.mgrid[:n,:n]/n*2-1; r=np.hypot(x,y); Q=[]
     for k in range(4):
@@ -138,5 +162,5 @@ def particulas():      # folha 4x1 de fumaça, gota, estrela, folha e respingo d
     for _ in range(46): q=R.uniform(0,6.28); s=R.uniform(.55,.95); t=R.uniform(.015,.05); a=np.maximum(a,np.clip((t-np.hypot(X-np.cos(q)*s,Y-np.sin(q)*s))*60,0,1))
     Image.fromarray((np.stack([.93+.07*f,.92+.07*f,.88+.08*f,a],-1)*255).clip(0,255).astype('u1')).save(f'{D}/part_farinha.png')
 if __name__=='__main__':
-    os.makedirs(D,exist_ok=True); F=[f for f in [asfalto,paralelo,calcada,telha,reboco,pedra,concreto,areia,grama,cimento,rocha,cais,madeira,lama,mata,micro_couro,micro_tecido,micro_borracha,micro_metal,micro_pele,micro_pintura,micro_plastico]+([] if HD else [faixa,folhas,gradil,agua,particulas]) if not SO or f.__name__ in SO]
+    os.makedirs(D,exist_ok=True); F=[f for f in [asfalto,paralelo,calcada,telha,reboco,pedra,concreto,areia,grama,cimento,rocha,cais,madeira,lama,mata,micro_couro,micro_tecido,micro_borracha,micro_metal,micro_pele,micro_pintura,micro_plastico]+([] if HD else [ruido_sh,faixa,folhas,gradil,agua,particulas]) if not SO or f.__name__ in SO]
     with ProcessPoolExecutor(3 if HD else 4) as e: [q.result() for q in [e.submit(f) for f in F]]

@@ -13,6 +13,7 @@ static func material(n: String) -> Material:
 	if not _mat.has(n):
 		var c := "res://materiais/%s.tres" % n
 		_mat[n] = load(c) if ResourceLoader.exists(c) else null
+		if n.begins_with("folha_") and _mat[n] and not Engine.is_editor_hint() and not Jogo.avancado(): _mat[n].shader = load("res://shaders/folha_leve.gdshader")
 		_alta_definicao(_mat[n])
 	return _mat[n]
 ## Troca as texturas de 1K pelo conjunto HD (2K/4K) nas qualidades Alta e Ultra.

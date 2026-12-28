@@ -8,14 +8,15 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - **La Ursa** segue a foto de referência do autor: máscara de papel machê, olhos caídos e separados, bocarra, corpo felpudo.
 - Ruas, prédios e marcos o mais fiéis possível. O que for estimado deve ser dito como estimativa.
 - Interface no estilo atual (placas inclinadas, `scripts/des.gd`). A seleção de pistas segue a do Titã Clash.
-- Mãos sempre no volante. Sol sem ofuscar a pista.
+- Mãos no volante enquanto dirige; só largam na comemoração, na tacada e nas manobras. O taco fica na mão do Tung Tung Tung Sahur. Sol sem ofuscar a pista.
 - Nada de personagens, nomes ou desenhos da Nintendo. Nenhum dado pessoal do autor no jogo, nos textos ou nos commits.
 
 ## Como trabalhar
 - **Uma pista desenhada por vez.** Sem placa de vídeo, cada uma gasta de 8 a 10 GB de memória. Menus e vitrine são leves, e testes sem tela podem rodar juntos.
 - Script com `class_name` novo, modelo ou textura nova: `godot --headless --import` antes de rodar.
-- Os nós dos karts têm nome fixo (`piloto`, `cabeca`, `braco_e/d`, `ante_e/d`, `volante`): `scripts/kart.gd` anima por eles.
+- Os nós dos karts têm nome fixo (`piloto`, `cabeca`, `braco_e/d`, `ante_e/d`, `mao_e/d`, `volante`): `scripts/kart.gd` e `scripts/gesto.gd` animam por eles. O taco do Sahur faz parte de `mao_d`.
 - Mudou um `tools/*.py`? Gere de novo e faça commit dos dois.
+- Android usa o renderizador Mobile: shader ou luz nova tem de ser vista também com `--rendering-method mobile`. A chave de assinatura (`*.keystore`, `*.senha`) nunca entra no repositório.
 - Arquivos do repositório com menos de 100 MB. Pacotes prontos ficam fora dele, em `../entrega/`.
 
 ## Refazer pilotos
@@ -25,6 +26,6 @@ python3 tools/03_modelos.py ursa sahur --rascunho
 Sem `--rascunho` sai a versão final. Precisa de `scikit-image` e `meshoptimizer`. Meta de 70 a 150 mil triângulos por kart; o número sai na tela. Depois: importar, olhar de perto (`testes/vitrine.tscn`), refazer os retratos (`testes/retratos.tscn`) e, se aparecer, o postal da pista.
 
 ## Antes de entregar
-1. `interface` (tem de dizer PASSOU), `jogador`, `derrapagem` e `volta` em cada pista alterada. Comandos em `LEIA-ME.md`.
+1. `interface` e `especiais` (têm de dizer PASSOU), `jogador`, `derrapagem` e `volta` em cada pista alterada. Comandos em `LEIA-ME.md`.
 2. Olhe as imagens. Teste verde não diz se está bonito.
 3. Mudou controle, item, modo, pista ou opção? Atualize `LEIA-ME.md` e a página Ajuda (`scripts/menu.gd`).

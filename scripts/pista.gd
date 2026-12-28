@@ -67,9 +67,9 @@ func contraluz(frente: Vector3, d: float, ss: float, llat: float) -> float:
 	var alvo := 0.0
 	if hora in ["por", "tarde"]:
 		var ds := sol.global_basis.z; var a := Vector2(frente.x, frente.z).normalized().dot(Vector2(ds.x, ds.z).normalized()); alvo = smoothstep(.70, .95, a) * (1.0 - .75 * sombra(ss, llat)) * (1.0 if hora == "por" else .45)
-	dourado = lerpf(dourado, alvo, 1.0 - exp(-1.9 * d)); return dourado
+	dourado = lerpf(dourado, alvo, 1.0 - exp(-.7 * d)); return dourado
 func aplica_dourado() -> void:
-	RenderingServer.global_shader_parameter_set("dourado", dourado); var e := ambiente; e.glow_intensity = _brilho0 * (1.0 - .5 * dourado); e.tonemap_exposure = _exp0 * (1.0 - .16 * dourado); e.ambient_light_energy = _amb0 * (1.0 - .15 * dourado); e.fog_sun_scatter = .22 - .12 * dourado; e.volumetric_fog_density = _nev0 * (1.0 - .45 * dourado); e.fog_density = _den0 * (1.0 - .45 * dourado); sol.light_volumetric_fog_energy = 1.6 - .9 * dourado
+	RenderingServer.global_shader_parameter_set("dourado", dourado); var e := ambiente; e.glow_intensity = _brilho0 * (1.0 - .3 * dourado); e.tonemap_exposure = _exp0 * (1.0 - .07 * dourado); e.ambient_light_energy = _amb0 * (1.0 - .06 * dourado); e.fog_sun_scatter = .22 - .12 * dourado; e.volumetric_fog_density = _nev0 * (1.0 - .45 * dourado); e.fog_density = _den0 * (1.0 - .45 * dourado); sol.light_volumetric_fog_energy = 1.6 - .9 * dourado
 ## 1 quando aquele ponto da rua está na sombra de um prédio neste horário
 func sombra(s: float, lat: float) -> float:
 	if not J.has("sombra") or not J.sombra.has(hora): return 1.0 if hora == "noite" else 0.0
@@ -139,17 +139,18 @@ func monta() -> void:
 	_ceu(c); _agua(c); _instancias(); _publico(); _placas(); _barcos()
 	if noite > .1 and not Engine.is_editor_hint():
 		for i in (6 if Jogo.cfg.qualidade == 0 else 12):
-			var o := OmniLight3D.new(); o.light_color = Color(1, .74, .42); o.omni_range = 23.0; o.light_energy = 0.0; o.omni_attenuation = 1.15; o.shadow_enabled = false; o.light_specular = .6; add_child(o); _luzes.append(o)
+			var o := OmniLight3D.new(); o.light_color = Color(1, .74, .42); o.omni_range = 23.0; o.light_energy = 0.0; o.omni_attenuation = 1.15; o.shadow_enabled = false; o.light_specular = .6; o.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(o); _luzes.append(o)
 
 func _q() -> int: return 2 if Engine.is_editor_hint() else int(Jogo.cfg.qualidade)
 func _ceu(c: Dictionary) -> void:
 	sol = DirectionalLight3D.new(); add_child(sol)
 	sol.rotation = Vector3(-deg_to_rad(c.el), -deg_to_rad(c.az), 0)
 	sol.light_color = c.sol; sol.light_energy = c.e; sol.light_angular_distance = .5; sol.shadow_enabled = true
-	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _q() > 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sol.directional_shadow_max_distance = [90.0, 150.0, 220.0, 320.0][_q()]; sol.directional_shadow_split_1 = .06; sol.directional_shadow_split_2 = .18; sol.directional_shadow_split_3 = .45; sol.directional_shadow_blend_splits = _q() > 1
+	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _q() > 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sol.directional_shadow_max_distance = [65.0, 95.0, 200.0, 320.0][_q()]; sol.directional_shadow_split_1 = .06 if _q() > 1 else .22; sol.directional_shadow_split_2 = .18; sol.directional_shadow_split_3 = .45; sol.directional_shadow_blend_splits = true
 	sol.shadow_bias = .04; sol.shadow_normal_bias = 1.2; sol.directional_shadow_fade_start = .85
-	sol.light_angular_distance = [.5, .8, 1.3, 1.6][_q()] if noite < .9 else 1.0; sol.shadow_blur = [1.0, 1.1, 1.25, 1.35][_q()]; sol.light_volumetric_fog_energy = 1.6; sol.light_indirect_energy = 1.15
+	sol.light_angular_distance = 0.0 if _q() < 3 else 1.2; sol.shadow_blur = [.9, 1.2, 1.6, 1.35][_q()]      # penumbra variável granula e pisca em movimento: só na Ultra
+	; sol.light_volumetric_fog_energy = 1.6; sol.light_indirect_energy = 1.15
 	var m: ShaderMaterial = Visual.material("ceu").duplicate(); var nome := {"cor_sol": c.sol, "brilho": c.cb, "satur": c.cs, "estrelas": c.get("estrelas", 0.0), "chao": c.fog * .55, "hdr": load("res://texturas/ceus/%s.hdr" % c.ceu), "giro": deg_to_rad(c.giro)}
 	for k in nome: m.set_shader_parameter(k, nome[k])
 	var ceu := Sky.new(); ceu.sky_material = m; ceu.radiance_size = Sky.RADIANCE_SIZE_256 if _q() > 1 else Sky.RADIANCE_SIZE_128; ceu.process_mode = Sky.PROCESS_MODE_QUALITY
@@ -157,12 +158,13 @@ func _ceu(c: Dictionary) -> void:
 	e.background_mode = Environment.BG_SKY; e.sky = ceu; e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_energy = c.amb; e.ambient_light_sky_contribution = .5; e.ambient_light_color = (c.hor as Color).lerp(Color(1, .96, .90), .6) if noite < .9 else Color(.40, .43, .66)
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES; e.tonemap_exposure = 1.0 if noite < .9 else 2.15; e.tonemap_white = 5.5
 	e.glow_enabled = q > 0; e.glow_intensity = .55 if noite < .5 else .85; e.glow_bloom = .04; e.glow_hdr_threshold = 1.05; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT if noite < .5 else Environment.GLOW_BLEND_MODE_SCREEN
-	e.ssao_enabled = q > 0; e.ssao_radius = 1.5; e.ssao_intensity = 2.6; e.ssao_power = 1.45; e.ssao_detail = .7; e.ssao_light_affect = .15; e.ssao_ao_channel_affect = .4
+	e.ssao_enabled = q > 0; RenderingServer.environment_set_ssao_quality([0, 1, 2, 2][q] as RenderingServer.EnvironmentSSAOQuality, q < 3, .5, 2, 50.0, 220.0); e.ssao_radius = 1.5; e.ssao_intensity = 2.6; e.ssao_power = 1.45; e.ssao_detail = .7; e.ssao_light_affect = .15; e.ssao_ao_channel_affect = .4
 	e.ssil_enabled = q > 2; e.ssr_enabled = q > 2; e.ssr_max_steps = 48; e.sdfgi_enabled = q > 2; e.sdfgi_cascades = 4; e.sdfgi_min_cell_size = .35; e.sdfgi_use_occlusion = true; e.sdfgi_energy = 1.0
 	e.fog_enabled = true; e.fog_light_color = c.fog; e.fog_density = c.fd; e.fog_sky_affect = 0.0; e.fog_sun_scatter = .22; e.fog_aerial_perspective = .35; e.fog_light_energy = 1.0 if noite < .9 else .6
 	e.volumetric_fog_enabled = q > 1; e.volumetric_fog_density = .0045 if noite < .5 else .013; e.volumetric_fog_albedo = c.fog.lerp(Color.WHITE, .4); e.volumetric_fog_length = 110.0; e.volumetric_fog_detail_spread = 1.6; e.volumetric_fog_gi_inject = .6; e.volumetric_fog_sky_affect = 0.0; e.volumetric_fog_anisotropy = .55; e.volumetric_fog_ambient_inject = .15
 	e.fog_height = 1.5; e.fog_height_density = .010 if id == "via_mangue" else .003; e.adjustment_enabled = true; e.adjustment_color_correction = _lut(c.luz)
 	if hora in ["por", "tarde"]: e.glow_intensity = .42; e.glow_bloom = .0; e.glow_hdr_threshold = 1.35; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	RenderingServer.global_shader_parameter_set("sol_dir", sol.global_basis.z); var sc := sol.light_color.srgb_to_linear() * sol.light_energy; var ac := e.ambient_light_color.srgb_to_linear() * float(e.ambient_light_energy) * .8; RenderingServer.global_shader_parameter_set("sol_cor", Vector3(sc.r, sc.g, sc.b)); RenderingServer.global_shader_parameter_set("amb_cor", Vector3(ac.r, ac.g, ac.b))
 	_den0 = e.fog_density; _brilho0 = e.glow_intensity; _exp0 = e.tonemap_exposure; _amb0 = e.ambient_light_energy; _nev0 = e.volumetric_fog_density; RenderingServer.global_shader_parameter_set("dourado", 0.0)
 	var w := WorldEnvironment.new(); w.environment = e; add_child(w)
 	var at := CameraAttributesPractical.new(); w.camera_attributes = at
@@ -222,7 +224,7 @@ func _instancias() -> void:
 			"poste_colonial": _lamp.append(o + Vector3(0, 3.6, 0))
 			"poste_ponte": _lamp.append(o + Vector3(0, 4.6, 0))
 	var arv := ["mangue_a", "mangue_b", "arvore", "mangueira", "coqueiro", "imperial", "baoba"]
-	for k in g: multi(Visual.malha("obj_" + k), g[k], 0.0 if k in arv else 260.0, true)
+	for k in g: multi(Visual.malha("obj_" + k), g[k], [520.0, 900.0, 0.0, 0.0][_q()] if k in arv else [120.0, 180.0, 260.0, 260.0][_q()], _q() > 1 or k in arv or k == "boneco")
 const GESTOS := [4, 0, 1, 3, 2, 5, 6, 0, 1, 2]
 func _gente(i: int) -> ShaderMaterial: var m: ShaderMaterial = Visual.material("gente").duplicate(); m.set_shader_parameter("gesto", GESTOS[i]); return m
 func _publico() -> void:
@@ -232,7 +234,7 @@ func _publico() -> void:
 		if c % pl: continue
 		var e := r.randf_range(.92, 1.1); g[r.randi() % GESTOS.size()].append(Transform3D(Basis(Vector3.UP, float(q[3]) + PI + r.randf_range(-.4, .4)).scaled(Vector3.ONE * e), Vector3(q[0], q[1], q[2])))
 	for i in GESTOS.size():
-		if g[i].size(): multi(Visual.malha("obj_publico_%d" % i), g[i], 60.0, _q() > 0, _gente(i))
+		if g[i].size(): multi(Visual.malha("obj_publico_%d" % i), g[i], [20.0, 45.0, 60.0, 90.0][_q()], _q() > 1, _gente(i))
 func _placas() -> void:
 	var T := []
 	for q in J.placas:
@@ -266,19 +268,26 @@ func _barcos() -> void:
 		if ok: T.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * (1.15 if jang else .9)), Vector3(o.x, .0, o.z)))
 	if T.size(): multi(Visual.malha("obj_jangada" if jang else "obj_catamara"), T)
 
+## Cada luz fica presa ao seu poste enquanto ele estiver entre os mais próximos; só as que sobram mudam de poste, já apagadas.
+var _dono := []
 func _process(d: float) -> void:
 	if _luzes.is_empty(): return
-	_tl -= d
-	if _tl > 0.0: return
-	_tl = .12
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
-	var o := cam.global_position - cam.global_basis.z * 16.0; var l := []
-	for p in _lamp:
-		var q := p.distance_squared_to(o)
-		if q < 4900.0: l.append([q, p])
-	l.sort_custom(func(a, b): return a[0] < b[0])
+	var o := cam.global_position - cam.global_basis.z * 16.0; _tl -= d
+	if _dono.is_empty(): _dono.resize(_luzes.size()); _dono.fill(-1)
+	if _tl <= 0.0:
+		_tl = .12; var l := []
+		for i in _lamp.size():
+			var q: float = _lamp[i].distance_squared_to(o)
+			if q < 4900.0: l.append([q, i])
+		l.sort_custom(func(a, b): return a[0] < b[0]); var perto := []
+		for q in l.slice(0, _luzes.size()): perto.append(q[1])
+		for i in _dono.size(): if not _dono[i] in perto: _dono[i] = -1
+		for p in perto:
+			if p in _dono: continue
+			var v := _dono.find(-1); if v < 0: break
+			_dono[v] = p; _luzes[v].position = _lamp[p]; _luzes[v].light_energy = 0.0
 	for i in _luzes.size():
-		var z := _luzes[i]
-		if i < l.size(): z.position = l[i][1]; z.light_energy = 9.0 * noite * clampf((4600.0 - l[i][0]) / 2600.0, 0.0, 1.0)
-		else: z.light_energy = 0.0
+		var z := _luzes[i]; var alvo: float = 0.0 if _dono[i] < 0 else 9.0 * noite * clampf((4600.0 - _lamp[_dono[i]].distance_squared_to(o)) / 2600.0, 0.0, 1.0)
+		z.light_energy = move_toward(z.light_energy, alvo, d * 30.0); z.visible = z.light_energy > .01

@@ -4,6 +4,8 @@ Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6
 
 ## Jogar
 
+- **Mac (chip Apple ou Intel):** extraia o zip e abra `Frevo Kart`. O programa não é assinado pela Apple: na primeira vez, vá em Ajustes do Sistema, Privacidade e Segurança, e escolha Abrir Mesmo Assim.
+- **Android (arm64):** copie o APK para o aparelho, abra e permita a instalação por fonte desconhecida.
 - **Windows:** extraia o zip e abra `FrevoKart.exe`. O programa não é assinado, então o Windows pode mostrar um aviso na primeira vez.
 - **Linux:** extraia o zip e rode `./FrevoKart.x86_64`.
 - Deixe o arquivo `.pck` na mesma pasta do executável. O jogo usa Vulkan e precisa de placa de vídeo compatível.
@@ -14,7 +16,7 @@ Se o jogo engasgar, baixe os Gráficos em Opções.
 
 ### O que ainda não foi testado
 
-O jogo foi feito e conferido em um servidor Linux sem placa de vídeo: as imagens saíram de desenho por software, e as corridas de teste rodaram sem tela. **Ninguém o rodou ainda em uma placa de vídeo de verdade nem em um computador com Windows.** A fluidez, portanto, é desconhecida. Controles físicos e tela de toque estão programados, mas também não foram experimentados.
+O jogo é feito e conferido em um servidor Linux sem placa de vídeo: as imagens saem de desenho por software, e as corridas de teste rodam sem tela. A versão para Mac já foi aberta em um Mac de verdade, onde engasgou e mostrou falhas de luz; as correções foram medidas aqui, não lá. **O APK do Android, os controles físicos e a tela de toque ainda não foram experimentados em aparelho nenhum.**
 
 ## Controles
 
@@ -25,6 +27,7 @@ O jogo foi feito e conferido em um servidor Linux sem placa de vídeo: as imagen
 | Virar | A e D, ou ← e → | Analógico esquerdo ou direcional |
 | Derrapar e pular | Espaço ou Shift | RB |
 | Usar item | E ou Enter | LB ou X |
+| Golpe especial | F | Apertar o analógico esquerdo, ou direcional para cima |
 | Olhar para trás | Q | Y |
 | Trocar a câmera | C | Apertar o analógico direito |
 | Pausa | Esc ou P | Start |
@@ -36,6 +39,7 @@ O jogo foi feito e conferido em um servidor Linux sem placa de vídeo: as imagen
 | Acelerar, frear, virar | W, S, A, D | Setas |
 | Derrapar | Espaço ou Shift | , (vírgula) |
 | Usar item | E | . (ponto) |
+| Golpe especial | F | N |
 | Olhar para trás | Q | / |
 | Trocar a câmera | C | M |
 
@@ -43,11 +47,11 @@ O primeiro controle é do jogador 1 e o segundo, do jogador 2. Os dois não pode
 
 **Câmera.** São quatro visões: perto, longe, rente ao chão e dentro do kart, com as mãos no volante.
 
-**Tela de toque.** O kart acelera sozinho. Arraste o dedo na metade esquerda para virar e use os botões da direita.
+**Tela de toque.** O kart acelera sozinho. Arraste o dedo na metade esquerda para virar. À direita ficam Derrapar, Item, Golpe e Freio; a pausa fica no alto. O botão voltar do Android também pausa.
 
 ## Truques
 
-- **Turbo:** derrape até a faísca mudar de cor e solte. São três níveis, cada um mais longo e mais forte.
+- **Turbo:** derrape até a faísca mudar de cor e solte. São três níveis, cada um mais longo e mais forte. Com o volante solto o kart segue uma curva aberta; para dentro, fecha; para fora, endireita.
 - **Largada:** pise no acelerador quando o 1 aparecer.
 - **Moedas:** cada kart leva até dez, e quem é atingido perde até três.
 - **Vácuo:** ande colado atrás de alguém para ganhar embalo.
@@ -98,6 +102,27 @@ Notas de 1 a 5.
 | Quackbo | 4 | 4 | 2 | 4 |
 | Tung Tung Tung Sahur | 5 | 3 | 2 | 3 |
 
+## Golpe especial
+
+O **frevômetro** enche com derrapagem, manobra no ar, ultrapassagem, moeda, vácuo e acerto. Fazer várias coisas seguidas vale mais. Cheio, ele libera o golpe do piloto. Não vale no Contra o relógio.
+
+| Piloto | Golpe |
+|---|---|
+| Passista | Passo de frevo: turbo longo com escudo |
+| Caboclo de Lança | Investida da lança: arrancada que atropela |
+| Boneco Gigante | Gigante de Olinda: cresce por seis segundos e derruba quem encostar |
+| La Ursa | Quem não dá é pirangueiro: joga punhados de moedas nos rivais, à frente e, no fim, para trás |
+| Galo da Madrugada | Canto do Galo: invencível e empurra todo mundo em volta |
+| Tubarão | Ataque do tubarão: solta um tubarão atrás do líder |
+| Caranguejo | Corda de caranguejo: três caranguejos de uma vez |
+| Papangu | Mela-mela geral: suja a tela de quem está à frente e ganha embalo |
+| Quackbo | Rajada de coco: seis cocos em sequência |
+| Tung Tung Tung Sahur | Tacada: três giros do taco, que derrubam quem estiver ao alcance |
+
+## Comemorações
+
+Quem termina entre os três primeiros comemora do seu jeito, com a câmera de frente; os outros chegam cabisbaixos. O braço também sobe por um instante na manobra, no acerto e ao assumir a ponta. Chegada apertada passa em câmera lenta.
+
 ## Modos
 
 | Modo | Como funciona | Para dois |
@@ -133,7 +158,7 @@ Quem está atrás recebe os itens mais fortes. Tubarão, Galo, Toró e Rojão n�
 
 ## Opções
 
-Gráficos (Baixa, Média, Alta, Ultra), volume da música e dos efeitos, resposta do volante (Suave, Normal, Rápida), desfoque de movimento e tela cheia. Escolhas e recordes ficam guardados no computador.
+Gráficos (Baixa, Média, Alta, Ultra), volume da música, dos efeitos e da narração, resposta do volante (Suave, Normal, Rápida), desfoque de movimento, fluidez e tela cheia. Com a fluidez em Automática, o jogo baixa um pouco a resolução do cenário quando a cena pesa e volta a subir quando sobra folga; o painel continua nítido. Escolhas e recordes ficam guardados no computador.
 
 ## O que é real e o que é estimado
 
@@ -171,6 +196,14 @@ tools/exporta_mac.sh
 
 Ele converte as texturas para o formato dos chips da Apple numa cópia do projeto e grava `../entrega/FrevoKart-Mac.zip`, sem a assinatura paga da Apple. A primeira vez demora mais.
 
+Para Android, além do modelo de exportação, são precisos o Java, um SDK com `adb`, `apksigner` e `zipalign`, e uma chave de assinatura sua. A chave não entra no repositório, e uma atualização só instala por cima se usar a mesma chave:
+
+```bash
+SDK_ANDROID=/pasta/sdk CHAVE=/pasta/chave.keystore CHAVE_SENHA=senha tools/exporta_android.sh
+```
+
+No celular o jogo usa o modo Mobile do Godot, com uma folhagem própria (`shaders/folha_leve.gdshader`).
+
 O `pacote_hd.gd` monta o pacote opcional de texturas em alta.
 
 ## Refazer o conteúdo
@@ -187,6 +220,8 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `06_materiais.py` | Materiais |
 | `07_ceus.py` | Céus HDR |
 | `08_mapa_geral.py` | Mapa das duas cidades na seleção de pistas |
+| `09_narracao.py` | Falas do narrador, com o Kokoro |
+| `10_sombras.py` | Modelos leves dos karts, usados só para a sombra |
 | `pacote_hd.gd` | Junta as texturas em alta em `hd.pck` |
 | `rotas.py`, `marcos.py`, `linha.py` | Percursos, monumentos e linha de corrida dos rivais |
 | `esculpe.py`, `pilotos.py` | Escultura dos nove pilotos (todos, menos o Quackbo) |
@@ -241,6 +276,10 @@ godot --headless --fixed-fps 60 res://testes/derrapagem.tscn
 ```
 
 ```bash
+godot --headless --fixed-fps 60 res://testes/especiais.tscn
+```
+
+```bash
 godot --headless --fixed-fps 60 res://testes/volta.tscn -- --ver=olinda
 ```
 
@@ -248,10 +287,11 @@ godot --headless --fixed-fps 60 res://testes/volta.tscn -- --ver=olinda
 |---|---|
 | `interface` | Percorre os menus por teclado e mouse, abre uma corrida, volta e escolhe dois jogadores. Termina em PASSOU ou FALHOU |
 | `jogador` | Joga a primeira etapa da copa só por teclas, com pausa e itens, e passa à segunda |
-| `derrapagem` | Mede os três níveis de turbo |
+| `derrapagem` | Mede os três níveis de turbo, quanto o kart escorrega de lado e o controle só com toques de tecla |
+| `especiais` | Solta os dez golpes e confere o efeito de cada um. Termina em PASSOU ou FALHOU |
 | `volta` | Oito rivais correm uma prova inteira na pista de `--ver` |
 
-`foto`, `vitrine` e `retratos` não são testes: servem para fotografar pistas e modelos.
+`foto`, `vitrine`, `gestos` e `retratos` não são testes: servem para fotografar pistas, modelos e comemorações. `desempenho` mede o custo de desenho de uma pista (precisa de tela).
 
 ## Livro de arte
 
@@ -271,4 +311,5 @@ Dá para acrescentar imagens no fim do comando.
 - **Quackbo:** personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D.
 - **Tung Tung Tung Sahur:** personagem de um meme da internet, criado por terceiros. **Verifique os direitos antes de vender ou publicar o jogo comercialmente**, ou retire o personagem.
 - **Demais modelos, texturas, sons e músicas:** criados para este jogo.
+- **Narração:** voz sintética Kokoro (modelo aberto, licença Apache 2.0), gerada por `tools/09_narracao.py`.
 - **Motor:** Godot Engine, licença MIT.
