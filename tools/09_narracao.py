@@ -1,0 +1,49 @@
+"""Narração do Frevo Kart com o Kokoro (modelo aberto, licença Apache 2.0), voz em português do Brasil.
+Uso: python3 tools/09_narracao.py /pasta/do/kokoro [saida] [nomes…]
+A pasta precisa de kokoro-v1.0.onnx e voices-v1.0.bin, de github.com/thewh1teagle/kokoro-onnx (model-files-v1.0).
+Precisa de: pip install kokoro-onnx soundfile scipy. Cada fala vira sons/narra/<nome>.ogg; variações terminam em _1, _2…"""
+import sys,os,numpy as np,soundfile as sf
+from scipy.signal import fftconvolve,butter,sosfilt
+FALAS={
+# apresentação
+'titulo':["Frevo Kart!"],
+'pista_recife_antigo':["Marco Zero, Recife Antigo! Aqui a cidade começou, e aqui a corrida vai começar!"],
+'pista_pontes':["Pontes do Capibaribe! Muita ponte, muita curva e o rio só olhando!"],
+'pista_via_mangue':["Via Mangue! Pé no fundo, que aqui é ponta a ponta!"],
+'pista_boa_viagem':["Orla de Boa Viagem! Sol, vento e coqueiro. Só não vale parar pra tomar banho!"],
+'pista_olinda':["Ladeiras de Olinda! Sobe, desce, e segura o freio de mão!"],
+'pista_travessia':["Travessia Recife, Olinda! Do Marco Zero ao Alto da Sé, sem escala!"],
+'piloto_passista':["Passista! Ferveu!"],'piloto_caboclo':["Caboclo de Lança! Abre caminho!"],'piloto_boneco':["Boneco Gigante! Esse não cabe no retrovisor!"],
+'piloto_ursa':["La Ursa! A La Ursa quer dinheiro, quem não dá é pirangueiro!"],'piloto_galo':["Galo da Madrugada! Acordou a cidade inteira!"],'piloto_tubarao':["Tubarão! Sai da água, minha gente!"],
+'piloto_caranguejo':["Caranguejo! Hoje ele anda pra frente!"],'piloto_papangu':["Papangu! Quem será que está aí embaixo?"],'piloto_quackbo':["Quackbo! Missão dada é missão cumprida!"],'piloto_sahur':["Tung, tung, tung, Sahur! Esconde a janela!"],
+# largada
+'tres':["Três!"],'dois':["Dois!"],'um':["Um!"],'vai':["É hoje! Valeu!","Vai, vai, vai!","Simbora!"],
+'largada_turbo':["Que largada, meu amigo!","Saiu feito rojão!"],'afogou':["Eita, afogou o motor!","Calma, que o motor não é liquidificador!"],
+# corrida
+'lider':["Assumiu a ponta!","É o novo líder!","Passou todo mundo!"],'perdeu':["Perdeu a ponta! Reage!","Olha pra trás não, que já passaram!"],
+'ultima':["Última volta! Agora é tudo ou nada!","Última volta! Segura o coração!"],'reta_final':["Está chegando! Está chegando!"],
+'grudados':["Estão roda com roda!","Que briga boa, visse!"],'virada':["Que recuperação! Oxente!","De trás pra frente, que coisa linda!"],
+'derrapou':["Que curva linda!","Derrapou bonito!","Arretado!"],'acertou':["Na mosca!","Acertou em cheio!","Toma!"],'levou':["Eita, pegou!","Oxe, de onde veio isso?","Rodou, rodou, rodou!"],
+'boneco':["Olha o boneco no meio da rua!"],'escudo':["A sombrinha segurou!"],'galo':["Olha o Galo da Madrugada!"],'toro':["Toró! Abre a sombrinha!"],'tubarao':["Tubarão na pista! Sai da frente!"],'melamela':["Mela, mela! Ninguém enxerga nada!"],
+'esquentou':["O motor está fervendo! Procura uma sombra!"],'tapete':["Que manobra!","Voou bonito!"],'por_do_sol':["Olha esse pôr do sol, minha gente!"],
+'combo':["Está pegando fogo!","Que sequência!"],'rival':["Olha o rival na sua cola!"],
+# fim
+'venceu':["Venceu! É campeão das ruas do Recife!","Cruzou em primeiro! Pode chamar a orquestra!"],'podio':["Subiu no pódio! Muito bem!","Está no pódio, visse!"],'perdeu_fim':["Não foi dessa vez, mas foi bonito!","Na próxima você pega!"],
+'recorde':["Novo recorde da pista!"],'eliminado':["Está fora!","Mais um que ficou no caminho!"],'copa':["É campeão da Copa Pernambuco!"],'foto':["Foi no detalhe! Quase um empate!"],
+}
+def trata(x,sr,eco=.13):
+    x=x-x.mean(); i=np.flatnonzero(np.abs(x)>.012); x=x[max(0,i[0]-int(.02*sr)):i[-1]+int(.09*sr)]
+    x=sosfilt(butter(2,110,'hp',fs=sr,output='sos'),x); x=x+.55*sosfilt(butter(1,[2300,6500],'bp',fs=sr,output='sos'),x)      # presença de locutor
+    e=np.sqrt(np.maximum(fftconvolve(x**2,np.ones(int(.012*sr))/int(.012*sr),'same'),1e-9)); x=x*np.minimum(1,(.10/e))**.55*1.9                  # compressor
+    rg=np.random.default_rng(3); n=int(.55*sr); r=rg.standard_normal(n)*np.exp(-np.arange(n)/sr*9); r[:int(.02*sr)]=0; r=sosfilt(butter(1,[350,3800],'bp',fs=sr,output='sos'),r); r/=np.sqrt((r**2).sum())
+    x=np.r_[x,np.zeros(int(.4*sr))]; y=np.tanh((x+eco*fftconvolve(x,r)[:len(x)])*1.15); return (y/np.abs(y).max()*.89).astype('f4')
+if __name__=='__main__':
+    from kokoro_onnx import Kokoro
+    pa=sys.argv[1]; sai=sys.argv[2] if len(sys.argv)>2 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sons','narra'); os.makedirs(sai,exist_ok=True); so=sys.argv[3:]
+    k=Kokoro(f'{pa}/kokoro-v1.0.onnx',f'{pa}/voices-v1.0.bin'); T=0
+    for n,l in FALAS.items():
+        if so and n not in so: continue
+        for i,t in enumerate(l):
+            x,sr=k.create(t,voice=os.environ.get('VOZ','pm_alex'),speed=float(os.environ.get('VEL','1.12')),lang='pt-br'); y=trata(x,sr); T+=len(y)/sr
+            sf.write(f"{sai}/{n}{'_%d'%(i+1) if len(l)>1 else ''}.ogg",y,sr,format='OGG',subtype='VORBIS')
+    print('falas prontas:',sum(map(len,FALAS.values())),'segundos:',round(T))

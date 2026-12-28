@@ -1,0 +1,158 @@
+class_name TelaPistas extends Control
+## Seleção de pistas: foto do lugar em tela cheia, nome gigante, mapa real com o circuito aceso e cartões inclinados embaixo.
+signal correr
+signal voltar
+var copa := false
+var sel := 0; var linha := 0                       # linha: 0 pistas, 1 hora, 2 ritmo
+var _t := 0.0; var _ts := 0.0; var _tr := 0.0
+var _ant := ""; var _fade := 1.0; var _x: Array[float] = []; var _w: Array[float] = []; var _h: Array[float] = []
+var _mapa: Dictionary; var _terra: Array = []; var _furos: Array = []; var _circ := {}
+var _pul := 0; var _sorte := 0; var _indo := false
+const TEXTOS := {
+	"recife_antigo": "Paralelepípedo, casarões e o mar logo ali. Passa pela Torre Malakoff, pela Rua do Bom Jesus e pelo Cais da Alfândega.",
+	"pontes": "Quatro pontes sobre o Capibaribe na noite de Carnaval, com a Rua da Aurora acesa e o Galo gigante no caminho.",
+	"via_mangue": "Asfalto liso colado no manguezal, da Ponte Estaiada aos viadutos da Antônio Falcão. É a pista mais rápida.",
+	"boa_viagem": "Sol a pino entre a areia e os espigões. Retas longas, calçadão cheio e asfalto fervendo.",
+	"olinda": "Subida de pedra até o Alto da Sé e descida apertada pela Rua do Amparo, entre sobrados coloridos.",
+	"travessia": "Do Marco Zero ao Alto da Sé num fôlego só, com o sol se pondo atrás da ponte.",
+}
+func ids() -> Array: return Jogo.PISTAS + ([] if copa else ["?"])
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT); clip_contents = true; sel = maxi(0, ids().find(Jogo.pista)) if not copa else 0
+	_mapa = JSON.parse_string(FileAccess.get_file_as_string("res://dados/mapa_geral.json"))
+	for i in ids().size(): _x.append(0.0); _w.append(0.0); _h.append(0.0)
+	var jan := PackedVector2Array([Vector2(-2600, -7300), Vector2(6400, -7300), Vector2(6400, 8300), Vector2(-2600, 8300)])
+	for q in [[_mapa.terra, _terra], [_mapa.furos, _furos]]:
+		for p in q[0]:
+			var v := PackedVector2Array()
+			for a in p: v.append(Vector2(a[0], a[1]))
+			for r in Geometry2D.intersect_polygons(v, jan):
+				if r.size() > 2 and not Geometry2D.is_polygon_clockwise(r) and Geometry2D.triangulate_polygon(r).size(): q[1].append(r)
+	for k in _mapa.circuitos:
+		var v := PackedVector2Array()
+		for a in _mapa.circuitos[k]: v.append(Vector2(a[0], a[1]))
+		_circ[k] = v
+	_arruma(1.0); grab_focus.call_deferred(); focus_mode = FOCUS_ALL
+func atual() -> String:
+	var i: String = ids()[sel]; return i if i != "?" else Jogo.PISTAS[_sorte]
+func _troca(i: int) -> void:
+	i = posmod(i, ids().size())
+	if i == sel: return
+	_ant = atual(); sel = i; _fade = 0.0; _ts = 0.0; Som.toca("clique", 1.25, -10.0)
+func _confirma() -> void:
+	if _indo: return
+	_indo = true; Som.toca("clique", .8, -4.0); Som.toca("turbo", 1.1, -8.0)
+	if not copa: Jogo.pista = atual() if ids()[sel] != "?" else Jogo.PISTAS[randi() % Jogo.PISTAS.size()]
+	correr.emit()
+func _muda_hora(d: int) -> void: var o := [""] + Pista.HORAS.keys(); Jogo.hora = o[posmod(o.find(Jogo.hora) + d, o.size())]; Som.toca("clique", 1.4, -10.0)
+func _muda_ritmo(d: int) -> void: Jogo.classe = posmod(Jogo.classe + d, 3); Som.toca("clique", 1.4, -10.0)
+func _gui_input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_left", true) or e.is_action_pressed("ui_right", true):
+		var d := -1 if e.is_action_pressed("ui_left", true) else 1; accept_event()
+		match linha:
+			0: _troca(sel + d)
+			1: _muda_hora(d)
+			2: _muda_ritmo(d)
+	elif e.is_action_pressed("ui_up"): linha = {0: 2, 2: 1, 1: 1}[linha]; accept_event()
+	elif e.is_action_pressed("ui_down"): linha = {1: 2, 2: 0, 0: 0}[linha]; accept_event()
+	elif e.is_action_pressed("ui_accept"): accept_event(); _confirma()
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		var p: Vector2 = e.position
+		for i in ids().size():
+			if _dentro(_cartao(i), p):
+				if i == sel: _confirma()
+				else: _troca(i)
+				linha = 0; return
+		if _dentro(_r_voltar(), p): Som.toca("clique", .8, -6.0); voltar.emit()
+		elif _dentro(_r_correr(), p): _confirma()
+		elif _r_hora().has_point(p): linha = 1; _muda_hora(-1 if p.x < _r_hora().position.x + 44 else 1)
+		elif _r_ritmo().has_point(p): linha = 2; _muda_ritmo(-1 if p.x < _r_ritmo().position.x + 44 else 1)
+func _dentro(r: Rect2, p: Vector2) -> bool: return Geometry2D.is_point_in_polygon(p, Des.cantos(r))
+func _r_voltar() -> Rect2: return Rect2(28, 20, 146, 44)
+func _r_correr() -> Rect2: return Rect2(size.x - 312, 432, 268, 74)
+func _r_hora() -> Rect2: return Rect2(size.x - 306, 330, 268, 38)
+func _r_ritmo() -> Rect2: return Rect2(size.x - 312, 378, 268, 38)
+func _cartao(i: int) -> Rect2: return Rect2(_x[i], 640 - _h[i], _w[i], _h[i])
+func _arruma(f: float) -> void:
+	var n := ids().size(); var g := 13.0; var util := size.x - 92.0 - g * (n - 1); var b := (util - 44.0) / n; var x := 46.0
+	for i in n: var on := i == sel; var w := b + (44.0 if on else 0.0); _x[i] = lerpf(_x[i], x, f); _w[i] = lerpf(_w[i], w, f); _h[i] = lerpf(_h[i], 118.0 if on else 88.0, f); x += w + g
+func _process(d: float) -> void:
+	_t += d; _ts += d; _tr += d; _fade = minf(1.0, _fade + d * 3.2); _arruma(1.0 - exp(-13.0 * d))
+	if ids()[sel] == "?" and _tr > .42 and not _indo: _tr = 0.0; _ant = atual(); _sorte = (_sorte + 1) % Jogo.PISTAS.size(); _fade = .35
+	queue_redraw()
+func _fundo(id: String, a: float, t: float) -> void:
+	Des.foto(self, Des.postal(id), Rect2(Vector2.ZERO, size), Color(1, 1, 1, a), 0.0, 1.05 + .10 * (1.0 - exp(-t * .10)), Vector2(sin(t * .13) * .22, .0))
+func _draw() -> void:
+	if size.x < 100: return
+	var z := size; var id := atual(); var sorte: bool = ids()[sel] == "?"; var I: Array = Jogo.INFO[id]; var T := Des.TINTA; var li := Color(T, 0)
+	draw_rect(Rect2(Vector2.ZERO, z), T)
+	if _ant != "" and _fade < 1.0: _fundo(_ant, 1.0, 6.0)
+	_fundo(id, _fade, _ts + (6.0 if sorte else 0.0))
+	Des.quad(self, [Vector2.ZERO, Vector2(z.x * .60, 0), Vector2(z.x * .40, z.y), Vector2(0, z.y)], [Color(T, .86), li, li, Color(T, .90)])
+	Des.quad(self, [Vector2(0, z.y * .50), Vector2(z.x, z.y * .50), z, Vector2(0, z.y)], [li, li, Color(T, .96), Color(T, .96)])
+	Des.quad(self, [Vector2(z.x * .66, 0), Vector2(z.x, 0), Vector2(z.x, z.y), Vector2(z.x * .80, z.y)], [li, Color(T, .72), Color(T, .72), li]); Des.quad(self, [Vector2.ZERO, Vector2(z.x, 0), Vector2(z.x, 90), Vector2(0, 90)], [Color(T, .55), Color(T, .55), li, li])
+	# topo
+	var rv := _r_voltar(); Des.quadro(self, rv, Color("#33429c"), Des.NOITE, Color(1, 1, 1, .0), 0.0); Des.texto(self, Des.t(), rv.get_center() + Vector2(0, 9), "‹ Voltar", 26, Color.WHITE, {al = 1, ow = 8, inc = .12})
+	Des.texto(self, Des.t(), Vector2(204, 54), "Copa Pernambuco" if copa else "Escolha a pista", 38, Color.WHITE, {ow = 13, inc = .14})
+	# lugar
+	var e := Des.mola(_ts * 3.0) if not sorte else 1.0; var x := 60.0 - (1.0 - e) * 260.0; var ba: String = "Recife e Olinda" if sorte else ("Etapa %d   " % (sel + 1) if copa else "") + I[1]
+	Des.quadro(self, Rect2(-60, 92, Des.larg(Des.g(), ba, 24) + 160, 40), Des.BRASA, Des.VERM, Color.WHITE, 3.0); Des.texto(self, Des.g(), Vector2(60, 120), ba, 24, Color.WHITE, {ow = 7})
+	var nome: String = "Sorteio" if sorte else I[0]; var tam := 92; var L := Des.linhas(Des.t(), nome, tam, 690)
+	if L.size() > 1: tam = 74; L = Des.linhas(Des.t(), nome, tam, 640)
+	while Des.larg(Des.t(), L[0], tam) > 700: tam -= 2
+	var y := 146.0
+	for s in L: y += tam * .98; Des.letreiro(self, Vector2(x, y), s, tam)
+	y += 34
+	for s in Des.linhas(Des.g(), "Deixe a sorte escolher uma das seis pistas." if sorte else TEXTOS[id], 24, 500): y += 30; Des.texto(self, Des.g(), Vector2(60, y - 4), s, 24, Color(1, 1, 1, clampf(_ts * 4.0, 0, 1) if not sorte else 1.0), {ow = 8})
+	if not sorte:
+		var ch := id + ("_t" if Jogo.modo == "tempo" else ""); var ls := ["%d voltas" % I[3] if I[3] > 1 else "Ponta a ponta", str(I[4]).replace(".", ",") + " km"]
+		if Jogo.modo in ["rapida", "tempo"] and Jogo.cfg.recordes.has(ch): ls.append("Recorde " + Jogo.tempo(float(Jogo.cfg.recordes[ch])))
+		var px := 66.0
+		for s: String in ls: var w := Des.larg(Des.g(), s, 20) + 30; Des.placa(self, Rect2(px, y + 14, w, 32).grow(3), T); Des.placa(self, Rect2(px, y + 14, w, 32), Des.OURO); Des.texto(self, Des.g(), Vector2(px + w * .5, y + 37), s, 20, T, {al = 1}); px += w + 14
+	# quem corre
+	var qs := [Jogo.piloto] + ([Jogo.piloto2] if Jogo.dois else []); var qx := 70.0
+	for i in qs.size():
+		var r := Rect2(qx, 416, 84, 70); var c: Color = [Des.VERM, Des.AZUL][i]; Des.quadro(self, r, c.lightened(.2), c.darkened(.4)); Des.rosto(self, qs[i], r)
+		if Jogo.dois: Des.placa(self, Rect2(r.position.x - 12, r.end.y - 18, 40, 24), T); Des.texto(self, Des.t(), Vector2(r.position.x + 8, r.end.y), "J%d" % (i + 1), 19, Color.WHITE, {al = 1})
+		qx += 108
+	Des.texto(self, Des.g(), Vector2(qx + 2, 440), "Modo", 18, Color(1, 1, 1, .8), {ow = 6}); Des.texto(self, Des.t(), Vector2(qx - 6, 473), Jogo.MODOS[Jogo.modo][0], 28, Des.OURO, {ow = 10, inc = .12})
+	_des_mapa(Rect2(z.x - 214, 24, 168, 288), id, sorte)
+	# hora e ritmo
+	var hh: String = Jogo.hora if Jogo.hora != "" else Pista.HORA_PADRAO[id]; var H: Dictionary = Pista.HORAS[hh]
+	_seletor(_r_hora(), "%s %s, %d °C" % [H.nome, H.rel, roundi(H.ar)] if not sorte or Jogo.hora != "" else "Hora de cada pista", linha == 1); _seletor(_r_ritmo(), "Ritmo " + Jogo.CLASSES[Jogo.classe], linha == 2)
+	# correr
+	var p := .5 + .5 * sin(_t * 4.6); var rc := _r_correr().grow(p * 3.0); Des.quadro(self, rc, Des.VERM.lightened(.08), Des.BRASA, Color.WHITE.lerp(Des.OURO, p), 4.0); Des.reticula(self, Rect2(rc.position + Vector2(0, rc.size.y * .35), Vector2(rc.size.x, rc.size.y * .65)), Color(Des.OURO, .30)); Des.texto(self, Des.t(), rc.get_center() + Vector2(0, 18), "Começar a copa" if copa else "Correr!", 34 if copa else 52, Color.WHITE, {al = 1, ow = 14, inc = .14})
+	# cartões
+	for k in 2:
+		for i in ids().size():
+			if (i == sel) != (k == 1): continue
+			var r := _cartao(i); var c: String = ids()[i]; var on := i == sel
+			if c == "?":
+				Des.quadro(self, r, Color("#a81f63") if not on else Color("#e0357f"), Color("#3a1168"), Color(Des.OURO, 1.0 if on else 0.0), 4.0 if on else 0.0); Des.reticula(self, r, Color(0, 0, 0, .22)); Des.texto(self, Des.t(), r.get_center() + Vector2(0, r.size.y * .27), "?", int(r.size.y * .74), Color.WHITE, {al = 1, ow = 14, inc = .12}); continue
+			Des.quadro(self, r, Des.AZUL, Des.NOITE, Color.WHITE.lerp(Des.OURO, p) if on else Color(1, 1, 1, 0), 5.0 if on else 0.0); Des.foto(self, Des.postal(c), r, Color.WHITE if on else Color(.56, .60, .82), Des.INC, 1.25)
+			if copa: Des.texto(self, Des.t(), r.position + Vector2(14, 34), str(i + 1), 34, Des.OURO, {ow = 12})
+			if not on and _dentro(r, get_local_mouse_position()): Des.placa(self, r, Color(1, 1, 1, .20)); var w := Des.larg(Des.g(), Jogo.INFO[c][0], 18) + 26; Des.placa(self, Rect2(r.get_center().x - w * .5, r.position.y - 34, w, 27), T); Des.texto(self, Des.g(), Vector2(r.get_center().x, r.position.y - 14), Jogo.INFO[c][0], 18, Color.WHITE, {al = 1})
+	Des.texto(self, Des.g(), Vector2(z.x * .5, 686), "Escolha com as setas ou com o mouse. Para cima, mude a hora e o ritmo." if not copa else "As seis pistas em sequência, somando pontos.", 20, Color(1, 1, 1, .88), {al = 1, ow = 7}); Des.texto(self, Des.g(), Vector2(z.x * .5, 709), "Mapa: © colaboradores do OpenStreetMap, Overture Maps Foundation", 14, Color(1, 1, 1, .55), {al = 1, ow = 4})
+func _seletor(r: Rect2, s: String, on: bool) -> void:
+	Des.quadro(self, r, Color("#33429c") if on else Color("#232f78"), Des.NOITE, Des.OURO if on else Color(1, 1, 1, .35), 3.0 if on else 1.5, false); var tam := 21
+	while Des.larg(Des.g(), s, tam) > r.size.x - 78: tam -= 1
+	Des.texto(self, Des.g(), r.get_center() + Vector2(0, 7), s, tam, Color.WHITE, {al = 1, ow = 5})
+	for k in 2: var c := Vector2(r.position.x + 20 if k == 0 else r.end.x - 20, r.get_center().y); var d := -1.0 if k == 0 else 1.0; draw_colored_polygon(PackedVector2Array([c + Vector2(d * 7, 0), c + Vector2(-d * 5, -9), c + Vector2(-d * 5, 9)]), Des.OURO)
+func _des_mapa(r: Rect2, id: String, sorte: bool) -> void:
+	var B := Rect2(-2600, -7300, 9000, 15600); var k := minf(r.size.x / B.size.x, r.size.y / B.size.y); var o := r.get_center() - B.get_center() * k; var q := Rect2(B.position * k + o, B.size * k)
+	draw_rect(q.grow(7), Des.TINTA); draw_rect(q.grow(3), Color.WHITE); draw_rect(q, Color("#2f86d6"))
+	draw_set_transform(o, 0, Vector2(k, k))
+	for p in _terra: draw_colored_polygon(p, Color("#17306e"))
+	for p in _furos: draw_colored_polygon(p, Color("#2f86d6"))
+	for c in _circ:
+		if c != id or sorte: draw_polyline(_circ[c], Color(1, 1, 1, .45), 150.0, true)
+	draw_set_transform(Vector2.ZERO)
+	if not sorte:
+		var v := PackedVector2Array()
+		for p in _circ[id]: v.append(p * k + o)
+		draw_polyline(v, Des.TINTA, 9.0, true); draw_polyline(v, Des.OURO, 4.6, true); var a := v[0]; var on := fmod(_t * .7, 1.0); draw_arc(a, 5.0 + on * 18.0, 0, TAU, 28, Color(Des.OURO, 1.0 - on), 3.0, true)
+		var m := v[int(fmod(_t * .16, 1.0) * (v.size() - 1))]; draw_circle(m, 5.0, Des.TINTA); draw_circle(m, 3.4, Des.VERM)
+		var pp := a + Vector2(0, -3.0 - absf(sin(_t * 3.0)) * 4.0)
+		for w in [[3.0, Des.TINTA], [0.0, Des.VERM]]: var g: float = w[0]; draw_colored_polygon(PackedVector2Array([pp + Vector2(0, g * 1.6), pp + Vector2(-7.5 - g, -13), pp + Vector2(7.5 + g, -13)]), w[1]); draw_circle(pp + Vector2(0, -16), 9.0 + g, w[1])
+		draw_circle(pp + Vector2(0, -16), 3.8, Color.WHITE)
+	for l in [["Olinda", Vector2(2500, -5900), 2], ["Recife", Vector2(-400, -1500), 1]]: Des.texto(self, Des.g(), l[1] * k + o, l[0], 15, Color(1, 1, 1, .92), {al = l[2], ow = 5})

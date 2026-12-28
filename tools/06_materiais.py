@@ -19,7 +19,7 @@ std('lama','lama',q(5),1.); std('mata','mata',q(9),1.5,'1.15, 1.15, 1.1, 1'); st
 std('ceramica','pedra',q(1.5),.5,roughness=.45,clearcoat_enabled=True,clearcoat=.5,clearcoat_roughness=.25); std('tronco','madeira',(2,.6),1.2); std('palha','madeira',(3,3),1.6); std('piso_marco','pedra',q(2),.5,roughness=.5)
 std('metal_velho','micro_metal',q(.7),.7,metallic=.25); std('bronze','micro_metal',q(.8),.6,metallic=.75); std('metal','micro_metal',q(.5),.45,metallic=.95,roughness=.8); std('ferro','micro_metal',q(.5),.6,metallic=.45); std('ouro','micro_metal',q(.6),.35,metallic=.95,roughness=.75,emission_enabled=True,emission='Color(.35, .22, .02, 1)')
 std('plastico','micro_plastico',q(.35),.35,rim_enabled=True,rim=.25,rim_tint=.6); std('tecido_pop','micro_tecido',q(.45),.55,rim_enabled=True,rim=.35,rim_tint=.8); std('tecido','micro_tecido',q(.6),.6,cull_mode=2,backlight_enabled=True,backlight='Color(.4, .4, .4, 1)'); std('brilho',metallic=.55,roughness=.25)
-std('lataria','micro_pintura',q(.9),.25,metallic=.2,clearcoat_enabled=True,clearcoat=1.0,clearcoat_roughness=.04,rim_enabled=True,rim=.2,rim_tint=.7); std('borracha','micro_borracha',q(.4),.8); std('couro','micro_couro',q(.32),.7); std('pele','micro_pele',q(.35),.45,subsurf_scatter_enabled=True,subsurf_scatter_strength=.32,subsurf_scatter_skin_mode=True,rim_enabled=True,rim=.25,rim_tint=.8); std('pelo','micro_tecido',q(.3),.9,backlight_enabled=True,backlight='Color(.12, .10, .08, 1)',rim_enabled=True,rim=.5,rim_tint=.7); std('massa','micro_pele',q(.3),.6,subsurf_scatter_enabled=True,subsurf_scatter_strength=.25); std('tinta','micro_pintura',q(.8),.4,roughness=1)
+std('lataria','micro_pintura',q(.9),.25,metallic=.2,clearcoat_enabled=True,clearcoat=1.0,clearcoat_roughness=.04,rim_enabled=True,rim=.2,rim_tint=.7); std('borracha','micro_borracha',q(.4),.8); std('couro','micro_couro',q(.32),.7); std('pele','micro_pele',q(.35),.45,subsurf_scatter_enabled=True,subsurf_scatter_strength=.32,subsurf_scatter_skin_mode=True,rim_enabled=True,rim=.25,rim_tint=.8); std('pelo','micro_tecido',q(.3),.9,backlight_enabled=True,backlight='Color(.12, .10, .08, 1)',rim_enabled=True,rim=.5,rim_tint=.7); std('toco','micro_couro',q(.30),.35,roughness=.62,rim_enabled=True,rim=.18,rim_tint=.8); std('tecido_felpa','micro_tecido',q(.3),.8,cull_mode=2,backlight_enabled=True,backlight='Color(.10, .10, .10, 1)'); std('tecido_fita',roughness=.22,metallic=.12,cull_mode=2,backlight_enabled=True,backlight='Color(.45, .45, .45, 1)',rim_enabled=True,rim=.5,rim_tint=.9); std('olho',roughness=.06,clearcoat_enabled=True,clearcoat=1.0,clearcoat_roughness=.02); std('massa','micro_pele',q(.3),.6,subsurf_scatter_enabled=True,subsurf_scatter_strength=.25); std('tinta','micro_pintura',q(.8),.4,roughness=1)
 std('vidro_escuro',metallic=.6,roughness=.05); std('vidro_simples',cor='1, 1, 1, .38',transparency=1,metallic=.3,roughness=.04,cull_mode=2)
 std('farol',roughness=.1,emission_enabled=True,emission='Color(1, .92, .7, 1)',emission_energy_multiplier=1.6); std('farol_off',shading_mode=0); std('lanterna',roughness=.2,emission_enabled=True,emission='Color(1, .06, .03, 1)',emission_energy_multiplier=1.2)
 std('emissivo_suave',emission_enabled=True,emission='Color(1, .9, .7, 1)',emission_energy_multiplier=.35); std('emissivo_letra',emission_enabled=True,emission='Color(1, 1, 1, 1)',emission_energy_multiplier=.9); std('esq_escura',roughness=.6)
@@ -28,7 +28,7 @@ open(f'{D}/faixa.tres','w').write(f'[gd_resource type="StandardMaterial3D" load_
 sh('pista','pista',dict(asf_cor='asfalto_cor',asf_nor='asfalto_nor',asf_rug='asfalto_rug',par_cor='paralelo_cor',par_nor='paralelo_nor',par_rug='paralelo_rug',ruido='ruido')); sh('fachada','fachada',dict(parede='reboco_cor')); sh('parede','parede',dict(cor='reboco_cor',nor='reboco_nor')); sh('parede_nova','parede',dict(cor='reboco_cor',nor='reboco_nor'),descasca=0.0); sh('esquadria','esquadria'); sh('cobogo','cobogo'); sh('lampada','lampada'); sh('gente','gente'); sh('caixa_item','caixa_item')
 sh('folha_palma','folha',dict(tex='folha_palma'),forca=.3,corte=.35); sh('folha_tufo','folha',dict(tex='folha_tufo'),forca=.1,corte=.4); sh('agua','agua',dict(ondas='agua_nor',ruido='ruido')); sh('ceu','ceu',dict(ruido='ruido'))
 
-# material do Quackbo original: cor, normal e ORM do modelo de Romeu Pacheco
+# material do Quackbo original: cor, normal e ORM do modelo original do autor do jogo
 open(f'{D}/quackbo.tres','w').write(f'''[gd_resource type="StandardMaterial3D" load_steps=4 format=3]
 
 [ext_resource type="Texture2D" path="res://texturas/quackbo_cor.png" id="1"]
@@ -45,8 +45,9 @@ ao_texture = ExtResource("3")
 normal_enabled = true
 normal_texture = ExtResource("2")
 subsurf_scatter_enabled = true
-subsurf_scatter_strength = 0.12
+subsurf_scatter_strength = 0.04
 rim_enabled = true
-rim = 0.25
-rim_tint = 0.6
+rim = 0.08
+rim_tint = 1.0
+metallic_specular = 0.28
 ''')

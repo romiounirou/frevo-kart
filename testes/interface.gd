@@ -1,0 +1,49 @@
+extends Node
+## Percorre a interface só por teclado e depois por mouse, como uma pessoa faria, e confere onde chegou.
+var ok := {}
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS; await get_tree().process_frame; reparent(get_tree().root); get_tree().current_scene = null; get_tree().change_scene_to_file("res://cenas/menu.tscn"); await _q(20)
+	Jogo.piloto = "passista"; Jogo.pista = "recife_antigo"; Jogo.hora = ""; Jogo.classe = 1
+	await _t(KEY_ENTER); ok["modos"] = _m()._titulo_atual == "Escolha o modo"; await _t(KEY_DOWN); await _t(KEY_DOWN); await _t(KEY_UP); await _t(KEY_UP); await _t(KEY_ENTER)
+	var p: Control = _tela("TelaPilotos"); ok["pilotos"] = p != null and Jogo.modo == "rapida"; await _t(KEY_RIGHT); await _t(KEY_RIGHT); await _t(KEY_LEFT); ok["piloto"] = Jogo.piloto; await _t(KEY_ENTER)
+	var s: Control = _tela("TelaPistas"); ok["pistas"] = s != null; await _t(KEY_RIGHT); await _t(KEY_RIGHT); ok["pista"] = s.atual(); await _t(KEY_UP); await _t(KEY_RIGHT); ok["ritmo"] = Jogo.classe; await _t(KEY_UP); await _t(KEY_RIGHT); ok["hora"] = Jogo.hora; await _t(KEY_ESCAPE); ok["voltou"] = _tela("TelaPilotos") != null
+	# mouse: segundo cartão, clique de novo confirma
+	p = _tela("TelaPilotos"); await _q(30); await _c(p._cartao(4).get_center()); await _q(30); ok["mouse_piloto"] = Jogo.piloto; await _c(p._cartao(4).get_center()); await _q(10); s = _tela("TelaPistas"); await _q(30); await _c(s._cartao(4).get_center()); await _q(40); ok["mouse_pista"] = s.atual(); await _c(s._cartao(6).get_center()); await _q(40); ok["sorteio"] = s.ids()[s.sel]; await _c(s._cartao(4).get_center()); await _q(40); await _c(s._r_correr().get_center()); await _q(5); ok["correr"] = Jogo.pista
+	# a corrida substitui o menu: espera ela entrar e volta pelo caminho normal do jogo
+	ok["corrida_abriu"] = await _ate("Corrida"); await _q(30); var cena := get_tree().current_scene; ok["corrida_montada"] = cena != null and cena.get_script() != null and (cena.get_script() as GDScript).can_instantiate() and cena.get("karts") != null and cena.get("karts").size() == 8; Jogo.ir_menu(); ok["voltou_ao_menu"] = await _ate("Menu"); await _espera_cortina()
+	# dois jogadores
+	Jogo.dois = true; _m().pilotos(); await _q(30); await _t(KEY_ENTER); await _q(20); p = _tela("TelaPilotos"); ok["p1"] = _m()._p1; ok["ocupado"] = p.ocupado if p else "sem tela"; await _t(KEY_ENTER); await _q(20); ok["p2"] = Jogo.piloto2; ok["p1_ficou"] = Jogo.piloto; ok["dupla_pistas"] = _tela("TelaPistas") != null
+	_confere()
+const ESPERADO := {"modos": true, "pilotos": true, "piloto": "caboclo", "pistas": true, "pista": "via_mangue", "ritmo": 2, "voltou": true, "mouse_piloto": "galo", "mouse_pista": "olinda", "sorteio": "?", "correr": "olinda", "corrida_abriu": true, "corrida_montada": true, "voltou_ao_menu": true, "dupla_pistas": true}
+func _confere() -> void:
+	var ruim := []
+	for k in ["p1", "ocupado", "p1_ficou"]:
+		if str(ok.get(k)) != str(ok.get("mouse_piloto")): ruim.append("%s: veio %s, esperado o piloto já escolhido (%s)" % [k, ok.get(k), ok.get("mouse_piloto")])
+	print("resultado ", ok)
+	for k in ESPERADO:
+		if str(ok.get(k)) != str(ESPERADO[k]): ruim.append("%s: veio %s, esperado %s" % [k, ok.get(k), ESPERADO[k]])
+	if str(ok.get("p2")) == str(ok.get("p1_ficou")): ruim.append("os dois jogadores ficaram com o mesmo piloto")
+	for r in ruim: print("  FALHOU ", r)
+	print("INTERFACE: ", "PASSOU" if ruim.is_empty() else "FALHOU"); get_tree().quit(0 if ruim.is_empty() else 1)
+func _ate(nome: String) -> bool:      # espera a cena pedida, até 90 s de relógio
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < 90000:
+		await get_tree().process_frame
+		var c := get_tree().current_scene
+		if c and c.scene_file_path == "res://cenas/%s.tscn" % nome.to_lower(): return true
+	return false
+func _espera_cortina() -> void:       # a tela de carga precisa sair da frente
+	while Jogo._tela: await get_tree().process_frame
+	await _q(20)
+func _m() -> Node: return get_tree().current_scene
+func _tela(n: String) -> Control:
+	for c in _m().find_children("*", "Control", true, false):
+		if c.get_script() and c.get_script().get_global_name() == n and not c.is_queued_for_deletion() and not c.get_parent().is_queued_for_deletion(): return c
+	return null
+func _q(n: int) -> void:
+	for i in n: await get_tree().process_frame
+func _t(k: int) -> void:
+	for v in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = v; Input.parse_input_event(e); await _q(4)
+	await _q(6)
+func _c(p: Vector2) -> void:
+	for v in [true, false]: var e := InputEventMouseButton.new(); e.position = get_tree().root.get_final_transform() * p; e.global_position = e.position; e.button_index = MOUSE_BUTTON_LEFT; e.pressed = v; Input.parse_input_event(e); await _q(4)

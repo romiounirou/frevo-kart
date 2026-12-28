@@ -3,9 +3,9 @@ extends Control
 var corrida: Node
 var eu: Kart
 var principal := true          # só a primeira tela abre pausa e resultado
-var _pos: Label; var _vol: Label; var _tmp: Label; var _vel: Label; var _moe: Label; var _rua: Label; var _bai: Label; var _cont: Label; var _av: Label; var _contra: Label
-var _placa: PanelContainer; var _item: Control; var _marco: PanelContainer; var _mn: Label; var _mt: Label; var _mapa: Control; var _jogo: Control; var _intro: Control; var _pausa: Control
-var _icones := {}; var _tm := 0.0; var _ta := 0.0; var _lista: VBoxContainer
+var _rua: Label; var _bai: Label; var _cont: Label; var _av: Label; var _contra: Label
+var _placa: PanelContainer; var _marco: PanelContainer; var _mn: Label; var _mt: Label; var _mapa: Control; var _jogo: Control; var _intro: Control; var _pausa: Control
+var _icones := {}; var _tm := 0.0; var _ta := 0.0; var _pn: Control
 const ITENS := ["bolo", "sombrinha", "coco", "moeda", "caranguejo", "caldo", "toro", "tubarao", "galo", "clarim", "manga", "rojao", "tapioca", "melamela"]
 const NOMES := {"bolo": "Bolo de rolo", "sombrinha": "Sombrinha", "coco": "Coco verde", "moeda": "Moedas", "caranguejo": "Caranguejo", "caldo": "Caldo de cana", "toro": "Toró", "tubarao": "Tubarão", "galo": "Galo", "clarim": "Clarim de frevo", "manga": "Mangas", "rojao": "Rojão", "tapioca": "Tapioca", "melamela": "Mela-mela"}
 func _anc(c: Control, x: float, y: float, r: Rect2) -> void: c.anchor_left = x; c.anchor_right = x; c.anchor_top = y; c.anchor_bottom = y; c.offset_left = r.position.x; c.offset_top = r.position.y; c.offset_right = r.end.x; c.offset_bottom = r.end.y
@@ -15,21 +15,18 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; theme = Visual.tema(); process_mode = PROCESS_MODE_ALWAYS
 	_jogo = Control.new(); _jogo.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _jogo.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_jogo); _jogo.visible = false
 	for i in ITENS: _icones[i] = _icone(i)
-	_pos = _rot("1º", 104, 0, 1, Rect2(28, -150, 260, 130)); _pos.add_theme_constant_override("outline_size", 22)
-	_vol = _rot("", 34, 0, 0, Rect2(30, 92, 300, 44)); _tmp = _rot("0:00.00", 30, 0, 0, Rect2(30, 132, 300, 40), HORIZONTAL_ALIGNMENT_LEFT, Visual.AM)
-	_vel = _rot("0", 62, 1, 1, Rect2(-300, -112, 200, 80), HORIZONTAL_ALIGNMENT_RIGHT); _rot("km/h", 24, 1, 1, Rect2(-92, -84, 80, 40)); _moe = _rot("0", 32, 0, 1, Rect2(74, -196, 90, 40), HORIZONTAL_ALIGNMENT_LEFT, Visual.AM)
-	var mi := TextureRect.new(); mi.texture = _icones.moeda; mi.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _jogo.add_child(mi); _anc(mi, 0, 1, Rect2(24, -200, 46, 46)); mi.mouse_filter = MOUSE_FILTER_IGNORE
-	_item = Control.new(); _jogo.add_child(_item); _anc(_item, 0, 0, Rect2(28, 184, 112, 112)); _item.mouse_filter = MOUSE_FILTER_IGNORE; _item.draw.connect(_des_item)
+	_pn = Control.new(); _pn.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _pn.mouse_filter = MOUSE_FILTER_IGNORE; _jogo.add_child(_pn); _pn.draw.connect(_des_painel)
 	# placa de rua no estilo das placas azuis do Recife
-	_placa = PanelContainer.new(); var sb := Visual.caixa(Color("#12409c"), 7, Color.WHITE, 3); sb.content_margin_left = 22; sb.content_margin_right = 22; sb.content_margin_top = 5; sb.content_margin_bottom = 7; _placa.add_theme_stylebox_override("panel", sb); _jogo.add_child(_placa); _placa.anchor_left = 0; _placa.anchor_top = 0; _placa.offset_left = 28; _placa.offset_top = 22
+	_placa = PanelContainer.new(); var sb := Visual.caixa(Color("#12409c"), 7, Color.WHITE, 3); sb.content_margin_left = 22; sb.content_margin_right = 22; sb.content_margin_top = 5; sb.content_margin_bottom = 7; _placa.add_theme_stylebox_override("panel", sb); _jogo.add_child(_placa); _placa.anchor_left = 0; _placa.anchor_top = 0; _placa.offset_left = 176 * esc(); _placa.offset_top = 24; _placa.scale = Vector2.ONE * esc()
 	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", -5); _placa.add_child(vb); _rua = Visual.rotulo("", 25); _bai = Visual.rotulo("", 16, Color(1, 1, 1, .85)); vb.add_child(_rua); vb.add_child(_bai)
-	_mapa = preload("res://scripts/minimapa.gd").new(); _mapa.corrida = corrida; _mapa.eu = eu; _jogo.add_child(_mapa); _anc(_mapa, 1, 0, Rect2(-236, 22, 212, 212))
-	_lista = VBoxContainer.new(); _lista.add_theme_constant_override("separation", 3); _jogo.add_child(_lista); _anc(_lista, 1, 0, Rect2(-190, 246, 166, 240)); _lista.mouse_filter = MOUSE_FILTER_IGNORE
+	# minimapa redondo: a moldura recorta o mapa
+	var E := esc(); var md := MAPA * E; var mo := Control.new(); mo.mouse_filter = MOUSE_FILTER_IGNORE; _jogo.add_child(mo); _anc(mo, 1, 0, Rect2(-md - 26 * E, 24 * E, md, md)); mo.draw.connect(func(): mo.draw_circle(mo.size * .5 + Vector2(4, 7) * E, md * .5 + 9 * E, Color(Des.TINTA, .35)); mo.draw_circle(mo.size * .5, md * .5 + 8 * E, Des.TINTA); mo.draw_circle(mo.size * .5, md * .5 + 4.5 * E, Color.WHITE))
+	var rec := Control.new(); rec.set_anchors_and_offsets_preset(PRESET_FULL_RECT); rec.mouse_filter = MOUSE_FILTER_IGNORE; rec.clip_children = CanvasItem.CLIP_CHILDREN_ONLY; rec.draw.connect(func(): rec.draw_circle(rec.size * .5, md * .5, Color.WHITE)); mo.add_child(rec)
+	_mapa = preload("res://scripts/minimapa.gd").new(); _mapa.corrida = corrida; _mapa.eu = eu; _mapa.set_anchors_and_offsets_preset(PRESET_FULL_RECT); rec.add_child(_mapa)
 	_marco = PanelContainer.new(); _marco.add_theme_stylebox_override("panel", Visual.caixa(Visual.PAPEL, 10)); _jogo.add_child(_marco); _marco.anchor_left = .5; _marco.anchor_right = .5; _marco.anchor_top = 1; _marco.anchor_bottom = 1; _marco.offset_top = -128; _marco.offset_bottom = -34; _marco.offset_left = -270; _marco.offset_right = 270; _marco.modulate.a = 0; _marco.mouse_filter = MOUSE_FILTER_IGNORE
 	var v2 := VBoxContainer.new(); v2.add_theme_constant_override("separation", 0); _marco.add_child(v2); _mn = Visual.rotulo("", 29, Color("#b81d23"), true); _mt = Visual.rotulo("", 19, Color("#1b2440")); _mt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v2.add_child(_mn); v2.add_child(_mt)
 	_cont = _rot("", 190, .5, .42, Rect2(-600, -140, 1200, 280), HORIZONTAL_ALIGNMENT_CENTER, Visual.AM); _cont.add_theme_constant_override("outline_size", 34); _cont.pivot_offset = Vector2(600, 140)
 	_av = _rot("", 42, .5, .24, Rect2(-500, -30, 1000, 60), HORIZONTAL_ALIGNMENT_CENTER); _av.modulate.a = 0; _contra = _rot("Contramão!", 66, .5, .5, Rect2(-400, -50, 800, 100), HORIZONTAL_ALIGNMENT_CENTER, Visual.VM); _contra.visible = false
-	_calor = Control.new(); _calor.mouse_filter = MOUSE_FILTER_IGNORE; _jogo.add_child(_calor); _anc(_calor, 1, 1, Rect2(-236, -204, 212, 92)); _calor.draw.connect(_des_calor)
 	_monta_intro()
 	if principal and not Jogo.dois and DisplayServer.is_touchscreen_available() and not Jogo.args.has("pista"): var tq: Control = preload("res://scripts/toque.gd").new(); _jogo.add_child(tq)
 func _icone(n: String) -> Texture2D:
@@ -37,15 +34,55 @@ func _icone(n: String) -> Texture2D:
 	var m := MeshInstance3D.new(); m.mesh = Visual.malha("item_" + n); sv.add_child(m); var a := m.mesh.get_aabb(); var c := Camera3D.new(); c.projection = Camera3D.PROJECTION_ORTHOGONAL; var g := a.get_center(); m.rotation.y = .5 if n != "tubarao" else -2.2
 	c.size = maxf(a.size.y, Vector2(a.size.x, a.size.z).length() * .86) * 1.10; sv.add_child(c); c.position = Vector3(0, g.y + 2.2, -6); c.look_at(Vector3(0, g.y, 0)); if n == "caldo" or n == "toro" or n == "galo": c.position = Vector3(0, g.y + 1.2, -6); c.look_at(Vector3(0, g.y, 0))
 	var l := DirectionalLight3D.new(); l.rotation = Vector3(-.75, PI + .5, 0); l.light_energy = 1.3; sv.add_child(l); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color.WHITE; e.ambient_light_energy = .75; var w := WorldEnvironment.new(); w.environment = e; sv.add_child(w); return sv.get_texture()
-var _calor: Control
-## Horário, temperatura e dois medidores: verde é a faixa boa, azul é frio, vermelho é quente demais.
-func _des_calor() -> void:
-	var f := Visual.fonte_texto(); var p: Pista = corrida.pista; var h: Dictionary = Pista.HORAS[p.hora]; _calor.draw_style_box(Visual.caixa(Color(.04, .13, .33, .66), 10), Rect2(Vector2.ZERO, _calor.size))
-	_calor.draw_string(f, Vector2(12, 22), "%s   ar %d°   chão %d°" % [h.rel, roundi(p.ar), roundi(lerpf(p.asf, p.ar + 5.0, eu.na_sombra * .7))], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1, .95))
+const MAPA := 184.0
+## Na tela dividida cada painel encolhe para caber em meia altura.
+func esc() -> float: return .74 if Jogo.dois else 1.0
+var _pul_lug := 0.0; var _lug_ant := 0; var _pul_moe := 0.0; var _moe_ant := 0; var _pul_item := 0.0; var _ite_ant := ""; var _ys := {}; var _vm := 0.0
+var _txt := ""; var _tempo := ""; var _cor_t := Color.WHITE
+func _des_painel() -> void:
+	var E := esc(); _pn.scale = Vector2.ONE * E; var z := _jogo.size / E; _des_item(Rect2(34, 26, 118, 112)); _des_volta(); _des_lugar(z); _des_vel(z)
+	if not Jogo.dois and not Jogo.modo in ["tempo", "passeio"]: _des_lista(z)
+func _des_volta() -> void:
+	var w := Des.larg(Des.t(), _txt, 27) + 34; var x := 34.0; Des.quadro(_pn, Rect2(x, 158, w, 36), Color("#2b4fae"), Des.NOITE, Color(1, 1, 1, .85), 2.5); Des.texto(_pn, Des.t(), Vector2(x + w * .5, 186), _txt, 27, Color.WHITE, {al = 1, ow = 7, inc = .12})
+	Des.texto(_pn, Des.t(), Vector2(30, 232), _tempo, 29, _cor_t, {ow = 10, inc = .12})
+func _des_lugar(z: Vector2) -> void:
+	var y := z.y - 34.0; var e: Kart = eu
+	if not Jogo.modo in ["tempo", "passeio"]:
+		var c: Color = [Des.OURO, Color("#eaf0fa"), Color("#f2a25c")][e.lugar - 1] if e.lugar <= 3 else Color.WHITE; var f: Color = [Des.VERM, Des.AZUL, Color("#8a3d12")][e.lugar - 1] if e.lugar <= 3 else Des.AZUL; var k := 1.0 + _pul_lug * .45; var n := str(e.lugar); var tam := 142
+		Des.letreiro(_pn, Vector2(40, y), n, tam, c, f, 0, k); var w := Des.larg(Des.t(), n, tam) * k; Des.letreiro(_pn, Vector2(44 + w, y - 52 * k), "º", 72, c, f, 0, k); Des.texto(_pn, Des.g(), Vector2(52 + w, y - 2), "de %d" % (corrida._vivos().size() if Jogo.modo in ["eliminacao", "batalha"] else corrida.karts.size()), 26, Color.WHITE, {ow = 9}); y -= 138
+	if Jogo.modo != "passeio":
+		var r := Rect2(46, y - 34, 96, 34); Des.quadro(_pn, r, Color(Des.NOITE, .92), Color(Des.TINTA, .92), Color(1, 1, 1, .55), 2.0, false); var q := 25.0 * (1.0 + _pul_moe * .5); _pn.draw_texture_rect(_icones.moeda, Rect2(r.position + Vector2(8 - q, 17 - q), Vector2(q * 2, q * 2)), false); Des.texto(_pn, Des.t(), Vector2(r.end.x - 14, r.end.y - 6), str(e.moedas), 28, Des.OURO, {al = 2, ow = 8})
+## Velocímetro em arco, turbo, carga da derrapagem e termômetros de pneus e motor.
+func _des_vel(z: Vector2) -> void:
+	var e: Kart = eu; var c := Vector2(z.x - 142, z.y - 136); var R := 92.0; var a0 := PI * .80; var a1 := PI * 2.20; var T := Des.TINTA; _pn.draw_circle(c + Vector2(4, 7), R + 15, Color(T, .32)); _pn.draw_circle(c, R + 14, Color(T, .90)); _pn.draw_arc(c, R + 12, 0, TAU, 72, Color(1, 1, 1, .85), 2.5, true)
+	var f := clampf(_vm / 150.0, 0, 1); var n := 26
+	for i in n:
+		var g := (i + .5) / n; var a := lerpf(a0, a1, g); var on := g <= f; var cor := Color("#38d06a").lerp(Des.OURO, clampf(g * 2.0, 0, 1)).lerp(Des.VERM, clampf(g * 2.0 - 1.0, 0, 1)); var d := Vector2.from_angle(a); _pn.draw_line(c + d * (R - 14), c + d * (R + 5), cor if on else Color(1, 1, 1, .15), 7.0, true)
+	if e.turbo > 0.0: _pn.draw_arc(c, R + 12, 0, TAU, 72, Color(Des.OURO, .6 + .4 * sin(Time.get_ticks_msec() * .03)), 5.0, true)
+	var nv := str(int(_vm)); Des.texto(_pn, Des.t(), c + Vector2(0, 12), nv, 58, Des.OURO if e.turbo > 0.0 else Color.WHITE, {al = 1, ow = 13, inc = .12}); Des.texto(_pn, Des.g(), c + Vector2(0, 36), "km/h", 19, Color(1, 1, 1, .85), {al = 1, ow = 4})
+	var nivel := e.nivel() if e.has_method("nivel") else 0
+	for i in 3: var r := Rect2(c.x - 39 + i * 27, c.y + 47, 23, 9); Des.placa(_pn, r.grow(2), T, T, .4); Des.placa(_pn, r, [Color("#4fb4ff"), Des.BRASA, Color("#ff4fd0")][i] if nivel > i and e.der != 0 else Color(1, 1, 1, .18), Color.TRANSPARENT, .4)
+	# termômetros
+	var p: Pista = corrida.pista; var h: Dictionary = Pista.HORAS[p.hora]
 	for i in 2:
-		var v: float = [eu.pneu, eu.motor][i]; var mi: float = [35.0, 60.0][i]; var ma: float = [115.0, 125.0][i]; var a: float = [60.0, 60.0][i]; var b: float = [90.0, 108.0][i]; var y := 32 + i * 28; var x0 := 74.0; var w := 96.0
-		var c := Color("#5fb4ff") if v < a else Color("#59d26b") if v <= b else Color("#ffb52a") if v < b + 8.0 else Color("#ff4a3a")
-		_calor.draw_string(f, Vector2(12, y + 17), ["Pneus", "Motor"][i], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE); _calor.draw_style_box(Visual.caixa(Color(1, 1, 1, .22), 5), Rect2(x0, y + 5, w, 12)); _calor.draw_style_box(Visual.caixa(c, 5), Rect2(x0, y + 5, maxf(10.0, w * clampf((v - mi) / (ma - mi), 0, 1)), 12)); _calor.draw_string(f, Vector2(x0 + w + 6, y + 17), "%d°" % roundi(v), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, c)
+		var v: float = [e.pneu, e.motor][i]; var mi: float = [35.0, 60.0][i]; var ma: float = [115.0, 125.0][i]; var a: float = [60.0, 60.0][i]; var b: float = [90.0, 108.0][i]; var x := c.x - R - 62 - i * 52; var y := c.y + R + 6; var alt := 92.0
+		var cr := Color("#5fb4ff") if v < a else Color("#46d272") if v <= b else Color("#ffb52a") if v < b + 8.0 else Color("#ff4a3a"); var q := clampf((v - mi) / (ma - mi), 0, 1); var pisca := v > b and fmod(Time.get_ticks_msec() * .004, 1.0) < .5
+		for w in [[17.0, 9.5, T], [14.0, 7.0, Color.WHITE], [11.5, 4.6, Color("#26346f")]]: _pn.draw_circle(Vector2(x, y - 14), w[0], w[2]); _pn.draw_line(Vector2(x, y - 14), Vector2(x, y - alt), w[2], w[1] * 2.0); _pn.draw_circle(Vector2(x, y - alt), w[1], w[2])
+		_pn.draw_circle(Vector2(x, y - 14), 10.0, cr); _pn.draw_line(Vector2(x, y - 14), Vector2(x, y - 20 - (alt - 22) * q), cr, 7.0)
+		Des.texto(_pn, Des.g(), Vector2(x, y - alt - 14), "%d°" % roundi(v), 20, Color("#ff8a7a") if pisca else Color.WHITE, {al = 1, ow = 7}); Des.texto(_pn, Des.g(), Vector2(x, y + 24), ["Pneus", "Motor"][i], 17, Color.WHITE, {al = 1, ow = 6})
+	if not Jogo.dois: Des.texto(_pn, Des.g(), Vector2(c.x, c.y + R + 30), "%s   ar %d°   chão %d°" % [h.rel, roundi(p.ar), roundi(lerpf(p.asf, p.ar + 5.0, e.na_sombra * .7))], 17, Color.WHITE, {al = 1, ow = 6})
+## Classificação com os rostos; as linhas deslizam quando alguém ultrapassa.
+func _des_lista(z: Vector2) -> void:
+	for k: Kart in corrida.karts:
+		var alvo := 236.0 + (k.lugar - 1) * 30.0; var y: float = _ys.get(k, alvo); y = lerpf(y, alvo, .16); _ys[k] = y; var meu := k == eu; var r := Rect2(z.x - (150 if meu else 134), y, 118 if meu else 102, 27); var a := .45 if k.fora_jogo else 1.0
+		if meu: Des.quadro(_pn, r, Color(Des.OURO, a), Color(Des.BRASA, a), Color.WHITE, 2.0, false)
+		else: Des.placa(_pn, r, Color(Des.TINTA, .72 * a), Color(Des.NOITE, .60 * a))
+		Des.texto(_pn, Des.t(), Vector2(r.position.x + 17, y + 22), str(k.lugar), 22, Color(1, 1, 1, a), {al = 1, ow = 6}); Des.rosto(_pn, k.id, Rect2(r.position.x + 32, y - 3, 34, 30), Color(1, 1, 1, a))
+		var ex := "●".repeat(maxi(0, k.vidas)) if Jogo.modo == "batalha" else str(k.moedas) if Jogo.modo == "moedas" else ""
+		if ex != "": Des.texto(_pn, Des.g(), Vector2(r.end.x - 8, y + 21), ex, 18, Color(1, 1, 1, a), {al = 2, ow = 5})
+		else:
+			var it := k.item if k.sorteio <= 0.0 else ""
+			if it != "": _pn.draw_texture_rect(_icones[it], Rect2(r.end.x - 36, y - 2, 30, 30), false, Color(1, 1, 1, a))
 func _monta_intro() -> void:
 	_intro = Control.new(); _intro.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _intro.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_intro); var J: Dictionary = corrida.pista.J; var a := Visual.rotulo(J.nome, 84, Color.WHITE, true, 22); var b := Visual.rotulo("%s   %s, %d °C" % [J.bairro, Pista.HORAS[corrida.pista.hora].rel, roundi(corrida.pista.ar)], 32, Visual.AM, false, 10)
 	_intro.add_child(a); _intro.add_child(b); a.anchor_top = 1; a.anchor_bottom = 1; a.offset_left = 56; a.offset_top = -190; b.anchor_top = 1; b.anchor_bottom = 1; b.offset_left = 60; b.offset_top = -88
@@ -60,31 +97,39 @@ func chegou(l: int) -> void: _cont.text = ("Você venceu!" if l == 1 and Jogo.mo
 func _process(d: float) -> void:
 	if principal and Input.is_action_just_pressed("pausa") and corrida.estado != "fim": pausa()
 	if not _jogo.visible or eu == null: return
-	var e: Kart = eu; _pos.text = "%dº" % e.lugar; _pos.visible = not Jogo.modo in ["tempo", "passeio"]; _pos.add_theme_color_override("font_color", [Visual.AM, Color("#e6ecf5"), Color("#f0a35c")][e.lugar - 1] if e.lugar <= 3 else Color.WHITE)
-	var cont: bool = corrida.pista.fechado; var normal: String = "Volta %d de %d" % [clampi(e.volta, 1, int(corrida.pista.J.voltas)), int(corrida.pista.J.voltas)] if cont else "Faltam %.1f km" % (maxf(0, corrida.total - e.prog) / 1000.0); var tempo_txt := Jogo.tempo(maxf(.001, corrida.t if not e.fim else e.tempo_final)); var cor := Visual.AM
+	var e: Kart = eu
+	var cont: bool = corrida.pista.fechado; var normal: String = "Volta %d de %d" % [clampi(e.volta, 1, int(corrida.pista.J.voltas)), int(corrida.pista.J.voltas)] if cont else "Faltam %.1f km" % (maxf(0, corrida.total - e.prog) / 1000.0); var tempo_txt := Jogo.tempo(maxf(.001, corrida.t if not e.fim else e.tempo_final)); var cor := Color.WHITE
 	match Jogo.modo:
-		"eliminacao": normal = "Restam %d karts" % corrida._vivos().size(); tempo_txt = "Corte em %d s" % ceili(corrida.restam); cor = Color("#ff6a5a") if corrida.restam < 6.0 else Visual.AM
-		"batalha": normal = "Balões: %d" % maxi(0, e.vidas); tempo_txt = Jogo.tempo(maxf(.001, corrida.restam)); cor = Color("#ff6a5a") if corrida.restam < 20.0 else Visual.AM
-		"moedas": normal = "Moedas: %d" % e.moedas; tempo_txt = Jogo.tempo(maxf(.001, corrida.restam)); cor = Color("#ff6a5a") if corrida.restam < 15.0 else Visual.AM
+		"eliminacao": normal = "Restam %d karts" % corrida._vivos().size(); tempo_txt = "Corte em %d s" % ceili(corrida.restam); cor = Color("#ff6a5a") if corrida.restam < 6.0 else Des.OURO
+		"batalha": normal = "Balões: %d" % maxi(0, e.vidas); tempo_txt = Jogo.tempo(maxf(.001, corrida.restam)); cor = Color("#ff6a5a") if corrida.restam < 20.0 else Des.OURO
+		"moedas": normal = "Moedas: %d" % e.moedas; tempo_txt = Jogo.tempo(maxf(.001, corrida.restam)); cor = Color("#ff6a5a") if corrida.restam < 15.0 else Des.OURO
 		"passeio": normal = "Pontos vistos: %d de %d" % [corrida._nomes_marcos().filter(func(n): return corrida.vistos.has(n)).size(), corrida._nomes_marcos().size()]
-	_vol.text = normal; _tmp.text = tempo_txt; _tmp.add_theme_color_override("font_color", cor); _vel.text = str(int(absf(e.vel) * 3.6)); _moe.text = str(e.moedas)
+	_txt = normal; _tempo = tempo_txt; _cor_t = cor; _vm = lerpf(_vm, absf(e.vel) * 3.6, 1.0 - exp(-12.0 * d))
+	if e.lugar != _lug_ant: _pul_lug = 1.0; _lug_ant = e.lugar
+	if e.moedas != _moe_ant: _pul_moe = 1.0; _moe_ant = e.moedas
+	var itv := e.item if e.sorteio <= 0.0 else ""
+	if itv != _ite_ant: _pul_item = 1.0 if itv != "" else 0.0; _ite_ant = itv
+	_pul_lug = move_toward(_pul_lug, 0.0, d * 3.5); _pul_moe = move_toward(_pul_moe, 0.0, d * 5.0); _pul_item = move_toward(_pul_item, 0.0, d * 3.0)
 	var r: String = corrida.pista.rua(e.s); if r != _rua.text: _rua.text = r; _bai.text = corrida.pista.J.bairro; _placa.reset_size()
 	var alto: bool = cam_dentro(); _marco.anchor_top = 0.0 if alto else 1.0; _marco.anchor_bottom = _marco.anchor_top; _marco.offset_top = 58.0 if alto else -128.0; _marco.offset_bottom = 152.0 if alto else -34.0
 	_tm -= d; _marco.modulate.a = move_toward(_marco.modulate.a, 1.0 if _tm > 0 else 0.0, d * 4); _ta -= d; _av.modulate.a = move_toward(_av.modulate.a, 1.0 if _ta > 0 else 0.0, d * 6)
-	_contra.visible = e.contramao > .8 and not e.fim; _item.queue_redraw(); _calor.queue_redraw()
-	if Engine.get_process_frames() % 12 == 0 and not Jogo.modo in ["tempo", "passeio"]:
-		var o: Array = corrida.karts.duplicate(); o.sort_custom(func(a, b): return a.lugar < b.lugar)
-		while _lista.get_child_count() < o.size(): var l := Visual.rotulo("", 20, Color.WHITE, false, 7); _lista.add_child(l)
-		for i in o.size(): var l: Label = _lista.get_child(i); l.text = "%d  %s%s" % [i + 1, Jogo.PILOTOS[o[i].id][0].replace("Tung Tung Tung", "Tung Tung"), "  " + "●".repeat(maxi(0, o[i].vidas)) if Jogo.modo == "batalha" else "  %d" % o[i].moedas if Jogo.modo == "moedas" else ""]; l.modulate.a = .4 if o[i].fora_jogo else 1.0; l.add_theme_color_override("font_color", Visual.AM if o[i] == e else Color.WHITE)
-func _des_item() -> void:
-	if Jogo.modo in ["tempo", "passeio"] and eu.item == "": return
-	var e: Kart = eu; var z := _item.size; _item.draw_style_box(Visual.caixa(Color(.04, .13, .33, .78), 20, Color.WHITE, 5), Rect2(Vector2.ZERO, z)); var it := e.item
-	if it == "": return
-	if e.sorteio > 0.0: it = ITENS[int(Time.get_ticks_msec() / 85) % ITENS.size()]
-	_item.draw_texture_rect(_icones[it], Rect2(z * .06, z * .88), false)
-	if e.sorteio <= 0.0:
-		var f := Visual.fonte_texto(); _item.draw_string_outline(f, Vector2(z.x + 12, z.y * .60), NOMES[it] + (" ×%d" % e.qtd if e.qtd > 1 else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 9, Color("#0b1c40")); _item.draw_string(f, Vector2(z.x + 12, z.y * .60), NOMES[it] + (" ×%d" % e.qtd if e.qtd > 1 else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
-func _botao(t: String, f: Callable) -> Button: var b := Button.new(); b.text = t; b.custom_minimum_size = Vector2(330, 54); b.pressed.connect(func(): Som.toca("clique", 1.0, -6.0); f.call()); return b
+	_contra.visible = e.contramao > .8 and not e.fim; _pn.queue_redraw()
+## Roleta do item: os ícones descem como em caça-níquel e o sorteado salta.
+func _des_item(r: Rect2) -> void:
+	var e: Kart = eu
+	if Jogo.modo in ["tempo", "passeio"] and e.item == "": return
+	var gira := e.item != "" and e.sorteio > 0.0; var cheio := e.item != "" and not gira; var g := r.grow(_pul_item * 9.0); Des.quadro(_pn, g, Color("#3a62d8") if cheio else Color(Color("#22357f"), .88), Color(Des.NOITE, .92), Des.OURO if cheio else Color.WHITE, 4.0)
+	if cheio:
+		var c := g.get_center(); var t := Time.get_ticks_msec() * .001
+		for i in 8: var a := t * .8 + i * TAU / 8; _pn.draw_colored_polygon(PackedVector2Array([c, c + Vector2.from_angle(a) * 50, c + Vector2.from_angle(a + TAU / 16) * 50]), Color(1, 1, 1, .13))
+		var q := 98.0 * (1.0 + _pul_item * .35); _pn.draw_texture_rect(_icones[e.item], Rect2(c - Vector2(q, q) * .5, Vector2(q, q)), false)
+		if e.qtd > 1: Des.texto(_pn, Des.t(), Vector2(g.end.x - 6, g.end.y - 4), "×%d" % e.qtd, 34, Des.OURO, {al = 2, ow = 11})
+		var n: String = NOMES[e.item]; Des.texto(_pn, Des.g(), Vector2(r.end.x + 24, r.end.y - 4), n, 23, Color.WHITE, {ow = 8})
+	elif gira:
+		var p := Time.get_ticks_msec() / 90.0; var k := int(p); var f := p - k
+		for i in 2: var y := (f - i) * 78.0; var a := 1.0 - minf(1.0, absf(y) / 62.0); _pn.draw_texture_rect(_icones[ITENS[(k + i) % ITENS.size()]], Rect2(g.get_center() + Vector2(-46, -46 + y * .55), Vector2(92, 92)), false, Color(1, 1, 1, a))
+	else: Des.texto(_pn, Des.t(), g.get_center() + Vector2(0, 22), "?", 62, Color(1, 1, 1, .20), {al = 1})
+func _botao(t: String, f: Callable) -> Button: var b := BotaoFrevo.new(t, 330, 62); b.pressed.connect(func(): Som.toca("clique", 1.0, -6.0); f.call()); return b
 ## Pausa e resultado cobrem a janela inteira, também na tela dividida.
 var _cg: Control
 func _geral() -> Control:
@@ -92,10 +137,15 @@ func _geral() -> Control:
 	if _cg == null: var cl := CanvasLayer.new(); cl.layer = 20; cl.process_mode = PROCESS_MODE_ALWAYS; corrida.add_child(cl); _cg = Control.new(); _cg.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _cg.theme = Visual.tema(); _cg.process_mode = PROCESS_MODE_ALWAYS; cl.add_child(_cg)
 	return _cg
 func _painel(larg: float) -> Array:
-	var fu := ColorRect.new(); fu.color = Color(.03, .08, .22, .62); fu.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _geral().add_child(fu); var ce := CenterContainer.new(); ce.set_anchors_and_offsets_preset(PRESET_FULL_RECT); fu.add_child(ce); var p := PanelContainer.new(); var sb := Visual.caixa(Visual.AZ, 18); sb.set_content_margin_all(28); p.add_theme_stylebox_override("panel", sb); p.custom_minimum_size.x = larg; ce.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); p.add_child(v); return [fu, v]
+	var fu := ColorRect.new(); fu.color = Color(.03, .05, .18, .62); fu.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _geral().add_child(fu); var ce := CenterContainer.new(); ce.set_anchors_and_offsets_preset(PRESET_FULL_RECT); fu.add_child(ce); var p := MarginContainer.new(); p.custom_minimum_size.x = larg; ce.add_child(p)
+	for k in ["left", "right"]: p.add_theme_constant_override("margin_" + k, 44)
+	for k in ["top", "bottom"]: p.add_theme_constant_override("margin_" + k, 30)
+	p.draw.connect(func(): Des.quadro(p, Rect2(Vector2.ZERO, p.size), Color("#2456c8"), Color("#101f5c"), Color.WHITE, 4.0, true, .05)); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8); v.alignment = BoxContainer.ALIGNMENT_CENTER; p.add_child(v); fu.modulate.a = 0.0; fu.create_tween().tween_property(fu, "modulate:a", 1.0, .18); return [fu, v]
+func _letreiro(v: VBoxContainer, txt: String, tam: int, cor := Color.WHITE) -> void:
+	var c := Control.new(); c.custom_minimum_size = Vector2(0, tam * 1.35); v.add_child(c); c.draw.connect(func(): Des.letreiro(c, Vector2(c.size.x * .5, tam * 1.05), txt, tam, cor, Des.VERM if cor == Des.OURO else Des.AZUL, 1))
 func pausa() -> void:
 	if _pausa: _pausa.queue_free(); _pausa = null; get_tree().paused = false; return
-	get_tree().paused = true; var p := _painel(390); _pausa = p[0]; p[1].add_child(Visual.rotulo("Pausa", 52, Color.WHITE, true)); var b := _botao("Continuar", pausa); p[1].add_child(b); p[1].add_child(_botao("Recomeçar", func(): Jogo.ir_corrida())); p[1].add_child(_botao("Sair para o menu", func(): Jogo.ir_menu())); b.grab_focus()
+	get_tree().paused = true; var p := _painel(390); _pausa = p[0]; _letreiro(p[1], "Pausa", 62, Des.OURO); var b := _botao("Continuar", pausa); p[1].add_child(b); p[1].add_child(_botao("Recomeçar", func(): Jogo.ir_corrida())); p[1].add_child(_botao("Sair para o menu", func(): Jogo.ir_menu())); b.grab_focus()
 func _segue() -> void:
 	if Jogo.proxima_etapa(): Jogo.ir_corrida()
 	else: Jogo.args["podio"] = 1; Jogo.ir_menu()
@@ -103,13 +153,21 @@ func resultado(T: Array) -> void:
 	for q in corrida.jogs: q.hud._jogo.visible = false
 	var copa: bool = Jogo.modo == "copa"
 	if copa: for q in T: Jogo.copa_pontos[q[0]] += q[3]
-	var p := _painel(720); var v: VBoxContainer = p[1]; v.add_theme_constant_override("separation", 6); v.add_child(Visual.rotulo(("%s, %s" % [Jogo.MODOS[Jogo.modo][0], corrida.pista.J.nome] if Jogo.modo in ["eliminacao", "batalha", "moedas"] else corrida.pista.J.nome) if not copa else "Copa Pernambuco, etapa %d de %d" % [Jogo.copa_etapa + 1, Jogo.PISTAS.size()], 42, Color.WHITE, true))
-	if corrida.recorde_novo: v.add_child(Visual.rotulo("Novo recorde seu nesta pista!", 22, Visual.AM))
+	var p := _painel(780); var v: VBoxContainer = p[1]; v.add_theme_constant_override("separation", 5); var meu := -1
 	for i in T.size():
-		var q: Array = T[i]; var l := PanelContainer.new(); l.add_theme_stylebox_override("panel", Visual.caixa(Visual.AM if q[2] else Color(1, 1, 1, .10), 7)); var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); l.add_child(h); var c := Color("#10254f") if q[2] else Color.WHITE
-		for w in [["%dº" % (i + 1), 60, true], [Jogo.PILOTOS[q[0]][0], 270, false], [q[4], 170, false], ["+%d  (%d)" % [q[3], Jogo.copa_pontos[q[0]]] if copa else "", 120, false]]: var r := Visual.rotulo(w[0], 23, c, w[2]); r.custom_minimum_size.x = w[1]; h.add_child(r)
-		v.add_child(l)
-	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 14); v.add_child(hb); var b: Button
+		if T[i][2] and meu < 0: meu = i
+	_letreiro(v, "Você venceu!" if meu == 0 and not Jogo.dois and Jogo.modo != "tempo" else Jogo.MODOS[Jogo.modo][0], 58, Des.OURO if meu == 0 else Color.WHITE); var sb := Visual.rotulo(corrida.pista.J.nome if not copa else "Etapa %d de %d, %s" % [Jogo.copa_etapa + 1, Jogo.PISTAS.size(), corrida.pista.J.nome], 24, Color.WHITE, false, 7); sb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(sb)
+	if corrida.recorde_novo: var rn := Visual.rotulo("Novo recorde seu nesta pista!", 24, Visual.AM, true, 8); rn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(rn)
+	var tb := Control.new(); tb.custom_minimum_size = Vector2(680, T.size() * 50.0 + 6.0); v.add_child(tb); var t0 := Time.get_ticks_msec(); var pts := Jogo.copa_pontos.duplicate()
+	tb.draw.connect(func():
+		for i in T.size():
+			var q: Array = T[i]; var eu2: bool = q[2]; var e := Des.mola((Time.get_ticks_msec() - t0) * .0022 - i * .12)
+			if e <= .01: continue
+			var r := Rect2(14 + (1.0 - e) * 420.0, 4 + i * 50, 652, 41); var tx := Color(1, 1, 1, clampf(e, 0, 1)); Des.quadro(tb, r, Color(Des.OURO if eu2 else Color("#3a62d8"), tx.a), Color(Des.BRASA if eu2 else Color("#1c3488"), tx.a), Color(1, 1, 1, .95 if eu2 else .35), 2.5 if eu2 else 1.0, false); Des.rosto(tb, q[0], Rect2(r.position.x + 62, r.position.y - 3, 52, 44), tx)
+			Des.texto(tb, Des.t(), Vector2(r.position.x + 34, r.position.y + 32), str(i + 1), 32, [Des.OURO, Color("#eaf0fa"), Color("#f2a25c")][i] if i < 3 and not eu2 else tx, {al = 1, ow = 9, inc = .12}); Des.texto(tb, Des.g(), Vector2(r.position.x + 134, r.position.y + 29), Jogo.PILOTOS[q[0]][0], 24, tx, {ow = 6}); Des.texto(tb, Des.g(), Vector2(r.position.x + 480, r.position.y + 29), q[4], 23, tx, {al = 2, ow = 6})
+			if copa: Des.texto(tb, Des.t(), Vector2(r.position.x + 550, r.position.y + 30), "+%d" % q[3], 25, Des.OURO if not eu2 else tx, {al = 2, ow = 7}); Des.texto(tb, Des.t(), Vector2(r.end.x - 18, r.position.y + 30), str(pts[q[0]]), 25, tx, {al = 2, ow = 7}))
+	var tw := tb.create_tween().set_loops(); tw.tween_callback(tb.queue_redraw); tw.tween_interval(.016)
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); hb.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(hb); var b: Button
 	if copa: b = _botao("Próxima etapa" if Jogo.copa_etapa < Jogo.PISTAS.size() - 1 else "Ver o pódio", _segue)
 	else: b = _botao("Correr de novo", func(): Jogo.ir_corrida())
 	hb.add_child(b); hb.add_child(_botao("Menu", func(): Jogo.ir_menu())); b.grab_focus()

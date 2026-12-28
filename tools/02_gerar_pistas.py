@@ -495,7 +495,7 @@ if OL or TR:
     registra(-34.84919,-8.01742,'igreja2','Igreja do Carmo','Igreja carmelita do século XVI, no alto da praça.',18); registra(-34.84743,-8.0139,'igreja1','Convento de São Francisco','Primeiro convento franciscano do Brasil, de 1585.',20)
     registra(-34.84905,-8.0139,'igreja2s','Catedral da Sé','A igreja-mãe de Olinda, no topo da colina.',18); registra(-34.84999,-8.01348,'caixa',"Caixa d'Água da Sé",'Marco modernista dos anos 1930, com fachada de cobogós.',14)
     registra(-34.85224,-8.01301,'igreja1','Igreja da Misericórdia','Do adro se vê Recife inteiro ao fundo.',14); registra(-34.85357,-8.01192,'igreja1','Igreja do Amparo','Dá nome à rua mais colorida da Cidade Alta.',14); registra(-34.8513,-8.01688,'igreja2','Igreja de São Pedro','Na Praça João Alfredo, ao pé da ladeira.',14); registra(-34.84796,-8.01267,'igreja1','Igreja da Graça','Antigo colégio dos jesuítas.',25); registra(-34.85151,-8.01177,'igreja1','Igreja da Conceição','',16)
-if VM: registra(-34.89457,-8.08613,'riomar','Shopping RioMar','Aberto em 2012 à beira da Bacia do Pina, ao lado do manguezal.',40)
+if VM: registra(-34.89457,-8.08613,'riomar','Shopping do Pina','Aberto em 2012 à beira da Bacia do Pina, ao lado do manguezal.',40)
 if BV: registra(-34.89812,-8.12348,'holiday','Edifício Holiday','Prédio em curva dos anos 1950, ícone de Boa Viagem.',14)
 GB=shapely.STRtree(gb)
 for e in ESP:
@@ -767,7 +767,7 @@ if BV:
         if j%20==9: p=C[i]+NR[i]*s*(w+1.4); inst.append(['placa_tubarao',float(p[0]),float(p[1]),float(H(*p)),1,math.atan2(-D[i][0],-D[i][1])])
 if VM:
     marca('Ponte Estaiada','Catorze estais, sete de cada lado, num trecho de 97 metros.',C[ic])
-    for t in(('Via Mangue','Cerca de dois quilômetros de pista correm em elevados sobre o mangue.',2330),('Rio Pina','A Via Mangue cruza o rio que separa o RioMar do antigo aeroclube.',1080),('Parque Eduardo Campos','Parque aberto no terreno do antigo Aeroclube do Pina.',1560),('Parque dos Manguezais','Área protegida entre os rios Pina e Jordão, no meio da cidade.',3300),('Rua Antônio Falcão','Os viadutos passam por cima da rua e do canal.',4600)): marca(t[0],t[1],C[int(t[2]/2)])
+    for t in(('Via Mangue','Cerca de dois quilômetros de pista correm em elevados sobre o mangue.',2330),('Rio Pina','A Via Mangue cruza o rio que separa o shopping do antigo aeroclube.',1080),('Parque Eduardo Campos','Parque aberto no terreno do antigo Aeroclube do Pina.',1560),('Parque dos Manguezais','Área protegida entre os rios Pina e Jordão, no meio da cidade.',3300),('Rua Antônio Falcão','Os viadutos passam por cima da rua e do canal.',4600)): marca(t[0],t[1],C[int(t[2]/2)])
     def pordico_verde(i,txt):
         w=hw[i]+CD; ex=np.array([NR[i][0],0,NR[i][1]]); ez=np.array([-D[i][0],0,-D[i][1]]); m.no=f'placa_verde_{i}'
         with m.com(np.c_[ex,[0,1,0],ez],(C[i][0],yt[i],C[i][1])):

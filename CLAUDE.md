@@ -1,0 +1,30 @@
+# Frevo Kart: guia para quem mexe no projeto
+
+Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de Olinda. Textos do jogo, do repositório e das respostas em português do Brasil. Visão geral, comandos e tabelas: `LEIA-ME.md`.
+
+## Regras da direção do jogo
+- **Livro de arte:** mudou algo que se vê ou se sente? Antes do commit, rode `livro/atualiza.sh "título curto" "o que mudou e por quê"` (aceita imagens no fim) e inclua `livro/` no commit. Só entra o que aconteceu de verdade.
+- **O Quackbo não muda.** Ele vem de `tools/fontes/quackbo.glb` e é a régua de qualidade dos outros nove pilotos.
+- **La Ursa** segue a foto de referência do autor: máscara de papel machê, olhos caídos e separados, bocarra, corpo felpudo.
+- Ruas, prédios e marcos o mais fiéis possível. O que for estimado deve ser dito como estimativa.
+- Interface no estilo atual (placas inclinadas, `scripts/des.gd`). A seleção de pistas segue a do Titã Clash.
+- Mãos sempre no volante. Sol sem ofuscar a pista.
+- Nada de personagens, nomes ou desenhos da Nintendo. Nenhum dado pessoal do autor no jogo, nos textos ou nos commits.
+
+## Como trabalhar
+- **Uma pista desenhada por vez.** Sem placa de vídeo, cada uma gasta de 8 a 10 GB de memória. Menus e vitrine são leves, e testes sem tela podem rodar juntos.
+- Script com `class_name` novo, modelo ou textura nova: `godot --headless --import` antes de rodar.
+- Os nós dos karts têm nome fixo (`piloto`, `cabeca`, `braco_e/d`, `ante_e/d`, `volante`): `scripts/kart.gd` anima por eles.
+- Mudou um `tools/*.py`? Gere de novo e faça commit dos dois.
+- Arquivos do repositório com menos de 100 MB. Pacotes prontos ficam fora dele, em `../entrega/`.
+
+## Refazer pilotos
+```bash
+python3 tools/03_modelos.py ursa sahur --rascunho
+```
+Sem `--rascunho` sai a versão final. Precisa de `scikit-image` e `meshoptimizer`. Meta de 70 a 150 mil triângulos por kart; o número sai na tela. Depois: importar, olhar de perto (`testes/vitrine.tscn`), refazer os retratos (`testes/retratos.tscn`) e, se aparecer, o postal da pista.
+
+## Antes de entregar
+1. `interface` (tem de dizer PASSOU), `jogador`, `derrapagem` e `volta` em cada pista alterada. Comandos em `LEIA-ME.md`.
+2. Olhe as imagens. Teste verde não diz se está bonito.
+3. Mudou controle, item, modo, pista ou opção? Atualize `LEIA-ME.md` e a página Ajuda (`scripts/menu.gd`).

@@ -1,5 +1,5 @@
 """Karts, pilotos, itens, vegetação e mobiliário urbano -> modelos/*.glb"""
-import sys, os, math, random, numpy as np
+import sys, os, math, random, time, numpy as np
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from malha import *; from marcos import sombrinha, cruz, texto
 DEST=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'modelos'); os.makedirs(DEST,exist_ok=True)
@@ -193,11 +193,16 @@ def le_glb(f):
     p=J['meshes'][0]['primitives'][0]; a=p['attributes']; im=[]
     for q in J['images']: v=J['bufferViews'][q['bufferView']]; im.append(Image.open(io.BytesIO(B[v['byteOffset']:v['byteOffset']+v['byteLength']])).convert('RGB'))
     return ac(a['POSITION']).astype(float),ac(a['NORMAL']).astype(float),ac(a['TEXCOORD_0']).astype(float),ac(p['indices']).reshape(-1,3).astype(int),im
+def calibra(q):
+    """mesma luz dos outros pilotos: a textura original veio clara e lavada. Só a cor muda; a forma é a do autor."""
+    a=np.asarray(q.convert('RGB')).astype(float)/255; y=(a*[.30,.59,.11]).sum(2,keepdims=True); a=np.clip(y+(a-y)*1.32,0,1); a=a**1.42*.93
+    from PIL import Image
+    return Image.fromarray((a*255).round().astype('uint8'))
 def quackbo(m):
-    """o Quackbo original de Romeu Pacheco (tools/fontes/quackbo.glb): cabeça, faixa, cartucheira e corpo são do modelo dele; aqui só os braços viram para o volante"""
+    """o Quackbo original do autor do jogo (tools/fontes/quackbo.glb): cabeça, faixa, cartucheira e corpo são do modelo dele; aqui só os braços viram para o volante"""
     P,N,U,I,im=le_glb(os.path.join(os.path.dirname(os.path.abspath(__file__)),'fontes','quackbo.glb')); os.makedirs(f'{DEST}/../texturas',exist_ok=True)
-    for q,n in zip(im,('cor','orm','nor')): q.save(f'{DEST}/../texturas/quackbo_{n}.png')
-    al=np.asarray(im[0]).astype(float)/255; w=al.shape[0]-1; C=al[(U[:,1]%1*w).astype(int),(U[:,0]%1*w).astype(int)]; K=.60; am='#e9b93c'; la='#d9762a'; sat=C.max(1)-C.min(1)
+    for q,n in zip(im,('cor','orm','nor')): (calibra(q) if n=='cor' else q).save(f'{DEST}/../texturas/quackbo_{n}.png')
+    al=np.asarray(im[0]).astype(float)/255; w=al.shape[0]-1; C=al[(U[:,1]%1*w).astype(int),(U[:,0]%1*w).astype(int)]; K=.60; am='#e49d08'; la='#db4802'; sat=C.max(1)-C.min(1)
     # ---- faixa: as pontas voam para trás com o vento
     fx=(C[:,0]>.35)&(C[:,1]<C[:,0]*.42)&(P[:,1]>1.02)&((P[:,0]>.47)|(P[:,0]<-.47)|(P[:,1]<1.30)&(np.abs(P[:,0])>.40)); no=np.array([.40,1.45,.10]); P=P.copy(); N=N.copy()
     if fx.any():
@@ -254,7 +259,12 @@ PIL=dict(quackbo=(quackbo,'#4d5b34','#d3202a'),sahur=(sahur,'#8a5428','#f0c02c')
 def novo(): m=Malha(); m.pivos={}; return m
 R=[]
 def fim(m,n): R.append((n,m.grava(f'{DEST}/{n}.glb')))
-for n,(fn,c1,c2) in PIL.items(): m=novo(); kart(m,c1,c2); fn(m); fim(m,f'kart_{n}')
+import pilotos      # os nove pilotos esculpidos; o Quackbo continua com o modelo original
+pilotos.H.update(VC=VC,VM_=VM_,PULSO=PULSO,VR=VR,sombrinha=sombrinha); SO=[a for a in sys.argv[1:] if a in PIL]; pilotos.DET=1.5 if '--rascunho' in sys.argv else 1.0
+for n,(fn,c1,c2) in PIL.items():
+    if SO and n not in SO: continue
+    m=novo(); kart(m,c1,c2); t0=time.time(); pilotos.PIL.get(n,fn)(m); fim(m,f'kart_{n}'); print(n,sum(len(np.concatenate(b[4]))//3 for b in m.b.values()),'triângulos',round(time.time()-t0,1),'s',flush=True)
+if SO: sys.exit()
 # ---- itens ----
 def item(n):
     def d(f): m=novo(); m.no=n; f(m); fim(m,'item_'+n); return f

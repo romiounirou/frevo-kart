@@ -44,11 +44,14 @@ func _process(d: float) -> void:
 		for k: Kart in alvo.corrida.karts:
 			if k == alvo: continue
 			var r := k.global_position - global_position; var ad := r.dot(fr); k.corpo.visible = not k.fora_jogo and not (ad > -2.0 and ad < ds - 1.4 and absf(r.dot(global_basis.x)) < 1.9)
+	if Jogo.args.has("cine"):     # enquadramento de cartão-postal: direita, altura, frente; alvo; campo de visão, no referencial da rua
+		var q: PackedFloat64Array = String(Jogo.args.cine).split(";")[mini(alvo.corrida._ft, String(Jogo.args.cine).split(";").size() - 1)].split_floats(":"); var y2 := alvo.mov; var fx := Vector3(-sin(y2), 0, -cos(y2)); var dx := Vector3(cos(y2), 0, -sin(y2)); look_at_from_position(o + dx * q[0] + Vector3.UP * q[1] + fx * q[2], o + dx * q[3] + Vector3.UP * q[4] + fx * q[5]); fov = q[6]
+		for k: Kart in alvo.corrida.karts: k.corpo.visible = true
 	if alvo.corrida and self == alvo.corrida.cam: alvo.pista.contraluz(-global_basis.z, d, alvo.s, alvo.lat); alvo.pista.aplica_dourado()
 	_pos()
 func _pos() -> void:
 	if borrao:
-		borrao.forca = .42 if Jogo.cfg.get("desfoque", true) else 0.0; var p := alvo.pista; var ds := p.sol.global_basis.z; var al := global_position + ds * 900.0; borrao.raios = 0.0; borrao.clarao = 0.0; borrao.perto = near / 2.2 if alvo._dentro else 9.0
+		borrao.forca = .10 if Jogo.args.has("cine") else .42 if Jogo.cfg.get("desfoque", true) else 0.0; var p := alvo.pista; var ds := p.sol.global_basis.z; var al := global_position + ds * 900.0; borrao.raios = 0.0; borrao.clarao = 0.0; borrao.perto = near / 2.2 if alvo._dentro else 9.0
 		if not is_position_behind(al):
 			var v := get_viewport().get_visible_rect().size; var u := unproject_position(al) / v; borrao.sol_uv = u; borrao.cor_sol = p.sol.light_color; var fora := maxf(absf(u.x - .5), absf(u.y - .5)); borrao.raios = p.raios * (1.0 - smoothstep(.55, .95, fora)) * (.30 if p.hora in ["por", "tarde"] else 1.0); borrao.clarao = (.12 + .16 * p.dourado) * (1.0 - p.noite) * (1.0 - smoothstep(.5, .75, fora)) * (1.0 if p.hora in ["por", "tarde"] else .35)
 	if reflexo_rua:

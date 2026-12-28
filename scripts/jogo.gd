@@ -51,6 +51,11 @@ var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "desfoque": true, "ca
 var args := {}
 var _tela: CanvasLayer
 
+func _init() -> void:   # texturas em alta num pacote opcional ao lado do executável
+	if OS.has_feature("macos"): cfg.qualidade = 1      # primeira abertura no Mac: começa em Média; quem quiser sobe em Opções
+	var b := OS.get_executable_path().get_base_dir()
+	for hd: String in [b.path_join("hd.pck"), b.path_join("../../../hd.pck")]:      # no Mac o executável fica dentro do .app
+		if OS.has_feature("template") and FileAccess.file_exists(hd): ProjectSettings.load_resource_pack(hd, false); break
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var f := FileAccess.open("user://frevo_kart.json", FileAccess.READ)
@@ -85,14 +90,19 @@ func aplica_tela() -> void:
 	var q := int(cfg.qualidade)
 	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
 	v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-	v.scaling_3d_scale = [0.7, 0.9, 1.0, 1.0][q]
+	v.scaling_3d_scale = [0.7, 0.9, 1.0, 1.0][q] * _folga(v.size.y)
+	if not v.size_changed.is_connected(_mudou_janela): v.size_changed.connect(_mudou_janela)
 	v.mesh_lod_threshold = [3.0, 1.5, 1.0, 0.7][q]
 	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096, 8192][q], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
 
+## Em telas muito densas (Retina, 4K) o 3D é desenhado em menos linhas; a interface continua na resolução cheia.
+func _folga(altura: int) -> float: return clampf([900.0, 1080.0, 1440.0, 2160.0][int(cfg.qualidade)] / maxf(1.0, altura), .35, 1.0)
+func _mudou_janela() -> void: var v := get_tree().root; v.scaling_3d_scale = [0.7, 0.9, 1.0, 1.0][int(cfg.qualidade)] * _folga(v.size.y)
+
 ## qualidade de imagem de uma vista (janela ou metade da tela dividida)
 func aplica_vista(v: Viewport) -> void:
-	var q := int(cfg.qualidade); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q]; v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA; v.scaling_3d_scale = [.65, .8, 1.0, 1.0][q]; v.mesh_lod_threshold = [4.0, 2.5, 1.5, 1.0][q]; v.positional_shadow_atlas_size = 1024
+	var q := int(cfg.qualidade); v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q]; v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA; v.scaling_3d_scale = [.65, .8, 1.0, 1.0][q] * _folga(get_tree().root.size.y); v.mesh_lod_threshold = [4.0, 2.5, 1.5, 1.0][q]; v.positional_shadow_atlas_size = 1024
 ## Em dupla: jogador 1 no WASD ou primeiro controle; jogador 2 nas setas ou segundo controle.
 const TECLAS2 := {"acelerar": KEY_UP, "frear": KEY_DOWN, "esquerda": KEY_LEFT, "direita": KEY_RIGHT, "derrapar": KEY_COMMA, "item": KEY_PERIOD, "olhar_tras": KEY_SLASH, "camera": KEY_M}
 func prepara_controles() -> void:
@@ -103,7 +113,7 @@ func prepara_controles() -> void:
 		InputMap.add_action(b, InputMap.action_get_deadzone(a))
 		if not dois: continue
 		for e: InputEvent in InputMap.action_get_events(a):
-			if e is InputEventKey: if e.physical_keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]: InputMap.action_erase_event(a, e)
+			if e is InputEventKey: if e.physical_keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER]: InputMap.action_erase_event(a, e)
 			else: var c: InputEvent = e.duplicate(); c.device = 1; InputMap.action_add_event(b, c); var d: InputEvent = e.duplicate(); d.device = 0; InputMap.action_erase_event(a, e); InputMap.action_add_event(a, d)
 		var t := InputEventKey.new(); t.physical_keycode = TECLAS2[a]; InputMap.action_add_event(b, t)
 

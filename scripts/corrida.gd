@@ -96,7 +96,7 @@ func avisa_todos(x: String) -> void: for q in jogs: q.hud.aviso(x)
 func treme(k: Kart, v: float) -> void: var q := _de(k); if q: q.cam.treme(v); if v > .7: q.dano = 1.0
 func _telas(dt: float) -> void:
 	for q in jogs:
-		var k: Kart = q.k; var m: ShaderMaterial = q.tela; q.dano = move_toward(q.dano, 0.0, dt * 2.2); q.tb = lerpf(q.get("tb", 0.0), 1.0 if k.turbo > 0.0 else 0.0, 1.0 - exp(-9.0 * dt)); m.set_shader_parameter("vel", clampf(absf(k.vel) / 30.0, 0, 1.3)); m.set_shader_parameter("turbo", q.tb); m.set_shader_parameter("mela", clampf(k.mela / 1.6, 0, 1)); m.set_shader_parameter("chuva", clampf(chuva_t, 0, 1)); m.set_shader_parameter("dano", q.dano); m.set_shader_parameter("calor", pista.calor * (1.0 - _molha)); var gb: Basis = q.cam.global_basis; m.set_shader_parameter("horizonte", .5 - (gb.z.y / maxf(.2, Vector2(gb.z.x, gb.z.z).length())) / (2.0 * tan(deg_to_rad(q.cam.fov * .5)))); m.set_shader_parameter("efeitos", 1.0 if Jogo.cfg.get("desfoque", true) else .25); var v: Viewport = q.cam.get_viewport(); var z := v.get_visible_rect().size; m.set_shader_parameter("razao", z.x / z.y)
+		var k: Kart = q.k; var m: ShaderMaterial = q.tela; q.dano = move_toward(q.dano, 0.0, dt * 2.2); q.tb = lerpf(q.get("tb", 0.0), 1.0 if k.turbo > 0.0 else 0.0, 1.0 - exp(-9.0 * dt)); m.set_shader_parameter("vel", clampf(absf(k.vel) / 30.0, 0, 1.3)); m.set_shader_parameter("turbo", q.tb); m.set_shader_parameter("mela", clampf(k.mela / 1.6, 0, 1)); m.set_shader_parameter("chuva", clampf(chuva_t, 0, 1)); m.set_shader_parameter("dano", q.dano); m.set_shader_parameter("calor", pista.calor * (1.0 - _molha)); var gb: Basis = q.cam.global_basis; m.set_shader_parameter("horizonte", .5 - (gb.z.y / maxf(.2, Vector2(gb.z.x, gb.z.z).length())) / (2.0 * tan(deg_to_rad(q.cam.fov * .5)))); m.set_shader_parameter("efeitos", 1.0 if not Jogo.args.has("cine") and Jogo.cfg.get("desfoque", true) else (.08 if Jogo.args.has("cine") else .25)); var v: Viewport = q.cam.get_viewport(); var z := v.get_visible_rect().size; m.set_shader_parameter("razao", z.x / z.y)
 func _mais_moedas() -> void:
 	var s0 := float(pista.J.largada) + 30.0; var n := 0
 	while s0 < float(pista.J.largada) + pista.L - 20.0 and n < 260:
@@ -480,18 +480,27 @@ func _grava_fantasma() -> void:
 func _process(_d: float) -> void:
 	if not _fotos.is_empty(): _tira_foto()
 var _nf := 0
+var _posto := false
+var _ft := 0
 func _tira_foto() -> void:   # modo de teste: --foto=5,20,40 --saida=/pasta (adianta a simulação sem desenhar)
+	if Jogo.args.has("pos") and not _posto and t > _fotos[0] - 1.0:      # junta o pelotão num ponto da pista para o retrato
+		_posto = true; var ps := String(Jogo.args.pos).split(";"); var s0 := float(ps[mini(_ft, ps.size() - 1)])
+		for i in karts.size(): var k: Kart = karts[(i + karts.find(eu)) % karts.size()]; k.posiciona(pista.L + s0 - i * 4.6 if pista.fechado else s0 - i * 4.6, [0.0, 2.3, -2.2, 1.2, -1.4, 2.6, -2.6, .6][i % 8]); k.vel = k.vmax * .8; k.turbo = .6 if i < 2 else 0.0
 	var p := 0
-	while t < _fotos[0] and p < 2400: p += 1; _physics_process(1.0 / 120.0); cam._process(1.0 / 120.0)
+	while t < (_fotos[0] - .95 if Jogo.args.has("pos") and not _posto else _fotos[0]) and p < 2400: p += 1; _physics_process(1.0 / 120.0); cam._process(1.0 / 120.0)
 	if t < _fotos[0]: return
 	if _nf == 0:
 		for q in jogs: q.cam.ini = true; q.cam._fov = 74.0
 	if Jogo._tela: Jogo._tela.visible = false
 	hud._cont.modulate.a = 0.0
+	if Jogo.args.has("cine"): hud.visible = false
 	for k in karts: k.reset_physics_interpolation()
+	if _nf == 0 and Jogo.args.has("painel"):      # --painel=pausa ou --painel=resultado
+		if Jogo.args.painel == "pausa": hud.pausa()
+		else: hud.resultado(tabela())
 	_nf += 1
-	if _nf < 9: return
-	_nf = 0; get_viewport().get_texture().get_image().save_jpg("%s/corrida_%s_%d.jpg" % [Jogo.args.saida, Jogo.pista, int(_fotos[0])], .9); _fotos.pop_front()
+	if _nf < (26 if Jogo.args.has("painel") else 9): return
+	_nf = 0; get_viewport().get_texture().get_image().save_jpg("%s/corrida_%s_%d.jpg" % [Jogo.args.saida, Jogo.pista, int(_fotos[0])], .9); _fotos.pop_front(); _ft += 1; _posto = false
 	if _fotos.is_empty(): get_tree().quit()
 func _exit_tree() -> void:
 	if get_viewport(): get_viewport().disable_3d = false

@@ -1,0 +1,48 @@
+/* A arte de Frevo Kart. Página de 300 x 220 mm; tudo em milímetros. */
+@font-face{font-family:Titulo;src:url(../fontes/titulo.ttf)}
+@font-face{font-family:Texto;src:url(fontes/BarlowSemiCondensed-Regular.ttf);font-weight:400}
+@font-face{font-family:Texto;src:url(fontes/BarlowSemiCondensed-Italic.ttf);font-weight:400;font-style:italic}
+@font-face{font-family:Texto;src:url(fontes/BarlowSemiCondensed-Medium.ttf);font-weight:500}
+@font-face{font-family:Texto;src:url(../fontes/texto.ttf);font-weight:600}
+@page{size:300mm 220mm;margin:0}
+:root{--tinta:#0a1030;--noite:#0f1f57;--azul:#1d5fd0;--ouro:#ffd21a;--brasa:#ff7a1a;--verm:#e4262c;--verde:#14803a}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:Texto,sans-serif;color:var(--tinta);background:#888;font-size:4.1mm;line-height:5.9mm}
+.pg{position:relative;width:300mm;height:220mm;overflow:hidden;background:#fff;break-after:page;break-inside:avoid}
+.pg:last-child{break-after:auto}
+.t,.f,.d{position:absolute}
+.t{text-wrap:pretty;hyphens:manual}
+.t p+p{margin-top:2.6mm}
+.t b,.t strong{font-weight:600}
+.f img{display:block;width:100%;height:100%;object-fit:cover}
+.f.cont img{object-fit:contain}
+.escura{color:#fff}
+h1,h2,h3{font-family:Titulo;font-weight:400;line-height:1.02;text-wrap:balance}
+h2{font-size:11.5mm}
+h3{font-size:6.4mm;line-height:1.08}
+.lead{font-size:5.3mm;line-height:7.3mm}
+.leg{font-size:3.35mm;line-height:4.5mm;font-weight:500}
+.leg b{font-weight:600}
+.fol{position:absolute;bottom:7.5mm;font-size:3.3mm;line-height:1;font-weight:600;right:16mm}
+.fol i{font-style:normal;font-weight:500;margin-right:3mm;opacity:.75}
+.pl{display:inline-block;position:relative;padding:1.5mm 5mm 1.7mm;font-weight:600;line-height:1.15;color:#fff;z-index:0}
+.pl::before{content:"";position:absolute;inset:0;background:var(--c,var(--verm));transform:skewX(-14deg);z-index:-1}
+.pl.o{color:var(--tinta);--c:var(--ouro)}
+/* abertura de capítulo */
+.ab h1{font-size:25mm;line-height:.96}
+.ab .n{font-family:Titulo;font-size:9mm;line-height:1}
+.dado{border-collapse:collapse;width:100%;font-size:3.7mm;line-height:4.8mm}
+.dado td{padding:1.45mm 0;border-top:.25mm solid currentColor;vertical-align:top}
+.dado td:first-child{font-weight:600;padding-right:4mm;white-space:nowrap}
+.dado td:last-child{text-align:left}
+.dado.num td:last-child{text-align:right}
+ol.marcos{list-style:none;font-size:3.5mm;line-height:4.5mm}
+ol.marcos li{position:relative;padding-left:7.5mm;break-inside:avoid;margin-bottom:1.75mm}
+ol.marcos li b{display:block;font-weight:600}
+ol.marcos i{position:absolute;left:0;top:.1mm;font-style:normal;font-weight:600;width:5mm;height:5mm;border-radius:50%;background:var(--verm);color:#fff;text-align:center;line-height:4.9mm;font-size:3.1mm}
+.barra{display:flex;gap:1mm}.barra i{width:9mm;height:4mm;transform:skewX(-14deg);background:currentColor;opacity:.2}.barra i.s{opacity:1}
+svg text{font-family:Texto;font-weight:600}
+.cit{font-family:Titulo;font-size:7.2mm;line-height:9mm}
+.sum{list-style:none}.sum li{display:flex;align-items:baseline;gap:5mm;padding:2mm 0;border-top:.3mm solid rgba(255,255,255,.35)}.sum b{font-family:Titulo;font-weight:400;font-size:6.6mm;line-height:8mm;flex:1}.sum a{color:inherit;text-decoration:none;display:contents}.sum span{font-weight:600;font-size:4.4mm}
+.item{font-size:3.7mm;line-height:4.9mm}.item b{display:block;font-family:Titulo;font-weight:400;font-size:5mm;line-height:6mm}

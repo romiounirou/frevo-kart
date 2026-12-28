@@ -1,0 +1,72 @@
+class_name Des
+## Desenho da interface: placas inclinadas, letreiros com contorno duplo, retícula e fotos recortadas.
+const INC := .27                # inclinação das placas (deslocamento em x por unidade de altura)
+const TINTA := Color("#0a1030")
+const AZUL := Color("#1d5fd0")
+const NOITE := Color("#0f1f57")
+const OURO := Color("#ffd21a")
+const BRASA := Color("#ff7a1a")
+const VERM := Color("#e4262c")
+const VERDE := Color("#1fa34a")
+const FREVO := [Color("#e4262c"), Color("#ffd21a"), Color("#1f64d6"), Color("#1fa34a")]
+static var _ret := {}; static var _pos := {}
+static func t() -> Font: return Visual.fonte_titulo()
+static func g() -> Font: return Visual.fonte_texto()
+static func retrato(id: String) -> Texture2D:
+	if not _ret.has(id): _ret[id] = load("res://texturas/retratos/%s.png" % id)
+	return _ret[id]
+static func postal(id: String) -> Texture2D:
+	if not _pos.has(id): _pos[id] = load("res://texturas/postais/%s.jpg" % id)
+	return _pos[id]
+static func cantos(r: Rect2, inc := INC) -> PackedVector2Array:
+	var d := r.size.y * inc * .5; return PackedVector2Array([Vector2(r.position.x + d, r.position.y), Vector2(r.end.x + d, r.position.y), Vector2(r.end.x - d, r.end.y), Vector2(r.position.x - d, r.end.y)])
+static func placa(c: CanvasItem, r: Rect2, a: Color, b := Color.TRANSPARENT, inc := INC) -> void:
+	if r.size.x <= 0.5 or r.size.y <= 0.5: return
+	if b == Color.TRANSPARENT: b = a
+	c.draw_polygon(cantos(r, inc), PackedColorArray([a, a, b, b]))
+## moldura completa: sombra, contorno escuro, filete claro e miolo em degradê
+static func quadro(c: CanvasItem, r: Rect2, a: Color, b: Color, filete := Color.WHITE, e := 3.0, sombra := true, inc := INC) -> void:
+	if sombra: placa(c, Rect2(r.position + Vector2(5, 8), r.size).grow(e + 3), Color(TINTA, .38 * a.a), Color.TRANSPARENT, inc)
+	placa(c, r.grow(e + 3.5), Color(TINTA, a.a), Color.TRANSPARENT, inc); placa(c, r.grow(e), Color(filete, filete.a * a.a), Color.TRANSPARENT, inc); placa(c, r, a, b, inc)
+static func foto(c: CanvasItem, tx: Texture2D, r: Rect2, m := Color.WHITE, inc := INC, zoom := 1.0, desvio := Vector2.ZERO) -> void:
+	if tx == null: placa(c, r, AZUL * m, NOITE * m, inc); return
+	var p := cantos(r, inc); var d := absf(r.size.y * inc * .5); var b := r.grow_individual(d, 0, d, 0); var ts := tx.get_size(); var k := minf(ts.x / b.size.x, ts.y / b.size.y) / zoom; var s := b.size * k; var o := (ts - s) * (Vector2(.5, .5) + desvio); var uv := PackedVector2Array()
+	for v in p: uv.append((o + (v - b.position) * k) / ts)
+	c.draw_polygon(p, PackedColorArray([m, m, m, m]), uv, tx)
+static func rosto(c: CanvasItem, id: String, r: Rect2, m := Color.WHITE, inc := INC) -> void: foto(c, retrato(id), r, m, inc, 1.02, Vector2(0, -.12))
+static func reticula(c: CanvasItem, r: Rect2, cor: Color, inc := INC, passo := 9.0) -> void:
+	var ny := int(r.size.y / passo)
+	for j in ny:
+		var y := r.position.y + (j + .5) * passo; var f := (j + 1.0) / ny; var dx := (.5 - (y - r.position.y) / r.size.y) * r.size.y * inc; var raio := passo * .46 * f; var n := int(r.size.x / passo)
+		for i in n: c.draw_circle(Vector2(r.position.x + dx + (i + .5 + (j % 2) * .5 - .25) * passo, y), raio, Color(cor, cor.a * f))
+static func larg(f: Font, s: String, tam: int) -> float: return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+## o: al (0 esq, 1 centro, 2 dir), ow/oc contorno, ow2/oc2 contorno de fora, inc inclinação da letra, e escala
+static func texto(c: CanvasItem, f: Font, p: Vector2, s: String, tam: int, cor := Color.WHITE, o := {}) -> void:
+	var w := larg(f, s, tam); var al: int = o.get("al", 0); var x := -w * .5 if al == 1 else -w if al == 2 else 0.0; var e: float = o.get("e", 1.0); var q := Vector2(x, 0)
+	c.draw_set_transform_matrix(Transform2D(Vector2(e, 0), Vector2(-float(o.get("inc", .0)) * e, e), p))
+	if o.get("ow2", 0) > 0: c.draw_string_outline(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, o.ow2, Color(o.get("oc2", TINTA), cor.a))
+	if o.get("ow", 0) > 0: c.draw_string_outline(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, o.ow, Color(o.get("oc", TINTA), cor.a))
+	c.draw_string(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, cor); c.draw_set_transform_matrix(Transform2D.IDENTITY)
+static func letreiro(c: CanvasItem, p: Vector2, s: String, tam: int, cor := Color.WHITE, fora := OURO, al := 0, e := 1.0) -> void:
+	texto(c, t(), p + Vector2(tam * .05, tam * .08), s, tam, Color(TINTA, .35 * cor.a), {al = al, ow = int(tam * .42), oc = TINTA, inc = .14, e = e})
+	texto(c, t(), p, s, tam, Color(cor, cor.a), {al = al, ow2 = int(tam * .42), oc2 = TINTA, ow = int(tam * .30), oc = fora, inc = .14, e = e}); texto(c, t(), p, s, tam, cor, {al = al, ow = int(tam * .17), oc = TINTA, inc = .14, e = e})
+static func linhas(f: Font, s: String, tam: int, w: float) -> PackedStringArray:
+	var r := PackedStringArray(); var l := ""
+	for p in s.split(" "):
+		var q := p if l == "" else l + " " + p
+		if larg(f, q, tam) > w and l != "": r.append(l); l = p
+		else: l = q
+	if l != "": r.append(l)
+	return r
+static func quad(c: CanvasItem, p: Array, k: Array) -> void: c.draw_polygon(PackedVector2Array(p), PackedColorArray(k))
+## fitas de frevo correndo na diagonal
+static func fitas(c: CanvasItem, z: Vector2, tempo: float, a := .10) -> void:
+	var w := 92.0; var n := int((z.x + z.y) / w) + 6; var o := fposmod(tempo * 26.0, w * 4.0)
+	for i in n: var x := i * w - w * 5.0 + o; placa(c, Rect2(x, -20, w * .5, z.y + 40), Color(FREVO[posmod(i, 4)], a), Color(FREVO[posmod(i, 4)], a * .35), .9)
+static func mola(x: float) -> float:
+	x = clampf(x, 0, 1); return 1.0 + 2.2 * pow(x - 1.0, 3) + 1.2 * pow(x - 1.0, 2) if x < 1.0 else 1.0
+static func bandeirolas(c: CanvasItem, z: Vector2, tempo: float) -> void:
+	for k in 2:
+		var a := Vector2(-20 + k * z.x * .42, -6); var b := Vector2(z.x * (.62 + k * .45), -6); var n := 22
+		for i in n:
+			var f := (i + .5) / n; var p := a.lerp(b, f) + Vector2(0, sin(f * PI) * (38 + k * 16) + sin(tempo * 1.6 + i * .5) * 1.6); var s := 11.0; c.draw_colored_polygon(PackedVector2Array([p + Vector2(-s, 0), p + Vector2(s, 0), p + Vector2(sin(tempo * 2.2 + i) * 2.0, s * 1.9)]), FREVO[i % 4])

@@ -1,0 +1,44 @@
+[
+ {
+  "quando": "28/12/2026",
+  "titulo": "Contraluz sem ofuscar",
+  "texto": "O sol da ponte clareava a tela inteira. O brilho foi reduzido e o kart voltou a ser legível contra a luz.",
+  "imagens": [
+   "novo_contraluz_ponte.jpg"
+  ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "Quackbo de verdade no kart",
+  "texto": "O pato feito de esferas saiu. Entrou o modelo original, com a cartucheira e as manchas de lama, sentado e com as asas no volante.",
+  "imagens": [
+   "novo_quackbo_cartucheira.png"
+  ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "Interface refeita",
+  "texto": "Menu, modos, pilotos, pistas, opções, controles e pódio ganharam placas inclinadas, retratos e a cidade em tela cheia.",
+  "imagens": [
+   "nova_ui_opcoes.png"
+  ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "Nove pilotos esculpidos de novo",
+  "texto": "Os pilotos montados com formas simples deram lugar a esculturas contínuas, com rosto, roupa e material próprios. A forma do Quackbo não mudou; só a cor foi acertada para a luz do jogo.",
+  "imagens": [
+   "novo_elenco_retratos.jpg"
+  ]
+ },
+ {
+  "quando": "28/12/2026",
+  "titulo": "A primeira versão para Mac",
+  "texto": "O jogo passou a sair para Mac, com chip Apple ou Intel. As seis pistas ganharam cartões fotografados no próprio jogo, e o painel subiu: os termômetros saíam cortados.",
+  "imagens": [
+   "nova_ui_pistas.png",
+   "nova_ui_hud_corrida.jpg",
+   "final_corrida_pontes_8.jpg"
+  ]
+ }
+]
