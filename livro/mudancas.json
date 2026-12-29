@@ -115,5 +115,47 @@
   "imagens": [
    "mudanca_14_cada_um_segura_do_seu_jeito_1.jpg"
   ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "Cinco lugares para correr",
+  "texto": "Caxangá, Agamenon, Cidade Universitária, Apipucos e Brasília Teimosa entraram no mapa. A escolha partiu de uma pergunta do autor: onde o Recife daria uma boa pista? A Caxangá foi ideia dele.",
+  "imagens": [
+   "corrida_caxanga.jpg",
+   "corrida_teimosa.jpg"
+  ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "Um modo para voltar sempre",
+  "texto": "A carreira tem oito capítulos com duelos, e a garagem deixa trocar carroceria, rodas, enfeite e pintura. O autor pediu melhorias nas peças, e doze delas foram refeitas.",
+  "imagens": [
+   "tela_carreira.png",
+   "tela_garagem.png"
+  ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "Seis rostos novos",
+  "texto": "Amandinha, Mel Cabrita, Capivara, Maestro, Bumba Meu Boi e Cangaceira. Depois da primeira versão, Mel virou maltês, Amandinha ficou ruiva de olhos castanhos e a capivara ganhou bochecha.",
+  "imagens": [
+   "novos_pilotos.png"
+  ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "A rua responde",
+  "texto": "Cadeira, cone e coco tombam quando o kart passa. Pombos levantam voo, o caramelo corre atrás e, no meio da prova, podem vir bola, fogos ou ventania.",
+  "imagens": [
+   "corrida_teimosa_2.jpg"
+  ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "Noite com o céu certo",
+  "texto": "As estrelas estão nas posições em que aparecem no Recife, a Via Láctea é a do panorama do ESO e a Lua tem as manchas de verdade.",
+  "imagens": [
+   "corrida_agamenon.jpg"
+  ]
  }
 ]

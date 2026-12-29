@@ -294,6 +294,13 @@ def texto(m,mat,txt,h,prof,col,esp=0,fonte='DejaVu Sans'):
             if len(q)>3: g=g.symmetric_difference(Polygon(q).buffer(0))
         L.append((x,g)); x+=max(a,28)+esp
     e=h/73; cs=col if isinstance(col,list) else [col]
+    if h<.8:      # letreiro de loja: só a face da frente, com contorno mais simples (as laterais têm 5 cm e ninguém vê)
+        for i,(dx,g) in enumerate(L):
+            for p in partes(shapely.affinity.translate(shapely.affinity.scale(g.simplify(1.3),e,e,origin=(0,0)),(dx-x/2)*e,0)) if not g.is_empty else []:
+                t=triang(p)
+                if not len(t): continue
+                q=t.reshape(-1,2); P=np.c_[q,np.full(len(q),prof/2)].reshape(-1,3,3); k=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0])[:,2]<0; P[k]=P[k][:,::-1]; m.tris(mat,P,cs[i%len(cs)],P[:,:,:2])
+        return x*e
     for i,(dx,g) in enumerate(L):
         if not g.is_empty: m.perfil(mat,shapely.affinity.translate(shapely.affinity.scale(g.simplify(.4),e,e,origin=(0,0)),(dx-x/2)*e,0),(0,0,-prof/2),(1,0,0),(0,1,0),(0,0,1),prof,cs[i%len(cs)])
     return x*e

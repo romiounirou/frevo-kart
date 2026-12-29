@@ -45,6 +45,7 @@ var sorteio := 0.0
 var moedas := 0
 var escudo := 0.0
 var galo := 0.0
+var pirueta := 0.0              # golpe da Amandinha: gira sem perder o rumo
 var molhado := 0.0
 var rodando := 0.0
 var imune := 0.0
@@ -119,13 +120,15 @@ var _preso := 0.0
 var rng := RandomNumberGenerator.new()
 const CORES := [Color(.35, .7, 1), Color(1, .62, .1), Color(1, .25, .75)]
 
+var pecas = {}                  # carroceria, rodas, enfeite e pintura (Garagem)
 func prepara(p: Pista, c: Node, quem: String, h: bool, classe: int) -> void:
 	pista = p; corrida = c; id = quem; humano = h; auto = not h
 	var d: Array = Jogo.PILOTOS[quem]
-	vmax = Jogo.VEL[classe] * (1.0 + (d[2] - 3) * .022); acel = 10.5 + d[3] * 1.5; giro = 1.50 + d[4] * .085; peso = .7 + d[5] * .12
+	pecas = Garagem.limpa(pecas); var at := Garagem.atributos(quem, pecas)
+	vmax = Jogo.VEL[classe] * (1.0 + (at[0] - 3) * .022); acel = 10.5 + at[1] * 1.5; giro = 1.50 + at[2] * .085; peso = .7 + at[3] * .12
 	rng.seed = hash(quem) + Time.get_ticks_usec() * (0 if Jogo.args.has("pista") else 1)
 	hab = rng.randf_range(.90, .99)
-	corpo = (load("res://modelos/kart_%s.glb" % quem) as PackedScene).instantiate(); add_child(corpo); Visual.veste(corpo)
+	corpo = (load("res://modelos/kart_%s.glb" % quem) as PackedScene).instantiate(); add_child(corpo); Visual.veste(corpo); Garagem.monta(corpo, quem, pecas)
 	for r in ["roda_fe", "roda_fd", "roda_te", "roda_td"]: _rodas.append(corpo.find_child(r, true, false))
 	# a sombra vem de uma malha única e leve; só o kart do jogador, em Alta e Ultra, projeta a própria forma detalhada
 	if not (h and int(Jogo.cfg.qualidade) > 1):
@@ -210,7 +213,7 @@ func _apoio(b: float) -> float:
 	return clampf(b + clampf(er * 2.6, -.75, .75) * (1.0 - absf(b)), -1.0, 1.0)
 
 func nk(x: String) -> bool: return x.ends_with("arretada")
-func forte() -> bool: return galo > 0.0 or rojao > 0.0 or gigante > 0.0
+func forte() -> bool: return galo > 0.0 or pirueta > 0.0 or rojao > 0.0 or gigante > 0.0
 func ferve(x: float, nome := "") -> void:
 	if fim or fora_jogo or corrida == null or espera > 0.0 or not corrida.valendo or Jogo.modo == "tempo": return
 	combo = combo + 1 if t_combo > 0.0 else 1; t_combo = 4.0; var g := x * (1.0 + minf(combo - 1, 5) * .15); var antes := frevo; frevo = minf(1.0, frevo + g)
@@ -231,7 +234,7 @@ func atingido(forte := 1.0) -> bool:
 func passo(dt: float, livre: bool) -> void:
 	t_volta += dt if livre and not fim else 0.0
 	if fora_jogo: return
-	escudo = maxf(0.0, escudo - dt); galo = maxf(0.0, galo - dt); molhado = maxf(0.0, molhado - dt); rodando = maxf(0.0, rodando - dt); imune = maxf(0.0, imune - dt)
+	escudo = maxf(0.0, escudo - dt); galo = maxf(0.0, galo - dt); pirueta = maxf(0.0, pirueta - dt); molhado = maxf(0.0, molhado - dt); rodando = maxf(0.0, rodando - dt); imune = maxf(0.0, imune - dt)
 	rojao = maxf(0.0, rojao - dt); grudado = maxf(0.0, grudado - dt); mela = maxf(0.0, mela - dt); gigante = maxf(0.0, gigante - dt); t_combo = maxf(0.0, t_combo - dt); _vez += 1
 	if turbo > 0.0: turbo -= dt
 	else: forca_turbo = 1.0
@@ -354,6 +357,7 @@ func _anima(dt: float, d: Vector3, ladeira: float, fora: bool) -> void:
 	rotation = Vector3(0, yaw, 0)
 	var k := 1.0 - exp(-9.0 * dt); _esq = lerpf(_esq, der * .36, 1.0 - exp(-8.0 * dt)); _incl.x = lerpf(_incl.x, asin(clampf(ladeira, -.6, .6)) + (.10 if turbo > 0 else 0.0) - (.08 if e_fr > .1 and vel > 4 else 0.0) + (clampf(vy * .025, -.25, .25) if ar else 0.0), k); _incl.y = lerpf(_incl.y, clampf(e_vi * vel / vmax, -1, 1) * (-.07 if der == 0 else .08), k); _dy = lerpf(_dy, 0.0, k)
 	var g := 0.0; if rodando > 0.0: g = rodando / 1.05 * TAU * 2.0
+	elif pirueta > 0.0: g = -smoothstep(0.0, 1.0, 1.0 - pirueta / 2.6) * TAU * 5.0
 	var mg := (1.0 - clampf(tar / .5, 0, 1)) * TAU if manobra else 0.0
 	corpo.rotation = Vector3(_incl.x, _esq + g + mg, _incl.y); corpo.position.y = sin(clampf(_pulo / .16, 0, 1) * PI) * .28 + (randf() * .025 if fora and vel > 5 else 0.0)
 	corpo.scale = Vector3(1.0 - _dy * .012, 1.0 + _dy * .022, 1.0 - _dy * .012) * 1.12 * _tam

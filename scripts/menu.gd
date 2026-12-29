@@ -2,6 +2,7 @@ extends Control
 ## Menu: modos, escolha de piloto (com kart em 3D), pista, opções, ajuda, créditos e pódio da copa.
 const CREDITOS := """Ruas, rios, contornos dos prédios e pontes: © colaboradores do OpenStreetMap (licença ODbL), via Overture Maps Foundation.
 Relevo: AWS Terrain Tiles (Mapzen/Tilezen).
+Céu da noite: estrelas do catálogo do d3-celestial (© Olaf Frohn, BSD), Via Láctea de ESO/S. Brunier (CC BY 4.0, adaptada), Lua da NASA/GSFC/ASU.
 Fontes: Lilita One e Barlow Semi Condensed (SIL OFL).
 
 Quackbo é personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D. Tung Tung Tung Sahur é um meme da internet, aqui como homenagem. Narração: voz sintética Kokoro (Apache 2.0).
@@ -27,6 +28,7 @@ func _ready() -> void:
 	_cria_vitrine(); Som.musica("menu"); _corte = Control.new(); _corte.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _corte.mouse_filter = MOUSE_FILTER_IGNORE; _corte.z_index = 50; _corte.draw.connect(_des_corte); add_child(_corte)
 	if Jogo.args.has("podio"): Jogo.args.erase("podio"); podio()
 	elif Jogo.args.has("tela"): call(Jogo.args.tela)
+	elif Jogo.carreira.x >= 0 and Jogo.na_carreira: Jogo.na_carreira = false; carreira()
 	else: inicio()
 	if Jogo.args.has("fotomenu"): _foto()
 func _foto() -> void:
@@ -34,7 +36,7 @@ func _foto() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(Jogo.args.fotomenu); get_tree().quit()
 func _process(d: float) -> void:
-	_t += d; queue_redraw()
+	_t += d; queue_redraw(); if _vitrine and _vp.get_parent().visible: _traz_karts()
 	if _tc < 1.0: _tc = minf(1.0, _tc + d * 2.6); _corte.queue_redraw()
 	for g: Gesto in _gestos: g.anima(d)
 	_tg = maxf(0.0, _tg - d); if _gestos.size() == 1: _gestos[0].quer = _tg > 0.0
@@ -64,9 +66,9 @@ func _vitrine_visivel(v: bool, lado := false) -> void:
 	_vp.get_parent().visible = v; var c: Camera3D = _vp.get_child(0); c.h_offset = -1.05 if lado else 0.0; c.v_offset = -.35 if lado else 0.0; c.fov = 40.0 if lado else 34.0
 func _cria_vitrine() -> void:
 	var sc := SubViewportContainer.new(); sc.stretch = true; add_child(sc); sc.anchor_left = .40; sc.anchor_right = 1.0; sc.anchor_top = .02; sc.anchor_bottom = .98; sc.mouse_filter = MOUSE_FILTER_IGNORE
-	_vp = SubViewport.new(); _vp.transparent_bg = true; _vp.own_world_3d = true; _vp.msaa_3d = Viewport.MSAA_4X; sc.add_child(_vp)
+	_vp = SubViewport.new(); _vp.transparent_bg = true; _vp.own_world_3d = true; sc.add_child(_vp); var fraco: bool = not Jogo.avancado(); _vp.msaa_3d = Viewport.MSAA_2X if fraco else Viewport.MSAA_4X; _vp.scaling_3d_scale = [.62, .8, 1.0, 1.0][int(Jogo.cfg.qualidade)] if fraco else 1.0
 	var cam := Camera3D.new(); cam.fov = 34; _vp.add_child(cam); cam.position = Vector3(0, 2.2, 6.4); cam.look_at_from_position(cam.position, Vector3(0, .72, 0))
-	var sol := DirectionalLight3D.new(); sol.rotation = Vector3(-.85, .7, 0); sol.light_energy = 1.05; sol.light_color = Color(1, .95, .85); sol.shadow_enabled = true; _vp.add_child(sol)
+	var sol := DirectionalLight3D.new(); sol.rotation = Vector3(-.85, .7, 0); sol.light_energy = 1.05; sol.light_color = Color(1, .95, .85); sol.shadow_enabled = not fraco or int(Jogo.cfg.qualidade) > 0; sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sol.directional_shadow_max_distance = 12.0; _vp.add_child(sol)
 	var contra := DirectionalLight3D.new(); contra.rotation = Vector3(-.4, 3.6, 0); contra.light_energy = .8; contra.light_color = Color(.6, .8, 1); _vp.add_child(contra)
 	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0, 0, 0, 0); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(.86, .91, 1); e.ambient_light_energy = .75; e.tonemap_mode = Environment.TONE_MAPPER_ACES; e.tonemap_white = 5.0
 	var sk := ProceduralSkyMaterial.new(); sk.sky_top_color = Color(.2, .45, .9); sk.sky_horizon_color = Color(.95, .95, .9); sk.ground_horizon_color = Color(.8, .7, .5); var ceu := Sky.new(); ceu.sky_material = sk; e.sky = ceu; e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -75,11 +77,46 @@ func _cria_vitrine() -> void:
 	var b := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 1.75; cm.bottom_radius = 1.9; cm.height = .22; cm.radial_segments = 64; b.mesh = cm; b.position.y = -.11
 	var mt := StandardMaterial3D.new(); mt.albedo_color = Color("#17307f"); mt.roughness = .32; mt.metallic = .25; b.material_override = mt; _prato.add_child(b)
 	for q in [[1.80, .05, Color("#ffd21a"), -.02], [1.62, .02, Color("#e4262c"), .005], [1.50, .02, Color("#234bb8"), .012]]: var an := MeshInstance3D.new(); var c2 := CylinderMesh.new(); c2.top_radius = q[0]; c2.bottom_radius = q[0]; c2.height = q[1]; c2.radial_segments = 64; an.mesh = c2; an.position.y = q[3] - q[1] * .5; var m2 := StandardMaterial3D.new(); m2.albedo_color = q[2]; m2.roughness = .4; an.material_override = m2; _prato.add_child(an)
-	_poe_kart(Jogo.piloto)
+	_poe_kart(Jogo.piloto); _vitrine = true; _falta = Jogo.PILOTOS.keys() if Jogo.avancado() else []; _falta.erase(Jogo.piloto)
+var _vitrine := false
 var _gestos: Array[Gesto] = []; var _tg := 0.0      # comemorações na vitrine e no pódio
+## Os karts chegam do disco em segundo plano, um por vez, e ficam prontos e escondidos: trocar de piloto é só mostrar outro.
+var _karts := {}; var _pede := ""; var _vem := ""; var _falta: Array = []
+func _arq_kart(id: String) -> String: return "res://modelos/kart_%s.glb" % id
+func _monta_kart(id: String) -> void:
+	if _karts.has(id): return
+	var k: Node3D = (load(_arq_kart(id)) as PackedScene).instantiate(); Visual.veste(k); _prato.add_child(k); k.scale = Vector3.ONE * 1.12; k.visible = false; _karts[id] = [k, Gesto.new(k, id)]
 func _poe_kart(id: String) -> void:
-	if _kart: _kart.queue_free()
-	_kart = (load("res://modelos/kart_%s.glb" % id) as PackedScene).instantiate(); Visual.veste(_kart); _prato.add_child(_kart); _kart.scale = Vector3.ONE * 1.12; _gestos = [Gesto.new(_kart, id)]
+	_pede = id
+	if not _karts.has(id):
+		if _kart == null: _monta_kart(id)
+		else: _falta.erase(id); _falta.push_front(id); return      # continua o anterior até este chegar
+	_troca_kart()
+func _troca_kart() -> void:
+	if _kart and _kart != _karts[_pede][0]: _kart.visible = false; for g in _gestos: g.festa = 0.0
+	_kart = _karts[_pede][0]; _kart.visible = true; _gestos = [_karts[_pede][1]]; _veste_kart()
+## o kart da vitrine leva as peças escolhidas por quem está montando
+var _conf = null
+func _veste_kart() -> void:
+	if _kart: Garagem.monta(_kart, _kart_id(), _conf if _conf != null else Jogo.cfg.kart)
+func _kart_id() -> String:
+	for k in _karts: if _karts[k][0] == _kart: return k
+	return Jogo.piloto
+func _traz_karts() -> void:
+	if _vem != "":
+		var e := ResourceLoader.load_threaded_get_status(_arq_kart(_vem))
+		if e == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+		_monta_kart(_vem); var id := _vem; _vem = ""
+		if not Jogo.avancado() and _karts.size() > 8:      # no celular a vitrine não guarda todo mundo: sai o mais longe na fila
+			var l: Array = Jogo.PILOTOS.keys(); var eu := l.find(_pede); var longe := ""; var dm := -1
+			for k: String in _karts: var ds := absi(l.find(k) - eu); if ds > dm and _karts[k][0] != _kart and k != id: dm = ds; longe = k
+			if longe != "": (_karts[longe][0] as Node3D).queue_free(); _karts.erase(longe)
+		if id == _pede and (_kart != _karts[id][0]): _troca_kart()
+		return
+	if _falta.is_empty(): return
+	_vem = _falta.pop_front()
+	if _karts.has(_vem): _vem = ""; return
+	ResourceLoader.load_threaded_request(_arq_kart(_vem))
 func _limpa(volta := Callable()) -> Control:
 	if _pag: _pag.queue_free()
 	_voltar = volta; _pag = Control.new(); _pag.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _pag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_pag); _fundo = "frevo"; _tc = 0.0; return _pag
@@ -104,6 +141,7 @@ func _quadro_pag(r: Rect2, ax := 0.0) -> void:
 
 # ------------------------------------------------------------------ páginas
 func inicio() -> void:
+	if _prato == null: get_tree().change_scene_to_file("res://cenas/menu.tscn"); return      # volta do pódio
 	_limpa(); _fundo = "foto"; _vitrine_visivel(true); _poe_kart(Jogo.piloto)
 	var lg := Control.new(); lg.mouse_filter = MOUSE_FILTER_IGNORE; _poe(lg, Rect2(0, 0, 640, 300)); lg.draw.connect(_des_logo.bind(lg)); var tw := lg.create_tween().set_loops(); tw.tween_callback(lg.queue_redraw); tw.tween_interval(.016)
 	var v := _coluna(50, 300, 380, 6); var p := _botao("Jogar", func():
@@ -120,7 +158,8 @@ func inicio() -> void:
 ## FREVO KART: letras pulando no compasso, cada uma de uma cor da sombrinha.
 func _des_logo(c: Control) -> void:
 	var f := Des.t(); var ent := clampf(_t * 1.6, 0, 1.4)
-	var gi := _t * .9; var u := Vector2(498, 104); var R := 80.0; for bd in [[9.0, Des.TINTA], [4.0, Color.WHITE]]:
+	var gi := _t * .9; var u := Vector2(498, 104); var R := 80.0
+	for bd in [[9.0, Des.TINTA], [4.0, Color.WHITE]]:
 		var pb := PackedVector2Array()
 		for k in 96: var an := k * TAU / 96; pb.append(u + Vector2.from_angle(gi + an) * (R - 9.0 * absf(sin(an * 4.0)) * 1.0 + bd[0]))
 		c.draw_colored_polygon(pb, bd[1])
@@ -144,10 +183,11 @@ func _des_logo(c: Control) -> void:
 				else: c.draw_string_outline(f, o, q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, w[1], 34, Color.WHITE if w[3] == 0 else Des.VERM); c.draw_string_outline(f, o, q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, w[1], 12, Des.TINTA); c.draw_string(f, o, q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, w[1], q[4])
 	c.draw_set_transform(Vector2.ZERO)
 
-const MODO_FOTO := {"rapida": "recife_antigo", "copa": "travessia", "tempo": "via_mangue", "eliminacao": "pontes", "batalha": "olinda", "moedas": "boa_viagem", "passeio": "recife_antigo"}
+const MODO_FOTO := {"carreira": "jaqueira", "rapida": "recife_antigo", "copa": "travessia", "tempo": "via_mangue", "eliminacao": "pontes", "batalha": "olinda", "moedas": "boa_viagem", "passeio": "recife_antigo"}
 const MODO_TX := {
+	"carreira": "Oito capítulos do sábado de Zé Pereira à Quarta-feira ingrata. Junte estrelas, vença os duelos e libere pilotos e peças para montar o seu kart.",
 	"rapida": "Uma pista, oito karts e todos os itens liberados. Largada, derrapagem e bagunça.",
-	"copa": "Copa Pernambuco, com seis pistas, ou Copa dos Bairros, com cinco. Cada chegada vale pontos e quem somar mais sobe no lugar mais alto do pódio.",
+	"copa": "Copa Pernambuco, Copa dos Bairros ou Copa Reta Grande. Cada chegada vale pontos e quem somar mais sobe no lugar mais alto do pódio.",
 	"tempo": "Só você, três caldos de cana e o fantasma do seu recorde.",
 	"eliminacao": "A cada 20 segundos quem estiver em último sai da rua. Vence quem sobrar.",
 	"batalha": "Três balões por kart. Acerte os outros, proteja os seus e seja o último de pé.",
@@ -155,11 +195,13 @@ const MODO_TX := {
 	"passeio": "Sem rivais e sem pressa. Visite os pontos famosos do circuito e veja a cidade.",
 }
 func modos() -> void:
-	_limpa(inicio); _vitrine_visivel(false); _titulo("Dois jogadores" if Jogo.dois else "Escolha o modo"); var l: Array = Jogo.MODOS_DUPLA if Jogo.dois else Jogo.MODOS.keys(); var alt := 74.0 if l.size() > 5 else 96.0; var foco: Button
-	var est := {id = Jogo.modo if Jogo.modo in l else l[0], t = 0.0}; var pn := Control.new(); pn.mouse_filter = MOUSE_FILTER_IGNORE; _pag.add_child(pn); pn.set_anchors_and_offsets_preset(PRESET_FULL_RECT); var bs := []
+	_limpa(inicio); _vitrine_visivel(false); _titulo("Dois jogadores" if Jogo.dois else "Escolha o modo"); var l: Array = Jogo.MODOS_DUPLA if Jogo.dois else Jogo.MODOS.keys(); var alt := 65.0 if l.size() > 5 else 96.0; var foco: Button
+	var est := {id = "carreira" if Jogo.carreira.x >= 0 and not Jogo.dois else Jogo.modo if Jogo.modo in l else l[0], t = 0.0}; var pn := Control.new(); pn.mouse_filter = MOUSE_FILTER_IGNORE; _pag.add_child(pn); pn.set_anchors_and_offsets_preset(PRESET_FULL_RECT); var bs := []
 	for i in l.size():
 		var id: String = l[i]; var b := _botao(Jogo.MODOS[id][0], func():
-			Jogo.modo = id; _quem = 0
+			Jogo.carreira = Vector2i(-1, -1); _quem = 0
+			if id == "carreira": carreira(); return
+			Jogo.modo = id
 			pilotos(), 430, alt)
 		_poe(b, Rect2(34 + (l.size() - 1 - i) * alt * Des.INC, 106 + i * (alt + 6), 430, alt)); b.focus_entered.connect(func(): est.id = id; est.t = _t); bs.append(b)
 		if id == est.id: foco = b
@@ -176,8 +218,9 @@ func modos() -> void:
 	_botao_voltar(inicio); _desliza(bs); (foco if foco else bs[0]).grab_focus()
 ## Emblema redondo de cada modo, desenhado na hora.
 func _des_emblema(c: Control, id: String, p: Vector2) -> void:
-	var T := Des.TINTA; c.draw_circle(p + Vector2(4, 6), 66, Color(T, .4)); c.draw_circle(p, 64, T); c.draw_circle(p, 58, Color.WHITE); c.draw_circle(p, 51, {"rapida": Des.VERM, "copa": Des.AZUL, "tempo": Des.VERDE, "eliminacao": Color("#7a1fa3"), "batalha": Des.BRASA, "moedas": Color("#0c8f8f"), "passeio": Color("#2f86d6")}[id])
+	var T := Des.TINTA; c.draw_circle(p + Vector2(4, 6), 66, Color(T, .4)); c.draw_circle(p, 64, T); c.draw_circle(p, 58, Color.WHITE); c.draw_circle(p, 51, {"carreira": Color("#c2185b"), "rapida": Des.VERM, "copa": Des.AZUL, "tempo": Des.VERDE, "eliminacao": Color("#7a1fa3"), "batalha": Des.BRASA, "moedas": Color("#0c8f8f"), "passeio": Color("#2f86d6")}[id])
 	match id:
+		"carreira": TelaCarreira.estrela(c, p, 38, true)
 		"rapida":
 			c.draw_line(p + Vector2(-22, -30), p + Vector2(-22, 34), Color.WHITE, 6)
 			for i in 12: c.draw_rect(Rect2(p + Vector2(-18 + (i % 4) * 12, -30 + (i / 4) * 12), Vector2(12, 12)), T if (i % 4 + i / 4) % 2 == 0 else Color.WHITE)
@@ -192,18 +235,30 @@ func _des_emblema(c: Control, id: String, p: Vector2) -> void:
 var _p1 := "passista"
 var _quem := 0                  # qual jogador está escolhendo
 func pilotos() -> void:
-	var tras := modos if _quem == 0 else func(): _quem = 0; pilotos()
+	var tras: Callable = (carreira if Jogo.carreira.x >= 0 else modos) if _quem == 0 else func(): _quem = 0; pilotos()
 	_limpa(tras); _vitrine_visivel(true); (_vp.get_child(0) as Camera3D).v_offset = -.62; var s := TelaPilotos.new(); s.jogador = _quem; s.ocupado = _p1 if Jogo.dois and _quem == 1 else ""; s.mostra.connect(_mostra); s.voltar.connect(tras); s.escolheu.connect(func(id: String):
+		Jogo.piloto = id; garagem())
+	_pag.add_child(s)
+func garagem() -> void:
+	var id := Jogo.piloto; _limpa(pilotos); _vitrine_visivel(true); (_vp.get_child(0) as Camera3D).v_offset = -.30; (_vp.get_child(0) as Camera3D).h_offset = -.25; _poe_kart(id); var s := TelaGaragem.new(); s.jogador = _quem; s.piloto = id; s.conf = Jogo.cfg.kart if _quem == 0 else Jogo.kart2; s.voltar.connect(pilotos)
+	s.mostra.connect(func(c: Dictionary): _conf = c.duplicate(); _veste_kart())
+	s.pronto.connect(func(c: Dictionary):
+		if _quem == 0: Jogo.cfg.kart = c.duplicate(); Jogo.salva()
+		else: Jogo.kart2 = c.duplicate()
 		if Jogo.dois and _quem == 0: _p1 = id; _quem = 1; Jogo.piloto = "quackbo" if id != "quackbo" else "passista"; pilotos(); return
 		if Jogo.dois: Jogo.piloto2 = id; Jogo.piloto = _p1; pistas(); return
-		Jogo.piloto = id
-		if Jogo.modo == "copa": classes()
+		if Jogo.carreira.x >= 0: Jogo.ir_corrida()
+		elif Jogo.modo == "copa": classes()
 		else: pistas())
 	_pag.add_child(s)
+func carreira() -> void:
+	_quem = 0; Jogo.dois = false; _limpa(modos); _vitrine_visivel(false); _fundo = "nada"; var s := TelaCarreira.new(); s.voltar.connect(modos); s.corre.connect(func(c: int, e: int): Carreira.prepara(c, e); pilotos()); _pag.add_child(s)
 func _mostra(id: String) -> void:
+	_conf = Jogo.kart2 if _quem == 1 else Jogo.cfg.kart; var viz: Array = Jogo.PILOTOS.keys(); var eu := viz.find(id)
+	for d: int in [2, -1, 1]: var q: String = viz[posmod(eu + d, viz.size())]; if not _karts.has(q): _falta.erase(q); _falta.push_front(q)
 	if Jogo.piloto != id or _kart == null: Jogo.piloto = id; _poe_kart(id); _tg = 2.2; Som.narra("piloto_" + id, 2); _prato.scale = Vector3.ONE * .82; create_tween().tween_property(_prato, "scale", Vector3.ONE, .32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 func _tela_pistas(copa: bool, ir: Callable) -> void:
-	_quem = 0; _limpa(pilotos); _vitrine_visivel(false); _fundo = "nada"; var s := TelaPistas.new(); s.copa = copa; s.voltar.connect(pilotos); s.correr.connect(ir); _pag.add_child(s)
+	_quem = 0; _limpa(garagem); _vitrine_visivel(false); _fundo = "nada"; var s := TelaPistas.new(); s.copa = copa; s.voltar.connect(garagem); s.correr.connect(ir); _pag.add_child(s)
 func classes() -> void: _tela_pistas(true, func(): Jogo.inicia_copa(); Jogo.ir_corrida())
 func pistas() -> void: _tela_pistas(false, func(): Jogo.ir_corrida())
 
@@ -234,11 +289,11 @@ func creditos() -> void:
 func podio() -> void:
 	_limpa(inicio); var o: Array = Jogo.copa_pontos.keys()
 	if o.is_empty(): o = Jogo.PILOTOS.keys().slice(0, 8); for k in o: Jogo.copa_pontos[k] = 90 - o.find(k) * 9
-	o.sort_custom(func(a, b): return Jogo.copa_pontos[a] > Jogo.copa_pontos[b]); var l: int = o.find(Jogo.piloto) + 1; _vitrine_visivel(true); _kart.queue_free()
+	o.sort_custom(func(a, b): return Jogo.copa_pontos[a] > Jogo.copa_pontos[b]); var l: int = o.find(Jogo.piloto) + 1; _vitrine_visivel(true); _vitrine = false
 	var _escond := _prato.get_children(); _gestos = []
 	for i in 3:
 		var n := Node3D.new(); _prato.add_child(n); var x: float = [0.0, -2.1, 2.1][i]; var alt: float = [1.0, .62, .34][i]; n.position = Vector3(x, 0, 0); var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.95, alt, 2.3); b.mesh = bm; b.position.y = alt / 2; var mt := StandardMaterial3D.new(); mt.albedo_color = [Visual.AM, Color("#dfe6ef"), Color("#d8894a")][i]; mt.roughness = .4; b.material_override = mt; n.add_child(b)
-		var k: Node3D = (load("res://modelos/kart_%s.glb" % o[i]) as PackedScene).instantiate(); Visual.veste(k); n.add_child(k); k.position.y = alt; k.rotation.y = PI + .35; var g := Gesto.new(k, o[i]); g.quer = true; g.t = i * .4; _gestos.append(g)
+		var k: Node3D = (load("res://modelos/kart_%s.glb" % o[i]) as PackedScene).instantiate(); Visual.veste(k); n.add_child(k); Garagem.monta(k, o[i], Jogo.cfg.kart if o[i] == Jogo.piloto else {}); k.position.y = alt; k.rotation.y = PI + .35; var g := Gesto.new(k, o[i]); g.quer = true; g.t = i * .4; _gestos.append(g)
 	_prato.rotation.y = 0.0
 	for x: Node3D in _escond: x.visible = false
 	_prato = null; var c: Camera3D = _vp.get_child(0); c.position = Vector3(0, 2.9, 10.4); c.look_at_from_position(c.position, Vector3(0, 1.15, 0))

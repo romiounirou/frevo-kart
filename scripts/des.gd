@@ -34,11 +34,14 @@ static func foto(c: CanvasItem, tx: Texture2D, r: Rect2, m := Color.WHITE, inc :
 	for v in p: uv.append((o + (v - b.position) * k) / ts)
 	c.draw_polygon(p, PackedColorArray([m, m, m, m]), uv, tx)
 static func rosto(c: CanvasItem, id: String, r: Rect2, m := Color.WHITE, inc := INC) -> void: foto(c, retrato(id), r, m, inc, 1.02, Vector2(0, -.12))
-static func reticula(c: CanvasItem, r: Rect2, cor: Color, inc := INC, passo := 9.0) -> void:
-	var ny := int(r.size.y / passo)
-	for j in ny:
-		var y := r.position.y + (j + .5) * passo; var f := (j + 1.0) / ny; var dx := (.5 - (y - r.position.y) / r.size.y) * r.size.y * inc; var raio := passo * .46 * f; var n := int(r.size.x / passo)
-		for i in n: c.draw_circle(Vector2(r.position.x + dx + (i + .5 + (j % 2) * .5 - .25) * passo, y), raio, Color(cor, cor.a * f))
+static var _tret: Texture2D
+## Uma textura só, repetida na largura. Antes eram mais de mil círculos desenhados um a um, em todo quadro.
+static func reticula(c: CanvasItem, r: Rect2, cor: Color, inc := INC) -> void:
+	if r.size.x < 2.0 or r.size.y < 2.0: return
+	if _tret == null: _tret = load("res://texturas/reticula.png")
+	if c.texture_repeat != CanvasItem.TEXTURE_REPEAT_ENABLED: c.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	var u := r.size.x / (r.size.y / 12.0) / 4.0; var d := inc * .5 * 12.0 / 4.0
+	c.draw_polygon(cantos(r, inc), PackedColorArray([cor, cor, cor, cor]), PackedVector2Array([Vector2(d, .004), Vector2(u + d, .004), Vector2(u - d, .996), Vector2(-d, .996)]), _tret)
 static func larg(f: Font, s: String, tam: int) -> float: return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
 ## o: al (0 esq, 1 centro, 2 dir), ow/oc contorno, ow2/oc2 contorno de fora, inc inclinação da letra, e escala
 static func texto(c: CanvasItem, f: Font, p: Vector2, s: String, tam: int, cor := Color.WHITE, o := {}) -> void:

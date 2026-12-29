@@ -72,10 +72,13 @@ func _clica(i: int, f: float) -> void:
 	if L[i][1] == "nivel": _arr = i; _poe(i, f)
 	elif L[i][1] == "acao": _centra(); _e[i] = 1.0; Som.toca("clique", 1.4, -8.0)
 	else: _poe(i, float(clampi(int(f * L[i][3].size()), 0, L[i][3].size() - 1)))
+var _ass := []
 func _process(d: float) -> void:
 	_t += d
-	for i in _e.size(): _e[i] = move_toward(_e[i], 0.0, d * 4.0)
-	queue_redraw()
+	var mexe := false
+	for i in _e.size(): if _e[i] > 0.0: _e[i] = move_toward(_e[i], 0.0, d * 4.0); mexe = true
+	var a := [sel, aba, size, L.size(), _arr, L.map(func(q): return _val(L.find(q)) if q[1] != "acao" else 0.0)]
+	if mexe or sobre or _t < 1.8 or a != _ass: _ass = a; queue_redraw()
 func _draw() -> void:
 	if size.x < 100: return
 	if sobre: draw_rect(Rect2(Vector2.ZERO, size), Color(.05, .09, .28, .93)); Des.fitas(self, size, _t, .05)

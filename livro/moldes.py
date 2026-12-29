@@ -94,19 +94,22 @@ def perfil(k, x, y, w, h, cor=TINTA):
     J = pista(k); Y = np.array(J['y']); Y = Y - Y.min(); s = np.linspace(0, w, len(Y)); e = (h - 7) / Y.max(); P = ' '.join(f'{n2(a)},{n2(h - 5 - b * e)}' for a, b in zip(s[::4], Y[::4])); i = int(Y.argmax()); xi = min(max(s[i], 8), w - 8)
     return svg(x, y, w, h, f'<polygon points="0,{h - 5} {P} {w},{h - 5}" fill="{OURO}"/><polyline points="{P}" fill="none" stroke="{cor}" stroke-width=".6"/><text x="0" y="{h - .6}" font-size="3.2" fill="{cor}">Largada</text><text x="{w}" y="{h - .6}" font-size="3.2" text-anchor="end" fill="{cor}">{f"{J["comprimento"] / 1000:.1f}".replace(".", ",")} km</text><text x="{n2(xi)}" y="{h - .6}" font-size="3.2" text-anchor="middle" fill="{cor}">{Y.max():.0f} m acima do ponto mais baixo</text>' if .28 * w < xi < .72 * w else f'<polygon points="0,{h - 5} {P} {w},{h - 5}" fill="{OURO}"/><polyline points="{P}" fill="none" stroke="{cor}" stroke-width=".6"/><text x="0" y="{h - .6}" font-size="3.2" fill="{cor}">{Y.max():.0f} m entre o ponto mais baixo e o mais alto</text>')
 CIRC = dict(recife_antigo=('Marco Zero', '#e4262c'), pontes=('Pontes do Capibaribe', '#8a2be2'), via_mangue=('Via Mangue', '#14803a'), boa_viagem=('Orla de Boa Viagem', '#ff7a1a'), olinda=('Ladeiras de Olinda', '#d6249a'), travessia=('Travessia', '#0f1f57'),
-            retornos=('Volta do Mangue', '#0a8f8f'), jaqueira=('Volta da Jaqueira', '#5a9e1a'), casa_forte=('Casa Forte e Poço', '#a8551e'), derby=('Boa Vista ao Derby', '#c2185b'), bairro_novo=('Bairro Novo', '#1976d2'))
+            retornos=('Volta do Mangue', '#0a8f8f'), jaqueira=('Volta da Jaqueira', '#5a9e1a'), casa_forte=('Casa Forte e Poço', '#a8551e'), derby=('Boa Vista ao Derby', '#c2185b'), bairro_novo=('Bairro Novo', '#1976d2'),
+            caxanga=('Avenida Caxangá', '#b3261e'), agamenon=('Avenida Agamenon', '#4b3fb5'), universitaria=('Cidade Universitária', '#2e7d32'), apipucos=('Açude de Apipucos', '#00838f'), teimosa=('Brasília Teimosa', '#c56a00'))
+RETAS = ('caxanga', 'agamenon', 'universitaria', 'apipucos', 'teimosa')
 NOVAS = ('retornos', 'jaqueira', 'casa_forte', 'derby', 'bairro_novo')
 def mapa_geral(x, y, w, h, desvio=0):
     J = json.load(open(RAIZ + '/dados/mapa_geral.json')); A = np.concatenate([np.array(v) for v in J['circuitos'].values()]); a0, b0 = A.min(0) - [1900, 700]; a1, b1 = A.max(0) + [1900, 700]; e = min(w / (a1 - a0), h / (b1 - b0)); cx, cy = (a0 + a1) / 2, (b0 + b1) / 2 + 220
     fx = lambda a, b: ((a - cx) * e + w / 2 + desvio, (b - cy) * e + h / 2); o = f'<rect width="{w}" height="{h}" fill="#a9cdf2"/>'
     for a in J['terra']: o += f'<polygon points="{linha(a, fx)}" fill="#fff"/>'
     for a in J['furos']: o += f'<polygon points="{linha(a, fx)}" fill="#a9cdf2"/>'
-    lado = dict(recife_antigo=(1, -1), pontes=(-1, 0), via_mangue=(-1, 0), boa_viagem=(1, 0), olinda=(-1, -1), travessia=(1, 0), jaqueira=(1, -1), casa_forte=(-1, 0), derby=(-1, 0), bairro_novo=(-1, 0))
-    for k in ('travessia', 'pontes', 'recife_antigo', 'via_mangue', 'boa_viagem', 'olinda', 'jaqueira', 'casa_forte', 'derby', 'bairro_novo'):      # a Volta do Mangue corre em cima da Via Mangue
+    lado = dict(recife_antigo=(1, -1), pontes=(-1, 0), via_mangue=(-1, 0), boa_viagem=(1, 0), olinda=(-1, -1), travessia=(1, 0), jaqueira=(1, -1), casa_forte=(-1, 0), derby=(-1, 0), bairro_novo=(-1, 0), caxanga=(-1, 0), agamenon=(1, -1), universitaria=(1, 0), apipucos=(-1, -1), teimosa=(1, 0))
+    for k in RETAS + ('travessia', 'pontes', 'recife_antigo', 'via_mangue', 'boa_viagem', 'olinda', 'jaqueira', 'casa_forte', 'derby', 'bairro_novo'):      # a Volta do Mangue corre em cima da Via Mangue
         P = J['circuitos'][k]; c = CIRC[k][1]; o += f'<polyline points="{linha(P + ([P[0]] if k not in ("travessia", "via_mangue", "derby") else []), fx)}" fill="none" stroke="{c}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>'
-        Q = np.array([fx(*q) for q in P]); s, v = lado[k]; m = Q[len(Q) // 2] if k in ('travessia', 'via_mangue') else Q[Q[:, 0].argmax() if s > 0 else Q[:, 0].argmin()]; tx, ty = m[0] + s * 5, m[1] + (5 if k == 'recife_antigo' else -3 if v else 1.4)
-        if k == 'casa_forte': tx, ty = Q[:, 0].max() + 14, Q[:, 1].max() + 6      # sem espaço à esquerda: o nome vai embaixo
-        o += f'<text x="{n2(tx)}" y="{n2(ty)}" font-size="4.6" text-anchor="{"start" if s > 0 else "end"}" fill="{c}" stroke="#fff" stroke-width="1.1" paint-order="stroke">{CIRC[k][0]}</text>'
+        Q = np.array([fx(*q) for q in P]); s, v = lado[k]; m = Q[len(Q) // 2] if k in ('travessia', 'via_mangue') else Q[Q[:, 0].argmax() if s > 0 else Q[:, 0].argmin()]; tx, ty = m[0] + s * 5.2, m[1] + (4 if k == 'recife_antigo' else -3 if v else 0)
+        if k == 'casa_forte': tx, ty = Q[:, 0].mean(), Q[:, 1].min() - 4.6
+        if k == 'caxanga': tx, ty = Q[:, 0].mean() - 3, Q[:, 1].max() + 3.2
+        o += f'<circle cx="{n2(tx)}" cy="{n2(ty)}" r="3.7" fill="{c}" stroke="#fff" stroke-width=".7"/><text x="{n2(tx)}" y="{n2(ty + 1.55)}" font-size="4.5" font-weight="700" text-anchor="middle" fill="#fff">{list(CIRC).index(k) + 1}</text>'
     return svg(x, y, w, h, o)
 
 # ------------------------------------------------------------------ céus HDR revelados

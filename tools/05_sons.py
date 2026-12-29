@@ -53,6 +53,21 @@ def fx():
     r=filt(ruido(d,15),900,3800); F['pneu']=r*.8+sum(np.sin(2*np.pi*f*t+3*np.sin(2*np.pi*11*t)) for f in(1130,1510))*.35
     for n,x in F.items(): grava(n,x,3)
     return 'efeitos '+str(len(F))
+def rua():      # cena viva: o que tomba, late, voa e estoura
+    F={}; bate=lambda t,f,d:np.sin(2*np.pi*f*t*np.exp(-t*2.5))*np.exp(-t/d)
+    t=T(.45); F['tomba_plastico']=sum(np.where(t>a,bate(np.maximum(t-a,0),f,.045)*g,0) for a,f,g in((0,310,1),(.13,365,.5),(.23,340,.3)))+filt(ruido(.45,21),700,3800)*np.exp(-t/.030)*.9
+    t=T(.6); F['tomba_madeira']=sum(np.where(t>a,(bate(np.maximum(t-a,0),f,.05)+.6*bate(np.maximum(t-a,0),f*2.63,.03))*g,0) for a,f,g in((0,190,1),(.09,240,.7),(.17,215,.55),(.30,265,.3)))+filt(ruido(.6,22),500,4200)*np.exp(-t/.05)*.8
+    t=T(.35); F['tomba_coco']=bate(t,420,.05)+.5*bate(t,900,.025)+np.where(t>.12,bate(np.maximum(t-.12,0),460,.04)*.45,0)
+    t=T(.4); f=np.linspace(260,150,len(t)); F['bola']=np.sin(2*np.pi*np.cumsum(f)/SR+1.5*np.sin(2*np.pi*95*t)*np.exp(-t/.05))*np.exp(-t/.10)
+    t=T(1.1); F['alfaia']=np.sin(2*np.pi*(62*t+9*(1-np.exp(-t/.03))*.09))*np.exp(-t/.30)*1.3+filt(ruido(1.1,23),120,1400)*np.exp(-t/.025)*.8
+    def au(f0,d,s):
+        t=T(d); f=f0*(1+.55*np.sin(np.pi*np.minimum(t/d*1.15,1))); p=2*np.pi*np.cumsum(f)/SR; y=sum(np.sin(h*p)*np.exp(-((h*f0-1050)/900)**2) for h in range(1,12)); return (y+.9*filt(ruido(d,s),600,3200)*.6)*np.minimum(t/.012,1)*np.minimum((d-t)/.05,1)
+    F['latido']=np.concatenate([au(330,.15,24),np.zeros(int(.10*SR)),au(350,.13,25),np.zeros(int(.26*SR)),au(320,.17,26)])
+    t=T(1.5); F['revoada']=filt(ruido(1.5,27),350,3600)*(.25+.75*np.clip(np.sin(2*np.pi*13*t*(1-.12*t)),0,1)**2)*np.minimum(t/.03,1)*np.exp(-t/.45)+.4*filt(ruido(1.5,28),700,5200)*np.clip(np.sin(2*np.pi*16.5*t+1),0,1)**2*np.exp(-t/.35)
+    t=T(2.0); a=.55; F['rojao']=np.where(t<a,filt(ruido(2.,29),1400,6000)*.16*np.minimum(t/.1,1)+np.sin(2*np.pi*np.cumsum(np.linspace(700,2300,len(t)))/SR)*.05,0)+np.where(t>a,(filt(ruido(2.,30),30,700)*2.6*np.exp(-np.maximum(t-a,0)/.16)+filt(ruido(2.,31),1500,9000)*.35*np.exp(-np.maximum(t-a,0)/.5)*(np.random.default_rng(5).random(len(t))>.55)),0)
+    t=T(.7); g=((t<.16)|(t>.26)).astype(float); g=np.convolve(g,np.ones(400)/400,'same'); F['buzina']=np.tanh(sum(np.sin(2*np.pi*f*h*t)/h for f in(392,494) for h in(1,2,3,4,5)))*g*np.minimum((.7-t)/.05,1)*np.minimum(t/.01,1)
+    for n,x in F.items(): grava(n,x,3)
+    return 'rua '+str(len(F))
 mid=lambda m:440*2**((m-69)/12)
 # ---------- instrumentos ----------
 def metal(f,d,v=1.,br=1.,vib=.004):
@@ -168,6 +183,7 @@ def menu():
 MUS=dict(musica_frevo=frevo,musica_mangue=mangue,musica_ciranda=ciranda,musica_menu=menu)
 def faz(n): 
     if n=='fx': return fx()
+    if n=='rua': return rua()
     x=MUS[n](); grava(n,x,5,.8); return n+f' {len(x)/SR:.1f}s'
 if __name__=='__main__':
-    with ProcessPoolExecutor(3) as e: print(*e.map(faz,sys.argv[1:] or ['musica_frevo','musica_mangue','musica_ciranda','musica_menu','fx']),sep='\n')
+    with ProcessPoolExecutor(3) as e: print(*e.map(faz,sys.argv[1:] or ['musica_frevo','musica_mangue','musica_ciranda','musica_menu','fx','rua']),sep='\n')

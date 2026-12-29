@@ -28,6 +28,7 @@ open(f'{D}/faixa.tres','w').write(f'[gd_resource type="StandardMaterial3D" load_
 sh('pista','pista',dict(asf_cor='asfalto_cor',asf_nor='asfalto_nor',asf_rug='asfalto_rug',par_cor='paralelo_cor',par_nor='paralelo_nor',par_rug='paralelo_rug',ruido='ruido')); sh('fachada','fachada',dict(parede='reboco_cor')); sh('parede','parede',dict(cor='reboco_cor',nor='reboco_nor')); sh('parede_nova','parede',dict(cor='reboco_cor',nor='reboco_nor'),descasca=0.0); sh('esquadria','esquadria'); sh('cobogo','cobogo'); sh('lampada','lampada'); sh('gente','gente'); sh('caixa_item','caixa_item')
 sh('folha_palma','folha',dict(tex='folha_palma'),forca=.3,corte=.35); sh('folha_tufo','folha',dict(tex='folha_tufo'),forca=.1,corte=.4); sh('bandeirinha','bandeirinha',{}); sh('agua','agua',dict(ondas='agua_nor',ruido='ruido')); sh('ceu','ceu',dict(ruido='ruido'))
 
+sh('bicho','bicho',{}); sh('chao_vivo','chao_vivo',{})      # cena viva: bichos, capim e folhas soltas
 # material do Quackbo original: cor, normal e ORM do modelo original do autor do jogo
 open(f'{D}/quackbo.tres','w').write(f'''[gd_resource type="StandardMaterial3D" load_steps=4 format=3]
 

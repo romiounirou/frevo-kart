@@ -3,18 +3,32 @@ extends Node
 var ok := {}
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; await get_tree().process_frame; reparent(get_tree().root); get_tree().current_scene = null; get_tree().change_scene_to_file("res://cenas/menu.tscn"); await _q(20)
-	Jogo.piloto = "passista"; Jogo.pista = "recife_antigo"; Jogo.hora = ""; Jogo.classe = 1
+	_guarda = Jogo.cfg.duplicate(true); Jogo.cfg.carreira = {}; Jogo.cfg.kart = {}; Jogo.piloto = "passista"; Jogo.pista = "recife_antigo"; Jogo.hora = ""; Jogo.classe = 1
 	await _t(KEY_ENTER); ok["modos"] = _m()._titulo_atual == "Escolha o modo"; await _t(KEY_DOWN); await _t(KEY_DOWN); await _t(KEY_UP); await _t(KEY_UP); await _t(KEY_ENTER)
-	var p: Control = _tela("TelaPilotos"); ok["pilotos"] = p != null and Jogo.modo == "rapida"; await _t(KEY_RIGHT); await _t(KEY_RIGHT); await _t(KEY_LEFT); ok["piloto"] = Jogo.piloto; await _t(KEY_ENTER)
-	var s: Control = _tela("TelaPistas"); ok["pistas"] = s != null; await _t(KEY_RIGHT); await _t(KEY_RIGHT); ok["pista"] = s.atual(); await _t(KEY_UP); await _t(KEY_RIGHT); ok["ritmo"] = Jogo.classe; await _t(KEY_UP); await _t(KEY_RIGHT); ok["hora"] = Jogo.hora; await _t(KEY_ESCAPE); ok["voltou"] = _tela("TelaPilotos") != null
+	var p: Control = _tela("TelaPilotos"); ok["pilotos"] = p != null and Jogo.modo == "rapida"; await _t(KEY_RIGHT); await _t(KEY_RIGHT); await _t(KEY_LEFT); ok["piloto"] = Jogo.piloto; await _t(KEY_ENTER); await _garagem("garagem")
+	var s: Control = _tela("TelaPistas"); ok["pistas"] = s != null; await _t(KEY_RIGHT); await _t(KEY_RIGHT); ok["pista"] = s.atual(); await _t(KEY_UP); await _t(KEY_RIGHT); ok["ritmo"] = Jogo.classe; await _t(KEY_UP); await _t(KEY_RIGHT); ok["hora"] = Jogo.hora; await _t(KEY_ESCAPE); ok["volta_garagem"] = _tela("TelaGaragem") != null; await _t(KEY_ESCAPE); ok["voltou"] = _tela("TelaPilotos") != null
 	# mouse: segundo cartão, clique de novo confirma
-	p = _tela("TelaPilotos"); await _q(30); await _c(p._cartao(4).get_center()); await _q(30); ok["mouse_piloto"] = Jogo.piloto; await _c(p._cartao(4).get_center()); await _q(10); s = _tela("TelaPistas"); await _q(30); await _c(s._cartao(4).get_center()); await _q(40); ok["mouse_pista"] = s.atual(); await _c(s._cartao(Jogo.PISTAS.size()).get_center()); await _q(40); ok["sorteio"] = s.ids()[s.sel]; await _c(s._cartao(4).get_center()); await _q(40); await _c(s._r_correr().get_center()); await _q(5); ok["correr"] = Jogo.pista
+	p = _tela("TelaPilotos"); await _q(30); await _c(p._cartao(4).get_center()); await _q(30); ok["mouse_piloto"] = Jogo.piloto; await _c(p._cartao(4).get_center()); await _q(20); var g: Control = _tela("TelaGaragem"); await _c(g._r_ok().get_center()); await _q(10); s = _tela("TelaPistas"); await _q(30); await _c(s._cartao(4).get_center()); await _q(40); ok["mouse_pista"] = s.atual(); await _c(s._cartao(Jogo.PISTAS.size()).get_center()); await _q(40); ok["sorteio"] = s.ids()[s.sel]; await _c(s._cartao(4).get_center()); await _q(40); await _c(s._r_correr().get_center()); await _q(5); ok["correr"] = Jogo.pista
 	# a corrida substitui o menu: espera ela entrar e volta pelo caminho normal do jogo
 	ok["corrida_abriu"] = await _ate("Corrida"); await _q(30); var cena := get_tree().current_scene; ok["corrida_montada"] = cena != null and cena.get_script() != null and (cena.get_script() as GDScript).can_instantiate() and cena.get("karts") != null and cena.get("karts").size() == 8; Jogo.ir_menu(); ok["voltou_ao_menu"] = await _ate("Menu"); await _espera_cortina()
 	# dois jogadores
-	Jogo.dois = true; _m().pilotos(); await _q(30); await _t(KEY_ENTER); await _q(20); p = _tela("TelaPilotos"); ok["p1"] = _m()._p1; ok["ocupado"] = p.ocupado if p else "sem tela"; await _t(KEY_ENTER); await _q(20); ok["p2"] = Jogo.piloto2; ok["p1_ficou"] = Jogo.piloto; ok["dupla_pistas"] = _tela("TelaPistas") != null
-	_confere()
-const ESPERADO := {"modos": true, "pilotos": true, "piloto": "caboclo", "pistas": true, "pista": "via_mangue", "ritmo": 2, "voltou": true, "mouse_piloto": "galo", "mouse_pista": "olinda", "sorteio": "?", "correr": "olinda", "corrida_abriu": true, "corrida_montada": true, "voltou_ao_menu": true, "dupla_pistas": true}
+	Jogo.dois = true; _m().pilotos(); await _q(30); await _t(KEY_ENTER); await _q(20); await _t(KEY_ENTER); await _q(20); p = _tela("TelaPilotos"); ok["p1"] = _m()._p1; ok["ocupado"] = p.ocupado if p else "sem tela"; await _t(KEY_ENTER); await _q(20); await _t(KEY_ENTER); await _q(20); ok["p2"] = Jogo.piloto2; ok["p1_ficou"] = Jogo.piloto; ok["dupla_pistas"] = _tela("TelaPistas") != null
+	# carreira: abre o mapa, entra na primeira etapa, escolhe piloto e volta
+	Jogo.dois = false; _m().modos(); await _q(20); for i in 10:
+		var f := get_viewport().gui_get_focus_owner()
+		if f is Button and f.text == Jogo.MODOS["carreira"][0]: break
+		await _t(KEY_UP)
+	await _t(KEY_ENTER); await _q(20); var m: Control = _tela("TelaCarreira"); ok["carreira"] = m != null
+	if m:
+		await _t(KEY_DOWN); await _t(KEY_ENTER); ok["trancada"] = _tela("TelaCarreira") != null; await _t(KEY_UP); await _t(KEY_ENTER); await _q(20); ok["etapa"] = "%s %s %d" % [Jogo.pista, Jogo.modo, Jogo.classe]; p = _tela("TelaPilotos"); p._troca(p._ids.find("capivara")); await _q(5); await _t(KEY_ENTER); await _q(10); ok["piloto_trancado"] = _tela("TelaPilotos") != null; await _t(KEY_ESCAPE); await _q(10); ok["volta_mapa"] = _tela("TelaCarreira") != null; Jogo.carreira = Vector2i(-1, -1)
+	Jogo.cfg = _guarda; Jogo.salva(); _confere()
+var _guarda := {}
+## na garagem: olha uma peça trancada (não pode sair com ela), volta à inicial e segue
+func _garagem(ch: String) -> void:
+	await _q(10); var g: Control = _tela("TelaGaragem"); ok[ch] = g != null
+	if g == null: return
+	await _t(KEY_RIGHT); await _t(KEY_ENTER); ok["peca_trancada"] = _tela("TelaGaragem") != null; await _t(KEY_LEFT); await _t(KEY_ENTER)
+const ESPERADO := {"modos": true, "pilotos": true, "garagem": true, "peca_trancada": true, "volta_garagem": true, "carreira": true, "trancada": true, "etapa": "recife_antigo rapida 0", "piloto_trancado": true, "volta_mapa": true, "piloto": "amandinha", "pistas": true, "pista": "via_mangue", "ritmo": 2, "voltou": true, "mouse_piloto": "boneco", "mouse_pista": "olinda", "sorteio": "?", "correr": "olinda", "corrida_abriu": true, "corrida_montada": true, "voltou_ao_menu": true, "dupla_pistas": true}
 func _confere() -> void:
 	var ruim := []
 	for k in ["p1", "ocupado", "p1_ficou"]:

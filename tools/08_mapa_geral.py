@@ -2,7 +2,7 @@
 import os, sys, json, math, numpy as np, shapely
 from shapely.geometry import box
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import rotas
-R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B=(-34.945,-8.142,-34.832,-7.985); O=(-34.89,-8.065)
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B=(-34.962,-8.142,-34.832,-7.985); O=(-34.89,-8.065)
 kx=111320*math.cos(math.radians(O[1])); ky=110574; quad=box(*B)
 def xy(lo,la): return ((lo-O[0])*kx,-(la-O[1])*ky)
 r,g=rotas.carrega('water',quad); pol=[]

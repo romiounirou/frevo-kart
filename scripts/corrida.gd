@@ -23,6 +23,7 @@ var _tf := 0.0
 var _fotos := []
 var recorde_novo := false
 var efe: Efeitos
+var viva: CenaViva
 var jogs := []                  # um por pessoa: {k, cam, hud, tela, vp}
 var humanos: Array[Kart] = []
 var restam := 0.0               # relógio regressivo (batalha, moedas) ou até a próxima eliminação
@@ -37,19 +38,22 @@ func _ready() -> void:
 	pista = (load("res://cenas/pista_%s.tscn" % Jogo.pista) as PackedScene).instantiate(); add_child(pista)
 	var J := pista.J; total = pista.L * float(J.voltas) if J.fechado else float(J.chegada) - float(J.largada)
 	_cria_objetos(J)
-	var ids: Array = Jogo.PILOTOS.keys(); ids.erase(Jogo.piloto); if Jogo.dois: ids.erase(Jogo.piloto2)
+	var ids: Array = Carreira.pilotos_livres(); ids.erase(Jogo.piloto); if Jogo.dois: ids.erase(Jogo.piloto2)
 	if Jogo.args.has("dois") and not Jogo.dois: Jogo.dois = true; ids.erase(Jogo.piloto2)
 	Jogo.prepara_controles(); ids.shuffle() if not Jogo.args.has("pista") else null
 	ids = ids.slice(0, 6 if Jogo.dois else 7)
 	if Jogo.modo == "copa" and Jogo.copa_pontos.size(): ids = Jogo.copa_pontos.keys(); ids.erase(Jogo.piloto)
 	if Jogo.modo in ["tempo", "passeio"]: ids = []
+	var et := Carreira.etapa() if not Jogo.dois else []; var duelo: bool = et.size() > 6
+	if duelo: ids = [et[6] if et[6] != Jogo.piloto else "passista"]
 	if Jogo.args.has("n"): ids = ids.slice(0, int(Jogo.args.n) - 1)
 	if Jogo.dois: ids.append(Jogo.piloto2)
 	ids.append(Jogo.piloto)
 	efe = Efeitos.new(); add_child(efe); efe.prepara(pista.noite)
 	if Jogo.modo == "copa" and Jogo.copa_etapa > 0: ids.sort_custom(func(a, b): return Jogo.copa_pontos[a] > Jogo.copa_pontos[b])
 	for i in ids.size():
-		var k := Kart.new(); add_child(k); var hum: bool = ids[i] == Jogo.piloto or (Jogo.dois and ids[i] == Jogo.piloto2); k.prepara(pista, self, ids[i], hum, Jogo.classe)
+		var k := Kart.new(); add_child(k); var hum: bool = ids[i] == Jogo.piloto or (Jogo.dois and ids[i] == Jogo.piloto2); k.pecas = (Jogo.cfg.kart if ids[i] == Jogo.piloto else Jogo.kart2) if hum else et[7] if duelo else Garagem.sorteia(ids[i], Jogo.pista) if int(Jogo.cfg.qualidade) > 0 else {}; k.prepara(pista, self, ids[i], hum, Jogo.classe)
+		if duelo and not hum: k.hab = [.93, .95, .96, .97, .98, .99][Jogo.carreira.x]
 		if hum and Jogo.args.has("auto"): k.auto = true; k.hab = .97
 		var h := pista.meia(float(J.largada)); k.posiciona(float(J.largada) - 6.0 - i * 3.4, (h * .42) * (1 if i % 2 else -1))
 		k.prog = -6.0 - i * 3.4; k.lugar = i + 1; k.evento.connect(_evento); k.cheio.connect(_cheio); karts.append(k)
@@ -58,7 +62,7 @@ func _ready() -> void:
 	eu = humanos[0]
 	if Jogo.args.has("foto"): print("montada ms=", Time.get_ticks_msec())
 	_monta_telas()
-	_faz_chuva()
+	_faz_chuva(); viva = CenaViva.new(self); add_child(viva)
 	if Jogo.modo == "tempo": eu.item = "caldo"; eu.qtd = 3; _carrega_fantasma()
 	restam = VEZ_ELIM if Jogo.modo == "eliminacao" else DUR.get(Jogo.modo, 0.0)
 	if Jogo.modo == "moedas": _mais_moedas()
@@ -98,7 +102,8 @@ func treme(k: Kart, v: float) -> void: var q := _de(k); if q: q.cam.treme(v); if
 func muda_qualidade() -> void:
 	pista.muda_qualidade()
 	for q in jogs:
-		q.cam.muda_qualidade(); for r in q.cam.reflexos: r.queue_free()
+		q.cam.muda_qualidade()
+		for r in q.cam.reflexos: r.queue_free()
 		q.cam.reflexos.clear(); q.cam.reflexo_rua = null; pista.apaga_espelhos(); if q.vp == null: pista.liga_reflexos(q.cam, self)
 		else: Jogo.aplica_vista(q.vp)
 func _telas(dt: float) -> void:
@@ -169,7 +174,8 @@ func _physics_process(dt: float) -> void:
 	elif estado == "contagem":
 		_tc -= dt; var n := ceili(_tc)
 		if n != _ult and n <= 3: 
-			_ult = n; for q in jogs: q.hud.contagem(n)
+			_ult = n
+			for q in jogs: q.hud.contagem(n)
 			Som.toca("bipe" if n > 0 else "largou", 1.0, -2.0); Som.narra(["vai", "um", "dois", "tres"][n], 2)
 		for q in jogs: q.larg = (q.get("larg", -1.0) if q.get("larg", -1.0) >= 0 else _tc) if Input.is_action_pressed("acelerar" + q.k.suf) else -1.0
 		if _tc <= 0.0:
@@ -183,7 +189,7 @@ func _physics_process(dt: float) -> void:
 	elif valendo: t += dt
 	for k in karts: k.passo(dt, valendo)
 	if valendo: _colisoes(dt); _objetos(dt); _armas(dt); _regras(dt); _classifica()
-	_bonecos(dt); _telas(dt)
+	_bonecos(dt); viva.passo(dt); _telas(dt)
 	var alvo_m := maxf(pista.molhado, .85 if chuva_t > 0.0 else 0.0); _molha = move_toward(_molha, alvo_m, dt * (.9 if alvo_m > _molha else .12)); RenderingServer.global_shader_parameter_set("molhado", _molha)
 	if Jogo.modo == "tempo" and valendo: _fantasma(dt)
 	if _chuva and jogs.size() == 1:
@@ -193,10 +199,12 @@ var _molha := 0.0
 func _depois(x: float, n: String, p := 0) -> void: await get_tree().create_timer(x, false).timeout; Som.narra(n, p)
 func _voo(_d: float) -> void:
 	var k := (6.5 - _tc) / 6.5; var s0: float = pista.J.largada
-	var s := s0 + lerpf(150.0, 14.0, smoothstep(0, 1, k)); var p := pista.base_em(pista.enrola(s), lerpf(-3.0, 1.5, k)); p.origin.y += lerpf(15.0, 2.4, smoothstep(0, 1, k)); for q in jogs: q.cam.global_position = p.origin; q.cam.look_at(pista.ponto(pista.enrola(s0 - 14.0)) + Vector3.UP * lerpf(5.0, .8, k)); q.cam.fov = 62; q.cam._pos()
+	var s := s0 + lerpf(150.0, 14.0, smoothstep(0, 1, k)); var p := pista.base_em(pista.enrola(s), lerpf(-3.0, 1.5, k)); p.origin.y += lerpf(15.0, 2.4, smoothstep(0, 1, k))
+	for q in jogs: q.cam.global_position = p.origin; q.cam.look_at(pista.ponto(pista.enrola(s0 - 14.0)) + Vector3.UP * lerpf(5.0, .8, k)); q.cam.fov = 62; q.cam._pos()
 func elastico(k: Kart) -> float:
 	if k.humano or eu == null: return 1.0
-	var alvo: float = eu.prog; for h in humanos: if not h.fora_jogo: alvo = maxf(alvo, h.prog)
+	var alvo: float = eu.prog
+	for h in humanos: if not h.fora_jogo: alvo = maxf(alvo, h.prog)
 	if Jogo.modo in ["batalha", "moedas"]: return 1.0 + clampf((alvo - k.prog) / 120.0, -.22, .10) - [.05, .025, .0][Jogo.classe]
 	return 1.0 + clampf((alvo - k.prog) / 260.0, -.06, .05) - [.05, .025, .0][Jogo.classe]
 func desvia(k: Kart, sa: float, l: float) -> float:
@@ -276,7 +284,8 @@ func _regras(dt: float) -> void:
 	if not pista.fechado and Jogo.modo in ["eliminacao", "batalha", "moedas"]:
 		for k in karts: if not k.fora_jogo and k.prog >= total: _encerra(); break
 func _nomes_marcos() -> Array:
-	var r := []; for m in pista.J.marcos: if not m.nome in r: r.append(m.nome)
+	var r := []
+	for m in pista.J.marcos: if not m.nome in r: r.append(m.nome)
 	return r
 ## Moedas e caixas ficam guardadas por trecho de 8 m: cada kart só confere o que está ao lado dele, e só gira o que está perto de alguém.
 const TRECHO := 8.0
@@ -381,7 +390,7 @@ func _efeito(k: Kart, it: String) -> void:
 				o.mela = 5.0; efe.estoura("farinha", o.global_position + Vector3.UP * .9); var q := _de(o); if q: q.tela.set_shader_parameter("semente", _rng.randf() * 90.0)
 		"caranguejo", "tubarao": _arma(k, it, 2.2); if it == "tubarao": Som.narra("tubarao"); if meu: Som.toca("lanca")
 # ------------------------------------------------------------------ especiais: um por piloto, com o frevômetro cheio
-const ESPECIAIS := {"passista": "Passo de frevo", "caboclo": "Investida da lança", "boneco": "Gigante de Olinda", "ursa": "Quem não dá é pirangueiro", "galo": "Canto do Galo", "tubarao": "Ataque do tubarão", "caranguejo": "Corda de caranguejo", "papangu": "Mela-mela geral", "quackbo": "Rajada de coco", "sahur": "Tacada"}
+const ESPECIAIS := {"passista": "Passo de frevo", "amandinha": "Pirueta", "mel": "Latidão", "capivara": "Banho de rio", "maestro": "Marcação do compasso", "boi": "Arrasta-boi", "cangaceira": "Emboscada", "caboclo": "Investida da lança", "boneco": "Gigante de Olinda", "ursa": "Quem não dá é pirangueiro", "galo": "Canto do Galo", "tubarao": "Ataque do tubarão", "caranguejo": "Corda de caranguejo", "papangu": "Mela-mela geral", "quackbo": "Rajada de coco", "sahur": "Tacada"}
 func _cheio(k: Kart) -> void:
 	if k.humano: Som.toca("manobra", 1.3); avisa(k, "%s pronto!" % ESPECIAIS[k.id])
 func especial(k: Kart) -> void:
@@ -389,8 +398,17 @@ func especial(k: Kart) -> void:
 	k.frevo = 0.0; k.espera = 5.0; if k.id == "ursa" and (k.humano or absf(k.prog - eu.prog) < 40.0): Som.narra("pirangueiro", 2 if k.humano else 1)
 	efe.estoura("caixa", k.global_position + Vector3.UP * 1.3); Som.toca("turbo", 1.15, 0.0 if k.humano else -12.0)
 	if k.humano: avisa(k, ESPECIAIS[k.id] + "!"); treme(k, .35)
+	if k.id == "amandinha" and k.humano: Som.narra("pirueta", 1)
 	match k.id:
 		"passista": k.escudo = maxf(k.escudo, 6.0); k.impulso(2.6, 1.42); k.vibra = 1.4
+		"amandinha": k.pirueta = 2.6; k.grudado = 0.0; k.impulso(2.6, 1.26); k.vibra = 2.6; _rodopio(k)
+		"mel": _latido(k); k.impulso(1.3, 1.26); k.vibra = 1.2
+		"capivara": _efeito(k, "toro"); k.escudo = maxf(k.escudo, 5.0); k.impulso(1.4, 1.26)
+		"maestro": k.vibra = 3.0; _compasso(k)
+		"boi": k.rojao = 3.0; k.gigante = 3.0; k.grudado = 0.0; k.imune = 0.0
+		"cangaceira":
+			for i in 5: _arma(k, "coco", 2.2); var b: Dictionary = armas[-1]; b.yaw = k.yaw + (i - 2) * .16; b.v += 7.0
+			if k.humano: Som.toca("lanca", 1.1)
 		"caboclo": k.rojao = 2.4; k.grudado = 0.0
 		"boneco": k.gigante = 6.0; k.imune = 0.0; k.grudado = 0.0; efe.estoura("fumo", k.global_position)
 		"ursa": k.vibra = 1.6; k.rajada = 6; k.t_rajada = 0.0; k.impulso(1.0, 1.2)      # chuva de moedas
@@ -400,6 +418,30 @@ func especial(k: Kart) -> void:
 		"papangu": _efeito(k, "melamela"); k.impulso(1.4, 1.3); k.vibra = 1.2
 		"quackbo": k.rajada = 6; k.t_rajada = 0.0
 		"sahur": k._tacadas = 3; k.impulso(1.0, 1.22)
+## Pirueta da Amandinha: o kart gira sobre si, quem encosta é varrido e as pétalas ficam pelo caminho.
+func _rodopio(k: Kart) -> void:
+	for i in 6:
+		if not is_instance_valid(k) or k.fora_jogo or k.pirueta <= 0.0: return
+		efe.estoura("petalas", k.global_position + Vector3.UP * .9); if k.humano: Som.toca("manobra", 1.0 + i * .08, -9.0)
+		for o: Kart in karts:
+			if o != k and not o.fim and not o.fora_jogo and o.imune <= 0.0 and not o.forte() and o.global_position.distance_to(k.global_position) < 4.2: var dv := o.global_position - k.global_position; dv.y = 0.0; o.emp += dv.normalized() * 9.0; _acerta(k, o, .8)
+		for a in armas: if a.dono != k and a.p.distance_to(k.global_position) < 4.0: a.t = 999.0; a.vivo = false
+		await get_tree().create_timer(.42, false, true).timeout
+## Latido da Mel: quem está perto se assusta, perde velocidade e sai da frente.
+func _latido(k: Kart) -> void:
+	Som.toca("latido", 1.0, 2.0 if k.humano else -8.0); efe.estoura("onda", k.global_position + Vector3.UP * .8)
+	for o: Kart in karts:
+		var dv := o.global_position - k.global_position; dv.y = 0.0; var d := dv.length()
+		if o == k or o.fim or o.fora_jogo or o.imune > 0.0 or o.forte() or d > 15.0: continue
+		o.emp += dv.normalized() * 9.0; o.vel *= .55
+		if d < 6.0: _acerta(k, o, .8)
+## Compasso do Maestro: três batidas, cada uma empurra o kart e abre espaço em volta.
+func _compasso(k: Kart) -> void:
+	for i in 3:
+		if not is_instance_valid(k) or k.fora_jogo or k.fim: return
+		k.impulso(.95, 1.30 + i * .05); efe.estoura("onda", k.global_position + Vector3.UP * .8); Som.toca("alfaia", 1.0 + i * .12, 0.0 if k.humano else -10.0)
+		for o: Kart in karts: if o != k and not o.fim and not o.fora_jogo and o.global_position.distance_to(k.global_position) < 7.0: var dv := o.global_position - k.global_position; dv.y = 0.0; o.emp += dv.normalized() * 8.0; o.vel *= .8
+		await get_tree().create_timer(.9, false, true).timeout
 ## Um disparo da rajada: um coco do Quackbo, ou um punhado de moedas da La Ursa (leque à frente e, no fim, para trás).
 func dispara(k: Kart) -> void:
 	if k.id == "ursa":
@@ -535,11 +577,13 @@ func _passagens() -> void:
 					elif q[0] - k.lugar >= 3: Som.narra("virada", 1)
 			elif k.humano and q[0] == 1 and not k.fim: Som.narra("perdeu")
 			q[0] = k.lugar
+var ganho := {}                 # estrelas, moedas e peças desta corrida
 func _terminou() -> void:
 	recorde_novo = Jogo.modo in ["rapida", "copa", "tempo"] and not Jogo.dois and Jogo.recorde(Jogo.pista, eu.tempo_final); eu.auto = true; eu.hab = .97; Som.acelera(1.0); Som.toca("vitoria" if eu.lugar <= 3 or Jogo.modo in ["tempo", "passeio"] else "derrota")
 	if not Jogo.modo in ["passeio"]: _depois(1.1, "recorde" if recorde_novo and Jogo.modo == "tempo" else "venceu" if eu.lugar == 1 else "podio" if eu.lugar <= 3 else "perdeu_fim", 1)
 	if encerrada: for q in jogs: q.hud.chegou(q.k.lugar)
 	if Jogo.modo == "tempo" and recorde_novo: _grava_fantasma()
+	if Jogo.modo != "passeio": ganho = Carreira.apura(eu.lugar if not eu.fora_jogo else maxi(eu.lugar, 2), karts.size(), eu.tempo_final, eu.moedas)
 	await get_tree().create_timer(5.0).timeout
 	hud.resultado(tabela())
 func tabela() -> Array:

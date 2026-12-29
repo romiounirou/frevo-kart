@@ -38,6 +38,11 @@ const CLIMA := {
 	"casa_forte": {"cb": .92, "cs": 1.35, "luz": [Color(.96,.98,1.06), Color(1.06,1.0,.90), 1.06, 1.12], "gr": .55, "el": 24.0, "az": 100.0, "sol": Color(1, .80, .55), "e": 1.75, "topo": Color(.13, .31, .62), "hor": Color(.98, .80, .60), "nuv": Color(1, .90, .78), "snuv": Color(.60, .55, .66), "cob": .50, "amb": .95, "fog": Color(.93, .76, .62), "fd": .00055, "noite": .0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .35, "onda": .5},
 	"derby": {"cb": .72, "cs": 1.75, "luz": [Color(.95,.95,1.10), Color(1.10,.99,.86), 1.07, 1.12], "gr": .80, "el": 9.5, "az": 104.0, "sol": Color(1, .58, .30), "e": 1.75, "topo": Color(.13, .17, .42), "hor": Color(1, .56, .33), "nuv": Color(1, .66, .48), "snuv": Color(.42, .30, .45), "cob": .52, "amb": 1.05, "fog": Color(.86, .52, .42), "fd": .0013, "noite": .55, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .8, "onda": .5},
 	"bairro_novo": {"cb": 1.12, "cs": 1.12, "luz": [Color(.95,1.0,1.05), Color(1.03,1.005,.95), 1.07, 1.12], "gr": .32, "el": 57.0, "az": 60.0, "sol": Color(1, .965, .88), "e": 1.95, "topo": Color(.07, .30, .72), "hor": Color(.66, .85, .95), "nuv": Color(1, 1, 1), "snuv": Color(.62, .71, .82), "cob": .42, "amb": 1.0, "fog": Color(.72, .86, .94), "fd": .0008, "noite": 0.0, "raso": Color(.22, .74, .68), "fundo": Color(.015, .23, .36), "cl": .75, "onda": 1.15},
+	"caxanga": {"cb": .92, "cs": 1.35, "luz": [Color(.96,.98,1.06), Color(1.06,1.0,.90), 1.06, 1.12], "gr": .55, "el": 24.0, "az": 100.0, "sol": Color(1, .80, .55), "e": 1.75, "topo": Color(.13, .31, .62), "hor": Color(.98, .80, .60), "nuv": Color(1, .90, .78), "snuv": Color(.60, .55, .66), "cob": .50, "amb": .95, "fog": Color(.93, .76, .62), "fd": .00055, "noite": .0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .35, "onda": .5},
+	"universitaria": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .5},
+	"apipucos": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .5},
+	"teimosa": {"cb": 1.12, "cs": 1.12, "luz": [Color(.95,1.0,1.05), Color(1.03,1.005,.95), 1.07, 1.12], "gr": .32, "el": 57.0, "az": 60.0, "sol": Color(1, .965, .88), "e": 1.95, "topo": Color(.07, .30, .72), "hor": Color(.66, .85, .95), "nuv": Color(1, 1, 1), "snuv": Color(.62, .71, .82), "cob": .42, "amb": 1.0, "fog": Color(.72, .86, .94), "fd": .0008, "noite": 0.0, "raso": Color(.22, .74, .68), "fundo": Color(.015, .23, .36), "cl": .75, "onda": 1.15},
+	"agamenon": {"cb": .72, "cs": 1.75, "luz": [Color(.95,.95,1.10), Color(1.10,.99,.86), 1.07, 1.12], "gr": .80, "el": 9.5, "az": 104.0, "sol": Color(1, .58, .30), "e": 1.75, "topo": Color(.13, .17, .42), "hor": Color(1, .56, .33), "nuv": Color(1, .66, .48), "snuv": Color(.42, .30, .45), "cob": .52, "amb": 1.05, "fog": Color(.86, .52, .42), "fd": .0013, "noite": .55, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .8, "onda": .5},
 	"retornos": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .55},
 }
 
@@ -49,7 +54,7 @@ const HORAS := {
 	"por": {"nome": "Pôr do sol", "rel": "17:15", "ar": 28.5, "asf": 39.0, "de": "travessia", "az": 104.0},
 	"noite": {"nome": "Noite", "rel": "20:30", "ar": 26.5, "asf": 29.0, "de": "pontes", "az": -120.0},
 }
-const HORA_PADRAO := {"recife_antigo": "por", "pontes": "noite", "boa_viagem": "meio", "olinda": "manha", "via_mangue": "manha", "travessia": "por", "jaqueira": "manha", "casa_forte": "tarde", "derby": "manha", "bairro_novo": "meio", "retornos": "tarde"}
+const HORA_PADRAO := {"recife_antigo": "por", "pontes": "noite", "boa_viagem": "meio", "olinda": "manha", "via_mangue": "manha", "travessia": "por", "jaqueira": "manha", "casa_forte": "tarde", "derby": "manha", "bairro_novo": "meio", "retornos": "tarde", "caxanga": "manha", "agamenon": "noite", "universitaria": "manha", "apipucos": "por", "teimosa": "manha"}
 var hora := "tarde"
 var ar := 30.0
 var asf := 45.0
@@ -150,7 +155,7 @@ func monta() -> void:
 var _pai: Node3D
 func _povoa() -> void:
 	if _pai: remove_child(_pai); _pai.queue_free()
-	_pai = Node3D.new(); _pai.name = "Povo"; add_child(_pai); _lamp.clear(); _dono.clear(); _instancias(); _publico(); if not Engine.is_editor_hint(): _pai.add_child(Vida.new(self))
+	_pai = Node3D.new(); _pai.name = "Povo"; add_child(_pai); _lamp.clear(); _dono.clear(); _instancias(); _publico(); _chao_vivo(); if not Engine.is_editor_hint(): _pai.add_child(Vida.new(self))
 ## No celular, miudezas e quadras distantes deixam de ser desenhadas: os prédios de longe têm malha própria.
 func _alcances() -> void:
 	if Engine.is_editor_hint() or Jogo.avancado(): return
@@ -177,6 +182,7 @@ func _ceu(c: Dictionary) -> void:
 	sol.shadow_bias = .04; sol.shadow_normal_bias = 1.2; sol.directional_shadow_fade_start = .85
 	sol.light_volumetric_fog_energy = 1.6; sol.light_indirect_energy = 1.15
 	var m: ShaderMaterial = Visual.material("ceu").duplicate(); var nome := {"cor_sol": c.sol, "brilho": c.cb, "satur": c.cs, "estrelas": c.get("estrelas", 0.0), "chao": c.fog * .55, "hdr": load("res://texturas/ceus/%s.hdr" % c.ceu), "giro": deg_to_rad(c.giro)}
+	if c.get("estrelas", 0.0) > 0.0: nome["astros"] = load("res://texturas/ceus/astros.png"); nome["lua"] = load("res://texturas/ceus/lua.png")
 	for k in nome: m.set_shader_parameter(k, nome[k])
 	var ceu := Sky.new(); ceu.sky_material = m; ceu.radiance_size = Sky.RADIANCE_SIZE_256 if _q() > 1 else Sky.RADIANCE_SIZE_128; ceu.process_mode = Sky.PROCESS_MODE_QUALITY
 	var e := Environment.new(); ambiente = e; _luz_q()
@@ -262,6 +268,25 @@ func _publico() -> void:
 		var e := r.randf_range(.92, 1.1); g[r.randi() % GESTOS.size()].append(Transform3D(Basis(Vector3.UP, float(q[3]) + PI + r.randf_range(-.4, .4)).scaled(Vector3.ONE * e), Vector3(q[0], q[1], q[2])))
 	for i in GESTOS.size():
 		if g[i].size(): multi(Visual.malha("obj_publico_%d" % i), g[i], [20.0, 45.0, 60.0, 90.0][_q()], _q() > 1, _gente(i))
+## Capim no pé das barreiras, folhas debaixo das árvores, papel picado nas ladeiras e tampas de bueiro.
+const VERDES := ["arvore", "mangueira", "coqueiro", "imperial", "baoba", "mangue_a", "mangue_b"]
+func _chao_vivo() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 21; var q := _q(); var verde := {}; var festa := id in ["olinda", "recife_antigo", "casa_forte"]; var cap := [[], []]; var fol := [[], []]; var bu := []; var dens: float = [.30, .55, .9, 1.2][q]
+	for v in J.inst: if v[0] in VERDES: verde[Vector2i(floori(float(v[1]) / 12.0), floori(float(v[2]) / 12.0))] = v[0] != "coqueiro"
+	for i in n:
+		var c := Vector2i(floori(pts[i].x / 12.0), floori(pts[i].z / 12.0)); var tem := verde.has(c); var folhosa := false
+		for a in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]: if verde.has(c + a): tem = true; folhosa = folhosa or verde[c + a]
+		for l in [-1.0, 1.0]:
+			var cl: float = calc[0 if l < 0.0 else 1]; var g := Basis(Vector3.UP, r.randf() * TAU)
+			if r.randf() < dens * (.75 if tem else .22): var la: float = l * (hw[i] + (cl - r.randf_range(.10, .30) if r.randf() < .72 or cl < 1.0 else -.03)); cap[r.randi() % 2].append(Transform3D(g * Basis.from_scale(Vector3.ONE * r.randf_range(.6, 1.35)), pts[i] + nrm[i] * la + Vector3(0, .16 if absf(la) > hw[i] else .0, 0) + dir[i] * r.randf_range(-1, 1)))
+			if folhosa and r.randf() < dens * .30: var la: float = l * (hw[i] + r.randf_range(-1.2, cl - .5)); fol[0].append(Transform3D(base_em(i * passo).basis * g, pts[i] + nrm[i] * la + Vector3(0, .165 if absf(la) > hw[i] else .035, 0)))
+			if festa and r.randf() < dens * .16: var la: float = l * (hw[i] + r.randf_range(-2.0, cl - .5)); fol[1].append(Transform3D(base_em(i * passo).basis * g, pts[i] + nrm[i] * la + Vector3(0, .165 if absf(la) > hw[i] else .035, 0)))
+		if i % 23 == 7: bu.append(Transform3D(base_em(i * passo).basis * Basis(Vector3.UP, r.randf()), pts[i] + nrm[i] * (hw[i] * r.randf_range(-.55, .55)) + Vector3(0, .034, 0)))
+	var vis: float = [-85.0, -65.0, -40.0, 10.0][q]
+	for v in 2:
+		if cap[v].size(): multi(Visual.malha("obj_capim_%d" % v), cap[v], maxf(1.0, vis + 20.0), false)
+		if fol[v].size(): multi(Visual.malha("obj_folhas_%d" % v), fol[v], maxf(1.0, vis + 10.0), false)
+	multi(Visual.malha("obj_bueiro"), bu, 1.0, false)
 func _placas() -> void:
 	var T := []
 	for q in J.placas:
@@ -285,7 +310,7 @@ func _p2(a: Array) -> PackedVector2Array:
 	for q in a: r.append(Vector2(q[0], q[1]))
 	return r
 func _barcos() -> void:
-	var T := []; var r := RandomNumberGenerator.new(); r.seed = 9; var jang := id in ["boa_viagem", "olinda", "bairro_novo"]
+	var T := []; var r := RandomNumberGenerator.new(); r.seed = 9; var jang := id in ["boa_viagem", "olinda", "bairro_novo", "teimosa"]
 	for t in 90:
 		if T.size() > 13: break
 		var i := r.randi() % n; var o := pts[i] + nrm[i] * r.randf_range(35, 130 if not jang else 330) * (1 if r.randf() < .5 else -1); var ok := true

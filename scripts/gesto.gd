@@ -67,6 +67,14 @@ func _passo() -> Dictionary:
 	var b := t * TAU * 2.25; var s := sin(b); var c := cos(b); var s2 := sin(b * .5); var s4 := sin(b * .25)
 	match id:
 		"passista": return {"me": Vector3(.35, .70 + .28 * s, -.25), "md": Vector3(.35, .70 - .28 * s, -.25), "tor": Vector3(0, .42 * s2, .16 * s2), "cab": Vector3(.08, 0, .20 * s), "pos": Vector3(0, absf(s) * .05, 0)}
+		"amandinha":      # braços do balé: segunda posição, sobem em coroa e o corpo gira
+			var al := .5 - .5 * cos(b * .25); var lado := sin(b * .125); return {"me": Vector3(.92 - .62 * al, .12 + .80 * al, -.22), "md": Vector3(.92 - .62 * al, .12 + .80 * al, -.22), "tor": Vector3(-.05 * al, .95 * lado, .10 * s4), "cab": Vector3(-.10 + .16 * al, -.45 * lado, .16 * s4), "pos": Vector3(0, .07 * al, 0)}
+		"mel":      # sacode o pelo e abana com as patas
+			var sac := sin(t * TAU * 7.0) * smoothstep(1.2, 1.4, fmod(t, 2.4)) * (1.0 - smoothstep(2.1, 2.3, fmod(t, 2.4))); return {"me": Vector3(.30, .52 + .22 * absf(s), -.52), "md": Vector3(.30, .52 + .22 * absf(c), -.52), "tor": Vector3(.05, .20 * sac, .10 * s2), "cab": Vector3(-.16, .10 * s2, .16 * s2 + .34 * sac), "pos": Vector3(0, absf(s) * .06, 0)}
+		"capivara": return {"me": Vector3(.52, .20 + .05 * s2, -.40), "md": Vector3(.52, .62 + .10 * s2, -.20), "tor": Vector3(-.06, .10 * s4, .05 * s2), "cab": Vector3(-.06, .16 * s4, .04 * s2), "pos": Vector3(0, absf(s2) * .02, 0)}
+		"maestro": return {"me": Vector3(.60 + .20 * s2, .42 - .22 * s, -.45), "md": Vector3(.60 - .20 * s2, .55 + .34 * s, -.40), "tor": Vector3(.05 * s, .22 * s2, 0), "cab": Vector3(.12 * s, .18 * s2, .06 * s2), "pos": Vector3(0, absf(s2) * .03, 0)}
+		"boi": return {"me": Vector3(.80, .10 + .20 * s2, -.20), "md": Vector3(.80, .10 - .20 * s2, -.20), "tor": Vector3(-.14 + .10 * s, .50 * s2, .10 * s2), "cab": Vector3(-.28 + .20 * s, .40 * s2, .16 * s), "pos": Vector3(.04 * s2, absf(s) * .05, 0)}
+		"cangaceira": return {"me": Vector3(.78, -.02 + .06 * s, .05), "md": Vector3(.35, .88 + .10 * s, -.18), "tor": Vector3(0, .34 * s2, .10 * s), "cab": Vector3(.06, -.30 * s2, .08 * s), "pos": Vector3(.05 * s2, absf(s) * .05, 0)}
 		"caboclo": return {"me": Vector3(.92, .30 + .15 * s, -.15), "md": Vector3(.92, .30 - .15 * s, -.15), "tor": Vector3(0, .65 * s2, 0), "cab": Vector3(.05, .30 * s2, .42 * sin(b * 1.5)), "pos": Vector3(0, absf(s2) * .04, 0)}
 		"boneco": return {"me": Vector3(.86, .05 + .42 * s2, -.10), "md": Vector3(.86, .05 - .42 * s2, -.10), "tor": Vector3(0, .62 * s4, .10 * s2), "cab": Vector3(.06, .35 * s4, .10 * s2), "pos": Vector3(0, absf(s2) * .06, 0)}
 		"ursa": return {"me": Vector3(.45, .55 + .30 * s2, -.45), "md": Vector3(.45, .55 - .30 * s2, -.45), "tor": Vector3(-.06, .20 * s2, .26 * s2), "cab": Vector3(.12 * s, 0, .22 * s2), "pos": Vector3(.03 * s2, absf(s2) * .05, 0)}

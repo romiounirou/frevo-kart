@@ -205,7 +205,46 @@ func resultado(T: Array) -> void:
 			Des.texto(tb, Des.t(), Vector2(r.position.x + 34, r.position.y + 32), str(i + 1), 32, [Des.OURO, Color("#eaf0fa"), Color("#f2a25c")][i] if i < 3 and not eu2 else tx, {al = 1, ow = 9, inc = .12}); Des.texto(tb, Des.g(), Vector2(r.position.x + 134, r.position.y + 29), Jogo.PILOTOS[q[0]][0], 24, tx, {ow = 6}); Des.texto(tb, Des.g(), Vector2(r.position.x + 480, r.position.y + 29), q[4], 23, tx, {al = 2, ow = 6})
 			if copa: Des.texto(tb, Des.t(), Vector2(r.position.x + 550, r.position.y + 30), "+%d" % q[3], 25, Des.OURO if not eu2 else tx, {al = 2, ow = 7}); Des.texto(tb, Des.t(), Vector2(r.end.x - 18, r.position.y + 30), str(pts[q[0]]), 25, tx, {al = 2, ow = 7}))
 	var tw := tb.create_tween().set_loops(); tw.tween_callback(tb.queue_redraw); tw.tween_interval(.016)
+	var G: Dictionary = corrida.ganho; var car: bool = Jogo.carreira.x >= 0
+	if G.size(): v.add_child(_premio(G, car))
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); hb.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(hb); var b: Button
+	if car:
+		var c := Jogo.carreira; var prox := Vector2i(c.x, c.y + 1) if c.y < 3 else Vector2i(c.x + 1, 0)
+		if G.get("estrelas", 0) > 0 and prox.x < Carreira.CAPS.size():
+			b = _botao("Próxima etapa", _segue_carreira.bind(prox)); hb.add_child(b); hb.add_child(_botao("Repetir", func(): Jogo.ir_corrida()))
+		else: b = _botao("Tentar de novo" if G.get("estrelas", 0) == 0 else "Correr de novo", func(): Jogo.ir_corrida()); hb.add_child(b)
+		hb.add_child(_botao("Mapa", func(): Jogo.na_carreira = true; Jogo.ir_menu())); b.grab_focus(); _novidades(G.get("novos", []), b); return
 	if copa: b = _botao("Próxima etapa" if Jogo.copa_etapa < Jogo.copa_pistas().size() - 1 else "Ver o pódio", _segue)
 	else: b = _botao("Correr de novo", func(): Jogo.ir_corrida())
-	hb.add_child(b); hb.add_child(_botao("Menu", func(): Jogo.ir_menu())); b.grab_focus()
+	hb.add_child(b); hb.add_child(_botao("Menu", func(): Jogo.ir_menu())); b.grab_focus(); _novidades(G.get("novos", []), b)
+func _segue_carreira(p: Vector2i) -> void:      # dentro do capítulo segue direto; capítulo novo passa pelo mapa
+	if p.x != Jogo.carreira.x: Jogo.carreira = p; Jogo.na_carreira = true; Jogo.ir_menu(); return
+	Carreira.prepara(p.x, p.y); Jogo.ir_corrida()
+## faixa com as estrelas da etapa e as moedas ganhas
+func _premio(G: Dictionary, car: bool) -> Control:
+	var c := Control.new(); c.custom_minimum_size = Vector2(680, 58); var t0 := Time.get_ticks_msec()
+	c.draw.connect(func():
+		var t := (Time.get_ticks_msec() - t0) * .001 - .9; var x := 340.0
+		if car:
+			x = 440.0
+			for k in 3: var e := Des.mola((t - k * .35) * 2.6) if k < int(G.estrelas) else 1.0; TelaCarreira.estrela(c, Vector2(150 + k * 58, 28), 23.0 * maxf(.05, e), k < int(G.estrelas) and t > k * .35)
+		var n := int(roundf(float(G.moedas) * clampf(t / .9, 0, 1))); TelaGaragem.moeda(c, Vector2(x - 62, 28), 18); Des.texto(c, Des.t(), Vector2(x - 34, 40), "+%d" % n, 34, Des.OURO, {ow = 10}); Des.texto(c, Des.g(), Vector2(x + 48, 37), "no cofre: %d" % Carreira.moedas(), 21, Color.WHITE, {ow = 7}))
+	var tw := c.create_tween().set_loops(160); tw.tween_callback(c.queue_redraw); tw.tween_interval(.02); return c
+## Um cartaz para cada piloto ou peça que acabou de ser liberado.
+func _novidades(l: Array, foco: Control) -> void:
+	if l.is_empty(): return
+	await get_tree().create_timer(2.4).timeout
+	for id: String in l:
+		if not is_inside_tree(): return
+		var pil := id.begins_with("pil_"); Som.toca("cheio", 1.0); Som.narra("piloto_novo" if pil else "liberou", 2)
+		var fu := ColorRect.new(); fu.color = Color(.03, .05, .18, .86); fu.set_anchors_and_offsets_preset(PRESET_FULL_RECT); fu.focus_mode = Control.FOCUS_ALL; _geral().add_child(fu); var t0 := Time.get_ticks_msec(); var bt := _botao("Oba!", func(): pass); fu.add_child(bt); bt.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM); bt.offset_top = -96; bt.offset_bottom = -30; bt.offset_left = -150; bt.offset_right = 150
+		fu.draw.connect(func():
+			var t := (Time.get_ticks_msec() - t0) * .001; var z := fu.size; var m := z * Vector2(.5, .44); var e := Des.mola(t * 2.2)
+			for i in 12: var a := i * TAU / 12 + t * .25; fu.draw_colored_polygon(PackedVector2Array([m, m + Vector2.from_angle(a) * z.x, m + Vector2.from_angle(a + TAU / 24) * z.x]), Color(Des.FREVO[i % 4], .16))
+			var r := Rect2(m - Vector2(170, 150) * e, Vector2(340, 300) * e); Des.quadro(fu, r, Color("#3a62d8"), Des.NOITE, Color.WHITE, 6.0); Des.reticula(fu, r, Color(0, 0, 0, .14))
+			if pil: Des.rosto(fu, id.trim_prefix("pil_"), r)
+			else: TelaGaragem.icone(fu, id, r.grow(-22))
+			Des.letreiro(fu, Vector2(m.x, 100), "Piloto novo!" if pil else "Peça nova!", 64, Des.OURO, Des.VERM, 1); Des.letreiro(fu, Vector2(m.x, r.end.y + 66), Carreira.nome(id), 50, Color.WHITE, Des.AZUL, 1)
+			Des.texto(fu, Des.g(), Vector2(m.x, r.end.y + 102), "Já pode ser escolhido em qualquer modo." if pil else "%s, na garagem" % Garagem.TIPO_TX[id.get_slice("_", 0)], 23, Color.WHITE, {al = 1, ow = 8}))
+		var tw := fu.create_tween().set_loops(); tw.tween_callback(fu.queue_redraw); tw.tween_interval(.016); bt.grab_focus(); await bt.pressed; fu.queue_free()
+	if is_instance_valid(foco): foco.grab_focus()

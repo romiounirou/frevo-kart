@@ -11,4 +11,5 @@ sed -i 's|^textures/vram_compression/import_s3tc_bptc=true|&\ntextures/vram_comp
 godot --headless --path "$COPIA" --import > "$COPIA/../frevo-kart-mac-import.txt" 2>&1
 python3 "$RAIZ/tools/comprime_cenas.py" "$COPIA"
 godot --headless --path "$COPIA" --export-release macOS "$SAIDA"
+python3 "$RAIZ/tools/confere_pacote.py" "$SAIDA"
 ls -la "$SAIDA"

@@ -153,8 +153,9 @@ def enxuga(P,I,N,C,mat):
     n=mo.simplify_with_attributes(o,i,p,A,np.array([PC]*3+[PN]*3,'f4'),vertex_lock=L,target_index_count=int(len(i)*ALVO)//3*3,target_error=ERRO,options=mo.SIMPLIFY_ERROR_ABSOLUTE)
     u,iv=np.unique(o[:n],return_inverse=True); return P[u],iv.reshape(-1,3),N[u],C[u]
 PC=.010; PN=.0022
+LIM=1.1      # metade da caixa de busca; aumente para peças compridas
 def limites(f):
-    g=np.linspace(-1.1,1.1,56); G=np.stack(np.meshgrid(g,g,g,indexing='ij'),-1).reshape(-1,3); d=f(G); s=d<(g[1]-g[0])*.95; Q=G[s]; e=g[1]-g[0]
+    g=np.linspace(-LIM,LIM,int(56*LIM/1.1)); G=np.stack(np.meshgrid(g,g,g,indexing='ij'),-1).reshape(-1,3); d=f(G); s=d<(g[1]-g[0])*.95; Q=G[s]; e=g[1]-g[0]
     return Q.min(0)-e,Q.max(0)+e
 def malha(f,h):
     a,b=limites(f); n=np.maximum(np.ceil((b-a)/h).astype(int)+1,4); X=[a[k]+np.arange(n[k])*h for k in range(3)]

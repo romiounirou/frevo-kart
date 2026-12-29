@@ -8,7 +8,9 @@ func _init(txt := "", larg := 330.0, alt := 58.0) -> void:
 	for k in ["normal", "hover", "pressed", "focus", "disabled"]: add_theme_stylebox_override(k, StyleBoxEmpty.new())
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_disabled_color"]: add_theme_color_override(k, Color.TRANSPARENT)
 	mouse_entered.connect(grab_focus)
-func _process(d: float) -> void: _e = move_toward(_e, 1.0 if has_focus() else 0.0, d * 7.0); queue_redraw(); _pronto = true
+func _process(d: float) -> void:
+	var a := _e; _e = move_toward(_e, 1.0 if has_focus() else 0.0, d * 7.0); if a != _e or not _pronto: queue_redraw()
+	_pronto = true
 func _draw() -> void:
 	var on := has_focus(); var d := size.y * Des.INC * .5; var r := Rect2(Vector2(d + 6, 5), size - Vector2(d * 2 + 12, 10)).grow(_e * 2.5)
 	Des.quadro(self, r, (cor.lightened(.12) if on else Color("#2b4fae")), (Des.BRASA if on else Color("#16296b")), Des.OURO if on else Color(1, 1, 1, .75), 3.0)

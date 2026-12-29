@@ -3,7 +3,8 @@ Posições e contornos vêm do mapa; fachadas, cores, alturas e o interior do sh
 import math, numpy as np, shapely
 from shapely.geometry import Polygon, Point, LineString
 from malha import *; from marcos import *
-NOVAS=('jaqueira','casa_forte','derby','bairro_novo')
+CORRIDA=('caxanga','universitaria','apipucos','teimosa','agamenon')      # as cinco pistas da copa Bom de Corrida (1.3)
+NOVAS=('jaqueira','casa_forte','derby','bairro_novo')+CORRIDA
 LOJAS=['SAPATARIA','LANCHONETE','ÓTICA','TECIDOS','PAPELARIA','DISCOS','CHAVEIRO','CALDO DE CANA','PADARIA','FARMÁCIA','LIVRARIA','BIJUTERIAS','ARMARINHO','RELOJOARIA','TAPIOCA','BRINQUEDOS','MODAS','CELULARES','COPIADORA','CAFÉ','BOLO DE ROLO','MERCADINHO','SALÃO','BANCA','SUCOS','CALÇADOS']
 CASA=['#f4ead6','#f2d9a8','#e7b9a0','#dfe6da','#f0c98f','#cfe0e4','#f7f2e6','#e8c9b8','#d9c3a0']
 COL=['#e8503a','#f2b632','#3f8fc9','#52a56b','#f08a3c','#d9668f','#f7f0df','#2fa6a0','#f4d35e']
@@ -27,6 +28,31 @@ def zona(k,lo,la,A,d,rg):
             if A>300 and rg.random()<.4: nf=rg.randint(7,16); return 'centro',nf,nf*3.2+1,rg.choice(TORRE+CASA),'#f7f1e2','laje'
             nf=rg.choice([1,2,2,3]); return ('ecletico',nf,nf*4.0+.6,rg.choice(CASA+COL[:3]),'#fdf8ec','telha') if rg.random()<.4 else ('centro',nf,nf*3.3+.5,rg.choice(CASA),'#f6f1e4','laje')
         nf=rg.choice([1,2,2]); return 'ecletico',nf,nf*4.1+.6,rg.choice(CASA),'#fdf8ec','telha'
+    if k=='caxanga':       # comércio baixo e largo na avenida, casas e prédios médios atrás
+        if A>900: nf=rg.choice([1,2,2]); return 'centro',nf,nf*4.2+1.2,rg.choice(TORRE+CASA[:3]),'#ffffff','laje'
+        if A>230 and rg.random()<.3: nf=rg.randint(8,22); return 'torre',nf,nf*2.95+3.6,rg.choice(TORRE),'#ffffff','laje'
+        if A>240: nf=rg.choice([2,3,4,4]); return 'centro',nf,nf*3.1+.6,rg.choice(CASA+TORRE),'#f7f1e2','laje'
+        nf=rg.choice([1,1,2,2,3]); return 'centro',nf,nf*3.1+.4,rg.choice(CASA+COL[:5]),'#f6f1e4','telha' if rg.random()<.55 else 'laje'
+    if k=='universitaria':
+        campus=-34.9562<lo<-34.9463 and -8.0572<la<-8.0465
+        if campus:
+            if A>12000 and la>-8.0485: return 'centro',11,11*3.5+1.2,'#ece7da','#ffffff','laje'      # Hospital das Clínicas
+            nf=rg.choice([2,3,3,4,5]) if A>900 else rg.choice([1,2,2]); return 'centro',nf,nf*3.5+.8,rg.choice(['#e9e4d8','#dcd8cd','#f1ede3','#cfd3d0','#d9b9a0']),'#ffffff','laje'
+        if A>260 and rg.random()<.25: nf=rg.randint(5,14); return 'torre',nf,nf*2.95+3.6,rg.choice(TORRE),'#ffffff','laje'
+        nf=rg.choice([1,1,2,2,3]); return 'centro',nf,nf*3.1+.4,rg.choice(CASA+COL[:5]),'#f6f1e4','telha' if rg.random()<.6 else 'laje'
+    if k=='apipucos':
+        if A>300 and la<-8.0195 and rg.random()<.22: nf=rg.randint(8,20); return 'torre',nf,nf*2.95+3.6,rg.choice(TORRE),'#ffffff','laje'
+        if A>600: nf=2; return 'centro',nf,8.4,rg.choice(CASA),'#ffffff','laje'
+        nf=rg.choice([1,1,1,2,2,3]) if A<200 else 2; return 'colonial' if rg.random()<.45 else 'centro',nf,nf*3.2+.35,rg.choice(COL+CASA),'#fbf7ec','telha' if rg.random()<.72 else 'laje'
+    if k=='teimosa':
+        pina=la<-8.0871 and lo<-34.8800
+        if pina and A>330 and rg.random()<.75: nf=rg.randint(18,38); return 'torre',nf,nf*2.95+3.6,rg.choice(TORRE),'#ffffff','laje'
+        if A>500: nf=rg.choice([2,3,4]); return 'centro',nf,nf*3.3+.6,rg.choice(CASA),'#ffffff','laje'
+        nf=rg.choice([1,2,2,2,3,3]); return 'colonial' if rg.random()<.3 and nf<3 else 'centro',nf,nf*2.95+.35,rg.choice(COL+COL+CASA),'#fbf7ec','telha' if rg.random()<.35 else 'laje'
+    if k=='agamenon':
+        if A>240 and rg.random()<(.62 if lo<-34.8905 else .4): nf=rg.randint(10,28); return 'torre',nf,nf*2.95+3.6,rg.choice(TORRE),'#ffffff','laje'
+        if A>240: nf=rg.randint(3,9); return 'centro',nf,nf*3.25+1,rg.choice(CASA+TORRE),'#f7f1e2','laje'
+        nf=rg.choice([1,2,2,3]); return ('ecletico',nf,nf*4.0+.6,rg.choice(CASA+COL[:3]),'#fdf8ec','telha') if rg.random()<.3 else ('centro',nf,nf*3.2+.5,rg.choice(CASA+COL[:4]),'#f6f1e4','laje')
     # Bairro Novo e Casa Caiada
     if A>240 and rg.random()<(.42 if lo>-34.8405 else .16): nf=rg.randint(6,17); return 'torre',nf,nf*2.95+3.6,rg.choice(TORRE),'#ffffff','laje'
     nf=rg.choice([1,1,2,2,3]); return 'centro',nf,nf*3.1+.4,rg.choice(CASA+COL[:4]),'#f6f1e4','telha' if rg.random()<.5 else 'laje'
@@ -180,3 +206,25 @@ def shopping(m,C,NR,D,hw,calc,yt,I,rg,nome_):
             with m.com(np.eye(3),(0,7.6,.66)): texto(m,'emissivo_letra',nome_,min(1.5,w*.8/(1.04*len(nome_))),.2,['#e4262c','#1d4fb8','#1fa34a','#f26a1b'])
             for x in np.linspace(-w*.4,w*.4,5):
                 with m.com(np.eye(3),(x,11.5,.1)): sombrinha(m,.9)
+
+def viaduto(G,nomes_,c0,alt=6.3):
+    """rodovia que passa por cima da pista: tabuleiro com pilares junto do cruzamento e rampas de aterro. Traçado do mapa; altura e rampa estimadas."""
+    m,tr,hw,B,fl,nome,CALC=G['m'],G['tr'],G['hw'],G['BASE'],G['fita_livre'],G['nome'],G['CALC']; sm=G['sm']; feitas=[]
+    L=[g for r,g in zip(G['rs'],G['gs']) if nome(r) in nomes_ and g.geom_type=='LineString' and g.distance(Point(c0))<420]
+    J=shapely.ops.linemerge(L); J=[g for g in getattr(J,'geoms',[J]) if g.length>150 and g.distance(Point(c0))<60]
+    for v,g in enumerate(J):
+        cx=g.intersection(G['anel']); s0=g.project(cx.centroid if not cx.is_empty else Point(c0)); a,b=max(0,s0-230),min(g.length,s0+230); N=int((b-a)/2)+1; S=np.linspace(a,b,N)
+        Q=np.array([g.interpolate(t).coords[0][:2] for t in S]); d=np.gradient(Q,axis=0); d/=np.hypot(*d.T)[:,None]; Nq=np.c_[-d[:,1],d[:,0]]
+        u=np.abs(S-s0); Y=B+.05+alt*(1-sm(45,215,u)); w=np.full(N,3.7); D_,I_=tr.query(Q); aereo=u<58
+        w=np.where(aereo,w,np.minimum(w,D_-hw[I_]-CALC-.6)); 
+        if (w[~aereo]<1.2).any(): k0=[i for i in range(N) if not aereo[i] and w[i]<1.2]; w[k0]=1.2
+        fl('asfalto_rua',Q,Nq,Y,lambda i:[(-w[i],0),(w[i],0)],'#ffffff',lambda l,i,u_:(l,i*2.),f'viaduto{v}_t',inv=not G['GI'])
+        for s in(-1,1):
+            fl('concreto',Q,Nq,Y,lambda i,s=s:[(s*(w[i]+.18),.75),(s*(w[i]+.18),-1.2 if aereo[i] else B-1-Y[i])][::s],'#d9d4c8',lambda l,i,u_:(u_,i*2.),f'viaduto{v}_m{s}'); fl('concreto',Q,Nq,Y,lambda i,s=s:[(s*w[i],.75),(s*w[i],0)][::-s],'#cfcabd',lambda l,i,u_:(u_,i*2.),f'viaduto{v}_i{s}'); fl('concreto',Q,Nq,Y,lambda i,s=s:sorted([(s*(w[i]+.18),.75),(s*w[i],.75)]),'#e9e5da',lambda l,i,u_:(l,i*2.),f'viaduto{v}_c{s}',inv=not G['GI'])
+        ia=[i for i in range(N) if aereo[i]]; fl('concreto',Q,Nq,Y,lambda i:[(-w[i]-.18,-1.2),(w[i]+.18,-1.2)],'#a9a498',lambda l,i,u_:(l,i*2.),f'viaduto{v}_f',ia[0],ia[-1],G['GI'])
+        for i in range(ia[0],ia[-1]+1):
+            if (i-ia[0])%9 or D_[i]<hw[I_[i]]+CALC+.9: continue
+            m.no=f'viaduto{v}_p{i}'; m.caixa('concreto',(Q[i][0],Y[i]-1.45,Q[i][1]),(w[i]*1.7,.6,1.4),'#c9c4b8',math.atan2(-Nq[i][1],Nq[i][0]))
+            for s in(-1,1): p=Q[i]+Nq[i]*s*1.7; m.torno('concreto',[(.5,0),(.5,Y[i]-1.6-B+.8)],(p[0],B-.8,p[1]),'#c4bfb2',12)
+        feitas.append(LineString(Q).buffer(4.4))
+    G['finais'].extend(feitas); print('viaduto',len(feitas),'pistas',flush=True); return feitas

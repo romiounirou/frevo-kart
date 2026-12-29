@@ -8,6 +8,7 @@ const TIPOS := {
 	"agua": [44, .8, 5.6, 42.0, -11.0, .13, 3, [Color(.80, .90, .96, .75), Color(.95, .98, 1, .85)], .5, false, false], "pouso": [20, .8, 3.2, 88.0, .4, .75, 4, [Color(.80, .74, .64, .42)], 2.6, false, true],
 	"farinha": [40, 1.3, 5.5, 70.0, -1.2, .95, 4, [Color(1, .99, .95, .75)], 2.4, false, true], "fumo": [26, 1.1, 3.0, 80.0, .8, 1.1, 4, [Color(.30, .29, .30, .55), Color(.62, .60, .58, .45)], 2.0, false, true],
 	"fogos": [120, 1.9, 13.0, 180.0, -5.0, .20, 5, FESTA, 2.2, true, false], "chegada": [150, 3.2, 10.5, 38.0, -4.2, .17, 1, FESTA, 1.8, false, false], "folhas": [12, 1.6, 3.0, 70.0, -2.2, .17, 2, [Color("#7a9a3a"), Color("#b59a4a"), Color("#5c7a2c")], 1.5, false, false],
+	"petalas": [30, 1.7, 5.0, 86.0, -1.6, .15, 2, [Color("#ff9dbb"), Color("#ffd3df"), Color("#e2557f"), Color("#f3d469"), Color("#ffffff")], 1.7, false, false],
 	"onda": [70, .6, 12.0, 90.0, 0.0, .55, 4, [Color(1, .86, .35, .55), Color(1, .55, .2, .5)], 2.0, true, true]}
 var _pool := {}; var _vez := {}
 var _marcas: MultiMesh; var _im := 0; const NM := 900

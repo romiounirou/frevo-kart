@@ -87,6 +87,9 @@ if __name__=='__main__':
     for k in(sys.argv[1:] or P):
         p=P[k]; el,az=math.radians(p['el']),math.radians(p['az']); g=rede(64,p['sem']); I=ceu(W,H,-math.sin(az)*math.cos(el),math.sin(el),math.cos(az)*math.cos(el),g,p['cob'],p['mie'],float(p['exp']),p['nuv'],BR*p.get('ar',1),BO*p.get('ar',1))
         A=I[...,:3]; 
-        if p.get('noite'): L=A.mean(-1,keepdims=True); A=(A*.45+L*np.array([.42,.55,1.0])*.75); q=np.linspace(94,0,H)[:,None,None]-4; A=A+np.array([.20,.10,.05])*np.exp(-np.maximum(q,0)/7.)*.55+np.array([.012,.016,.040])      # clarão da cidade no horizonte
+        if p.get('noite'): L=A.mean(-1,keepdims=True); A=(A*.45+L*np.array([.42,.55,1.0])*.75); q=np.linspace(94,0,H)[:,None,None]-4; A=A*np.array([.80,.92,1.12])+np.array([.20,.10,.05])*np.exp(-np.maximum(q,0)/7.)*.55+np.array([.012,.016,.040])      # clarão da cidade no horizonte
+        if p.get('noite') and os.path.exists(f'{D}/../../tools/astros/via_lactea.npy'):      # Via Láctea real (10_estrelas.py), atrás das nuvens
+            from PIL import Image
+            V=np.load(f'{D}/../../tools/astros/via_lactea.npy').astype('f4'); V=np.stack([np.asarray(Image.fromarray(V[...,c]).resize((W,H),Image.BICUBIC)) for c in range(3)],-1); A=A+np.maximum(V,0)*np.array([.95,1.0,1.18])*2.2*(I[...,3:]**1.6)
         # guarda a luminância média para o jogo equilibrar luz de céu e sol
         lum=float((A*[.2126,.7152,.0722]).sum(-1)[:int(H*.9)].mean()); rgbe(f'{D}/{k}.hdr',np.maximum(A,0)); np.save(f'{D}/../../.godot/ceu_{k}.npy',I[::4,::4]) if os.path.isdir(f'{D}/../../.godot') else 0; print(k,'luminância média',round(lum,3),'horizonte',np.round(A[int(H*.93)].mean(0),2),'topo',np.round(A[40].mean(0),2),flush=True)

@@ -9,8 +9,9 @@ mkdir -p "$COPIA" "$(dirname "$SAIDA")"; (cd "$COPIA" && for x in *; do [ "$x" =
 sed -i 's|^textures/vram_compression/import_s3tc_bptc=true|&\ntextures/vram_compression/import_etc2_astc=true|' "$COPIA/project.godot"
 C="${XDG_CONFIG_HOME:-$HOME/.config}/godot"; mkdir -p "$C"; E="$C/editor_settings-4.6.tres"; [ -f "$E" ] || printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$E"
 sed -i '/^export\/android\/\(java_sdk_path\|android_sdk_path\)/d' "$E"; printf 'export/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA" "$SDK_ANDROID" >> "$E"
-sed -i 's|^process/size_limit=0|process/size_limit=2048|' "$COPIA"/texturas/ceus/*.hdr.import      # céus na metade do tamanho: na tela do celular não se nota
+python3 "$RAIZ/tools/reduz_ceus.py" "$COPIA/texturas/ceus" 2048      # céus na metade do tamanho; o size_limit do Godot deixa RGBE preto
 godot --headless --path "$COPIA" --import > "$COPIA/../frevo-kart-android-import.txt" 2>&1
 python3 "$RAIZ/tools/comprime_cenas.py" "$COPIA"
 GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$CHAVE" GODOT_ANDROID_KEYSTORE_RELEASE_USER=frevokart GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$CHAVE_SENHA" godot --headless --path "$COPIA" --export-release Android "$SAIDA"
+python3 "$RAIZ/tools/confere_pacote.py" "$SAIDA"
 ls -la "$SAIDA"

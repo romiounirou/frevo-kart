@@ -18,7 +18,14 @@ FALAS={
 'pista_derby':["Do Cinema São Luiz à Praça do Dérbi! Segura, que a Conde da Boa Vista é nossa!"],
 'pista_retornos':["Volta do Mangue! Dois retornos, três voltas e muito caranguejo olhando!"],
 'pista_bairro_novo':["Bairro Novo e Casa Caiada! Hoje a corrida passa por dentro do shopping!"],
-'piloto_passista':["Passista! Ferveu!"],'piloto_caboclo':["Caboclo de Lança! Abre caminho!"],'piloto_boneco':["Boneco Gigante! Esse não cabe no retrovisor!"],
+'pista_caxanga':["Avenida Caxangá! É reta que não acaba mais. Pé no fundo e fé no freio!"],
+'pista_agamenon':["Avenida Agamenon! Vai por um lado do canal e volta pelo outro. Hoje não tem engarrafamento!"],
+'pista_universitaria':["Cidade Universitária! Hoje a prova é prática, e vale nota!"],
+'pista_apipucos':["Açude de Apipucos! Atravessa a água, desce a Avenida Norte e sobe o morro!"],
+'pista_teimosa':["Brasília Teimosa! O mar de um lado, o povo do outro. E aqui ninguém desiste!"],
+'piloto_passista':["Passista! Ferveu!"],'piloto_amandinha':["Amandinha! É na ponta do pé e no fundo do pedal!"],'piloto_mel':["Mel Cabrita! Língua pra fora e pé na tábua!"],'pirueta':["Olha a pirueta!","Rodopiou bonito!"],
+'piloto_capivara':["Capivara do Capibaribe! Essa não se estressa com nada!"],'piloto_maestro':["Maestro! A orquestra já começou!"],'piloto_boi':["Bumba Meu Boi! Abre a roda!"],'piloto_cangaceira':["Cangaceira! Quem viu, sai da frente!"],
+'liberou':["Tem novidade na garagem!","Olha o que você ganhou!"],'piloto_novo':["Chegou gente nova na corrida!"],'duelo':["É duelo! Só vocês dois na rua!"],'capitulo':["Capítulo vencido! A carreira continua!"],'trancado':["Esse aí ainda não chegou!"],'piloto_caboclo':["Caboclo de Lança! Abre caminho!"],'piloto_boneco':["Boneco Gigante! Esse não cabe no retrovisor!"],
 'piloto_ursa':["La Ursa! Prepara o trocado, minha gente!"],'piloto_galo':["Galo da Madrugada! Acordou a cidade inteira!"],'piloto_tubarao':["Tubarão! Sai da água, minha gente!"],
 'piloto_caranguejo':["Caranguejo! Hoje ele anda pra frente!"],'piloto_papangu':["Papangu! Quem será que está aí embaixo?"],'piloto_quackbo':["Quackbo! Missão dada é missão cumprida!"],'piloto_sahur':["Tung, tung, tung, Sahur! Esconde a janela!"],
 # largada
@@ -35,7 +42,7 @@ FALAS={
 'pirangueiro':["A La Ursa quer dinheiro, quem não dá é pirangueiro!"],
 # fim
 'venceu':["Venceu! É campeão das ruas do Recife!","Cruzou em primeiro! Pode chamar a orquestra!"],'podio':["Subiu no pódio! Muito bem!","Está no pódio, visse!"],'perdeu_fim':["Não foi dessa vez, mas foi bonito!","Na próxima você pega!"],
-'recorde':["Novo recorde da pista!"],'eliminado':["Está fora!","Mais um que ficou no caminho!"],'copa':["É campeão da Copa Pernambuco!"],'foto':["Foi no detalhe! Quase um empate!"],
+'recorde':["Novo recorde da pista!"],'eliminado':["Está fora!","Mais um que ficou no caminho!"],'copa':["É campeão! A taça é nossa!"],'foto':["Foi no detalhe! Quase um empate!"],
 }
 def trata(x,sr,eco=.13):
     x=x-x.mean(); i=np.flatnonzero(np.abs(x)>.012); x=x[max(0,i[0]-int(.02*sr)):i[-1]+int(.09*sr)]

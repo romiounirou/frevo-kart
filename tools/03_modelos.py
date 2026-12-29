@@ -78,6 +78,9 @@ def bracos(m,mat,manga,mao,ra=(.075,.062,.044),omb=(.17,.34,0),comp=(.225,.245),
         mao_vol(m,s,mat_mao or('pele' if mat!='pelo' else mat),mao,tipo)
     m.no=volta
 def kart(m,c1,c2,c3='#f4f4f4'):
+    kart_chassi(m,c1,c2,c3)
+    for no,x,z,r,l in(('roda_fe',-.66,-.72,.25,.22),('roda_fd',.66,-.72,.25,.22),('roda_te',-.67,.72,.29,.30),('roda_td',.67,.72,.29,.30)): roda(m,no,(x,r,z),r,l,c2)
+def kart_chassi(m,c1,c2,c3,asa=True):
     m.no='chassi'
     loft(m,'lataria',[(-1.12,0,.30,.10,.05,.8),(-1.05,0,.30,.26,.10,.8),(-.8,0,.33,.33,.15,.75),(-.45,0,.36,.37,.18,.7),(-.1,0,.33,.42,.15,.6),(.45,0,.31,.44,.13,.6),(.85,0,.36,.40,.16,.7),(1.02,0,.38,.30,.12,.8)],c1,24)
     loft(m,'lataria',[(-1.0,0,.415,.08,.03,1),(-.8,0,.475,.1,.025,1),(-.45,0,.54,.11,.02,1)],c2,14)
@@ -95,12 +98,12 @@ def kart(m,c1,c2,c3='#f4f4f4'):
     for i in range(5): m.caixa('ferro',(0,.63,.71+i*.055),(.4,.05,.02),'#2b2d31')
     m.torno('metal',[(.09,0),(.11,.03),(.11,.09),(.07,.13),(0,.14)],(0,.66,.83),'#d9b23c',14)
     coluna(m,c1,c2)
-    for s in(-1,1): m.caixa('metal',(s*.26,.78,1.02),(.03,.34,.1),'#8b9098')
-    m.esfera('lataria',(0,.96,1.05),(.52,.028,.15),c1,20,6,.6)
-    for s in(-1,1): m.esfera('lataria',(s*.52,.97,1.05),(.025,.1,.18),c2,10,8,.6)
+    if asa:
+        for s in(-1,1): m.caixa('metal',(s*.26,.78,1.02),(.03,.34,.1),'#8b9098')
+        m.esfera('lataria',(0,.96,1.05),(.52,.028,.15),c1,20,6,.6)
+        for s in(-1,1): m.esfera('lataria',(s*.52,.97,1.05),(.025,.1,.18),c2,10,8,.6)
     # número
     m.perfil('tinta',shapely.Point(0,0).buffer(.13),(0,.555,-.62),(1,0,0),(0,.12,-.99),(0,.99,.12),.012,c3)
-    for no,x,z,r,l in(('roda_fe',-.66,-.72,.25,.22),('roda_fd',.66,-.72,.25,.22),('roda_te',-.67,.72,.29,.30),('roda_td',.67,.72,.29,.30)): roda(m,no,(x,r,z),r,l,c2)
 def olhos(m,x,y,z,r,esc=1,mat='plastico',iris='#1a1410'):
     for s in(-1,1): m.esfera(mat,(s*x,y,z),(r*.8,r*esc,r*.5),'#ffffff',12,8); m.esfera(mat,(s*x*.96,y-.005,z-r*.36),(r*.42,r*.52*esc,r*.24),iris,10,8); m.esfera('farol_off',(s*x*.96-.012,y+r*.22,z-r*.56),(r*.13,)*3,'#ffffff',6,5)
 def corpo(m,roupa,mao,manga=None,gordo=1.0,mat='tecido_pop',br=True):
@@ -255,120 +258,18 @@ def sahur(m):
     for s in(-1,1): m.tubo('madeira',[(s*.03,.405,-.19),(s*.09,.43,-.178),(s*.15,.405,-.125)],[.012,.017,.009],'#5e3a1c',7)
     m.esfera('madeira',(0,.195,-.205),(.034,.075,.05),cor(w,.93),12,9)
     a=np.linspace(-1,1,13); m.tubo('plastico',np.c_[a*.105,.085+a*a*.045,-.198+a*a*.04],.017,'#5a2a14',8); m.tubo('plastico',np.c_[a*.082,.092+a*a*.036,-.207+a*a*.032],.009,'#fff4e0',6)
-PIL=dict(quackbo=(quackbo,'#4d5b34','#d3202a'),sahur=(sahur,'#8a5428','#f0c02c'),passista=(passista,'#e4262c','#ffd21a'),caboclo=(caboclo,'#1f64d6','#e4262c'),boneco=(boneco,'#137a43','#ffd21a'),ursa=(ursa,'#6b3d1e','#f2a33a'),galo=(galinho,'#ffc713','#1f64d6'),tubarao=(tubarao,'#2e5f86','#f26a1b'),caranguejo=(caranguejo,'#d8472a','#2a8f6d'),papangu=(papangu,'#8e2fc4','#17b6c4'))
+PIL=dict(quackbo=(quackbo,'#4d5b34','#d3202a'),sahur=(sahur,'#8a5428','#f0c02c'),passista=(passista,'#e4262c','#ffd21a'),amandinha=(passista,'#e98aa6','#f5d583'),mel=(passista,'#f2b632','#2a2630'),capivara=(passista,'#2f8f6b','#f06a1e'),maestro=(passista,'#1b3f9c','#eebd3a'),cangaceira=(passista,'#8a4f26','#e4262c'),boi=(passista,'#2a2233','#d6249a'),caboclo=(caboclo,'#1f64d6','#e4262c'),boneco=(boneco,'#137a43','#ffd21a'),ursa=(ursa,'#6b3d1e','#f2a33a'),galo=(galinho,'#ffc713','#1f64d6'),tubarao=(tubarao,'#2e5f86','#f26a1b'),caranguejo=(caranguejo,'#d8472a','#2a8f6d'),papangu=(papangu,'#8e2fc4','#17b6c4'))
 def novo(): m=Malha(); m.pivos={}; return m
-R=[]; SV='so=vida' in sys.argv      # só a vida das ruas
+SO_PECAS='so=pecas' in sys.argv; SO_SOLTOS='so=soltos' in sys.argv; R=[]; SV='so=vida' in sys.argv or SO_SOLTOS      # só a vida das ruas
 def fim(m,n): R.append((n,m.grava(f'{DEST}/{n}.glb')))
 import pilotos      # os nove pilotos esculpidos; o Quackbo continua com o modelo original
 pilotos.H.update(VC=VC,VM_=VM_,PULSO=PULSO,VR=VR,sombrinha=sombrinha); SO=[a for a in sys.argv[1:] if a in PIL]; pilotos.DET=1.5 if '--rascunho' in sys.argv else 1.0
+if SO_PECAS: sys.exit()
 for n,(fn,c1,c2) in PIL.items():
     if SV or SO and n not in SO: continue
     m=novo(); kart(m,c1,c2); t0=time.time(); pilotos.PIL.get(n,fn)(m); fim(m,f'kart_{n}'); print(n,sum(len(np.concatenate(b[4]))//3 for b in m.b.values()),'triângulos',round(time.time()-t0,1),'s',flush=True)
 if SO: sys.exit()
-# ---- itens ----
-def item(n):
-    def d(f):
-        if SV: return f
-        m=novo(); m.no=n; f(m); fim(m,'item_'+n); return f
-    return d
-@item('caixa')
-def _(m):
-    s=.52; m.esfera('caixa_item',(0,0,0),(s,s,s),'#ffd21a',28,20,.28)
-    for a in(0,math.pi/2):
-        with m.com(rotY(a)): m.caixa('tecido_pop',(0,0,0),(.2,s*2.03,s*2.03),'#e4262c')
-    with m.com(np.eye(3)*1.0,(0,.62,0)): sombrinha(m,.5)
-@item('bolo')
-def _(m):
-    with m.com(rotX(math.pi/2),(0,.42,0)):
-        m.torno('massa',[(0,-.42),(.40,-.42),(.42,-.38),(.42,.38),(.40,.42),(0,.42)],(0,0,0),'#e8b765',30)
-        for s in(-1,1):
-            t=np.linspace(.6,7*2*math.pi,150); r=.40*t/t[-1]; m.tubo('massa',np.c_[np.cos(t)*r,np.full(150,s*.42),np.sin(t)*r],.013,'#a3301f',5)
-        m.torno('brilho',[(.425,-.1),(.43,0),(.425,.1)],(0,0,0),'#f7e3bd',30)
-@item('coco')
-def _(m):
-    m.esfera('plastico',(0,.38,0),(.36,.4,.36),'#4f9a35',22,16,f=lambda P:P*(1+.05*np.cos(3*np.arctan2(P[...,2:],P[...,:1])))); m.torno('plastico',[(.17,0),(.18,.05),(.1,.07),(.1,.03),(0,.03)],(0,.72,0),'#f3ead0',16); m.tubo('plastico',[(.03,.72,0),(.1,1.05,0),(.24,1.12,0)],.025,'#e4262c',8)
-@item('caranguejo')
-def _(m):
-    c='#d8472a'; m.esfera('plastico',(0,.34,0),(.44,.24,.34),c,24,14)
-    for s in(-1,1):
-        for i in range(3): m.tubo('plastico',[(s*.34,.3,-.1+i*.14),(s*.58,.44,-.12+i*.2),(s*.7,.04,-.14+i*.24)],[.055,.05,.015],c,8)
-        m.tubo('plastico',[(s*.3,.36,-.2),(s*.5,.46,-.4),(s*.34,.44,-.58)],[.075,.07,.06],c,10); m.esfera('plastico',(s*.3,.5,-.68),(.13,.12,.18),c,14,10); m.tubo('plastico',[(s*.12,.5,-.24),(s*.13,.68,-.28)],.03,c,8); m.esfera('plastico',(s*.13,.75,-.29),(.09,.1,.08),'#ffffff',12,9); m.esfera('plastico',(s*.13,.75,-.35),(.045,.055,.03),'#111111',8,6)
-@item('tubarao')
-def _(m):
-    c='#44708f'; f=lambda P:np.stack([P[...,0]*(1-.55*np.clip(np.abs(P[...,2])/1.5,0,1)**2),P[...,1]*(1-.45*np.clip(np.abs(P[...,2])/1.5,0,1)**2)+.10*(P[...,2]/1.5)**2,P[...,2]],-1)
-    n,mm=28,22; U,V=np.meshgrid(np.linspace(-math.pi,math.pi,n+1),np.linspace(-math.pi/2,math.pi/2,mm+1)); P=f(np.stack([np.cos(V)*np.cos(U)*.5,np.sin(V)*.48,-np.cos(V)*np.sin(U)*1.5],-1)); K=np.where((P[...,1]<-.08)[...,None],cor('#eef3f5'),cor(c)); m.grade('plastico',P+[0,.62,0],K,np.stack([U,V],-1))
-    m.perfil('plastico',Polygon([(-.35,0),(.35,0),(.5,.3),(.55,.72),(.12,.45)]),(-.04,1.0,0),(0,0,1),(0,1,0),(1,0,0),.08,c); m.perfil('plastico',Polygon([(0,0),(.55,.7),(.38,.05),(.5,-.5)]),(-.04,.72,1.3),(0,0,1),(0,1,0),(1,0,0),.08,c)
-    for s in(-1,1): m.perfil('plastico',Polygon([(0,-.25),(0,.2),(.7,.5),(.45,.1)]),(s*.4,.45,0),(s,-.25,0),(0,0,1),(0,1,0),.05,c); m.esfera('plastico',(s*.3,.78,-.92),(.07,.09,.09),'#ffffff',10,8); m.esfera('plastico',(s*.34,.79,-.95),(.035,.05,.05),'#111111',8,6)
-    for i in range(11):
-        a=(i-5)/5; t=[(a*.24-.03,.5,-1.2+a*a*.2),(a*.24,.38,-1.2+a*a*.2),(a*.24+.03,.5,-1.2+a*a*.2)]; m.tris('plastico',np.array([t,t[::-1]]),'#ffffff')
-@item('caldo')
-def _(m):
-    m.torno('vidro_simples',[(0,0),(.24,0),(.33,.8),(.31,.8)],(0,0,0),'#dff3e0',22); m.torno('plastico',[(0,.03),(.225,.03),(.3,.66),(0,.67)],(0,0,0),'#b9cf4a',22); m.torno('plastico',[(0,.66),(.29,.66),(.24,.73),(0,.74)],(0,0,0),'#eef5cf',22)
-    m.tubo('plastico',[(.05,.2,0),(.16,1.05,0),(.34,1.12,0)],.03,'#e4262c',8); m.torno('plastico',[(.16,-.03),(.17,0),(.16,.03),(0,.03)],(-.27,.8,0),'#ffe14a',14)
-@item('sombrinha')
-def _(m): 
-    with m.com(rotZ(.2),(0,.45,0)): sombrinha(m,.72)
-@item('galo')
-def _(m):
-    with m.com(I3*1.25,(0,.0,0)):
-        m.pivos={}; m.esfera('tecido_pop',(0,.36,.05),(.24,.25,.3),'#ffc713',20,14)
-        for k in range(4): m.torno('tecido_pop',[(.2-k*.025,0),(.21-k*.025,.03),(.15-k*.02,.1)],(0,.46+k*.06,-.1),CO[k],18,duro=60)
-        m.esfera('tecido_pop',(0,.76,-.12),(.13,.14,.14),'#fff6e2',16,12); olhos(m,.07,.79,-.22,.045)
-        with m.com(rotX(-math.pi/2),(0,.74,-.24)): m.torno('plastico',[(.05,0),(.03,.08),(0,.12)],(0,0,0),'#ffb01f',10,duro=60)
-        for i in range(4): m.esfera('plastico',(0,.92+math.sin(i)*.03,-.18+i*.06),(.025,.065,.04),'#e4262c',8,6)
-        for i in range(9): a=(i-4)*.26; m.tubo('tecido_pop',[(0,.4,.28),(math.sin(a)*.25,.75,.46),(math.sin(a)*.48,.92,.56),(math.sin(a)*.58,.82,.7)],[.05,.075,.07,.01],CO[i%4],8)
-        for s in(-1,1): m.tubo('plastico',[(s*.1,.18,.05),(s*.1,0,.03)],.028,'#ffb01f',6)
-@item('toro')
-def _(m):
-    for x,y,z,r in((-.3,.6,0,.27),(0,.7,.05,.36),(.32,.6,0,.26),(.05,.52,-.15,.28)): m.esfera('plastico',(x,y,z),(r,r*.75,r*.8),'#6d7f95',18,12)
-    for i in range(7): m.esfera('plastico',((i-3)*.14,.12+.1*(i%3),(.1 if i%2 else -.06)),(.035,.07,.035),'#5cc3f2',8,7)
-    m.perfil('brilho',Polygon([(0,.42),(-.16,.1),(-.02,.12),(-.1,-.2),(.16,.2),(.03,.19),(.12,.42)]),(0,.1,-.12),(1,0,0),(0,1,0),(0,0,1),.06,'#ffd21a')
-@item('moeda')
-def _(m):
-    with m.com(rotX(math.pi/2),(0,.5,0)): m.torno('ouro',[(0,-.03),(.24,-.03),(.26,-.05),(.33,-.05),(.34,0),(.33,.05),(.26,.05),(.24,.03),(0,.03)],(0,0,0),'#ffce3a',26,duro=25)
-    for s in(-1,1):
-        with m.com(rotY(0 if s>0 else math.pi)): 
-            import shapely as sh
-            st=Polygon([(math.sin(i*math.pi/5)*(.17 if i%2==0 else .075),.5+math.cos(i*math.pi/5)*(.17 if i%2==0 else .075)) for i in range(10)]); m.perfil('ouro',st,(0,0,.03),(1,0,0),(0,1,0),(0,0,1),.02,'#ffe58a')
-@item('clarim')
-def _(m):      # clarim de orquestra de frevo
-    c='#f2b932'; a=np.linspace(0,2*math.pi,25)
-    with m.com(rotY(-.5)@rotX(.12),(0,.5,0)):
-        m.tubo('ouro',[(0,.10,.55),(0,.10,-.25)],.034,c,12); m.torno_z=None
-        with m.com(rotX(-math.pi/2),(0,.10,-.20)): m.torno('ouro',[(.035,0),(.045,.10),(.075,.20),(.14,.29),(.235,.35),(.245,.355),(.225,.345),(.12,.26),(.05,.12)],(0,0,0),c,28,duro=60)
-        m.tubo('ouro',np.c_[0*a,-.06+np.sin(a)*.16,.16+np.clip(np.cos(a)*.34,-.30,.30)],.028,c,10,False)
-        for i in range(3): m.tubo('metal',[(0,-.14,.06+i*.11),(0,.24,.06+i*.11)],.040,'#e8e2d0',12); m.esfera('ouro',(0,.29,.06+i*.11),(.042,.016,.042),c,12,6); m.tubo('metal',[(0,.24,.06+i*.11),(0,.285,.06+i*.11)],.014,'#ffffff',8)
-        with m.com(rotX(math.pi/2),(0,.10,.55)): m.torno('metal',[(.022,0),(.028,.05),(.045,.10),(.04,.11),(0,.09)],(0,0,0),'#e8e8ec',14)
-        for i,x in enumerate((-.06,0,.06)): m.tubo('tecido_pop',[(x*.3,.06,.0),(x+.05,-.16,.03),(x*1.6,-.36,.0)],[.02,.034,.012],CO[i],6)
-@item('manga')
-def _(m):
-    def forma(P): Q=P.copy(); Q[...,0]+=.10*np.sin(P[...,1]*2.6); return Q
-    n,mm=24,18; U,V=np.meshgrid(np.linspace(-math.pi,math.pi,n+1),np.linspace(-math.pi/2,math.pi/2,mm+1)); P=forma(np.stack([np.cos(V)*np.cos(U)*.30,np.sin(V)*.38,-np.cos(V)*np.sin(U)*.26],-1)); t=np.clip(.5+P[...,1]*1.1+P[...,0]*1.1,0,1)[...,None]; K=np.array(cor('#ffb52a'))*(1-t)+np.array(cor('#d8402a'))*t; m.grade('pele',P+[0,.42,0],K,np.stack([U*.3,V*.38],-1))
-    m.tubo('madeira',[(.09,.78,0),(.12,.90,.02)],.018,'#6a4a2a',7)
-    for s,h in((1,.0),(-1,.05)): m.perfil('plastico',Polygon([(0,0),(.10,.07),(.24,.07),(.36,0),(.24,-.06),(.10,-.06)]),(.12,.86+h,0),(s*.9,.25,.3),(.2,.1,-1),(0,1,0),.012,'#3f8f3a')
-@item('rojao')
-def _(m):      # rojão de São João
-    with m.com(rotX(-math.pi/2+.35),(0,.45,.05)):
-        for i in range(8): m.torno('tecido_pop',[(.17,-.42+i*.1),(.17,-.32+i*.1)],(0,0,0),CO[i%4],20)
-        m.torno('lataria',[(.215,.38),(.20,.42),(.12,.62),(0,.78)],(0,0,0),'#e4262c',22); m.torno('ferro',[(.10,-.52),(.15,-.42),(.17,-.42)],(0,0,0),'#2a2a2e',16)
-        for i in range(4): a=i*math.pi/2; m.perfil('lataria',Polygon([(0,0),(.20,-.18),(.20,-.30),(0,-.22)]),(math.cos(a)*.16,-.16,math.sin(a)*.16),(math.cos(a),0,math.sin(a)),(0,1,0),(-math.sin(a),0,math.cos(a)),.022,'#ffd21a')
-        for i in range(9): a=i*.7; m.tubo('farol',[(math.cos(a)*.05,-.50,math.sin(a)*.05),(math.cos(a)*.10,-.62-.05*(i%3),math.sin(a)*.10),(math.cos(a)*.04,-.80-.06*(i%2),math.sin(a)*.04)],[.045,.04,.004],('#ffd24a','#ff9a2a','#ff5a1a')[i%3],6)
-@item('tapioca')
-def _(m):      # beiju aberto com coco e queijo
-    r=random.Random(9); G=lambda P:P*(1+.05*np.sin(7*np.arctan2(P[...,2:],P[...,:1])))
-    m.esfera('massa',(0,.05,0),(.62,.055,.62),'#f7f2e6',36,8,f=G); m.esfera('massa',(0,.085,0),(.52,.035,.52),'#fffdf6',30,6,f=G)
-    for i in range(90): a=r.uniform(0,6.283); q=.46*math.sqrt(r.random()); m.tubo('massa',[(math.cos(a)*q-.03,.118,math.sin(a)*q),(math.cos(a)*q+.03,.128,math.sin(a)*q+r.uniform(-.03,.03))],.008,'#ffffff',4)
-    for i in range(14): a=r.uniform(0,6.283); q=r.uniform(.05,.40); m.caixa('massa',(math.cos(a)*q,.135,math.sin(a)*q),(.085,.04,.06),'#f2cf6a',r.uniform(0,3))
-@item('melamela')
-def _(m):      # saco de goma do mela-mela de carnaval
-    r=random.Random(4); f=lambda P:np.stack([P[...,0]*(1+.10*np.sin(P[...,1]*9)),P[...,1],P[...,2]*(1+.08*np.cos(P[...,1]*7))],-1)
-    m.esfera('tecido',(0,.33,0),(.33,.34,.27),'#e9e0c8',26,18,.72,f); m.torno('tecido',[(.20,.56),(.13,.63),(.19,.72),(.24,.76),(.20,.755),(.10,.68)],(0,0,0),'#efe7d2',22,esc=(1,.85)); m.torno('tecido_pop',[(.145,.61),(.155,.635),(.145,.66)],(0,0,0),'#e4262c',18,esc=(1,.85))
-    m.esfera('massa',(0,.74,0),(.17,.08,.14),'#ffffff',16,9); m.esfera('massa',(.38,.05,-.12),(.20,.07,.17),'#ffffff',16,8)
-    for i in range(16): a=r.uniform(0,6.283); q=r.uniform(.36,.62); s=r.uniform(.02,.05); m.esfera('massa',(math.cos(a)*q,s*.6+r.random()*.25*(i%3==0),math.sin(a)*q),(s,s*.8,s),'#ffffff',7,5)
-    with m.com(I3,(0,.33,-.262)): m.perfil('tecido_pop',Polygon([(-.13,.09),(-.075,.09),(0,-.0),(.075,.09),(.13,.09),(.13,-.12),(.075,-.12),(.075,.0),(0,-.09),(-.075,.0),(-.075,-.12),(-.13,-.12)]),(0,0,0),(-1,0,0),(0,1,0),(0,0,-1),.012,'#1f64d6')
-@item('balao')
-def _(m):      # balão de vida da batalha
-    m.torno('brilho',[(0,0),(.05,.02),(.17,.18),(.215,.34),(.20,.46),(.12,.56),(0,.60)],(0,0,0),'#ffffff',18,duro=70); m.tubo('plastico',[(0,.02,0),(.02,-.25,.02),(0,-.5,0)],.008,'#f4f4f4',4)
+# os itens da corrida saem de itens.py
 # ---- vegetação ----
 VIDA=False
 def prop(n):
@@ -549,5 +450,5 @@ def bgig(m,roupa,pele,cab_,chapeu):
         for i in range(16): a=i*.3927; m.esfera('pelo',(math.cos(a)*.45,3.75-.25*math.sin(a)*(1 if math.sin(a)>0 else 0)*0,math.sin(a)*.3+.12),(.24,.3,.24),cab_,9,7)
         m.esfera('pelo',(0,3.85,.06),(.52,.35,.46),cab_,14,10); m.esfera('tecido_pop',(.42,3.95,-.3),(.16,.16,.1),'#ff5fa2',9,7)
 prop('boneco_a')(lambda m:bgig(m,'#137a43','#e9b48c','#17100e','#137a43')); prop('boneco_b')(lambda m:bgig(m,'#e4262c','#c68a5c','#2a1710',None))
-import objetos; VIDA=True; objetos.monta(prop,pessoa,loft,PELE)
+import objetos,soltos; VIDA=True; objetos.monta(prop,pessoa,loft,PELE) if not SO_SOLTOS else None; soltos.monta(prop,PELE)
 print(len(R),'modelos',sum(q for _,q in R),'triângulos'); [print(' ',a,b) for a,b in R[-32:]]

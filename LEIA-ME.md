@@ -1,6 +1,6 @@
 # Frevo Kart
 
-Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São onze pistas, dez pilotos, sete modos, catorze itens e tela dividida para dois jogadores.
+Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São dezesseis pistas, dezesseis pilotos, modo carreira com kart para montar, mais sete modos, catorze itens e tela dividida para dois jogadores.
 
 ## Jogar
 
@@ -83,8 +83,13 @@ O primeiro controle é do jogador 1 e o segundo, do jogador 2. Os dois não pode
 | Casa Forte e Poço | Casa Forte e Poço da Panela | 3,2 km, 2 voltas | Tarde |
 | Boa Vista ao Derby | Do Cinema São Luiz à Praça do Derby, pela Conde da Boa Vista | 2,8 km, ponta a ponta | Manhã |
 | Bairro Novo e Casa Caiada | Bairro Novo e Casa Caiada, em Olinda, por dentro do shopping | 2,9 km, 2 voltas | Meio-dia |
+| Avenida Caxangá | A reta da Caxangá por baixo do viaduto da BR-101, e volta pela Maurício de Nassau | 6,2 km, 1 volta | Manhã |
+| Avenida Agamenon | Os dois lados do canal, do Derby à João de Barros | 3,2 km, 2 voltas | Noite |
+| Cidade Universitária | Em volta do campus da UFPE, na Várzea | 3,6 km, 2 voltas | Manhã |
+| Açude de Apipucos | Ponte do açude, Avenida Norte e o morro do Mandacaru | 2,6 km, 3 voltas | Pôr do sol |
+| Brasília Teimosa | A orla e as ruas do bairro, entre o Pina e o mar | 3,5 km, 2 voltas | Manhã |
 
-O traçado vem do OpenStreetMap. São **estimativas**: a largura jogável das ruas, a altura e a cor de boa parte das fachadas, o prédio usado como Quartel do Derby e todo o interior do shopping, que tem nome inventado.
+O traçado vem do OpenStreetMap. São **estimativas**: a largura jogável das ruas, a altura e a cor de boa parte das fachadas, o prédio usado como Quartel do Derby todo o interior do shopping, que tem nome inventado, e a altura e as rampas do viaduto da Caxangá.
 
 Na seleção de pista dá para trocar o horário e o ritmo: Passeio, Folia ou Arrastão, do mais lento ao mais rápido. No pôr do sol, os trechos em que a rua real aponta para o poente ficam em contraluz.
 
@@ -120,6 +125,24 @@ Notas de 1 a 5.
 | Papangu | 3 | 3 | 4 | 3 |
 | Quackbo | 4 | 4 | 2 | 4 |
 | Tung Tung Tung Sahur | 5 | 3 | 2 | 3 |
+| Amandinha | 4 | 4 | 5 | 1 |
+| Mel Cabrita | 3 | 5 | 4 | 1 |
+| Capivara do Capibaribe (carreira) | 2 | 4 | 4 | 4 |
+| Maestro (carreira) | 4 | 3 | 4 | 3 |
+| Bumba Meu Boi (carreira) | 4 | 2 | 2 | 5 |
+| Cangaceira (carreira) | 5 | 3 | 4 | 2 |
+
+Os quatro marcados com “carreira” começam trancados. Cada um sai no duelo que fecha um capítulo.
+
+## Modo carreira
+
+Oito capítulos, com quatro etapas cada. Cada etapa vale até três estrelas, e a última é sempre um duelo contra um piloto. Vencer o duelo abre o capítulo seguinte e entrega o prêmio: um piloto, uma peça de kart ou a pintura de ouro.
+
+As moedas juntadas em qualquer modo vão para o cofre. A cada 25 moedas sai uma peça nova para a garagem.
+
+## Monte seu kart
+
+Depois de escolher o piloto, a garagem deixa trocar carroceria, rodas, enfeite e pintura. São 6 carrocerias, 6 tipos de roda, 7 enfeites e 10 pinturas. Cada peça, menos a pintura, mexe um pouco em velocidade, aceleração, manobra e peso. Os rivais também aparecem com karts montados.
 
 ## Golpe especial
 
@@ -137,6 +160,12 @@ O **frevômetro** enche com derrapagem, manobra no ar, ultrapassagem, moeda, vá
 | Papangu | Mela-mela geral: suja a tela de quem está à frente e ganha embalo |
 | Quackbo | Rajada de coco: seis cocos em sequência |
 | Tung Tung Tung Sahur | Tacada: três giros do taco, que derrubam quem estiver ao alcance |
+| Amandinha | Pirueta: gira na ponta, solta pétalas, empurra quem encosta e sai com turbo |
+| Mel Cabrita | Latido: o susto para quem está em volta, e ela dispara |
+| Capivara do Capibaribe | Chama o toró, fica protegida e acelera na água |
+| Maestro | Compasso: rege a pista e faz os rivais perderem o ritmo |
+| Bumba Meu Boi | Vira gigante e arranca de cabeça baixa |
+| Cangaceira | Cinco cocos seguidos, para todo lado |
 
 ## Comemorações
 
@@ -146,9 +175,11 @@ Quem termina entre os três primeiros comemora do seu jeito, com a câmera de fr
 
 | Modo | Como funciona | Para dois |
 |---|---|---|
+| Carreira | Oito capítulos com estrelas, duelos, pilotos e peças para liberar | Não |
 | Corrida | Uma pista, oito karts, itens liberados | Sim |
 | Copa Pernambuco | As seis pistas clássicas em sequência, somando pontos | Não |
-| Copa dos Bairros | As cinco pistas novas em sequência, somando pontos | Não |
+| Copa dos Bairros | Cinco pistas de bairro em sequência, somando pontos | Não |
+| Copa Reta Grande | Caxangá, Agamenon, Cidade Universitária, Apipucos e Brasília Teimosa, somando pontos | Não |
 | Contra o relógio | Só você, três caldos de cana e o fantasma do seu recorde | Não |
 | Eliminação | A cada 20 segundos o último colocado sai | Sim |
 | Batalha de balões | Três balões por kart, três minutos | Sim |
@@ -180,9 +211,15 @@ Quem está atrás recebe os itens mais fortes. Tubarão, Galo, Toró e Rojão n�
 
 Gráficos (Baixa, Média, Alta, Ultra), volume da música, dos efeitos e da narração, resposta do volante (Suave, Normal, Rápida), desfoque de movimento, fluidez e tela cheia. Com a fluidez em Automática, o jogo baixa um pouco a resolução do cenário quando a cena pesa e volta a subir quando sobra folga; o painel continua nítido. Escolhas e recordes ficam guardados no computador.
 
+## Ruas vivas
+
+Cadeiras de bar, cones, cocos, caixas e bolas ficam soltos na rua e voam quando um kart bate neles. Pombos levantam voo, o vira-lata caramelo corre atrás de quem passa, tainhas saltam perto da ponte e capivaras e guaiamuns olham da beira. No meio da prova podem vir uma bola na rua, fogos, papel picado, cocos caindo e uma rajada de vento, sempre em ordem diferente. Nada disso muda o resultado.
+
 ## O que é real e o que é estimado
 
 **Vem do mapa:** traçado e nome das ruas, contorno dos prédios, rios, mar, pontes, relevo e a altura dos prédios que têm esse dado.
+
+**Céu da noite:** as estrelas estão onde aparecem no Recife às 20h30 de uma terça de Carnaval (17/02/2026), mais brilhantes do que a cidade deixa ver. A Lua foi posta onde o jogo precisa de luz, não na posição do dia.
 
 **É estimativa:** a altura dos demais prédios, as fachadas, as cores do casario e o desenho dos monumentos, modelados sem fotos. O mastro em A da Ponte Estaiada é uma interpretação: não encontramos fonte para a forma e a altura exatas.
 
@@ -237,18 +274,22 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `01_baixar_mapa.py` | Baixa ruas, prédios, água e verde do Overture Maps |
 | `02_gerar_pistas.py` | Monta uma pista a partir do mapa. `gerar_tudo.sh` faz todas e a linha de corrida |
 | `retornos.py`, `bairros.py`, `ruas_vivas.py`, `objetos.py` | Usados pelo anterior: a volta fechada da Via Mangue, os marcos dos bairros, a vida das ruas e seus objetos |
-| `03_modelos.py` | Karts, pilotos, itens, árvores e mobiliário urbano |
+| `03_modelos.py` | Karts, pilotos, árvores e mobiliário urbano |
 | `04_texturas.py` | Texturas de 1K. Com `hd`, as de 2K e 4K |
 | `05_sons.py` | Músicas e efeitos |
 | `06_materiais.py` | Materiais |
 | `07_ceus.py` | Céus HDR |
+| `10_estrelas.py` | Estrelas e Via Láctea nas posições reais, vistas do Recife, e a Lua |
+| `itens.py` | Os itens da corrida |
+| `pecas.py` | Carrocerias, rodas e enfeites da garagem |
+| `soltos.py` | Objetos que os karts derrubam e bichos das ruas |
 | `08_mapa_geral.py` | Mapa das duas cidades na seleção de pistas |
 | `09_narracao.py` | Falas do narrador, com o Kokoro |
 | `10_sombras.py` | Modelos leves dos karts, usados só para a sombra |
 | `comprime_cenas.py` | Encolhe as pistas na exportação, sem perda. Precisa de `pip install zstandard` |
 | `pacote_hd.gd` | Junta as texturas em alta em `hd.pck` |
 | `rotas.py`, `marcos.py`, `linha.py` | Percursos, monumentos e linha de corrida dos rivais |
-| `esculpe.py`, `pilotos.py` | Escultura dos nove pilotos (todos, menos o Quackbo) |
+| `esculpe.py`, `pilotos.py` | Escultura dos pilotos (todos, menos o Quackbo) |
 | `malha.py` | Grava os modelos em `.glb` |
 
 O que instalar (além do `ffmpeg`, usado pelos sons):
@@ -313,10 +354,11 @@ godot --headless --fixed-fps 60 res://testes/volta.tscn -- --ver=olinda
 | `jogador` | Joga a primeira etapa da copa só por teclas, com pausa e itens, e passa à segunda |
 | `derrapagem` | Mede os três níveis de turbo, quanto o kart escorrega de lado e o controle só com toques de tecla |
 | `controles` | Toque, pausa, opções no meio da corrida, controle externo, inclinação e os quatro níveis de qualidade. Rode com `--rendering-method mobile` e `-- --toque` |
-| `especiais` | Solta os dez golpes e confere o efeito de cada um. Termina em PASSOU ou FALHOU |
+| `especiais` | Solta o golpe de cada piloto e confere o efeito de cada um. Termina em PASSOU ou FALHOU |
+| `carreira` | Capítulos, estrelas, moedas, cadeados e montagem de cada peça. Termina em PASSOU ou FALHOU |
 | `volta` | Oito rivais correm uma prova inteira na pista de `--ver` |
 
-`foto`, `vitrine`, `gestos` e `retratos` não são testes: servem para fotografar pistas, modelos e comemorações. `desempenho` mede o custo de desenho de uma pista (precisa de tela).
+`foto`, `vitrine`, `gestos`, `retratos`, `miniaturas` e `itens` não são testes: servem para fotografar pistas, modelos e comemorações. `desempenho` mede o custo de desenho de uma pista (precisa de tela).
 
 ## Livro de arte
 
@@ -332,6 +374,7 @@ Dá para acrescentar imagens no fim do comando.
 
 - **Mapa:** © OpenStreetMap contributors (licença ODbL), via Overture Maps Foundation.
 - **Relevo:** AWS Terrain Tiles (Mapzen/Tilezen).
+- **Céu da noite:** posições das estrelas do catálogo do d3-celestial (© Olaf Frohn, licença BSD de 3 cláusulas); Via Láctea a partir do panorama de ESO/S. Brunier (CC BY 4.0, recortado, projetado e recolorido); Lua da NASA/GSFC/Arizona State University (domínio público).
 - **Letras:** Lilita One e Barlow Semi Condensed, licença SIL OFL, em `fontes/OFL.txt`.
 - **Quackbo:** personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D.
 - **Tung Tung Tung Sahur:** personagem de um meme da internet, criado por terceiros. **Verifique os direitos antes de vender ou publicar o jogo comercialmente**, ou retire o personagem.

@@ -4,7 +4,10 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 
 ## Regras da direção do jogo
 - **Livro de arte:** mudou algo que se vê ou se sente? Antes do commit, rode `livro/atualiza.sh "título curto" "o que mudou e por quê"` (aceita imagens no fim) e inclua `livro/` no commit. Só entra o que aconteceu de verdade.
-- **O Quackbo não muda.** Ele vem de `tools/fontes/quackbo.glb` e é a régua de qualidade dos outros nove pilotos.
+- **O Quackbo não muda.** Ele vem de `tools/fontes/quackbo.glb` e é a régua de qualidade dos outros pilotos.
+- **Amandinha** é bailarina, ruiva e de olhos castanhos. **Mel Cabrita** é uma maltês branca de pelo comprido. A **capivara** é fofinha. Fotos enviadas pelo autor servem só de referência e não entram no repositório nem no livro.
+- **Carreira** (`scripts/carreira.gd`): os dez pilotos originais, Amandinha e Mel ficam sempre abertos; capivara, maestro, boi e cangaceira se conquistam nos duelos. Peça nova precisa de modelo em `tools/pecas.py`, miniatura em `texturas/pecas` e um jeito de ser liberada.
+- Shopping, loja e empresa não levam nome real.
 - **La Ursa** segue a foto de referência do autor: máscara de papel machê, olhos caídos e separados, bocarra, corpo felpudo.
 - Ruas, prédios e marcos o mais fiéis possível. O que for estimado deve ser dito como estimativa.
 - Interface no estilo atual (placas inclinadas, `scripts/des.gd`). A seleção de pistas segue a do Titã Clash.
@@ -26,6 +29,6 @@ python3 tools/03_modelos.py ursa sahur --rascunho
 Sem `--rascunho` sai a versão final. Precisa de `scikit-image` e `meshoptimizer`. Meta de 70 a 150 mil triângulos por kart; o número sai na tela. Depois: importar, olhar de perto (`testes/vitrine.tscn`), refazer os retratos (`testes/retratos.tscn`) e, se aparecer, o postal da pista.
 
 ## Antes de entregar
-1. `interface` e `especiais` (têm de dizer PASSOU), `jogador`, `derrapagem` e `volta` em cada pista alterada. Comandos em `LEIA-ME.md`.
+1. `interface`, `carreira` e `especiais` (têm de dizer PASSOU), `jogador`, `derrapagem` e `volta` em cada pista alterada. Comandos em `LEIA-ME.md`.
 2. Olhe as imagens. Teste verde não diz se está bonito.
 3. Mudou controle, item, modo, pista ou opção? Atualize `LEIA-ME.md` e a página Ajuda (`scripts/menu.gd`).

@@ -277,6 +277,73 @@ def passista(m):
     for k in range(6): t=k*math.pi/3; cn.p('tecido_pop',elip((.150+math.cos(t)*.034,.392+math.sin(t)*.034,-.165),(.024,.024,.012)),AM,.0055)
     cn.p('tecido_pop',elip((.150,.392,-.176),(.017,.017,.012)),AZ,.0050); cn.faz()
     with m.com(rotZ(-.38)@rotX(.05)*.58,(.30,.56,.075)): H['sombrinha'](m,.36,True)
+def amandinha(m):
+    """bailarina clássica: corpete florido com fio de ouro, mangas de babado, saia de tule em camadas, coque com flores e fitas nos pulsos"""
+    PE='#f6cdb2'; PS='#f4b58f'; RO='#cf8f9c'; BA='#e2557f'; OU='#e9bd45'; BR='#fbf6ee'; LI='#a98bd0'; HA='#c2501c'; ME='#f7eadf'
+    cn=no_corpo(m,.0075); f=tronco(PS,.86,.94); rr=random.Random(12)
+    FL=[(V(rr.uniform(-.19,.19),.13+.24*rr.random(),-.15+rr.uniform(-.03,.05)),rr.uniform(.026,.040),rr.uniform(0,6)) for _ in range(20)]+[(V(rr.uniform(-.19,.19),.13+.24*rr.random(),.13),rr.uniform(.026,.038),rr.uniform(0,6)) for _ in range(9)]
+    def florido(P,C):
+        C=C*(.94+.10*fbm(P,24,2))[:,None]
+        for i,(c,r,g) in enumerate(FL):
+            d=P-c; x,y=d[:,0],d[:,1]; pr=np.abs(d[:,2])<.10; q=np.hypot(x,y); a=np.arctan2(y,x)+g; pet=q-r*(.55+.45*np.abs(np.cos(a*2.5))); fo=q-r*1.75*np.clip(np.cos(a*1.5+1),0,1)**3
+            C=mistura(C,np.tile(lin('#8fa05a'),(len(P),1)),pr*(1-passo(fo,-.004,.002))*.75); C=mistura(C,np.tile(lin([LI,'#c7a3dc','#e6a0b8'][i%3]),(len(P),1)),pr*(1-passo(pet,-.003,.002))*.92); C=mistura(C,np.tile(lin('#f3d469'),(len(P),1)),pr*(1-passo(q,r*.16,r*.26)))
+        pele=(P[:,1]>.368+.18*np.abs(P[:,0])+.05*(P[:,2]>0)); return np.where(pele[:,None],lin(PE)[None],C)
+    f.t(florido); cn.p('tecido_pop',f); cn.p('pele',tubo([(0,.35,0),(0,.50,0)],[.076,.060]),PE)
+    b=Vol(f.o[0][1],PS); b.o=list(f.o)
+    def adere(pts,e=.004): return cola(b,np.asarray(pts,float),e,-.40)
+    tr=lambda P:.0022*np.sin(P[:,1]*260+P[:,0]*260)
+    for s in(-1,1): cn.p('ouro',desl(tubo(adere([(s*(.014+.030*t**1.5),.165+.215*t) for t in np.linspace(0,1,16)]),.0062),tr),OU,.0046)
+    cn.p('ouro',desl(tubo(adere([(x,.378+.42*abs(x)**1.35) for x in np.linspace(-.125,.125,25)]),.0062),tr),OU,.0046)
+    cn.p('ouro',desl(toro((0,.150,0),.186,.0105,1,(1,.82)),lambda P:.003*np.sin(np.arctan2(P[:,2],P[:,0])*44)),OU,.005)
+    # saia de tule: babados sobrepostos, cada um mais aberto, com a barra rosa-choque
+    for j in range(5):
+        y0=.150-.030*j; R0=.170+.026*j; A=.082+.008*j
+        def camada(P,y0=y0,R0=R0,A=A,j=j):
+            a=np.arctan2(P[:,0],-P[:,2]); tr_=np.where(P[:,2]>0,.80,1.0); q=np.hypot(P[:,0],P[:,2]/tr_); u=(q-R0)/A; yy=y0-.030*u-.060*np.clip(u,0,1.3)**2+(.010+.007*j)*np.sin(a*(15+2*j)+j*1.7)*np.clip(u,0,1.2); return np.maximum((np.abs(P[:,1]-yy)-.0050)*.62,np.maximum(q-(R0+A+.006*np.cos(a*(15+2*j))),R0-.035-q))
+        def tom(P,R0=R0,A=A,j=j):
+            q=np.hypot(P[:,0],P[:,2]/np.where(P[:,2]>0,.80,1.0)); u=(q-R0)/A; a=np.arctan2(P[:,0],-P[:,2]); C=np.tile(lin(RO),(len(P),1))*(.86+.20*np.clip(u,0,1)+.10*np.sin(a*(60+8*j)))[:,None]; return mistura(C,np.tile(lin(BA),(len(P),1)),passo(u,.84,.90))
+        cn.p('tecido_pop',camada,tom,.0062)
+    # meia clara e sapatilha com fita cruzada
+    pernas(cn,'tecido_pop',ME,None,gordo=.86,dobras=0); SA='#f3c3b4'
+    cn.p('tecido_pop',Vol(esp(tubo([(.150,-.040,-.620),(.147,-.052,-.700),(.146,-.066,-.790)],[.050,.046,.030])),SA).i(lambda P:-(P[:,1]+.094),.006),None,.0055)
+    for k in range(3): cn.p('tecido_pop',esp(toro_eixo((.153+.006*k,-.026+.028*k,-.602+.052*k),(.25,.55 if k%2 else .10,-.80),.058+.002*k,.0048)),BR,.0046)
+    cn.faz()
+    def babado(c,parte,s,e):
+        L=np.linalg.norm(e); u=e/L
+        if parte=='braco':
+            ax=np.cross(u,[0,0,1.]); ax/=np.linalg.norm(ax); ay=np.cross(ax,u)
+            for j,(t0,R_,A) in enumerate(((.02,.072,.050),(.13,.070,.040))):
+                def bb(P,t0=t0,R_=R_,A=A,j=j): h=P@u; q=P-np.outer(h,u); r=np.linalg.norm(q,axis=1); a=np.arctan2(q@ay,q@ax); hh=t0*L+(r-R_)*.55+.012*np.sin(a*9+j)*np.clip((r-R_)/A,0,1); return np.maximum((np.abs(h-hh)-.0055)*.66,np.maximum(r-(R_+A),.030-r))
+                c.p('tecido_pop',bb,lambda P,R_=R_,A=A:mistura(np.tile(lin(BR),(len(P),1)),np.tile(lin(LI),(len(P),1)),passo(np.linalg.norm(P-np.outer(P@u,u),axis=1),R_+A*.80,R_+A*.88)),.0058)
+        else:
+            w=e*.80; c.p('tecido_pop',fio([w+[0,-.030,0],w+[s*.020,-.085,.030],w+[s*.012,-.145,.075],w+[s*.045,-.200,.105]],[.0095,.0110,.0100,.0070],16),BR,.0055)
+            c.p('tecido_pop',fio([w+[0,-.028,0],w+[s*-.012,-.070,.045],w+[s*.010,-.120,.085]],[.0090,.0100,.0065],12),BR,.0055)
+    braco(m,'pele',PE,(.060,.050,.038),(.150,.335,0),punho=BR,mao=PE,mat_mao='pele',tipo='mao',dobras=0,enfeite=babado,pele=PE)
+    # ---- cabeça
+    gr=random.Random(5); SD=[(gr.uniform(.03,.135),gr.uniform(.120,.190),gr.uniform(.0026,.0046)) for _ in range(17)]+[(gr.uniform(0,.022),gr.uniform(.155,.205),.0034) for _ in range(4)]
+    def sardas(P,C):
+        for x,y,r in SD: C=mistura(C,np.tile(lin('#b8653a'),(len(P),1)),(1-passo(np.hypot(np.abs(P[:,0])-x,P[:,1]-y),r*.6,r*1.5))*(P[:,2]<-.08)*.80)
+        return C
+    cn=no_cabeca(m,.51,.17,.0064); f=cranio(PE,.95,.78,1.10,(.019,.019)); f.t(corado('#f28a80',(.118,.132,-.190),.075,.46)).t(sardas); orelha(f,.218,.185,.02,.90)
+    olhos_h(cn,f,.088,.226,-.126,.080,'#7d4a20',.78,.92,-.12); la,_,_=sorriso(cn,f,.066,.098,.030,.042,'#d4525a',alt=.021,grosso=.0056); cn.p('pele',la)
+    sobrancelha(cn,f,[(.048,.338),(.098,.362),(.152,.342)],[.0035,.0060,.0022],'#a8481c')
+    f.t(lambda P,C:mistura(C,np.tile(lin('#c98aa8'),(len(P),1)),.45*np.exp(-(((np.abs(P[:,0])-.092)/.060)**2+((P[:,1]-.302)/.018)**2))*(P[:,2]<-.05))); cn.p('pele',f)
+    for i in range(4): t=i/3; x=.138+.020*t; y=.268-.030*t; p0=cola(f,[(x,y)],.006)[0]; cn.p('pelo',esp(fio([p0,p0+[.014,.010-.004*i,-.010],p0+[.024+.003*i,.024-.008*i,-.008]],[.0036,.0030,.0012],6)),'#1a0e0a',.0036)
+    # cabelo preso: risca ao meio, fios penteados para trás e coque trançado
+    c=Vol(elip((0,.262,.040),(.238,.218,.234)),HA).i(lambda P:-(P[:,1]-(.318-1.05*np.clip(P[:,2]+.055,0,.27)+.055*(1-np.clip(np.abs(P[:,0])/.12,0,1)**2)*(P[:,2]<0))),.012); c.u(elip((0,.180,.185),(.150,.120,.075)),.05)
+    c.r(lambda P:.0022*np.sin(np.arctan2(P[:,0],P[:,1]-.10)*62+3*fbm(P,9,2))-.009*np.exp(-(P[:,0]/.007)**2)*passo(P[:,1],.40,.44)); c.t(lambda P,C:mistura(C*(.78+.10*fbm(P,16,2))[:,None],np.tile(lin('#f08a3c'),(len(P),1)),np.clip(np.sin(np.arctan2(P[:,0],P[:,1]-.10)*62+3*fbm(P,9,2)),0,1)**2*.75)); cn.p('pelo',c,None,.0066)
+    fios(cn,'pelo',[([(s*.150,.330,-.150),(s*.205,.255,-.120),(s*.222,.170,-.085),(s*.206,.100,-.090)],[.004,.013,.010,.002]) for s in(-1,1)]+[([(s*.165,.335,-.130),(s*.222,.270,-.085),(s*.236,.205,-.060)],[.004,.010,.002]) for s in(-1,1)],['#d8652a','#c2501c'],.0052,.004)
+    K=V(0,.405,.195); q=Vol(elip(K,(.094,.088,.086)),HA)
+    for k in range(3): a=np.linspace(0,2*math.pi,40); r_=.096-.024*k; q.u(tubo(np.c_[np.cos(a)*r_,K[1]+np.sin(a)*r_*.94,K[2]-.020+.040*k+.012*np.sin(a*6+k*2)],.022),.006)
+    q.r(lambda P:.0022*np.sin(np.arctan2(P[:,1]-K[1],P[:,0]-K[0])*30+P[:,2]*160)); cn.p('pelo',q,None,.0062)
+    for s in(-1,1):
+        for j,(o,r) in enumerate(((V(s*.198,.372,.055),.043),(V(s*.158,.436,.085),.036),(V(s*.226,.300,.090),.032))):
+            n=o-V(0,.25,.05); n/=np.linalg.norm(n); x=np.cross(n,[0,1,0.]); x/=np.linalg.norm(x); y=np.cross(x,n); g=None
+            for k in range(5): t=k*1.2566+j; e_=elip(o+(x*math.cos(t)+y*math.sin(t))*r*.62+n*.006,r*.62); g=Vol(e_,('#c4163a' if j else '#fff1ee')) if g is None else g.u(e_,.004)
+            for k in range(3): t=k*2.094+j; g.u(elip(o+(x*math.cos(t)+y*math.sin(t))*r*.24+n*r*.42,r*.36),.003,('#ffd23a' if not j else '#f0506a'))
+            cn.p('tecido_pop',g,None,.0052)
+        cn.p('ouro',elip((s*.236,.118,.006),(.012,.016,.012)),OU,.0042); cn.p('tecido_pop',esp(elip((.214,.392,.028),(.012,.022,.030),rotZ(-.4))),'#3f8a4a',.005) if s>0 else None
+    cn.faz()
 def caboclo(m):
     PE='#6d4128'; cn=no_corpo(m); f=tronco('#1f4fc4',1.02,1.02).r(vinco()); cn.p('tecido_pop',f); cn.p('pele',tubo([(0,.36,0),(0,.50,0)],[.088,.072]),PE); K=[lin(c) for c in('#e4262c','#ffd21a','#1f64d6','#1fa34a','#ffffff','#f26a1b','#d6249a')]
     # gola bordada de lantejoulas: um manto cônico com sóis e losangos
@@ -416,4 +483,158 @@ def papangu(m):
     # gorro de duas pontas com guizos
     for s,c,c2 in((-1,'#e4262c','#ffd21a'),(1,'#1fa34a','#1f64d6')): p=[(s*.075,.400,.030),(s*.210,.530,.045),(s*.350,.520,.050),(s*.420,.385,.050)]; cn.p('tecido_pop',desl(fio(p,[.130,.100,.062,.022],18),lambda P:.004*np.sin(P[:,0]*70+fbm(P,10,2)*4)),lambda P,c=c,c2=c2:np.where((np.sin(np.abs(P[:,0])*52)>0)[:,None],lin(c),lin(c2)),.0080,2); cn.p('brilho',Vol(elip((s*.424,.345,.050),.036),'#ffd21a').s(toro((s*.424,.340,.050),.036,.004,1),.003,'#7a5a08',.002),None,.0055)
     cn.p('tecido_pop',toro((0,.375,.030),.225,.026,1,(1,.90)),'#ffd21a'); cn.faz()
-PIL=dict(ursa=ursa,sahur=sahur,passista=passista,caboclo=caboclo,boneco=boneco,galo=galo,tubarao=tubarao,caranguejo=caranguejo,papangu=papangu)
+def pelo_(m,rr,EL,K,n,L,ok,larg=.017):
+    """pelo cacheado: mechas finas sobre os volumes"""
+    q=[]; ff=une(*[elip(c,r) for c,r in EL])
+    while len(q)<n:
+        c,r=EL[rr.randrange(len(EL))]; d=np.array([rr.gauss(0,1) for _ in range(3)]); d/=np.linalg.norm(d); p=V(*c)+d*V(*r)
+        if ff(p[None])[0]<-.01 or not ok(p): continue
+        q.append((p,grad(ff,p[None])[0]+V(rr.uniform(-.5,.5),rr.uniform(-.3,.3),0),L*rr.uniform(.7,1.2)))
+    m.no='piloto'; tiras(m,q,K,rr,larg=larg,ff=ff)
+def mel(m):
+    """maltês: pelo branco comprido, liso e sedoso, repartido ao meio, olhos e focinho pretos, laço e coleira de crochê"""
+    K=['#fbf5ea','#fffdf8','#f3e8d5','#f8f0e2','#ffffff','#eddfc8','#f6ecdb']; BA='#f3e9d8'; rr=random.Random(31); pe=[.0]
+    cn=no_corpo(m,.0085); EL=[((0,.15,0),(.190,.17,.160)),((0,.30,0),(.160,.13,.130))]; f=Vol(elip(*EL[0]),BA).u(elip(*EL[1]),.08); cn.p('pelo',f)
+    pernas(cn,'pelo',BA,None,dobras=0,gordo=.94); cn.p('pelo',esp(Vol(elip((.146,-.045,-.69),(.058,.048,.080)),'#fffaf0')),None,.008); cn.p('couro',esp(une(*[elip((.146+d*.028,-.062,-.762),(.011,.010,.014)) for d in(-1,0,1)])),'#3a2c2a',.005)
+    def croche(P):
+        a=np.arctan2(P[:,0],-P[:,2])/(2*math.pi)*9; u=np.abs((a%1)-.5)*2; v=np.abs(P[:,1]-.425)/.022; d=u*1.5+v*.7; C=np.tile(lin('#17151a'),(len(P),1)); C=np.where((d<.95)[:,None],lin('#f2c81e')[None],C); C=np.where((d<.48)[:,None],lin('#c8243a')[None],C); return np.where(((v>.80)&(np.sin(a*40)>0))[:,None],lin('#f2c81e')[None],C)
+    cn.p('tecido_pop',lambda P:np.maximum(np.abs(np.hypot(P[:,0],P[:,2]/.94)-.158)-.010,np.abs(P[:,1]-.425)-.024),croche,.0050); cn.p('ouro',Vol(elip((0,.385,-.166),(.026,.028,.009)),'#f0c23a').s(elip((0,.385,-.176),(.010,.011,.006)),.003),None,.0042); cn.faz()
+    m.no='piloto'; liso=lambda n,L,larg,ok,EL_,cai:seda(m,rr,EL_,K,n,L,ok,larg,cai)
+    liso(520,.150,.015,lambda p:p[1]>.02,[EL[0]],1.25); liso(420,.170,.015,lambda p:p[1]<.40,[EL[1]],1.25)
+    pt=curva([(.11,.07,-.02),(.165,.11,-.17),(.205,.11,-.33),(.18,.035,-.48),(.152,-.03,-.60)],14); q=[]
+    for i in range(260): s=rr.choice((-1,1)); c=pt[int(rr.random()*13)]*[s,1,1]; a=rr.uniform(-.1,3.3); d=V(math.cos(a),abs(math.sin(a))*.9,-.12); q.append((c+d/np.linalg.norm(d)*.072,d,.085))
+    tiras(m,q,K,rr,larg=.014,cai=1.15,ff=ambos(tubo(pt,raios([.088,.082,.070,.058,.052],14))),folga=.008)
+    braco(m,'pelo',BA,(.070,.064,.050),(.155,.33,0),mao='#fffaf0',mat_mao='pelo',tipo='pata',dobras=0,h=.009)
+    for l,s in(('e',-1),('d',1)):
+        for no in('braco_','ante_'):
+            m.no=no+l; W=H['VC']+H['VM_']@(H['PULSO']*[s,1,1]); E=np.array(m.pivos['ante_'+l]); O=np.array(m.pivos['braco_'+l]); e=E-O if no=='braco_' else (W-E)*.86; u=e/np.linalg.norm(e); q=[]
+            for i in range(120): t=rr.random(); d=np.array([rr.gauss(0,1) for _ in range(3)]); d-=u*d.dot(u); d/=np.linalg.norm(d); q.append((e*t+d*.058,d*.6+u*.5+V(0,-.2,0),.085))
+            tiras(m,q,K,rr,ff=tubo([(0,0,0),e],[.072,.062] if no=='braco_' else [.062,.050]),folga=.007,larg=.013,cai=1.0)
+    # ---- cabeça redonda, focinho curto
+    cn=no_cabeca(m,.47,.17,.0062); f=Vol(elip((0,.235,.02),(.205,.190,.190)),BA).u(elip((0,.168,-.135),(.092,.070,.088)),.055).u(esp(elip((.046,.152,-.180),(.046,.040,.046))),.030).u(elip((0,.104,-.150),(.050,.036,.050)),.03)
+    b=Vol(f.o[0][1],BA); b.o=list(f.o)
+    for s in(-1,1): e,t=olho((s*.082,.244,-.140),.054,(s*.05,.05,-1),'#3a1c0c',1.05,.60); cn.p('olho',e,t,.0045,2,.35)
+    f.u(ambos(palpebra((.080,.246,-.146),.056,.86,1.02,-.08,.0055)),.010,'#8a6a56')
+    cn.p('couro',Vol(elip((0,.196,-.232),(.034,.025,.024)),'#120f0e').u(elip((0,.174,-.226),(.011,.020,.013)),.012).s(esp(elip((.014,.190,-.254),(.0070,.0055,.009))),.004),None,.0040)
+    p=cola(b,curva([(-.060,.150,0),(-.034,.128,0),(0,.146,0),(.034,.128,0),(.060,.150,0)],18)[:,:2],.002); cn.p('couro',tubo(p,raios([.0025,.005,.005,.005,.0025],len(p))),'#2a1712',.0038); cn.p('pele',Vol(elip((.004,.104,-.196),(.025,.034,.013)),'#f08598').s(elip((.004,.104,-.210),(.0025,.028,.006)),.003,'#d9667c'),None,.0045); cn.p('pelo',f)
+    # laço vermelho segurando o topete
+    c0=V(0,.418,-.150)
+    for s in(-1,1): cn.p('tecido_pop',Vol(elip(c0+[s*.052,.006,0],(.048,.034,.022),rotZ(s*.25)),'#e02a4a').s(elip(c0+[s*.052,.006,-.022],(.026,.014,.010),rotZ(s*.25)),.010,'#a8152f').u(elip(c0+[s*.034,-.036,.004],(.014,.034,.010),rotZ(s*.55)),.008),None,.0048)
+    cn.p('tecido_pop',elip(c0+[0,0,-.010],(.019,.021,.019)),'#ff5a74',.0044); cn.faz(); hb=lambda P:b(P); m.no='cabeca'
+    def nasce(n,ok,L,cai,larg,dirf=None,folga=.008):
+        q=[]; T=0
+        while len(q)<n and T<14000:
+            T+=1; d=np.array([rr.gauss(0,1) for _ in range(3)]); d/=np.linalg.norm(d); p=V(0,.225,.0)+d*V(.215,.205,.225)
+            for _ in range(8): p=p-grad(hb,p[None])[0]*hb(p[None])[0]
+            if not ok(p): continue
+            g=grad(hb,p[None])[0]; q.append((p,g if dirf is None else dirf(p,g),L*rr.uniform(.8,1.15)))
+        tiras(m,q,K,rr,larg=larg,cai=cai,ff=hb,folga=folga)
+    face=lambda p:p[2]<-.075 and abs(p[0])<.150 and .100<p[1]<.330
+    lado=lambda p,g:V(np.sign(p[0])*.9,.10,g[2]*.3)
+    nasce(780,lambda p:not face(p) and p[1]>.18,.195,1.25,.0165,lado)                        # cortina lisa, repartida no meio
+    nasce(380,lambda p:not face(p) and .04<p[1]<=.20,.140,1.25,.0165)
+    nasce(150,lambda p:p[2]<-.10 and .325<p[1]<.420 and abs(p[0])<.12,.105,.10,.009,lambda p,g:V(-p[0]*1.5,1.2,.55))           # frente puxada para o laço
+    nasce(210,lambda p:p[2]<-.105 and p[1]<.185 and abs(p[0])>.036,.120,1.2,.0095,lambda p,g:g*.4+V(np.sign(p[0])*.75,-.30,-.05))      # bigode comprido
+    nasce(90,lambda p:p[2]<-.10 and p[1]<.120,.115,1.2,.0095,lambda p,g:g*.5+V(p[0]*3,-.8,-.1))                          # barbicha
+    q=[(V(rr.gauss(0,.016),.452,-.036+rr.gauss(0,.014)),V(rr.uniform(-1,1),.95,rr.uniform(-.7,.5)),rr.uniform(.11,.16)) for _ in range(90)]; tiras(m,q,K,rr,larg=.009,cai=.75,ff=hb,folga=.012)      # topete em chafariz
+    q=[]
+    for s in(-1,1):
+        for i in range(190): t=rr.random(); p=V(s*(.170+.030*t),.345-.050*t,.020+rr.uniform(-.060,.075)); q.append((p,V(s*1.0,.05-.5*t,rr.uniform(-.25,.2)),rr.uniform(.22,.28)))
+    tiras(m,q,['#f3e8d5','#eddfc8','#fbf5ea','#e6d3b6','#ffffff'],rr,larg=.0165,cai=1.4,ff=hb,folga=.016)
+def seda(m,rr,EL,K,n,L,ok,larg,cai):
+    q=[]; ff=une(*[elip(c,r) for c,r in EL])
+    while len(q)<n:
+        c,r=EL[rr.randrange(len(EL))]; d=np.array([rr.gauss(0,1) for _ in range(3)]); d/=np.linalg.norm(d); p=V(*c)+d*V(*r)
+        if ff(p[None])[0]<-.01 or not ok(p): continue
+        q.append((p,grad(ff,p[None])[0]*.7+V(0,-.25,0),L*rr.uniform(.8,1.15)))
+    tiras(m,q,K,rr,larg=larg,ff=ff,cai=cai,folga=.008)
+def capivara(m):
+    """capivara do Capibaribe em versão pelúcia: cabeção redondo, olhos grandes, bochecha corada, colete salva-vidas e um caju na cabeça"""
+    PR='#bd8250'; EC='#7a5030'; CL='#e2b27e'; LA='#ff7420'; rr=random.Random(17); KP=['#bd8250','#cb9360','#ae7343','#d6a272','#c28a58','#a3683a']; cn=no_corpo(m,.0082); pl=lambda P,C:C*(.92+.14*fbm(P*[1,.35,1],60,2))[:,None]
+    f=Vol(elip((0,.13,0),(.245,.190,.200)),PR).u(elip((0,.29,0),(.200,.15,.165)),.09).u(tubo([(0,.34,.01),(0,.46,.03)],[.130,.140]),.06).t(lambda P,C:mistura(C,np.tile(lin(CL),(len(P),1)),np.exp(-((P[:,0]/.12)**2+((P[:,1]-.16)/.15)**2))*(P[:,2]<0)*.8)).t(pl); cn.p('pelo',f); b=Vol(f.o[0][1],LA); b.o=list(f.o)
+    co=inter(cheia(b,.030),lambda P:np.maximum(P[:,1]-.365,.070-P[:,1]),lambda P:-(np.abs(P[:,0])-.030)*np.where(P[:,2]<0,1,-9)); cn.p('tecido_pop',desl(co,lambda P:.009*np.cos(P[:,1]*62)),LA,.0068)
+    for y in(.145,.265): cn.p('tecido_pop',inter(cheia(b,.040),lambda P,y=y:np.abs(P[:,1]-y)-.013),'#ffe04a',.0052); cn.p('plastico',caixa((0,y,-.228+.030*(y>.2)),(.066,.036,.022),.008),'#2a2f3a',.0045)
+    pernas(cn,'pelo',PR,None,dobras=0,gordo=1.10); cn.p('couro',esp(Vol(elip((.146,-.040,-.69),(.062,.052,.080)),EC).u(une(*[elip((.146+d*.036,-.058,-.764),(.020,.018,.022)) for d in(-1,0,1)]),.014)),None,.0062); cn.faz()
+    braco(m,'pelo',PR,(.080,.070,.056),(.170,.33,0),mao=EC,mat_mao='couro',tipo='pata',dobras=0)
+    cn=no_cabeca(m,.47,.17,.0066); f=Vol(elip((0,.240,.030),(.238,.200,.215)),PR).u(elip((0,.180,-.150),(.150,.118,.115)),.085).u(esp(elip((.140,.140,-.085),(.104,.086,.098))),.07).u(elip((0,.205,-.215),(.098,.070,.056)),.05)
+    f.u(esp(elip((.152,.430,.055),(.052,.056,.030),rotZ(-.40))),.020).s(esp(elip((.156,.432,.030),(.032,.036,.018),rotZ(-.40))),.012,'#f0a898',.004).s(esp(elip((.040,.225,-.268),(.015,.011,.016))),.012,'#5a3520',.004)
+    base=Vol(f.o[0][1],PR); base.o=list(f.o)
+    for s in(-1,1): e,t=olho((s*.118,.262,-.138),.070,(s*.10,.05,-1),'#3a1e10',1.02,.60); cn.p('olho',e,t,.0045,2,.45)
+    f.u(ambos(palpebra((.118,.262,-.138),.070,.98,1.06,.10,.0060)),.010,'#a86f42')
+    f.t(lambda P,C:mistura(C,np.tile(lin(CL),(len(P),1)),passo(-P[:,2],.10,.21)*(1-passo(P[:,1],.150,.215))*.75)).t(lambda P,C:mistura(C,np.tile(lin('#8a5a38'),(len(P),1)),np.exp(-((P[:,0]/.080)**2+((P[:,1]-.235)/.045)**2))*(P[:,2]<-.20)*.75)).t(corado('#ff8f86',(.165,.165,-.165),.066,.70)).t(pl)
+    p=cola(base,curva([(-.074,.150,0),(-.040,.122,0),(0,.140,0),(.040,.122,0),(.074,.150,0)],21)[:,:2],.001); f.s(tubo(p,.0050),.006,'#4a2818',.003); cn.p('pele',elip(cola(base,[(0,.112)],-.004)[0],(.022,.016,.012)),'#f08a94',.0042); cn.p('plastico',caixa(cola(base,[(0,.132)],.004)[0],(.036,.022,.012),.005),'#fffaf0',.0038)
+    sobrancelha(cn,f,[(.092,.378),(.122,.388),(.150,.378)],[.004,.0075,.004],EC); cn.p('pelo',f)
+    c=Vol(elip((0,.505,.010),(.066,.074,.064)),'#ffb02a').t(lambda P,C:mistura(C,np.tile(lin('#ee3a26'),(len(P),1)),passo(P[:,1]+.35*P[:,0],.490,.560))); cn.p('plastico',c,None,.0050); cn.p('couro',elip((.012,.590,.006),(.036,.024,.022),rotZ(.5)),'#6a5a3a',.0042); cn.p('tecido_pop',Vol(elip((-.040,.592,0),(.042,.008,.022),rotZ(.4)),'#4fa03c'),None,.0042); cn.faz()
+def maestro(m):
+    """maestro de orquestra de frevo: quepe azul com galão, bigode branco, dólman e batuta"""
+    PE='#8a5432'; AZ='#1b3f9c'; OU='#eebd3a'; BR='#f6f3ea'; cn=no_corpo(m); f=tronco(BR,1.08,1.02).r(vinco(.004)); cn.p('tecido_pop',f); b=Vol(f.o[0][1],BR); b.o=list(f.o); cn.p('pele',tubo([(0,.36,0),(0,.50,0)],[.088,.072]),PE)
+    cn.p('tecido_pop',torno([(.108,.408),(.110,.452),(.096,.456)],(0,0,0),(1,.92)),AZ)
+    for i in range(4):
+        y=.185+i*.058
+        for s in(-1,1): p=cola(b,[(s*x,y+.006*math.cos(x*20)) for x in np.linspace(.012,.110-.006*i,9)],.004,-.40); cn.p('ouro',desl(tubo(p,.0062),lambda P:.0018*np.sin(P[:,0]*320)),OU,.0046)
+        cn.p('ouro',elip(cola(b,[(0,y)],.008,-.40)[0],.0125),OU,.0042)
+    for s in(-1,1): cn.p('ouro',esp(elip((.178,.392,0),(.058,.014,.052),rotZ(-.35))),OU,.0050) if s>0 else None
+    for k in range(9): a=k*.33-.35; cn.p('ouro',esp(tubo([(.178+math.cos(a)*.056,.386,math.sin(a)*.050),(.182+math.cos(a)*.060,.338,math.sin(a)*.054)],[.0070,.0085])),OU,.0048)
+    cn.p('couro',toro((0,.150,0),.214,.018,1,(1,.82)),'#14161c'); cn.p('ouro',caixa((0,.150,-.186),(.062,.044,.016),.006),OU,.0045)
+    pernas(cn,'tecido_pop',AZ,'#16181e','#0d0e12',1.02,cadarco='#0d0e12'); cn.faz()
+    braco(m,'tecido_pop',BR,(.082,.066,.048),(.175,.335,0),punho=OU,mao='#ffffff',mat_mao='tecido_pop',tipo='luva')
+    VR=H['VR']; m.no='mao_d'; m.pivos['mao_d']=tuple(H['VC'])
+    with m.com(H['VM_']): cn=cena(m,.0045); cn.p('madeira',Vol(tubo([(VR,0,.060),(VR,.02,-.34)],[.0085,.0040]),'#f4ead2').u(elip((VR,-.002,.075),(.018,.018,.026)),.008,'#7a3b1c'),None,.0042); cn.faz()
+    cn=no_cabeca(m,.51,.17,.0068); f=cranio(PE,1.02,1.02,1.12,(.034,.036)); f.t(corado('#c25a48',(.120,.125,-.190),.070,.34)); orelha(f,.234,.18,.02); olhos_h(cn,f,.090,.224,-.138,.076,'#4a2a14',.74,.84,-.14); la,L1,_=sorriso(cn,f,.078,.078,.030,.050,'#9a5244',alt=.024,grosso=.0062); cn.p('pele',la)
+    sobrancelha(cn,f,[(.042,.326),(.096,.346),(.158,.316)],[.007,.013,.005],'#f7f4ee'); p=cola(f,curva([(.004,.124,0),(.050,.122,0),(.104,.100,0),(.140,.124,0)],16)[:,:2],.012); cn.p('pelo',desl(ambos(tubo(p,raios([.017,.021,.014,.004],16))),lambda P:.0014*np.sin(P[:,1]*520+np.abs(P[:,0])*130)),'#f7f4ee',.0050); cn.p('pele',f)
+    cn.p('pelo',Vol(elip((0,.225,.075),(.226,.150,.170)),'#efece4').i(lambda P:-(P[:,2]-.020),.02).r(lambda P:.003*np.abs(ruido(P,44))),None,.0070)
+    q=Vol(torno([(.236,.350),(.242,.402),(.268,.468),(.256,.492),(.10,.508)],(0,0,.020),(1,1)),AZ).t(lambda P,C:mistura(C,np.tile(lin('#c4202e'),(len(P),1)),(1-passo(P[:,1],.396,.402)))); cn.p('tecido_pop',q); cn.p('ouro',desl(toro((0,.404,.020),.244,.0085),lambda P:.0022*np.sin(np.arctan2(P[:,2],P[:,0])*70)),OU,.0050)
+    cn.p('couro',inter(lambda P:np.abs(P[:,1]-(.350+.42*(P[:,2]+.150)))*.90-.0075,elip((0,.332,-.165),(.200,.20,.150)),lambda P:P[:,2]+.150),'#101218',.0055)
+    cn.p('ouro',Vol(elip((0,.448,-.240),(.028,.032,.014)),OU).u(esp(elip((.044,.452,-.230),(.032,.012,.010),rotZ(.45))),.008),None,.0044); cn.faz()
+def cangaceira(m):
+    """cangaceira: chapéu de couro de meia-lua com estrelas, óculos redondos, lenço de seda e gibão bordado"""
+    PE='#b9794c'; CO_='#8a4f26'; CL='#c98d4a'; HA='#1c1210'; K=[lin(c) for c in('#e4262c','#ffd21a','#1f7ad6','#1fa34a','#ffffff')]; cn=no_corpo(m); f=tronco(CO_,.94,.94).r(vinco(.004))
+    def bordado(P,C):
+        for (x,y,r) in((.085,.300,.034),(.095,.205,.030)):
+            u=np.abs(P[:,0])-x; v=P[:,1]-y; q=np.hypot(u,v); a=np.arctan2(v,u); d=q/(r*(.70+.30*np.cos(a*8))); fr=(P[:,2]<0)[:,None]; C=np.where(fr&(d<1.0)[:,None],K[1],C); C=np.where(fr&(d<.62)[:,None],K[0],C); C=np.where(fr&(d<.30)[:,None],K[4],C)
+        z=((P[:,1]*30)%1); return np.where(((np.abs(P[:,0])<.018)&(P[:,2]<0))[:,None],np.where((np.abs(z-.5)<.25)[:,None],K[2],K[1]),C)
+    f.t(bordado); cn.p('couro',f); cn.p('pele',tubo([(0,.36,0),(0,.50,0)],[.080,.064]),PE)
+    def lenco(P): a=np.arctan2(P[:,0],-P[:,2]); C=np.tile(K[0],(len(P),1)); g=np.sin(a*14)*np.sin(P[:,1]*170); C=np.where((g>.45)[:,None],K[1],C); return np.where((g<-.55)[:,None],K[3],C)
+    cn.p('tecido_pop',Vol(toro((0,.425,-.005),.108,.034,1,(1,.92)),lenco).u(elip((0,.345,-.158),(.060,.066,.020)),.03,lenco),None,.0062); cn.p('ouro',toro((0,.398,-.166),.018,.0075,1),'#eebd3a',.0042)
+    for s in(-1,1):      # cartucheiras cruzadas viram fitas de festa: medalhas no lugar das balas
+        b=Vol(f.o[0][1],CO_); b.o=list(f.o); p=cola(b,[(s*(.150-.29*t),.350-.20*t) for t in np.linspace(0,1,14)],.006,-.40); cn.p('couro',tubo(p,.014),CL,.0055)
+        for q in p[1:-1:2]: cn.p('ouro',elip(q+[0,0,-.012],(.0105,.0105,.006)),'#f0c444',.0042)
+    pernas(cn,'couro',CL,'#5f3519','#2a1a10',.94,cadarco='#ffd21a',detalhe='#e4262c'); cn.faz()
+    braco(m,'couro',CO_,(.076,.060,.044),(.165,.335,0),punho='#ffd21a',mao=PE,mat_mao='pele',tipo='mao',pele=PE)
+    cn=no_cabeca(m,.51,.17,.0066); f=cranio(PE,.97,.88,1.06,(.025,.025)); f.t(corado('#d2604c',(.120,.128,-.190),.070,.36)); orelha(f,.224,.185,.02); olhos_h(cn,f,.088,.230,-.136,.076,'#4a2a16',.68,.80,.06); la,_,_=sorriso(cn,f,.070,.094,.022,.042,'#b03a3a',alt=.020,grosso=.0072,lado=.14); cn.p('pele',la); sobrancelha(cn,f,[(.040,.326),(.092,.346),(.152,.326)],[.006,.010,.004],HA); cn.p('pele',f)
+    for s in(-1,1): c=V(s*.088,.228,-.232); cn.p('ouro',toro_eixo(c,(s*.22,0,-1),.060,.0052),'#d9a834',.0040); cn.p('ouro',fio([c+[s*.058,.006,.010],(s*.205,.232,-.12),(s*.232,.222,.01)],.0042,10),'#d9a834',.0040)
+    cn.p('ouro',fio([(-.032,.236,-.244),(0,.250,-.252),(.032,.236,-.244)],.0048,8),'#d9a834',.0040); fios(cn,'pelo',[([(s*.17,.330,-.02),(s*.232,.20,.02),(s*.222,.04,.02),(s*.205,-.08,-.03)],[.05,.050,.042,.012]) for s in(-1,1)]+[([(0,.36,.10),(0,.20,.19),(0,.02,.15)],[.15,.11,.05])],HA)
+    # chapéu: copa e aba dobrada para cima em meia-lua
+    cn.p('couro',Vol(elip((0,.360,.030),(.238,.155,.225)),CO_).i(lambda P:-(P[:,1]-.330),.012),None,.0070)
+    def aba(P): x=P[:,0]/.340; y0=.300+.0*x; topo=.590-.30*np.abs(x)**2.2+.018*np.cos(P[:,0]*0); z=-.212+.62*x*x*.34+.10*(P[:,1]-.30); return np.maximum(np.abs(P[:,2]-z)*.86-.012,np.maximum((P[:,1]-topo)*.80,np.maximum(y0+.050*x*x-P[:,1],np.abs(P[:,0])-.330)))
+    def enf(P):
+        C=np.tile(lin(CL),(len(P),1)); topo=.590-.30*np.abs(P[:,0]/.340)**2.2; C=np.where((topo-P[:,1]<.022)[:,None],lin('#f0c444')[None],C)
+        for x,y,r in((0,.470,.052),(-.135,.440,.036),(.135,.440,.036)):
+            u,v=P[:,0]-x,P[:,1]-y; a=np.arctan2(u,v); q=np.hypot(u,v); e=np.abs(((a/(2*math.pi)*5)%1)-.5)*2; d=q/(r*(.45+.55*e)); fr=(P[:,2]<.1)[:,None]; C=np.where(fr&(q<r*1.22)[:,None],lin('#5f3519')[None],C); C=np.where(fr&(d<1)[:,None],lin('#ffe28a')[None],C)
+        return C
+    cn.p('couro',aba,enf,.0062); cn.faz()
+def boi(m):
+    """bumba meu boi: veludo preto bordado de lantejoulas, estrela na testa e fitas nos chifres"""
+    PR='#1b1620'; K=[lin(c) for c in('#e4262c','#ffd21a','#1f7ad6','#1fa34a','#ffffff','#f26a1b','#d6249a')]; rr=random.Random(8)
+    def lant(esc):
+        def g(P,C):
+            a=np.arctan2(P[:,0],-P[:,2]); v=P[:,1]*esc[1]; cv=np.round(v); u=a*esc[0]+(cv%2)*.5; cu=np.round(u); q=np.hypot(u-cu,(v-cv)*.9); an=np.arctan2(v-cv,u-cu); d=q/(.36*(.80+.20*np.cos(an*6))); k=np.array(K)[((cu*3+cv*5).astype(int))%7]; C=np.where((d<1)[:,None],k,C); C=np.where((d<.52)[:,None],lin(PR)[None],C); return np.where((d<.34)[:,None],K[4],C)
+        return g
+    cn=no_corpo(m); f=tronco(PR,1.12,1.06).t(lant((2.9,12.0))); cn.p('brilho',f); cn.p('tecido_pop',desl(toro((0,.418,0),.128,.030,1,(1,.92)),lambda P:.006*np.sin(np.arctan2(P[:,2],P[:,0])*22)),lambda P:np.array(K)[(np.floor((np.arctan2(P[:,0],P[:,2])+math.pi)/(2*math.pi)*21).astype(int))%7],.0060)
+    cn.p('ouro',torno([(.012,.0),(.030,-.014),(.036,-.060),(.044,-.070)],(0,.390,-.165)),'#f0c444',.0045)
+    pernas(cn,'tecido_pop',PR,None,dobras=.003,gordo=1.08); cn.p('couro',esp(Vol(elip((.146,-.050,-.70),(.054,.042,.078)),'#3a2c20').s(tubo([(.146,-.03,-.80),(.146,-.03,-.735)],.0085),.006)),None,.0060); cn.faz()
+    braco(m,'tecido_pop',PR,(.086,.070,.052),(.180,.33,0),punho='#ffd21a',mao='#3a2c20',mat_mao='couro',tipo='pata')
+    cn=no_cabeca(m,.49,.17,.0070); f=Vol(elip((0,.265,.030),(.190,.180,.185)),PR).u(tubo([(0,.235,-.06),(0,.160,-.185)],[.130,.108]),.06).u(elip((0,.140,-.225),(.110,.080,.066)),.03,'#e9c9b0').u(tubo([(0,-.08,.02),(0,.10,.035),(0,.22,.04)],[.120,.115,.140]),.05)
+    f.u(esp(elip((.225,.315,.040),(.082,.040,.024),rotZ(-.25))),.022).s(esp(elip((.236,.318,.020),(.052,.022,.014),rotZ(-.25))),.010,'#e9a0a0',.003).s(esp(elip((.042,.160,-.288),(.020,.015,.020))),.012,'#5a3028',.004)
+    base=Vol(f.o[0][1],PR); base.o=list(f.o); f.t(lant((2.9,12.0))).t(lambda P,C:np.where(((P[:,2]<-.165)&(P[:,1]<.222))[:,None],lin('#e9c9b0')[None],C))
+    def estrela(P,C): u,v=P[:,0],P[:,1]-.335; a=np.arctan2(u,v); q=np.hypot(u,v); e=np.abs(((a/(2*math.pi)*5+.5)%1)-.5)*2; d=q/(.070*(.42+.58*(1-e))); fr=(P[:,2]<-.02)[:,None]; C=np.where(fr&(q<.082)[:,None],K[0],C); return np.where(fr&(d<1)[:,None],K[4],C)
+    f.t(estrela)
+    for s in(-1,1): e,t=olho((s*.108,.268,-.122),.068,(s*.20,0,-1),'#6a3818',.74,.40); cn.p('olho',e,t,.0048,2,.6)
+    f.u(ambos(palpebra((.108,.268,-.122),.068,.70,.86,-.12,.008)),.014,PR); p=cola(base,[(x,.112-.020*math.cos(x*18)) for x in np.linspace(-.080,.080,17)],.001); f.s(tubo(p,.0060),.006,'#5a2a24',.003); cn.p('brilho',f); cn.p('ouro',toro((0,.118,-.292),.030,.0058,2),'#f0c444',.0042)
+    for s in(-1,1): cn.p('couro',Vol(tubo(curva([(s*.105,.405,.030),(s*.215,.440,.020),(s*.285,.530,-.010),(s*.270,.640,-.040)],18),raios([.044,.040,.028,.006],18)),'#f1e6cf').t(lambda P,C:mistura(C,np.tile(lin('#2a1d16'),(len(P),1)),passo(P[:,1],.560,.630))),None,.0055); cn.p('tecido_pop',toro_eixo((s*.150,.415,.028),(s*.9,.4,-.1),.044,.012),K_h[0] if s<0 else K_h[1],.0050)
+    cn.p('tecido_pop',Vol(elip((0,.442,-.020),(.050,.030,.040)),'#e4262c').u(esp(elip((.050,.455,-.020),(.040,.030,.030))),.01,'#ffd21a'),None,.0055); cn.faz(); m.no='cabeca'; q=[]
+    for s in(-1,1):
+        for i in range(16): q.append((V(s*(.155+rr.uniform(-.01,.02)),.405,.030+rr.uniform(-.03,.05)),V(s*rr.uniform(.4,1.0),-.1,rr.uniform(-.2,.9)),rr.uniform(.22,.36)))
+    tiras(m,q,['#e4262c','#ffd21a','#1f7ad6','#1fa34a','#ffffff','#f26a1b','#d6249a'],rr,larg=.030,mat='tecido_fita',cai=.80,ff=base,folga=.018)
+K_h=['#e4262c','#ffd21a']
+PIL=dict(amandinha=amandinha,mel=mel,capivara=capivara,maestro=maestro,cangaceira=cangaceira,boi=boi,ursa=ursa,sahur=sahur,passista=passista,caboclo=caboclo,boneco=boneco,galo=galo,tubarao=tubarao,caranguejo=caranguejo,papangu=papangu)

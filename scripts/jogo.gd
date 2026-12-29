@@ -1,12 +1,13 @@
 extends Node
 ## Estado global: escolhas do jogador, copa, recordes, qualidade gráfica e troca de cenas.
 
-const PISTAS: Array[String] = ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia", "jaqueira", "casa_forte", "derby", "bairro_novo", "retornos"]
+const PISTAS: Array[String] = ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia", "jaqueira", "casa_forte", "derby", "bairro_novo", "retornos", "caxanga", "agamenon", "universitaria", "apipucos", "teimosa"]
 ## pistas que usam o cenário de outra
 const MODELO := {"retornos": "via_mangue"}
 const COPAS := [
 	["Copa Pernambuco", ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia"]],
 	["Copa dos Bairros", ["retornos", "jaqueira", "casa_forte", "derby", "bairro_novo"]],
+	["Copa Reta Grande", ["caxanga", "agamenon", "universitaria", "apipucos", "teimosa"]],
 ]
 const INFO := {
 	"recife_antigo": ["Marco Zero", "Recife Antigo", "Fim de tarde pela Alfredo Lisboa, Rua do Bom Jesus e Cais da Alfândega.", 3, 1.8],
@@ -20,10 +21,17 @@ const INFO := {
 	"derby": ["Boa Vista ao Derby", "Boa Vista e Derby", "Do Cinema São Luiz à Praça do Derby pela Conde da Boa Vista.", 1, 2.6],
 	"bairro_novo": ["Bairro Novo e Casa Caiada", "Olinda, beira-mar", "Orla, avenida Getúlio Vargas e um desvio por dentro do shopping.", 2, 3.1],
 	"retornos": ["Volta do Mangue", "Via Mangue", "Vai por uma mão e volta pela outra, pelos dois retornos do canteiro.", 3, 1.5],
+	"caxanga": ["Avenida Caxangá", "Cordeiro e Iputinga", "A reta mais famosa da cidade, com volta pela Maurício de Nassau.", 1, 6.2],
+	"agamenon": ["Avenida Agamenon", "Derby e Espinheiro", "Vai de um lado do canal, vira na João de Barros e volta pelo outro.", 2, 3.2],
+	"universitaria": ["Cidade Universitária", "Campus da UFPE, na Várzea", "Quatro retas largas e quatro esquinas em volta do campus.", 2, 3.6],
+	"apipucos": ["Açude de Apipucos", "Apipucos e Macaxeira", "Atravessa o açude, desce a Avenida Norte e sobe o morro de volta.", 3, 2.6],
+	"teimosa": ["Brasília Teimosa", "Entre o Pina e o mar", "Orla aberta de um lado, rua de pescador do outro.", 2, 3.5],
 }
 ## nome, descrição, velocidade, aceleração, manobra, peso (1 a 5)
 const PILOTOS := {
 	"passista": ["Passista", "Ferve em qualquer curva", 3, 4, 5, 2],
+	"amandinha": ["Amandinha", "Bailarina na ponta do pedal", 4, 4, 5, 1],
+	"mel": ["Mel Cabrita", "Pelo ao vento, patas no volante", 3, 5, 4, 1],
 	"caboclo": ["Caboclo de Lança", "Rei do maracatu rural", 4, 3, 3, 4],
 	"boneco": ["Boneco Gigante", "Desce ladeira sem freio", 5, 1, 2, 5],
 	"ursa": ["La Ursa", "Quer dinheiro e pódio", 4, 2, 3, 5],
@@ -33,6 +41,10 @@ const PILOTOS := {
 	"papangu": ["Papangu", "Ninguém sabe quem é", 3, 3, 4, 3],
 	"quackbo": ["Quackbo", "O pato Rambo entrou em missão", 4, 4, 2, 4],
 	"sahur": ["Tung Tung Tung Sahur", "Se ouvir o taco, acelere", 5, 3, 2, 3],
+	"capivara": ["Capivara do Capibaribe", "Calma até a largada", 2, 4, 4, 4],
+	"maestro": ["Maestro", "Rege no compasso do motor", 4, 3, 4, 3],
+	"boi": ["Bumba Meu Boi", "Quando ele vem, a rua abre", 4, 2, 2, 5],
+	"cangaceira": ["Cangaceira", "Não pede passagem", 5, 3, 4, 2],
 }
 const CLASSES := ["Passeio", "Folia", "Arrastão"]
 const VEL := [20.0, 25.0, 30.0]
@@ -40,6 +52,7 @@ const PONTOS := [15, 12, 10, 8, 6, 4, 3, 1]
 const QUALIDADES := ["Baixa", "Média", "Alta", "Ultra"]
 
 const MODOS := {
+	"carreira": ["Carreira", "Seis capítulos, duelos, pilotos novos e peças para o kart."],
 	"rapida": ["Corrida", "Uma pista, oito karts, itens liberados."],
 	"copa": ["Copa", "Duas copas: a Pernambuco e a dos Bairros."],
 	"tempo": ["Contra o relógio", "Só você, três caldos de cana e o fantasma do seu recorde."],
@@ -53,6 +66,9 @@ var modo := "rapida"
 var dois := false
 var hora := ""                   # vazio = horário próprio de cada circuito
 var piloto2 := "quackbo"
+var carreira := Vector2i(-1, -1)      # capítulo e etapa em jogo; -1 = fora da carreira
+var na_carreira := false             # o menu abre direto no mapa
+var kart2 := {}                    # peças do segundo jogador, só para esta sessão
 var piloto := "passista"
 var pista := "recife_antigo"
 var classe := 1
@@ -60,7 +76,7 @@ var copa_etapa := 0
 var copa_qual := 0
 func copa_pistas() -> Array: return COPAS[copa_qual][1]
 var copa_pontos := {}
-var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}}
+var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "kart": {}}
 var args := {}
 var _tela: CanvasLayer
 
@@ -222,7 +238,7 @@ func avancado() -> bool:
 
 func inicia_copa() -> void:
 	modo = "copa"; copa_etapa = 0; copa_pontos = {}
-	var r: Array = PILOTOS.keys(); r.erase(piloto); r.shuffle(); r = r.slice(0, 7); r.append(piloto)   # os mesmos 7 rivais na copa inteira
+	var r: Array = Carreira.pilotos_livres(); r.erase(piloto); r.shuffle(); r = r.slice(0, 7); r.append(piloto)   # os mesmos 7 rivais na copa inteira
 	for k in r: copa_pontos[k] = 0
 	pista = copa_pistas()[0]; hora = ""
 
@@ -245,7 +261,9 @@ static func tempo(t: float) -> String:
 func ir_corrida() -> void: _troca("res://cenas/corrida.tscn", INFO[pista][0], INFO[pista][1])
 func ir_menu() -> void: _troca("res://cenas/menu.tscn", "Frevo Kart", "")
 
+var _vez := 0      # se pedirem outra cena no meio de uma carga, a última vale
 func _troca(cena: String, titulo: String, sub: String) -> void:
+	_vez += 1; var v := _vez
 	get_tree().paused = false
 	Som.para_tudo()
 	if _tela: _tela.queue_free()
@@ -255,19 +273,24 @@ func _troca(cena: String, titulo: String, sub: String) -> void:
 	_tela.add_child(c)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if v != _vez: return
 	# carrega o modelo da pista em segundo plano, com progresso real
 	var alvo := "res://modelos/pista_%s.glb" % (MODELO.get(pista, pista) if cena.ends_with("corrida.tscn") else PISTAS[0])
 	ResourceLoader.load_threaded_request(alvo, "", true)      # texturas, materiais e malhas em vários núcleos
 	var pr := []
 	while ResourceLoader.load_threaded_get_status(alvo, pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		c.progresso = pr[0] * 0.8; await get_tree().process_frame
+		if v != _vez: return
 	var guarda = ResourceLoader.load_threaded_get(alvo)
 	c.progresso = 0.85; await get_tree().process_frame; await get_tree().process_frame
+	if v != _vez: return
 	_alivio = 0; _ruim = 0; get_tree().change_scene_to_file(cena)
 	for i in 4: await get_tree().process_frame
 	guarda = null
+	if v != _vez: return
 	c.progresso = 1.0
 	var tw := create_tween(); tw.tween_property(c, "modulate:a", 0.0, 0.35)
 	await tw.finished
+	if v != _vez: return
 	if is_instance_valid(_tela): _tela.queue_free()
 	_tela = null

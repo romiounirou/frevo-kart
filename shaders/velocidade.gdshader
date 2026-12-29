@@ -8,7 +8,7 @@ void fragment(){
 	vec2 uv=SCREEN_UV; vec2 d=uv-centro; float r=length(d*vec2(razao,1.0)); float borda=smoothstep(.34,1.05,r);
 	vec2 des=vec2(0.0); float gota=0.0;
 	if(chuva>0.0){ for(int k=0;k<2;k++){ vec2 g=vec2(uv.x*razao,uv.y)*(k==0?9.0:16.0); g.y-=TIME*(k==0?.35:.9)*(.5+h(floor(g.x)+float(k)*7.0)); vec2 i=floor(g),f=fract(g)-.5; float q=h(i.x*3.1+i.y*7.7+float(k)); vec2 o=f-vec2(h(q*5.0)-.5,h(q*9.0)-.5)*.5; o.y*=.75; float a=smoothstep(.17*q,.0,length(o))*step(.62,q)*chuva; des-=o*a*.10; gota=max(gota,a); } }
-	if(calor>.05){ float fx=smoothstep(.12,.0,abs(uv.y-horizonte-.035))*calor; des+=vec2(sin(uv.y*420.0+TIME*7.0+sin(uv.x*38.0+TIME*2.3)*2.0),sin(uv.x*130.0-TIME*5.0+uv.y*260.0))*vec2(.0011,.0016)*fx; }
+	if(calor>.05){ float fx=smoothstep(.085,.0,abs(uv.y-horizonte-.03))*calor; des+=vec2(sin(uv.y*170.0+TIME*6.0+sin(uv.x*31.0+TIME*2.3)*2.4),sin(uv.x*64.0-TIME*4.0+uv.y*140.0))*vec2(.00042,.0008)*fx; }
 	float forca=borda*(vel*.030+turbo*.055)*efeitos; vec3 c=vec3(0.0); float j=fract(52.9829189*fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))));
 	if(forca+gota>.0005||calor>.05){ float ab=forca*.16; for(int k=0;k<8;k++){ float t=(float(k)+j)/8.0; vec2 u=clamp(uv+des-d*forca*t,vec2(.001),vec2(.999)); c+=vec3(textureLod(tela,u-d*ab*.5,0.0).r,textureLod(tela,u,0.0).g,textureLod(tela,u+d*ab*.5,0.0).b); } c/=8.0; }
 	else c=textureLod(tela,uv,0.0).rgb;
