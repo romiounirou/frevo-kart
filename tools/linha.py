@@ -1,7 +1,7 @@
 """Linha de corrida (menor curvatura) e velocidade de referência para a IA -> grava 'linha' e 'raio' no JSON."""
 import json,glob,os,sys,numpy as np
 D=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'dados')
-for a in sorted(glob.glob(D+'/pista_*.json')):
+for a in [f'{D}/pista_{k}.json' for k in sys.argv[1:]] or sorted(glob.glob(D+'/pista_*.json')):
     J=json.load(open(a)); C=np.c_[J['x'],J['z']]; n=len(C); hw=np.array(J['hw'])-1.5; F=J['fechado']
     r=lambda A,k:np.roll(A,k,0) if F else (np.r_[A[:1].repeat(k,0),A[:-k]] if k>0 else np.r_[A[-k:],A[-1:].repeat(-k,0)])
     T=r(C,-1)-r(C,1); T/=np.maximum(np.hypot(*T.T),1e-6)[:,None]; N=np.c_[-T[:,1],T[:,0]]; o=np.zeros(n)

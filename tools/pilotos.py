@@ -711,4 +711,19 @@ def governo(m):
     cabelo_cachos(cn,HA,[((0,.385,.030),(.196,.110,.180)),((0,.420,-.090),(.150,.075,.095)),((.090,.430,-.030),(.100,.080,.110)),((-.090,.430,-.030),(.100,.080,.110))],.0080)
     u=V(-.02,.34,-1); u/=np.linalg.norm(u); o=V(-.250,.226,.085); cn.p('madeira',tubo([o,o+u*.170],.0115),AM,.0042); cn.p('madeira',tubo([o+u*.170,o+u*.204],[.0112,.0030]),'#f0cfa0',.0036); cn.p('borracha',elip(o-u*.012,(.0125,.0125,.016)),'#f08a9a',.0042); cn.faz()
 K_h=['#e4262c','#ffd21a']
-PIL=dict(passinho=passinho,governo=governo,amandinha=amandinha,mel=mel,capivara=capivara,maestro=maestro,cangaceira=cangaceira,boi=boi,ursa=ursa,sahur=sahur,passista=passista,caboclo=caboclo,boneco=boneco,galo=galo,tubarao=tubarao,caranguejo=caranguejo,papangu=papangu)
+def menino(m):
+    """o menino da abertura: camisa listrada, bermuda jeans, chinelo, cabelo de cuia e um dente faltando"""
+    PE='#9a5f3a'; HA='#1d120d'; AZ='#1f64d6'; cn=no_corpo(m); f=tronco('#f6f1e4',.90,.94).r(vinco(.004))
+    f.t(lambda P,C:np.where((((P[:,1]*9.5+.03*np.sin(P[:,0]*20))%1)<.46)[:,None],lin('#d8342c')[None],C)); cn.p('tecido_pop',f)
+    cn.p('pele',tubo([(0,.35,0),(0,.50,0)],[.082,.066]),PE); cn.p('tecido_pop',toro((0,.412,-.002),.098,.013,1,(1,.92)),'#d8342c',.0055)
+    pernas(cn,'pele',PE,None,dobras=0,gordo=.84); cn.p('jeans' if False else 'tecido_pop',Vol(esp(tubo(curva([(.105,.06,0),(.162,.098,-.16),(.200,.108,-.31)],12),raios([.108,.106,.102],12))),'#3a5f92').r(lambda P:.005*np.sin(P[:,2]*40+fbm(P,12,2)*3)).t(lambda P,C:C*(.88+.24*np.abs(ruido(P,60)))[:,None]),None,.0072)
+    cn.p('pele',Vol(esp(elip((.146,-.046,-.655),(.042,.040,.052))),PE).u(esp(elip((.147,-.056,-.740),(.045,.026,.062))),.03),None,.0055); cn.p('borracha',esp(inter(elip((.146,-.086,-.700),(.058,.040,.112)),lambda P:np.abs(P[:,1]+.090)-.010)),AZ,.0055); cn.p('borracha',esp(fio([(.100,-.074,-.690),(.128,-.030,-.735),(.146,-.034,-.775)],.0085,8)),'#ffffff',.0045); cn.p('borracha',esp(fio([(.192,-.074,-.690),(.166,-.030,-.735),(.146,-.034,-.775)],.0085,8)),'#ffffff',.0045); cn.faz()
+    braco(m,'pele',PE,(.066,.056,.041),(.156,.335,0),mao=PE,mat_mao='pele',tipo='mao',dobras=0,pele=PE,enfeite=manga_curta('#d8342c','#f6f1e4',r=(.084,.080)))
+    cn=no_cabeca(m,.51,.17,.0064); f=cranio(PE,1.0,.90,1.10,(.026,.028)); f.t(corado('#c9573f',(.120,.120,-.190),.075,.34)); orelha(f,.232,.180,.02); base=Vol(f.o[0][1],PE); base.o=list(f.o)
+    la,_,_=sorriso(cn,f,.074,.088,.030,.050,'#a24a40',lambda P:np.where(((P[:,0]>-.020)&(P[:,0]<.004))[:,None],lin('#3a1512')[None],lin('#fffaf0')[None]),alt=.024,grosso=.0065,lado=.06); cn.p('pele',la)
+    olhos_h(cn,f,.088,.222,-.156,.072,'#2a160c',cima=.40,baixo=.66,pele=PE,ab=.66,pup=.36); sobrancelha(cn,f,[(.044,.332),(.092,.352),(.140,.334)],[.007,.010,.004],HA); cn.p('pele',f)
+    def cuia(P): z=P[:,2]; return .300-.055*passo(z,-.12,-.22)*0+.050*passo(-z,.05,.20)-.150*passo(z,-.02,.14)-P[:,1]
+    cn.p('pelo',Vol(inter(infla(base,.030),cuia),HA).r(lambda P:.0045*np.sin(np.arctan2(P[:,0],P[:,2]-.02)*46+fbm(P,16,2)*3)).t(lambda P,C:C*(.8+.6*np.abs(ruido(P,34)))[:,None]),None,.0056)
+    for x,y,z,a in((-.05,.462,-.02,.3),(.03,.470,.02,-.2),(.07,.455,.07,-.5)): cn.p('pelo',fio([(x,y-.03,z),(x+a*.04,y+.02,z+.01),(x+a*.12,y+.05,z+.03)],[.016,.010,.002],8),HA,.0050)
+    cn.faz()
+PIL=dict(menino=menino,passinho=passinho,governo=governo,amandinha=amandinha,mel=mel,capivara=capivara,maestro=maestro,cangaceira=cangaceira,boi=boi,ursa=ursa,sahur=sahur,passista=passista,caboclo=caboclo,boneco=boneco,galo=galo,tubarao=tubarao,caranguejo=caranguejo,papangu=papangu)

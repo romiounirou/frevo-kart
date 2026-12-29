@@ -41,7 +41,8 @@ var _pul_lug := 0.0; var _lug_ant := 0; var _pul_moe := 0.0; var _moe_ant := 0; 
 var _txt := ""; var _tempo := ""; var _cor_t := Color.WHITE
 func _des_painel() -> void:
 	var E := esc(); _pn.scale = Vector2.ONE * E; var z := _jogo.size / E; _des_item(Rect2(34, 26, 118, 112)); _des_volta(); _des_lugar(z); _des_vel(z); _des_frevo()
-	if not Jogo.dois and Som.toque.is_empty() and not Jogo.modo in ["tempo", "passeio"]: _des_lista(z)      # no toque, o lugar da lista é dos botões
+	if corrida.pista.mundo: _des_seta(z)
+	if not Jogo.dois and Som.toque.is_empty() and not Jogo.modo in ["tempo", "passeio", "livre"]: _des_lista(z)      # no toque, o lugar da lista é dos botões
 ## Frevômetro: enche na pilotagem com estilo; cheio, pisca com o nome do especial e a tecla.
 var _fv := 0.0
 func _des_frevo() -> void:
@@ -57,12 +58,23 @@ func _des_frevo() -> void:
 	else: Des.texto(_pn, Des.g(), Vector2(34, 300), "Frevômetro", 17, Color(1, 1, 1, .85), {ow = 6})
 	var y := 336.0
 	for q in e.ganhou: var a := clampf(float(q[1]) * 2.0, 0, 1); Des.texto(_pn, Des.t(), Vector2(34 + (1.0 - clampf((2.0 - q[1]) * 7.0, 0, 1)) * -60.0, y), q[0], 23, Color(1, 1, 1, a), {ow = 8, oc = Color(Des.TINTA, a), inc = .12}); y += 28.0
+## Mundo aberto: seta grande que aponta para a entrega ou, sem entrega, para a sombrinha mais próxima quando ela está perto.
+func _des_seta(z: Vector2) -> void:
+	var mu: Mundo = corrida.pista.mundo; var o := eu.global_position; var al := mu.destino; var cor := Des.OURO; var tx := "Entrega"
+	if al == Vector3.INF:
+		var md := 60.0 * 60.0; cor = Color("#ff5fa2"); tx = "Sombrinha"
+		for s in mu.sombr: var q: float = s.p.distance_squared_to(o); if q < md: md = q; al = s.p
+	if al == Vector3.INF: return
+	var d := al - o; var a := wrapf(atan2(-d.x, -d.z) - eu.yaw, -PI, PI); var c := Vector2(z.x * .5, 64); var P := PackedVector2Array()
+	for q in [Vector2(0, -34), Vector2(26, 8), Vector2(10, 6), Vector2(10, 28), Vector2(-10, 28), Vector2(-10, 6), Vector2(-26, 8)]: P.append(c + q.rotated(-a))
+	var B := P.duplicate(); B.append(P[0]); _pn.draw_polyline(B, Des.TINTA, 13.0, true); _pn.draw_polyline(B, Color.WHITE, 6.0, true); _pn.draw_colored_polygon(P, cor)
+	Des.texto(_pn, Des.g(), c + Vector2(0, 62), "%s a %d m" % [tx, int(Vector2(d.x, d.z).length())], 20, Color.WHITE, {al = 1, ow = 7})
 func _des_volta() -> void:
 	var w := Des.larg(Des.t(), _txt, 27) + 34; var x := 34.0; Des.quadro(_pn, Rect2(x, 158, w, 36), Color("#2b4fae"), Des.NOITE, Color(1, 1, 1, .85), 2.5); Des.texto(_pn, Des.t(), Vector2(x + w * .5, 186), _txt, 27, Color.WHITE, {al = 1, ow = 7, inc = .12})
 	Des.texto(_pn, Des.t(), Vector2(30, 232), _tempo, 29, _cor_t, {ow = 10, inc = .12})
 func _des_lugar(z: Vector2) -> void:
 	var y := z.y - 34.0; var e: Kart = eu
-	if not Jogo.modo in ["tempo", "passeio"]:
+	if not Jogo.modo in ["tempo", "passeio", "livre"]:
 		var c: Color = [Des.OURO, Color("#eaf0fa"), Color("#f2a25c")][e.lugar - 1] if e.lugar <= 3 else Color.WHITE; var f: Color = [Des.VERM, Des.AZUL, Color("#8a3d12")][e.lugar - 1] if e.lugar <= 3 else Des.AZUL; var k := 1.0 + _pul_lug * .45; var n := str(e.lugar); var tam := 142
 		Des.letreiro(_pn, Vector2(40, y), n, tam, c, f, 0, k); var w := Des.larg(Des.t(), n, tam) * k; Des.letreiro(_pn, Vector2(44 + w, y - 52 * k), "º", 72, c, f, 0, k); Des.texto(_pn, Des.g(), Vector2(52 + w, y - 2), "de %d" % (corrida._vivos().size() if Jogo.modo in ["eliminacao", "batalha"] else corrida.karts.size()), 26, Color.WHITE, {ow = 9}); y -= 138
 	if Jogo.modo != "passeio":
@@ -125,13 +137,16 @@ func _process(_d: float) -> void:
 		"batalha": normal = "Balões: %d" % maxi(0, e.vidas); tempo_txt = Jogo.tempo(maxf(.001, corrida.restam)); cor = Color("#ff6a5a") if corrida.restam < 20.0 else Des.OURO
 		"moedas": normal = "Moedas: %d" % e.moedas; tempo_txt = Jogo.tempo(maxf(.001, corrida.restam)); cor = Color("#ff6a5a") if corrida.restam < 15.0 else Des.OURO
 		"passeio": normal = "Pontos vistos: %d de %d" % [corrida._nomes_marcos().filter(func(n): return corrida.vistos.has(n)).size(), corrida._nomes_marcos().size()]
+	if corrida.pista.mundo:
+		var mu: Mundo = corrida.pista.mundo; var ns: int = mu.J.sombrinhas.size(); normal = "Sombrinhas: %d de %d" % [ns - mu.sombr.size(), ns]; tempo_txt = "Entregas: %d" % mu.feitas; cor = Color.WHITE
+		if not mu.entrega.is_empty(): normal = "Entrega em %d s" % ceili(mu.restam); var fd: Vector3 = mu.destino - e.global_position; tempo_txt = "Faltam %d m" % int(Vector2(fd.x, fd.z).length()); cor = Color("#ff6a5a") if mu.restam < 8.0 else Des.OURO
 	_txt = normal; _tempo = tempo_txt; _cor_t = cor; _vm = lerpf(_vm, absf(e.vel) * 3.6, 1.0 - exp(-12.0 * d))
 	if e.lugar != _lug_ant: _pul_lug = 1.0; _lug_ant = e.lugar
 	if e.moedas != _moe_ant: _pul_moe = 1.0; _moe_ant = e.moedas
 	var itv := e.item if e.sorteio <= 0.0 else ""
 	if itv != _ite_ant: _pul_item = 1.0 if itv != "" else 0.0; _ite_ant = itv
 	_pul_lug = move_toward(_pul_lug, 0.0, d * 3.5); _pul_moe = move_toward(_pul_moe, 0.0, d * 5.0); _pul_item = move_toward(_pul_item, 0.0, d * 3.0)
-	var r: String = corrida.pista.rua(e.s); if r != _rua.text: _rua.text = r; _bai.text = corrida.pista.J.bairro; _placa.reset_size()
+	var r: String = corrida.pista.mundo.rua if corrida.pista.mundo and corrida.pista.mundo.rua != "" else corrida.pista.rua(e.s); if r != _rua.text: _rua.text = r; _bai.text = corrida.pista.J.bairro; _placa.reset_size()
 	var alto: bool = cam_dentro(); _marco.anchor_top = 0.0 if alto else 1.0; _marco.anchor_bottom = _marco.anchor_top; _marco.offset_top = 58.0 if alto else -128.0; _marco.offset_bottom = 152.0 if alto else -34.0
 	_tm -= d; _marco.modulate.a = move_toward(_marco.modulate.a, 1.0 if _tm > 0 else 0.0, d * 4); _ta -= d; _av.modulate.a = move_toward(_av.modulate.a, 1.0 if _ta > 0 else 0.0, d * 6)
 	_contra.visible = e.contramao > .8 and not e.fim; _qd += 1; if Jogo.avancado() or _qd % 2 == 0: _pn.queue_redraw()      # no celular o painel é redesenhado em metade dos quadros
@@ -148,7 +163,7 @@ func _medidor(d: float) -> void:
 ## Roleta do item: os ícones descem como em caça-níquel e o sorteado salta.
 func _des_item(r: Rect2) -> void:
 	var e: Kart = eu
-	if Jogo.modo in ["tempo", "passeio"] and e.item == "": return
+	if Jogo.modo in ["tempo", "passeio", "livre"] and e.item == "": return
 	var gira := e.item != "" and e.sorteio > 0.0; var cheio := e.item != "" and not gira; var g := r.grow(_pul_item * 9.0); Des.quadro(_pn, g, Color("#3a62d8") if cheio else Color(Color("#22357f"), .88), Color(Des.NOITE, .92), Des.OURO if cheio else Color.WHITE, 4.0)
 	if cheio:
 		var c := g.get_center(); var t := Time.get_ticks_msec() * .001
@@ -175,9 +190,10 @@ func _painel(larg: float) -> Array:
 func _letreiro(v: VBoxContainer, txt: String, tam: int, cor := Color.WHITE) -> void:
 	var c := Control.new(); c.custom_minimum_size = Vector2(0, tam * 1.35); v.add_child(c); c.draw.connect(func(): Des.letreiro(c, Vector2(c.size.x * .5, tam * 1.05), txt, tam, cor, Des.VERM if cor == Des.OURO else Des.AZUL, 1))
 func pausa() -> void:
+	if is_instance_valid(Jogo._tela) and not get_tree().paused: return      # já está trocando de cena
 	if _opc: _fecha_opcoes()
 	if _pausa: _pausa.queue_free(); _pausa = null; get_tree().paused = false; return
-	get_tree().paused = true; var p := _painel(390); _pausa = p[0]; _letreiro(p[1], "Pausa", 62, Des.OURO); var b := _botao("Continuar", pausa); p[1].add_child(b); p[1].add_child(_botao("Recomeçar", func(): Jogo.ir_corrida())); p[1].add_child(_botao("Opções", _abre_opcoes)); p[1].add_child(_botao("Sair para o menu", func(): Jogo.ir_menu())); b.grab_focus()
+	get_tree().paused = true; var p := _painel(390); _pausa = p[0]; _letreiro(p[1], "Pausa", 62, Des.OURO); var b := _botao("Continuar", pausa); p[1].add_child(b); p[1].add_child(_botao("Recomeçar", func(): Jogo.ir_corrida()) if corrida.pista.mundo == null else _botao("Voltar para a rua", func(): pausa(); corrida.pista.mundo.desvira(eu))); p[1].add_child(_botao("Opções", _abre_opcoes)); p[1].add_child(_botao("Sair para o menu", func(): Jogo.ir_menu())); b.grab_focus()
 ## Opções por cima da pausa: tudo vale na hora, sem sair da corrida.
 func _abre_opcoes() -> void:
 	_pausa.visible = false; _opc = TelaOpcoes.new(); _opc.sobre = true; _opc.process_mode = PROCESS_MODE_ALWAYS; _geral().add_child(_opc); _opc.voltar.connect(_fecha_opcoes)

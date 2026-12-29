@@ -71,7 +71,9 @@ static func pirueta(tt: float) -> Vector3:
 ## Compasso do passinho do Jamal: x = lado do pé que bate (desliza de -1 a 1), y = força da batida (0 a 1). Duas batidas para cada lado.
 static func jamal(tt: float) -> Vector2:
 	var b := fmod(tt * 2.6, 4.0); var l := 1.0 if b < 2.0 else -1.0; var troca := smoothstep(0.0, .28, fmod(b, 2.0)); var p := fmod(b, 1.0); return Vector2(l * (troca * 2.0 - 1.0), smoothstep(.02, .30, p) * (1.0 - smoothstep(.55, .98, p)))
+var fixa := {}               # pose da abertura: vale no lugar da coreografia
 func _passo() -> Dictionary:
+	if not fixa.is_empty(): return {"me": fixa.get("me", Vector3(.16, -.86, -.12)), "md": fixa.get("md", Vector3(.16, -.86, -.12)), "tor": fixa.get("tor", Vector3.ZERO), "cab": fixa.get("cab", Vector3.ZERO), "pos": fixa.get("pos", Vector3.ZERO), "taco": fixa.get("taco", Vector3(.15, 1, .35))}
 	var b := t * TAU * 2.25; var s := sin(b); var c := cos(b); var s2 := sin(b * .5); var s4 := sin(b * .25)
 	match moda if moda != "" else id:
 		"passista": return {"me": Vector3(.35, .70 + .28 * s, -.25), "md": Vector3(.35, .70 - .28 * s, -.25), "tor": Vector3(0, .42 * s2, .16 * s2), "cab": Vector3(.08, 0, .20 * s), "pos": Vector3(0, absf(s) * .05, 0)}

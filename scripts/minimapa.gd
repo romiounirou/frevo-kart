@@ -26,6 +26,11 @@ func _des_mundo() -> void:
 			if t.size() > 1: T.append(t)
 			t = PackedVector2Array()
 	if t.size() > 1: T.append(t)
+	if p.mundo:      # mundo aberto: todas as ruas valem o mesmo
+		for q in p.mundo.nomes:
+			var w := PackedVector2Array(); for v in q[1]: w.append(v - _anc)
+			if w.size() > 1 and minf(w[0].length(), w[-1].length()) < JAN * 1.2: mundo.draw_polyline(w, Color.WHITE, 10.0, true)
+		return
 	for q in T: mundo.draw_polyline(q, Color("#0b1c40"), 21.0)
 	for q in T: mundo.draw_polyline(q, Color.WHITE, 13.0)
 	var l := p.base_em(p.enrola(p.J.largada)); var a := Vector2(l.origin.x, l.origin.z) - _anc; var r2 := Vector2(l.basis.x.x, l.basis.x.z) * 13
@@ -49,5 +54,14 @@ func _marcas(c: Control) -> void:
 	for k: Kart in corrida.karts:
 		if k == eu or k.fora_jogo: continue
 		var o := k.get_global_transform_interpolated().origin; var q := _na_tela(o); c.draw_circle(q, 6.5, Color("#0b1c40")); c.draw_circle(q, 5, cor(k.id))
+	if corrida.pista.mundo: _des_livre(c)
 	var m := size * Vector2(.5, .62); c.draw_colored_polygon([m + Vector2(0, -12), m + Vector2(9, 9), m + Vector2(0, 4), m + Vector2(-9, 9)], Visual.VM); c.draw_polyline([m + Vector2(0, -12), m + Vector2(9, 9), m + Vector2(0, 4), m + Vector2(-9, 9), m + Vector2(0, -12)], Color.WHITE, 2, true); c.draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE, false, 5)
+## entregas em azul, destino em amarelo, passagem em rosa, pontos famosos ainda não vistos em branco; o que está longe fica preso na borda
+func _des_livre(c: Control) -> void:
+	var mu: Mundo = corrida.pista.mundo; var P := [[mu.passagem, Color("#ff4fa0"), 7.0]]
+	if mu.entrega.is_empty(): for i in mu._ords: P.append([mu.ent(i), Color("#35c8ff"), 6.5])
+	else: P.append([mu.destino, Color("#ffd21a"), 8.5])
+	for q in corrida.pista.J.marcos: if not corrida.vistos.has(q.nome): P.append([Vector3(q.x, 0, q.z), Color.WHITE, 5.0])
+	for q in P:
+		var v := _na_tela(q[0]) - size * .5; v = v.limit_length(size.x * .5 - 9.0) + size * .5; c.draw_circle(v, q[2] + 2.0, Color("#0b1c40")); c.draw_circle(v, q[2], q[1])
 static func cor(id: String) -> Color: return {"passinho": Color("#ff2f92"), "governo": Color("#1747a6"), "passista": Color("#e4262c"), "amandinha": Color("#f08fb0"), "mel": Color("#e8c48a"), "capivara": Color("#2f8f6b"), "maestro": Color("#4a6fe0"), "boi": Color("#d6249a"), "cangaceira": Color("#c98d4a"), "caboclo": Color("#1f64d6"), "boneco": Color("#1c9a55"), "ursa": Color("#a4653a"), "galo": Color("#ffc713"), "tubarao": Color("#7fb2d6"), "caranguejo": Color("#ff6a3d"), "papangu": Color("#a94be0"), "quackbo": Color("#7f9150"), "sahur": Color("#c98a52")}[id]

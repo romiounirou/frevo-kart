@@ -16,7 +16,7 @@ Se o jogo engasgar, baixe os Gráficos em Opções.
 
 ### O que ainda não foi testado
 
-O jogo é feito e conferido em um servidor Linux sem placa de vídeo: as imagens saem de desenho por software, e as corridas de teste rodam sem tela. A versão para Mac já foi aberta em um Mac de verdade, onde engasgou e mostrou falhas de luz; as correções foram medidas aqui, não lá. O APK do Android já foi jogado em um celular, que esquentou bastante; a versão 1.3.2 trata disso, mas o ganho ainda não foi medido em aparelho. **Os controles físicos ainda não foram experimentados.**
+O jogo é feito e conferido em um servidor Linux sem placa de vídeo: as imagens saem de desenho por software, e as corridas de teste rodam sem tela. A versão para Mac já foi aberta em um Mac de verdade, onde engasgou e mostrou falhas de luz; as correções foram medidas aqui, não lá. O APK do Android já foi jogado em um celular, que esquentou bastante; a versão 1.3.2 trata disso, mas o ganho ainda não foi medido em aparelho. **Os controles físicos ainda não foram experimentados.** As conquistas foram testadas com lojas de mentira: falar com Game Center, Play Games ou Steam depende de conta de desenvolvedor e dos códigos de cada loja.
 
 ## Controles
 
@@ -199,12 +199,34 @@ Quem termina entre os três primeiros comemora do seu jeito, com a câmera de fr
 | Corrida | Uma pista, oito karts, itens liberados | Sim |
 | Copa Pernambuco | As seis pistas clássicas em sequência, somando pontos | Não |
 | Copa dos Bairros | Cinco pistas de bairro em sequência, somando pontos | Não |
+| Copa Coração do Recife | Ilha do Porto Digital, 13 de Maio, Rosa e Silva, Novo Cais e Santo Amaro, somando pontos | Não |
 | Copa Reta Grande | Caxangá, Agamenon, Cidade Universitária, Apipucos e Brasília Teimosa, somando pontos | Não |
 | Contra o relógio | Só você, três caldos de cana e o fantasma do seu recorde | Não |
 | Eliminação | A cada 20 segundos o último colocado sai | Sim |
 | Batalha de balões | Três balões por kart, três minutos | Sim |
 | Caça às moedas | Dois minutos para juntar mais moedas que os outros | Sim |
 | Passeio | Sem rivais, visitando os pontos famosos | Não |
+| Mundo aberto | O bairro inteiro, sem contenções | Não |
+
+### Mundo aberto
+
+Abre ao vencer o duelo do capítulo 7 da carreira, Coração do Recife. São dois bairros, **Recife Antigo** (16 hectares de rua, calçada e praça) e **Parque 13 de Maio, Santo Amaro e Boa Vista** (30 hectares), ligados por uma passagem marcada com luz rosa.
+
+- **Sombrinhas:** vinte escondidas em cada bairro. Cada uma vale cinco moedas.
+- **Entregas:** passe por uma luz azul, siga a seta e chegue ao destino antes do tempo acabar. Vale oito moedas.
+- **Lugares famosos:** chegar perto de um marco conta na sua lista.
+- **Moedas** pelas ruas, trânsito que freia para você e alguns karts passeando no circuito.
+- Caiu no rio? O kart volta para a rua. Ficou preso? Pause e escolha **Voltar para a rua**.
+
+O que você achou fica guardado e aparece na escolha do bairro.
+
+## Conquistas
+
+São 32, em **Conquistas**, na primeira tela. Contam em qualquer aparelho, sem internet e sem conta. Para ligar no Game Center, no Play Games ou na Steam, siga [docs/lojas.md](docs/lojas.md).
+
+## Abertura
+
+"A rua é da gente" toca na primeira vez que o jogo abre. Segure qualquer botão, tecla ou o dedo na tela para pular. Para rever: **Controles**, **Rever a abertura**. O roteiro está em [docs/abertura.md](docs/abertura.md).
 
 ## Itens
 
@@ -302,6 +324,9 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `01_baixar_mapa.py` | Baixa ruas, prédios, água e verde do Overture Maps |
 | `02_gerar_pistas.py` | Monta uma pista a partir do mapa. `gerar_tudo.sh` faz todas e a linha de corrida |
 | `retornos.py`, `bairros.py`, `ruas_vivas.py`, `objetos.py` | Usados pelo anterior: a volta fechada da Via Mangue, os marcos dos bairros, a vida das ruas e seus objetos |
+| `livre.py` | Usado pelo gerador no Recife Antigo e no 13 de Maio: o bairro inteiro do mundo aberto e o mapa de colisão. Depois rode `linha.py` com o nome da pista |
+| `12_abertura.py` | Trilha, falas e tempos da abertura |
+| `13_palcos.py` | Pedaços curtos de cinco pistas, usados pela abertura |
 | `03_modelos.py` | Karts, pilotos, árvores e mobiliário urbano |
 | `04_texturas.py` | Texturas de 1K. Com `hd`, as de 2K e 4K |
 | `05_sons.py` | Músicas e efeitos |
@@ -374,9 +399,11 @@ godot --headless --fixed-fps 60 res://testes/especiais.tscn
 
 ```bash
 godot --headless --fixed-fps 60 res://testes/volta.tscn -- --ver=olinda
+godot --headless --fixed-fps 60 res://testes/livre.tscn -- --bairro=treze_maio   # mundo aberto; também recife_antigo
+godot --headless --fixed-fps 60 res://testes/conquistas.tscn                       # lista, contagem e lojas de mentira
+godot --headless res://testes/abertura.tscn                                        # percorre a abertura inteira
 godot --headless --fixed-fps 60 res://testes/sumico.tscn -- --ver=olinda      # alguém some ou pisca?
 godot --headless res://testes/ceu_mar.tscn -- --ver=novo_cais                 # helicópteros, lanchas e varandas
-godot --headless res://testes/plantas.tscn
 python3 tools/confere_rua.py                                                  # nada pode estar no meio da rua
 ```
 

@@ -93,6 +93,9 @@ static func duelo_de(id: String) -> int:
 	for c in CAPS.size(): if id in premios(c): return c
 	return -1
 static func premios(c: int) -> Array: var p := "pil_" + str(CAPS[c].e[3][6]); return [p] if CAPS[c].premio == p else [p, CAPS[c].premio]
+## O mundo aberto se abre com o duelo do capítulo "Coração do Recife".
+const CAP_LIVRE := 6
+static func mundo() -> bool: return Jogo.args.has("tudo") or Jogo.cfg.get("tudo", false) or fechado(CAP_LIVRE)
 static func piloto_livre(id: String) -> bool: return not id in TRANCADOS or tem("pil_" + id)
 static func pilotos_livres() -> Array: return Jogo.PILOTOS.keys().filter(func(p: String): return piloto_livre(p))
 ## o que falta para liberar, em uma frase
@@ -125,7 +128,7 @@ static func apura(lugar: int, karts: int, tempo: float, moe: int) -> Dictionary:
 	for k in CAPS.size(): for p: String in premios(k): if not p in tudo: tudo.append(p)
 	var antes := tudo.filter(func(i: String): return tem(i)); var n := nota(lugar, karts, tempo); var g := 2
 	if Jogo.modo == "moedas": g = int(moe / 3.0)
-	elif not Jogo.modo in ["tempo", "passeio"]: g = moe
+	elif not Jogo.modo in ["tempo", "passeio", "livre"]: g = moe
 	if Jogo.modo == "tempo": g = 4
 	if karts > 1: g += int(BONUS[clampi(lugar - 1, 0, 7)])
 	if n > 0:

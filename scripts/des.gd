@@ -73,3 +73,31 @@ static func bandeirolas(c: CanvasItem, z: Vector2, tempo: float) -> void:
 		var a := Vector2(-20 + k * z.x * .42, -6); var b := Vector2(z.x * (.62 + k * .45), -6); var n := 22
 		for i in n:
 			var f := (i + .5) / n; var p := a.lerp(b, f) + Vector2(0, sin(f * PI) * (38 + k * 16) + sin(tempo * 1.6 + i * .5) * 1.6); var s := 11.0; c.draw_colored_polygon(PackedVector2Array([p + Vector2(-s, 0), p + Vector2(s, 0), p + Vector2(sin(tempo * 2.2 + i) * 2.0, s * 1.9)]), FREVO[i % 4])
+## FREVO KART: letras pulando no compasso, cada uma de uma cor da sombrinha.
+static func logo(c: Control, _t: float, o0 := Vector2.ZERO, k0 := 1.0) -> void:
+	c.draw_set_transform(o0, 0.0, Vector2.ONE * k0)
+	var f := Des.t(); var ent := clampf(_t * 1.6, 0, 1.4)
+	var gi := _t * .9; var u := Vector2(498, 104); var R := 80.0
+	for bd in [[9.0, Des.TINTA], [4.0, Color.WHITE]]:
+		var pb := PackedVector2Array()
+		for k in 96: var an := k * TAU / 96; pb.append(u + Vector2.from_angle(gi + an) * (R - 9.0 * absf(sin(an * 4.0)) * 1.0 + bd[0]))
+		c.draw_colored_polygon(pb, bd[1])
+	for i in 8:
+		var pl := PackedVector2Array([u])
+		for k in 7: pl.append(u + Vector2.from_angle(gi + (i + k / 6.0) * TAU / 8) * (R - 9.0 * sin(k / 6.0 * PI)))
+		var luz := .5 + .5 * cos(gi + (i + .5) * TAU / 8 + 2.3); var cb: Color = Des.FREVO[i % 4]; var pc := PackedColorArray([cb.lightened(.22)]); pc.resize(8)
+		for k in 7: pc[k + 1] = cb.darkened(.05 + .32 * (1.0 - luz))
+		c.draw_polygon(pl, pc); c.draw_line(u, u + Vector2.from_angle(gi + i * TAU / 8) * R, Color(Des.TINTA, .5), 2.5, true)
+	c.draw_circle(u, 9, Des.TINTA); c.draw_circle(u, 5.5, Color.WHITE)
+	for w in [["Frevo", 142, Vector2(58, 150), 0], ["Kart", 142, Vector2(150, 268), 5]]:
+		var x := 0.0; var P := []
+		for i in String(w[0]).length():
+			var ch: String = w[0][i]; var a: float = _t * 3.4 + (i + w[3]) * .55; var e: float = Des.mola((ent - (i + w[3]) * .07) * 1.7); P.append([ch, w[2] + Vector2(x, -maxf(0.0, sin(a)) * 7.0), sin(a * .5 + i) * .05 + [-.05, .04, -.03, .05, -.04][i % 5], e, Des.FREVO[(i + w[3]) % 4] if w[3] == 0 else Color.WHITE]); x += Des.larg(f, ch, w[1]) - 3
+		for p in 3:
+			for q in P:
+				if q[3] <= .01: continue
+				var m: float = Des.larg(f, q[0], w[1]) * .5; c.draw_set_transform(o0 + (q[1] + Vector2(m, -w[1] * .35) + (Vector2(7, 10) if p == 0 else Vector2.ZERO)) * k0, q[2], Vector2(q[3], q[3]) * k0); var o := Vector2(-m, w[1] * .35)
+				if p == 0: c.draw_string_outline(f, o, q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, w[1], 50, Color(Des.TINTA, .55))
+				elif p == 1: c.draw_string_outline(f, o, q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, w[1], 50, Des.TINTA)
+				else: c.draw_string_outline(f, o, q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, w[1], 34, Color.WHITE if w[3] == 0 else Des.VERM); c.draw_string_outline(f, o, q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, w[1], 12, Des.TINTA); c.draw_string(f, o, q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, w[1], q[4])
+	c.draw_set_transform(Vector2.ZERO)

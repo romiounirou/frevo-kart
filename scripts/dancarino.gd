@@ -93,10 +93,23 @@ func _init(quem: String) -> void:
 ## Passo de cada um: [joelho, abre, cruza, chuta, giro, compasso]
 const PASSOS := {"passista": [.17, .05, .10, .20, .0, 2.0], "amandinha": [.20, .02, .06, .10, 1.0, 1.0], "mel": [.10, .06, .0, .06, .0, 2.0], "passinho": [.10, .10, .16, .14, .0, 2.0], "governo": [.08, .12, .0, .04, .0, 1.0], "caboclo": [.14, .12, .08, .06, .5, 1.0], "boneco": [.09, .08, .0, .10, .6, 1.0], "ursa": [.12, .14, .0, .05, .0, 1.0],
 	"galo": [.18, .04, .0, .16, .0, 2.0], "tubarao": [.08, .10, .10, .05, .0, 1.0], "papangu": [.13, .10, .12, .10, .0, 1.0], "quackbo": [.14, .07, .0, .12, .0, 2.0], "sahur": [.12, .12, .0, .08, .0, 1.0], "capivara": [.05, .08, .0, .02, .0, 1.0], "maestro": [.06, .07, .0, .08, .0, 1.0], "boi": [.14, .12, .10, .10, .0, 1.0], "cangaceira": [.09, .06, .14, .12, .0, 2.0]}
+var anda := -1.0        # na abertura: negativo dança; zero fica parado; acima disso, passada em ciclos por segundo
+var _pd := 0.0; var pulo_ := 0.0; var senta := 0.0
 func _process(dt: float) -> void: anima(dt)
+func _parado(dt: float) -> void:
+	_pd += dt * anda * TAU; var a := minf(anda * .8, 1.0); rotation.y = 0.0; _corpo.position = Vector3(sin(_pd) * .02 * a, (_alt if _pernas else _alt) - .035 + absf(cos(_pd)) * .03 * a + pulo_, 0.0) - (PIVO if _pernas else Vector3(0, PIVO.y, PIVO.z))
+	if not _pernas: return
+	for k in 2:
+		var s := -1.0 if k == 0 else 1.0; var ph := _pd + (PI if k == 0 else 0.0); var pe := Vector3(s * .115, SOLA + maxf(0.0, sin(ph)) * .13 * a + pulo_ * .75, -cos(ph) * -.20 * a + .02).lerp(Vector3(s * .16, _alt - .30, -.52), senta); _perna(k, pe, Basis(Vector3.UP, -s * .2) * Basis(Vector3.RIGHT, (sin(ph) * -.35 * a) + .5 * senta), Vector3(s * .30, .10, -1.0))
+func _perna(k: int, pe: Vector3, ponta: Basis, frente: Vector3) -> void:
+	var s := -1.0 if k == 0 else 1.0; var o := 1 + k * 3; var inv := (_corpo.transform * _tronco.transform).affine_inverse(); var h := Vector3(s * QUADRIL.x, QUADRIL.y, QUADRIL.z); var j0 := Vector3(s * JOELHO.x, JOELHO.y, JOELHO.z); var a0 := Vector3(s * TORNOZELO.x, TORNOZELO.y, TORNOZELO.z); var alvo: Vector3 = inv * pe
+	var la := (j0 - h).length(); var lb := (a0 - j0).length(); var dv := alvo - h; var d := clampf(dv.length(), absf(la - lb) + .02, (la + lb) * .998); var u := dv.normalized(); var x := (la * la - lb * lb + d * d) / (2.0 * d); var alt := sqrt(maxf(la * la - x * x, 0.0))
+	var fr: Vector3 = inv.basis * frente; fr = (fr - u * fr.dot(u)).normalized(); var jo := h + u * x + fr * alt; var a := h + u * d; var cima := Vector3(0, 1, 0)
+	_poe(o, Gesto._par(jo - h, fr) * Gesto._par(j0 - h, cima).transposed(), h, h); _poe(o + 1, Gesto._par(a - jo, fr) * Gesto._par(a0 - j0, cima).transposed(), j0, jo); _poe(o + 2, inv.basis * ponta, a0, a)
 func anima(dt: float) -> void:
 	t += dt; gesto.anima(dt)
 	if _tronco == null: return
+	if anda >= 0.0: _parado(dt); return
 	var jam := id == "passinho"; var j := Gesto.jamal(gesto.t) if jam else Vector2.ZERO
 	var S: Array = PASSOS.get(id, [.10, .08, .05, .08, .0, 1.0]); var b: float = t * TAU * 1.125 * float(S[5]) * .5; var pulo := absf(sin(b * 2.0)); var lado := sin(b)
 	rotation.y = (t * TAU * .16 if S[4] >= 1.0 else sin(t * .9) * .55 * S[4]) + sin(t * .7) * .22

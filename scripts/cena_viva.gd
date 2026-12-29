@@ -215,6 +215,7 @@ func _depois(x: float, f: Callable) -> void: _fila.append([x, f])
 func acontece(qual := "") -> String:
 	var k: Kart = c.humanos[_r.randi() % c.humanos.size()]; var lista := ["fogos", "papel", "bola", "rajada", "caramelo", "caramelo", "peixes", "cocos", "buzina", "bola"]
 	if p.id == "santo_amaro": lista = ["rajada", "caramelo"]      # sem festa nem barulho
+	if p.mundo and absf(k.lat) > p.meia(k.s) + 4.0: lista = ["fogos", "rajada", "buzina"]      # longe do circuito
 	if qual != "": lista = [qual]
 	for t in 8:
 		var e: String = lista[_r.randi() % lista.size()]; if e == _ult and qual == "": continue
@@ -239,6 +240,7 @@ func acontece(qual := "") -> String:
 			"caramelo": ok = not p.id in ["via_mangue", "retornos"] and _late(k)
 			"peixes": ok = _salta_peixes(k)
 			"buzina": ok = true; for i in 2: _depois(i * .5, func(): Som.toca("buzina", _r.randf_range(.85, 1.15), -15.0))
+		if ok and e == "caramelo" and qual == "": Conquistas.soma("caramelo")
 		if ok: _ult = e; eventos[e] = eventos.get(e, 0) + 1; return e
 	return ""
 func passo(dt: float) -> void:

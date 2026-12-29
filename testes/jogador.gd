@@ -28,6 +28,6 @@ func _physics_process(dt: float) -> void:
 		piso += 1; fora += int(absf(k.lat) > p.meia(k.s))
 	if passo == 1 and k.fim:
 		passo = 2; print("chegou: ", Jogo.tempo(k.tempo_final), " lugar ", k.lugar, " eventos ", ev, " itens usados ", usados, " fora da faixa ", 100 * fora / piso, "%"); for a in ["acelerar", "frear", "esquerda", "direita", "derrapar", "item"]: tecla(a, false)
-		await get_tree().create_timer(7.0).timeout; ok["pontos"] = Jogo.copa_pontos.values().reduce(func(x, y): return x + y); ok["botao_proxima"] = botao("Próxima etapa"); passo = 3
+		await get_tree().create_timer(11.0).timeout; ok["pontos"] = Jogo.copa_pontos.values().reduce(func(x, y): return x + y); ok["botao_proxima"] = botao("Próxima etapa"); passo = 3
 	if passo == 3 and Jogo.pista == Jogo.PISTAS[1] and c.karts[0].pista.id == Jogo.PISTAS[1]: passo = 4; ok["etapa2"] = Jogo.pista; fim()
 func fim() -> void: print("resultado ", ok, " em ", (Time.get_ticks_msec() - t0) / 1000.0, "s"); get_tree().quit()

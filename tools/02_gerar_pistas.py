@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter1d, gaussian_filter, map_coordinates
 from PIL import Image
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from malha import *; from marcos import *; import rotas, marcos as MARCOS, bairros as BA, ruas_vivas, retornos, novas14
+from malha import *; from marcos import *; import rotas, marcos as MARCOS, bairros as BA, ruas_vivas, retornos, novas14, livre as MUNDO
 k=sys.argv[1]; DEST=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); T0=time.time()
 P=rotas.PISTAS[k]; R=rotas.rota(k); f=R['f']; C=R['C']; n=len(C); hw=R['w']/2; fechado=P['fechado']; L=R['L']; nomes=R['nome']; ponte=R['ponte']
 NB=k in BA.NOVAS; OL=k=='olinda'; BV=k in('boa_viagem','bairro_novo','teimosa'); TR=k=='travessia'; RE=k in('recife_antigo','ilha','pontes','derby','caxanga','universitaria','agamenon'); RV=k=='apipucos'; N3=k in BA.CORRIDA or k in('rosa_silva','ilha'); VM=k=='via_mangue'; PRAIA=k=='boa_viagem'; MARCOS.NOMES=BA.LOJAS; mu=R['mu']
@@ -542,6 +542,7 @@ for e in ESP:
     if d_an[j]<R1+(120 if not VM else 400): especiais[j]=e; e[0]=np.array(cent[j].coords[0])
 MARCOS.AZULEJO=.20 if k in('recife_antigo','ilha','pontes','derby') else .08 if k=='travessia' else 0.
 finais=[MALL.buffer(.5)] if IM else []; cnt=dict(det=0,med=0,longe=0); LIMD=9 if TR else 22 if VM else 14 if N3 else 26      # nas pistas da 1.3 o detalhe caro fica só no que encosta na calçada
+LV=MUNDO.Livre(globals()) if k in MUNDO.LIVRES else None      # mundo aberto: fachada também nas ruas em que a corrida não passa
 for j in ordem:
     g=gb[j]; A=g.area; d=d_an[j]
     if A<14 or d>R2 or (d>R1 and A<95) or (d>R1+350 and A<330): continue
@@ -623,13 +624,15 @@ for j in ordem:
     frente=[(dd,mi) for dd,fc,l,mi in melhor if fc>.45 and dd<lim and l>1.2]
     if frente: mi=min(frente,key=lambda q:q[0])[1]; y=float(H(*mi))+.14
     por=rg.choice(POR); usou=False
-    if not frente:
+    if not frente and LV: LV.paredes(m,m.no,ps,E_,yb_,y,Hh,nf,est,cp,cd,por,rb[j]['id']); cnt['med']+=1
+    elif not frente:
         m.extrude('fachada',ps,yb_,y+Hh,(*cor(cp),{'colonial':.85,'ecletico':.75,'centro':.25}[est]),tampa=False); cnt['med']+=1
     else:
         cnt['det']+=1
         for (a_,b_),(dd,fc,l,mi) in zip(E_,melhor):
             if fc>.0 and dd<lim+8 and l>.4:
                 with na_aresta(m,a_,b_,y): fachada(m,l,Hh,nf,est,cp,cd,por,rg,yb_-y,det=dd<(6 if TR or N3 else 14))
+            elif LV: LV.paredes(m,m.no,ps,[(a_,b_)],yb_,y,Hh,nf,est,cp,cd,por,rb[j]['id'])
             else: m.quad('fachada',(a_[0],yb_,a_[1]),(b_[0],yb_,b_[1]),(b_[0],y+Hh,b_[1]),(a_[0],y+Hh,a_[1]),(*cor(cp),{'colonial':.85,'ecletico':.75,'centro':.25}[est]),[(0,0),(l,0),(l,-(y+Hh-yb_)),(0,-(y+Hh-yb_))])
     if rf=='telha': telhado(m,ps,y+Hh,rg.choice(tel),.5 if est=='colonial' else .12 if frente and est=='ecletico' else .35)
     else:
@@ -981,3 +984,4 @@ J=dict(id=k,passo_sombra=max(1,round(4/(L/n))),sombra=sombras(),nome=P['nome'],b
 os.makedirs(f'{DEST}/dados',exist_ok=True); json.dump(J,open(f'{DEST}/dados/pista_{k}.json','w'),ensure_ascii=False,separators=(',',':'))
 nt=m.grava(f'{DEST}/modelos/pista_{k}.glb'); print(k,'OK',nt,'triângulos',round(os.path.getsize(f'{DEST}/modelos/pista_{k}.glb')/1e6,1),'MB',len(publico),'público',len(inst),'instâncias',len(placas),'placas',len(mk),'marcos',round(time.time()-T0),'s')
 if VM: VT.dados(globals())
+if LV: LV.grava()

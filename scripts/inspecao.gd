@@ -11,6 +11,7 @@ var verbo := 0; var ritmo := 0; var linhas := false; var fundo := false; var dad
 var dedos := {}; var manche := Vector2.ZERO; var sobe := 0; var _ut := 0; var _t := 0.0; var _passo_t := 0.0
 
 static func entra() -> void:
+	if Jogo.modo == "livre": Jogo.modo = "passeio"
 	if antes.is_empty(): antes = {"pista": Jogo.pista, "hora": Jogo.hora}
 	Jogo._troca("res://cenas/inspecao.tscn", "Modo secreto", Jogo.INFO[Jogo.pista][0])
 func _ready() -> void:

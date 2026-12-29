@@ -70,6 +70,8 @@ func _clima() -> Dictionary:
 	else:
 		for k in CLIMA[de]: if not k in ["raso", "fundo", "cl", "onda"]: c[k] = CLIMA[de][k]
 		if not CLIMA[de].has("estrelas"): c.erase("estrelas")
+	if palco != "":      # os palcos da abertura têm todos o mesmo céu e a mesma luz do Marco Zero
+		de = "recife_antigo"; for k in CLIMA[de]: if not k in ["raso", "fundo", "cl", "onda"]: c[k] = CLIMA[de][k]
 	c["ceu"] = de; c["giro"] = float(h.az) - float(CLIMA[de].az); c["az"] = h.az; ar = h.ar; asf = h.asf; calor = clampf((asf - 38.0) / 20.0, 0.0, 1.0); return c
 ## Hora dourada: perto do pôr do sol, nos trechos em que a rua real aponta para o poente e o sol não está tapado, a corrida fica em contraluz.
 var dourado := 0.0
@@ -92,11 +94,15 @@ func aplica_dourado() -> void:
 func sombra(s: float, lat: float) -> float:
 	if not J.has("sombra") or not J.sombra.has(hora): return 1.0 if hora == "noite" else 0.0
 	var t: String = J.sombra[hora]; var i := int(ind(s) / float(J.passo_sombra)) * 3 + (0 if lat < -1.5 else 2 if lat > 1.5 else 1); return 1.0 if i < t.length() and t[i] == "1" else 0.0
+var mundo: Mundo      # só no modo Mundo aberto: o bairro inteiro, sem contenções
+var vida: Vida
+var palco := ""       # pedaço curto de um circuito, usado na abertura (tools/13_palcos.py)
+var _plateia: Array[Node3D] = []
 func _ready() -> void:
 	carrega(); monta()
 
 func carrega() -> void:
-	J = JSON.parse_string(FileAccess.get_file_as_string("res://dados/pista_%s.json" % id))
+	J = JSON.parse_string(FileAccess.get_file_as_string("res://dados/pista_%s.json" % id if palco == "" else "res://dados/abre_%s.json" % palco))
 	n = J.x.size(); fechado = J.fechado; calc = J.get("calc", [2.2, 2.2]); passo = J.passo; L = J.comprimento if fechado else passo * (n - 1)
 	if fechado: passo = L / n
 	pts.resize(n); dir.resize(n); nrm.resize(n); hw.resize(n); linha.resize(n); raio.resize(n); par.resize(n)
@@ -154,6 +160,7 @@ func monta() -> void:
 	var c := _clima(); noite = c.noite
 	RenderingServer.global_shader_parameter_set("noite", noite)
 	raios = c.gr; molhado = .55 if id == "pontes" and hora == "noite" else .0; RenderingServer.global_shader_parameter_set("calor", calor); RenderingServer.global_shader_parameter_set("molhado", molhado)
+	if not Engine.is_editor_hint() and Jogo.modo == "livre" and Mundo.existe(id): mundo = Mundo.new(); add_child(mundo); mundo.monta(self)
 	_ceu(c); _agua(c); _barcos(); _placas(); _povoa(); _alcances()
 	if noite > .1 and not Engine.is_editor_hint():
 		for i in (6 if Jogo.cfg.qualidade == 0 else 12):
@@ -163,7 +170,8 @@ func monta() -> void:
 var _pai: Node3D
 func _povoa() -> void:
 	if _pai: remove_child(_pai); _pai.queue_free()
-	_pai = Node3D.new(); _pai.name = "Povo"; add_child(_pai); _lamp.clear(); _dono.clear(); _instancias(); _publico(); _chao_vivo(); if not Engine.is_editor_hint(): _pai.add_child(Vida.new(self))
+	_pai = Node3D.new(); _pai.name = "Povo"; add_child(_pai); _lamp.clear(); _dono.clear(); _instancias(); if mundo == null: _publico()
+	_chao_vivo(); vida = null; if not Engine.is_editor_hint() and palco == "": vida = Vida.new(self); _pai.add_child(vida)
 ## No celular, miudezas e quadras distantes deixam de ser desenhadas: os prédios de longe têm malha própria.
 func _alcances() -> void:
 	if Engine.is_editor_hint() or Jogo.avancado(): return
@@ -173,7 +181,8 @@ func _alcances() -> void:
 		if A.has(k): m.visibility_range_end = A[k][_q()]; m.visibility_range_end_margin = 15.0
 		if k in ["muro", "enfeite", "fios", "meiofio", "chao", "deck", "leste"]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _q() > 1 and k != "chao" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func muda_qualidade() -> void:
-	_luz_q(); _povoa(); _alcances(); Visual.ajusta_shader(_mat_agua); _mat_agua.set_shader_parameter("passos", [0, 10, 18, 26][_q()])
+	_luz_q(); _povoa(); _alcances(); if mundo: mundo._alcances()
+	Visual.ajusta_shader(_mat_agua); _mat_agua.set_shader_parameter("passos", [0, 10, 18, 26][_q()])
 func _q() -> int: return 2 if Engine.is_editor_hint() else int(Jogo.cfg.qualidade)
 func _luz_q() -> void:
 	var q := _q(); var mv := not Engine.is_editor_hint() and not Jogo.avancado(); var e := ambiente
@@ -203,10 +212,13 @@ func _ceu(c: Dictionary) -> void:
 	e.volumetric_fog_density = .0045 if noite < .5 else .013; e.volumetric_fog_albedo = c.fog.lerp(Color.WHITE, .4); e.volumetric_fog_length = 110.0; e.volumetric_fog_detail_spread = 1.6; e.volumetric_fog_gi_inject = .6; e.volumetric_fog_sky_affect = 0.0; e.volumetric_fog_anisotropy = .55; e.volumetric_fog_ambient_inject = .15
 	e.fog_height = 1.5; e.fog_height_density = .010 if id in ["via_mangue", "retornos"] else .003; e.adjustment_enabled = true; e.adjustment_color_correction = _lut(c.luz)
 	if hora in ["por", "tarde"]: e.glow_intensity = .42; e.glow_bloom = .0; e.glow_hdr_threshold = 1.35; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	RenderingServer.global_shader_parameter_set("sol_dir", sol.global_basis.z); var sc := sol.light_color.srgb_to_linear() * sol.light_energy; var ac := e.ambient_light_color.srgb_to_linear() * float(e.ambient_light_energy) * .8; RenderingServer.global_shader_parameter_set("sol_cor", Vector3(sc.r, sc.g, sc.b)); RenderingServer.global_shader_parameter_set("amb_cor", Vector3(ac.r, ac.g, ac.b))
+	luz_geral()
 	_den0 = e.fog_density; _brilho0 = e.glow_intensity; _exp0 = e.tonemap_exposure; _amb0 = e.ambient_light_energy; _nev0 = e.volumetric_fog_density; RenderingServer.global_shader_parameter_set("dourado", 0.0)
 	var w := WorldEnvironment.new(); w.environment = e; add_child(w)
 	var at := CameraAttributesPractical.new(); w.camera_attributes = at
+## Direção e cor do sol e da sombra que os shaders do cenário leem. A abertura chama de novo a cada troca de palco.
+func luz_geral() -> void:
+	var e := ambiente; RenderingServer.global_shader_parameter_set("sol_dir", sol.basis.z); var sc := sol.light_color.srgb_to_linear() * sol.light_energy; var ac := e.ambient_light_color.srgb_to_linear() * float(e.ambient_light_energy) * .8; RenderingServer.global_shader_parameter_set("sol_cor", Vector3(sc.r, sc.g, sc.b)); RenderingServer.global_shader_parameter_set("amb_cor", Vector3(ac.r, ac.g, ac.b))
 ## correção de cor: tabela 3D (32 x 32 x 32) com tom das sombras, tom das luzes, contraste em S e saturação próprios de cada circuito
 func _lut(l: Array) -> ImageTexture3D:
 	var n3 := 32; var im: Array[Image] = []; var so: Color = l[0]; var al: Color = l[1]
@@ -257,7 +269,7 @@ func multi(malha: Mesh, T: Array, vis := 0.0, sombra := true, mat: Material = nu
 		(_pai if _pai else self).add_child(mi)
 func _instancias() -> void:
 	var g := {}
-	for q in J.inst:
+	for q in J.inst + (mundo.arvores() if mundo else []):
 		var o := Vector3(q[1], q[3], q[2]); var b := Basis(Vector3.UP, q[5]).scaled(Vector3.ONE * float(q[4])); var k := _especie(q[0], o)
 		if not g.has(k): g[k] = []
 		g[k].append(Transform3D(b, o))
@@ -305,8 +317,11 @@ func _publico() -> void:
 		c += 1
 		if c % pl: continue
 		var e := r.randf_range(.92, 1.1); g[r.randi() % GESTOS.size()].append(Transform3D(Basis(Vector3.UP, float(q[3]) + PI + r.randf_range(-.4, .4)).scaled(Vector3.ONE * e), Vector3(q[0], q[1], q[2])))
+	var jau := _pai.get_child_count(); _plateia.clear()
 	for i in GESTOS.size():
 		if g[i].size(): multi(Visual.malha("obj_publico_%d" % i), g[i], [20.0, 45.0, 60.0, 90.0][_q()], _q() > 1, _gente(i))
+	for i in range(jau, _pai.get_child_count()): _plateia.append(_pai.get_child(i))
+func plateia(v: bool) -> void: for q in _plateia: if is_instance_valid(q): q.visible = v
 ## Capim no pé das barreiras, folhas debaixo das árvores, papel picado nas ladeiras e tampas de bueiro.
 const VERDES := ["arvore", "mangueira", "coqueiro", "imperial", "baoba", "mangue_a", "mangue_b"]
 func _chao_vivo() -> void:

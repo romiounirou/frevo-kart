@@ -47,6 +47,7 @@ func _ready() -> void:
 	if _barcos.size(): _mm["barco"] = _novo(p.barco, _barcos.size(), null, q > 1)
 	_segs = d.get("passeio", [])
 	for m in _mm: var z := PackedFloat32Array(); z.resize(_mm[m].instance_count * 12); _buf[m] = z
+var eu := Vector3.INF; var carros_agora := []; var _novos := []      # mundo aberto: onde está quem joga e os carros por perto [posição, frente, meio comprimento, meia largura]
 func _mat_gente() -> ShaderMaterial: var m: ShaderMaterial = Visual.material("gente").duplicate(); m.set_shader_parameter("gesto", 7); return m
 func _na_via(v: Dictionary, s: float) -> Array:
 	var a: PackedFloat32Array = v.a; var i := clampi(a.bsearch(s) - 1, 0, a.size() - 2); var f := clampf((s - a[i]) / maxf(a[i + 1] - a[i], .01), 0, 1); var q: PackedVector3Array = v.p; return [q[i].lerp(q[i + 1], f), q[i + 1] - q[i]]
@@ -54,7 +55,7 @@ func _na_via(v: Dictionary, s: float) -> Array:
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
-	_espera()
+	_espera(); carros_agora = _novos; if p.mundo and p.mundo.c: eu = p.mundo.c.eu.global_position
 	for m in _sujo: (_mm[m] as MultiMesh).buffer = _buf[m]
 	_sujo.clear(); _tarefa = WorkerThreadPool.add_task(_conta.bind(dt, cam.global_position, -cam.global_basis.z), true, "vida das ruas")
 func _espera() -> void:
@@ -65,14 +66,18 @@ func _grava(m: String, i: int, t: Transform3D) -> void:
 	var b: PackedFloat32Array = _buf[m]; var k := i * 12; var a := t.basis; var o := t.origin; _sujo[m] = true
 	b[k] = a.x.x; b[k + 1] = a.y.x; b[k + 2] = a.z.x; b[k + 3] = o.x; b[k + 4] = a.x.y; b[k + 5] = a.y.y; b[k + 6] = a.z.y; b[k + 7] = o.y; b[k + 8] = a.x.z; b[k + 9] = a.y.z; b[k + 10] = a.z.z; b[k + 11] = o.z
 func _conta(dt: float, o: Vector3, fr: Vector3) -> void:
-	_t += dt; _quadro += 1; var par := _quadro % 2
+	_t += dt; _quadro += 1; var par := _quadro % 2; var aberto := p.mundo != null; var perto := []
 	for c in _carros:
-		var v: Dictionary = c.v; c.s = fmod(c.s + c.vel * dt, v.l); var s: float = c.s if c.ida else v.l - c.s; var q := _na_via(v, s); var pos: Vector3 = q[0]; var dq := Vector2(pos.x - o.x, pos.z - o.z).length_squared()
+		var v: Dictionary = c.v; c.s = fmod(c.s + c.vel * dt * (1.0 if not c.on or not aberto else float(c.get("fr", 1.0))), v.l); var s: float = c.s if c.ida else v.l - c.s; var q := _na_via(v, s); var pos: Vector3 = q[0]; var dq := Vector2(pos.x - o.x, pos.z - o.z).length_squared()
 		if dq > 52900.0:
 			if c.on: _grava(c.m, c.i, NADA); c.on = false
 			continue
 		c.on = true; var d: Vector3 = (q[1] if c.ida else -q[1]).normalized(); var x := d.cross(Vector3.UP).normalized(); var e := clampf(minf(c.s, v.l - c.s) / 5.0, .001, 1.0)
 		pos += x * float(v.lat); _grava(c.m, c.i, Transform3D(Basis(x, x.cross(d).normalized(), -d).scaled(Vector3.ONE * e), pos))
+		if aberto and e > .5:      # no mundo aberto o trânsito freia para quem está na frente e dá para bater nele
+			var o2 := eu - pos; var na := o2.dot(d); var co: float = 5.6 if c.m.begins_with("onibus") else 2.15; c["fr"] = move_toward(float(c.get("fr", 1.0)), 0.0 if na > 0.0 and na < co + 8.0 and absf(o2.dot(x)) < 2.4 else 1.0, dt * 2.2)
+			if dq < 3600.0: perto.append([pos, d, co, 1.25 if co > 3.0 else .9])
+	_novos = perto
 	for k in _gente.size():
 		var g: Dictionary = _gente[k]
 		if g.g == null:
@@ -84,6 +89,7 @@ func _conta(dt: float, o: Vector3, fr: Vector3) -> void:
 		if k % 2 != par: continue
 		var q := p.base_em(g.s, 0.0); var w := p._f(p.hw, g.s); var lat := signf(g.g[2]) * (w + absf(g.g[2])); var pos := q.origin + q.basis.x * lat; var dl := Vector2(pos.x - o.x, pos.z - o.z)
 		if dl.length_squared() > 14400.0 or (dl.dot(Vector2(fr.x, fr.z)) < -14.0): g.g = null; _grava(g.m, g.i, NADA); continue
+		if aberto: var fg := Vector2(pos.x - eu.x, pos.z - eu.z); var lf := fg.length(); if lf < 3.4: pos += Vector3(fg.x, 0, fg.y) / maxf(lf, .1) * (3.4 - lf)      # sai da frente
 		var d: Vector3 = -q.basis.z * float(g.dir); d.y = 0; d = d.normalized(); g.e = minf(1.0, g.e + dt * 5.0); _grava(g.m, g.i, Transform3D(Basis(d.cross(Vector3.UP), Vector3.UP, -d).scaled(Vector3.ONE * g.e), pos + Vector3(0, .10, 0)))
 	var fr2 := Vector3(fr.x, 0, fr.z).normalized()
 	for i in _aves.size():

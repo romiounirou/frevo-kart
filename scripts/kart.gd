@@ -33,6 +33,8 @@ var tempo_final := 0.0
 var voltas_t: Array[float] = []
 var t_volta := 0.0
 var contramao := 0.0
+var fora_piso := false           # no mundo aberto: está na grama
+var bate_lado := 0.0             # de que lado foi a última batida; 0 = o da borda da pista
 # derrapagem
 var der := 0
 var carga := 0.0
@@ -63,6 +65,7 @@ var acertos := 0
 # frevômetro: enche com derrapagem, manobra, ultrapassagem, moeda, vácuo e acerto; cheio, libera o especial
 var frevo := 0.0
 var combo := 0
+var passos := 0      # manobras da sequência, sem contar moeda
 var t_combo := 0.0
 var gigante := 0.0              # Boneco Gigante crescido
 var rajada := 0                 # cocos do Quackbo ou punhados de moeda da La Ursa por disparar
@@ -189,7 +192,7 @@ func le_entrada() -> void:
 	e_ac = Input.get_action_strength("acelerar" + suf); e_fr = Input.get_action_strength("frear" + suf); var bruto := Input.get_action_strength("esquerda" + suf) - Input.get_action_strength("direita" + suf); e_de = Input.is_action_pressed("derrapar" + suf)
 	if Som.toque.size() and suf == "": e_ac = maxf(e_ac, Som.toque.get("ac", 0.0)); e_fr = maxf(e_fr, Som.toque.get("fr", 0.0)); bruto = clampf(bruto + Som.toque.get("vi", 0.0), -1, 1); e_de = e_de or Som.toque.get("de", false)
 	if Jogo.cfg.acelera and e_fr < .1: e_ac = 1.0      # acelerador automático: o freio continua mandando
-	if Jogo.cfg.ajuda: bruto = _apoio(bruto)
+	if Jogo.cfg.ajuda and pista.mundo == null: bruto = _apoio(bruto)
 	# o volante leva um instante para chegar ao batente e volta ao centro mais depressa: dá para dosar a curva no teclado
 	bruto = signf(bruto) * pow(absf(bruto), 1.25); var rapido: float = [6.0, 9.0, 16.0][int(Jogo.cfg.get("direcao", 1))]
 	if bruto * _vira < 0.0 or absf(bruto) < absf(_vira): rapido *= 1.7
@@ -206,8 +209,11 @@ func nk(x: String) -> bool: return x.ends_with("arretada")
 func forte() -> bool: return galo > 0.0 or pirueta > 0.0 or rojao > 0.0 or gigante > 0.0
 func ferve(x: float, nome := "") -> void:
 	if fim or fora_jogo or corrida == null or espera > 0.0 or not corrida.valendo or Jogo.modo == "tempo": return
+	if t_combo <= 0.0: passos = 0
+	if nome != "": passos += 1
 	combo = combo + 1 if t_combo > 0.0 else 1; t_combo = 4.0; var g := x * (1.0 + minf(combo - 1, 5) * .15); var antes := frevo; frevo = minf(1.0, frevo + g)
 	if humano and combo == 4: Som.narra("combo")
+	if humano and passos >= 5: Conquistas.marca("combo", passos)
 	if humano and nk(nome): Som.narra("derrapou")
 	if humano and nome != "": ganhou.push_front([nome + ("  x%d" % combo if combo > 1 else ""), 2.0]); if ganhou.size() > 3: ganhou.resize(3)
 	if antes < 1.0 and frevo >= 1.0: cheio.emit(self)
@@ -228,8 +234,9 @@ func passo(dt: float, livre: bool) -> void:
 	rojao = maxf(0.0, rojao - dt); grudado = maxf(0.0, grudado - dt); mela = maxf(0.0, mela - dt); danca = maxf(0.0, danca - dt); gigante = maxf(0.0, gigante - dt); t_combo = maxf(0.0, t_combo - dt); _vez += 1
 	if turbo > 0.0: turbo -= dt
 	else: forca_turbo = 1.0
-	if auto or fim or rojao > 0.0: if _vez % 2 == 0: _ia(dt * 2.0)      # a IA decide a cada dois passos
-	if not (auto or fim or rojao > 0.0): le_entrada()
+	var guia := auto or fim or (rojao > 0.0 and (pista == null or pista.mundo == null))      # no mundo aberto quem guia o golpe é o jogador: a IA só conhece o circuito
+	if guia: if _vez % 2 == 0: _ia(dt * 2.0)      # a IA decide a cada dois passos
+	if not guia: le_entrada()
 	if not livre: e_ac = 0.0; e_fr = 0.0; e_vi = 0.0; e_de = false
 	if rodando > 0.0: e_ac = 0.0; e_vi = 0.0; e_de = false
 	if galo > 0.0: impulso(.1, 1.32)
@@ -252,13 +259,15 @@ func passo(dt: float, livre: bool) -> void:
 		if not e_de or vel < 7.0:
 			var nv := nivel()
 			if nv > 0 and not e_de: impulso([0.0, .7, 1.25, 1.9][nv], [1.0, 1.24, 1.30, 1.36][nv]); evento.emit(self, "turbo"); ferve([0.0, .07, .13, .20][nv], ["", "Derrapagem", "Derrapagem boa", "Derrapagem arretada"][nv])
+			if nv == 3 and not e_de and humano: Conquistas.soma("derrapagens")
 			der = 0; carga = 0.0
 	_pulo = maxf(0.0, _pulo - dt)
 	_esquenta(dt)
 	# --- velocidade ---
 	var alvo := vmax * (1.0 + .008 * mini(moedas, 10)) * (.80 if molhado > 0.0 else 1.0) * (.48 if grudado > 0.0 and rojao <= 0.0 else 1.0) * (.90 if auto and mela > 0.0 else 1.0) * (.58 if danca > 0.0 and rojao <= 0.0 else 1.0) * (1.0 - clampf((motor - 108.0) * .0032, 0.0, .075)) * lerpf(.97, 1.0, clampf((aderencia - .8) * 5.0, 0.0, 1.0))
 	if auto and corrida: alvo *= corrida.elastico(self)
-	var fora := absf(lat) > pista.meia(s) + .1
+	var solto := pista.mundo != null and not auto      # mundo aberto: quem manda é o mapa do bairro, não a borda da pista
+	var fora := fora_piso if solto else absf(lat) > pista.meia(s) + .1
 	if fora and galo <= 0.0 and turbo <= 0.0: alvo *= .80
 	if turbo > 0.0: alvo *= forca_turbo
 	if vacuo > 1.0: alvo *= 1.07
@@ -278,7 +287,7 @@ func passo(dt: float, livre: bool) -> void:
 		var x := e_vi * der; gy = der * (.56 + (.62 if x > 0.0 else .80) * x) * giro * k
 	else: gy = e_vi * giro * k * signf(vel + .01)
 	gy *= lerpf(.86, 1.0, clampf((aderencia - .80) / .20, 0.0, 1.0))
-	if der != 0 and not ar and not auto:      # perto da borda e indo para ela, a derrapagem fecha menos para fora e mais para dentro
+	if der != 0 and not ar and not auto and not solto:      # perto da borda e indo para ela, a derrapagem fecha menos para fora e mais para dentro
 		var dr := pista.direcao(s); var vl := -sin(wrapf(mov - atan2(-dr.x, -dr.z), -PI, PI)) * vel; var lm := pista.limite(s, lat); var fut := lat + vl * .45
 		var perigo := clampf((absf(fut) - lm * .45) / (lm * .5), 0.0, 1.0)
 		gy *= 1.0 - .75 * perigo if gy * fut < 0.0 else 1.0 + .35 * perigo
@@ -288,10 +297,12 @@ func passo(dt: float, livre: bool) -> void:
 	emp = emp.lerp(Vector3.ZERO, 1.0 - exp(-5.0 * dt))
 	var p := global_position + (frente(mov) * vel + emp) * dt
 	# --- posição na rua ---
-	var q := pista.projeta(p, idx); var ds := q.x - s
-	if pista.fechado: ds = fposmod(ds + pista.L * .5, pista.L) - pista.L * .5
-	prog += ds; s = q.x; lat = q.y; idx = pista.ind(s); var h := pista.meia(s); var lim := pista.limite(s, lat)
-	if absf(lat) > lim:
+	var q := pista.mundo.anda(self, p, dt) if solto else pista.projeta(p, idx); var ds := q.x - s
+	if solto: p.x = q.x; p.z = q.z
+	elif pista.fechado: ds = fposmod(ds + pista.L * .5, pista.L) - pista.L * .5
+	if not solto: prog += ds; s = q.x; lat = q.y; idx = pista.ind(s)
+	var lim := pista.limite(s, lat)
+	if not solto and absf(lat) > lim:
 		var r := pista.nrm[idx]; var sg := signf(lat); p -= r * (lat - sg * lim); lat = sg * lim
 		var td := pista.direcao(s); var ty := atan2(-td.x, -td.z); var df := wrapf(mov - ty, -PI, PI); var rv := absf(df) > PI * .5
 		if rv: ty += PI; df = wrapf(mov - ty, -PI, PI)
@@ -300,9 +311,9 @@ func passo(dt: float, livre: bool) -> void:
 		else: vel *= 1.0 - .55 * dt
 		if imp > 8.0: der = 0; carga = 0.0
 		mov = lerp_angle(mov, ty, .45); yaw = lerp_angle(yaw, ty, clampf(6.0 * dt, 0, 1))
-	contramao = contramao + dt if vel > 4.0 and frente(yaw).dot(pista.dir[idx]) < -.35 else 0.0
+	contramao = contramao + dt if not solto and vel > 4.0 and frente(yaw).dot(pista.dir[idx]) < -.35 else 0.0
 	# --- altura e saltos ---
-	var chao := q.z + (.15 if fora else 0.0); var gv := (chao - _chao_ant) / dt; _chao_ant = chao; gv = clampf(gv, -14, 14)
+	var chao := q.y if solto else q.z + (.15 if fora else 0.0); var gv := (chao - _chao_ant) / dt; _chao_ant = chao; gv = clampf(gv, -14, 14)
 	if ar:
 		tar += dt; vy -= 25.0 * dt; p.y = global_position.y + vy * dt
 		if p.y <= chao: 
@@ -418,11 +429,15 @@ func _ia(dt: float) -> void:
 	e_ac = 1.0; e_fr = 0.0
 	if vel > vs + 1.0: e_ac = 0.0; e_fr = clampf((vel - vs) * .18, 0, 1)
 	if fim: e_ac = .5 if vel < vmax * (.38 if humano else .55) else 0.0
+	var fica := false      # pista aberta: depois da chegada, cada um para numa vaga antes do fim do asfalto
+	if fim and not pista.fechado:
+		var falta := pista.L - 5.0 - 5.0 * (lugar - 1) - s; fica = falta < 1.0
+		if vel > sqrt(24.0 * maxf(falta, 0.0)): e_ac = 0.0; e_fr = 1.0 if vel > .6 else 0.0
 	e_de = false
 	if der != 0: e_de = nivel() < 2 and signf(er) * der > -.5 and absf(er) > .05
 	elif absf(er) > .40 and vel > 13.0 and hab > .92: e_de = true
 	# preso na parede
-	if vel < 2.0 and corrida and corrida.valendo and rodando <= 0.0: _preso += dt
+	if vel < 2.0 and corrida and corrida.valendo and rodando <= 0.0 and not fica: _preso += dt
 	else: _preso = maxf(0.0, _preso - dt * 2.0)
 	if _preso > 1.6: e_ac = 0.0; e_fr = 1.0; e_vi = -e_vi; if _preso > 2.8: _preso = 0.0
 	if frevo >= 1.0 and corrida and corrida.valendo and not humano:

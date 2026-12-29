@@ -71,6 +71,7 @@ const MODOS := {
 	"batalha": ["Batalha de balões", "Três balões por kart. Acerte os outros e proteja os seus."],
 	"moedas": ["Caça às moedas", "Dois minutos para juntar mais moedas do que todo mundo."],
 	"passeio": ["Passeio", "Sem rivais e sem pressa: visite os pontos famosos do circuito."],
+	"livre": ["Mundo aberto", "O bairro inteiro, sem contenções. Vá para onde quiser."],
 }
 const MODOS_DUPLA := ["rapida", "eliminacao", "batalha", "moedas"]
 var modo := "rapida"
@@ -87,9 +88,12 @@ var copa_etapa := 0
 var copa_qual := 0
 func copa_pistas() -> Array: return COPAS[copa_qual][1]
 var copa_pontos := {}
-var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "kart": {}, "tudo": false}
+var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "kart": {}, "tudo": false, "viu_abertura": false, "livre": {}, "conquistas": {}}
 var args := {}
 var _tela: CanvasLayer
+const LIVRES := ["recife_antigo", "treze_maio"]      # bairros do mundo aberto
+var chegou_a_pe := false            # veio do bairro vizinho pela passagem
+var tinha_recorde := false
 
 func _init() -> void:   # texturas em alta num pacote opcional ao lado do executável
 	if OS.has_feature("mobile"): cfg.qualidade = 0; cfg.desfoque = false; cfg.acelera = true
@@ -102,6 +106,7 @@ func _notification(q: int) -> void:
 	if q == NOTIFICATION_WM_GO_BACK_REQUEST:
 		for a in ["pausa", "ui_cancel"]:
 			var e := InputEventAction.new(); e.action = a; e.pressed = true; Input.parse_input_event(e); var s := e.duplicate(); s.pressed = false; Input.parse_input_event.call_deferred(s)
+	elif q == NOTIFICATION_WM_CLOSE_REQUEST: salva()
 	elif q == NOTIFICATION_APPLICATION_PAUSED and is_inside_tree():
 		var c := get_tree().current_scene; salva()
 		if c != null and c.get("hud") != null and not get_tree().paused and c.estado == "corrida": c.hud.pausa()
@@ -131,6 +136,7 @@ func _ready() -> void:
 	if args.has("classe"): classe = int(args.classe)
 	_controle_menu()
 	aplica_tela()
+	Conquistas.ouvinte = _avisa_conquista; Lojas.inicia()
 	if args.has("pista"):
 		pista = args.pista
 		ir_corrida.call_deferred()
@@ -250,6 +256,7 @@ func ajusta_calor(f: float) -> void:
 	_poe_escala(); _ritmo(); var c := get_tree().current_scene
 	if c and c.has_method("esfria"): c.esfria(frio)
 func _process(d: float) -> void:
+	Lojas.passo()
 	if movel():
 		_parado += d; _tr -= d; if _tr <= 0.0: _tr = .5; _ritmo()
 		_tc -= d; if _tc <= 0.0 and OS.has_feature("android"): _tc = 10.0; ajusta_calor(_le_calor())      # o Android pede ao menos 10 s entre leituras
@@ -318,19 +325,30 @@ func proxima_etapa() -> bool:
 func recorde(id: String, t: float) -> bool:
 	var ch := id + ("_t" if modo == "tempo" else "")
 	if not cfg.recordes.has(ch) or t < float(cfg.recordes[ch]):
-		cfg.recordes[ch] = t; salva(); return true
+		tinha_recorde = cfg.recordes.has(ch); cfg.recordes[ch] = t; salva(); return true
 	return false
 
 static func tempo(t: float) -> String:
 	if t <= 0.0 or t > 5999.0: return "--:--.--"
 	return "%d:%05.2f" % [int(t / 60.0), fmod(t, 60.0)]
 
-func ir_corrida() -> void: _troca("res://cenas/corrida.tscn", INFO[pista][0], INFO[pista][1])
-func ir_menu() -> void: _troca("res://cenas/menu.tscn", "Frevo Kart", "")
+func ir_corrida() -> void:
+	if modo == "livre" and not pista in LIVRES: pista = LIVRES[0]
+	_troca("res://cenas/corrida.tscn", INFO[pista][0], INFO[pista][1])
+func ir_abertura() -> void:
+	if modo == "livre": modo = "passeio"      # senão o Marco Zero viria com o bairro inteiro
+	_troca("res://cenas/abertura.tscn", "Frevo Kart", "")
+## A última imagem da abertura fica na tela enquanto o menu nasce por baixo dela.
+func sai_da_abertura(im: Image, som: AudioStreamPlayer) -> void:
+	get_tree().root.gui_disable_input = true; hora = ""; var cl := CanvasLayer.new(); cl.layer = 55; add_child(cl); var r := TextureRect.new(); r.texture = ImageTexture.create_from_image(im); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_SCALE; r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); cl.add_child(r); som.reparent(cl); create_tween().tween_property(som, "volume_db", -60.0, .5)
+	await get_tree().process_frame; get_tree().change_scene_to_file("res://cenas/menu.tscn"); for i in 6: await get_tree().process_frame
+	var tw := create_tween(); tw.tween_property(r, "modulate:a", 0.0, .6); await tw.finished; get_tree().root.gui_disable_input = false; cl.queue_free()
+func ir_menu() -> void:
+	chegou_a_pe = false; salva(); _troca("res://cenas/menu.tscn", "Frevo Kart", "")
 
 var _vez := 0      # se pedirem outra cena no meio de uma carga, a última vale
 func _troca(cena: String, titulo: String, sub: String) -> void:
-	_vez += 1; var v := _vez; var na_rua := not cena.ends_with("menu.tscn")
+	_vez += 1; var v := _vez; var abre := cena.ends_with("abertura.tscn"); var na_rua := not cena.ends_with("menu.tscn") and not abre
 	get_tree().paused = false
 	Som.para_tudo()
 	if _tela: _tela.queue_free()
@@ -342,17 +360,25 @@ func _troca(cena: String, titulo: String, sub: String) -> void:
 	await get_tree().process_frame
 	if v != _vez: return
 	# carrega o modelo da pista em segundo plano, com progresso real
-	var alvo := "res://modelos/pista_%s.glb" % (MODELO.get(pista, pista) if na_rua else PISTAS[0])
+	var alvo := "res://modelos/pista_%s.glb" % ("recife_antigo" if abre else MODELO.get(pista, pista) if na_rua else PISTAS[0])
 	ResourceLoader.load_threaded_request(alvo, "", true)      # texturas, materiais e malhas em vários núcleos
+	var bairro := "res://modelos/livre_%s.glb" % pista if na_rua and modo == "livre" else ""
+	if bairro != "": ResourceLoader.load_threaded_request(bairro, "", true)
 	var pr := []
 	while ResourceLoader.load_threaded_get_status(alvo, pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		c.progresso = pr[0] * 0.8; await get_tree().process_frame
 		if v != _vez: return
-	var guarda = ResourceLoader.load_threaded_get(alvo)
+	var guarda = [ResourceLoader.load_threaded_get(alvo)]
+	if bairro != "":
+		while ResourceLoader.load_threaded_get_status(bairro, pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			c.progresso = .5 + pr[0] * 0.35; await get_tree().process_frame
+			if v != _vez: return
+		guarda.append(ResourceLoader.load_threaded_get(bairro))
 	c.progresso = 0.85; await get_tree().process_frame; await get_tree().process_frame
 	if v != _vez: return
-	_alivio = 0; _ruim = 0; get_tree().change_scene_to_file(cena)
+	_alivio = 0; _ruim = 0; get_tree().paused = false; get_tree().change_scene_to_file(cena)
 	for i in 4: await get_tree().process_frame
+	while abre and v == _vez and get_tree().current_scene and "feito" in get_tree().current_scene and get_tree().current_scene.feito < 1.0: c.progresso = .85 + .15 * float(get_tree().current_scene.feito); await get_tree().process_frame
 	guarda = null
 	if v != _vez: return
 	c.progresso = 1.0
@@ -361,3 +387,11 @@ func _troca(cena: String, titulo: String, sub: String) -> void:
 	if v != _vez: return
 	if is_instance_valid(_tela): _tela.queue_free()
 	_tela = null
+## Aviso de conquista: uma placa que desce no alto da tela, uma de cada vez.
+var _avisos := []; var _placa_c: Control
+func _avisa_conquista(id: String) -> void: _avisos.append(id); if _placa_c == null: _proxima_conquista()
+func _proxima_conquista() -> void:
+	if _avisos.is_empty(): _placa_c = null; return
+	if _cam_c == null: _cam_c = CanvasLayer.new(); _cam_c.layer = 60; add_child(_cam_c)
+	_placa_c = preload("res://scripts/placa_conquista.gd").new(); _placa_c.id = _avisos.pop_front(); _placa_c.acabou.connect(_proxima_conquista); _cam_c.add_child(_placa_c); Som.toca("manobra", 1.15, -3.0)
+var _cam_c: CanvasLayer

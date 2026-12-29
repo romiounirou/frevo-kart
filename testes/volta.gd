@@ -14,4 +14,5 @@ func _process(_d: float) -> void:
 		var o: Array = c.karts.duplicate(); o.sort_custom(func(a, b): return a.lugar < b.lugar); var r := []
 		for k in o: r.append("%s %s" % [k.id, Jogo.tempo(k.tempo_final) if k.fim else "%d%%" % int(100.0 * k.prog / c.total)])
 		var L := []; for h in lento: if lento[h] > 45: L.append([lento[h], h])
+		var bom: bool = c.karts.all(func(k): return k.fim) and int(bat.get("parede", 0)) < 60; print("VOLTA %s: %s  paredes %d" % [Jogo.pista, "PASSOU" if bom else "FALHOU", int(bat.get("parede", 0))])
 		L.sort(); L.reverse(); print(Jogo.pista, " L=", int(c.total), " t=", snappedf(c.t, .1), " real=", (Time.get_ticks_msec() - p0) / 1000.0, "s\n  ", r, "\n  eventos ", bat, "\n  lentos ", L.slice(0, 6), "\n  cena viva: tombos ", c.viva.tombos, " ", c.viva.eventos, " soltos ", c.viva._soltos.size(), " bichos ", c.viva._bichos.size(), " mexendo ", c.viva._mexe.size()); get_tree().quit()

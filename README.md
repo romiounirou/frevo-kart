@@ -13,7 +13,10 @@ Do Marco Zero ao Alto da Sé, o traçado de cada pista sai do mapa: rua, esquina
 
 - **21 pistas em ruas reais**, com quatro horários: manhã, sol a pino, pôr do sol e noite estrelada.
 - **18 pilotos** com jeito próprio, do Passista ao Tung Tung Tung Sahur, cada um com o seu golpe especial.
-- **Oito modos:** carreira, corrida, copa, contra o relógio, eliminação, batalha de balões, caça às moedas e passeio.
+- **Nove modos:** carreira, corrida, copa, contra o relógio, eliminação, batalha de balões, caça às moedas, passeio e mundo aberto.
+- **Mundo aberto:** sem contenções, por todas as ruas do Recife Antigo e do entorno do Parque 13 de Maio, com entregas, sombrinhas escondidas e uma passagem entre os dois bairros.
+- **32 conquistas**, que valem sem internet e já saem prontas para Game Center, Play Games e Steam.
+- **Abertura em tempo real**, "A rua é da gente", com os dezoito pilotos.
 - **Carreira em dez capítulos**, com duelos, pilotos para liberar e kart para montar peça por peça.
 - **Quatro motos no lugar da dificuldade:** Cinquentinha, Pipoca 100, Leque 150 e Barro 300.
 - **14 itens** da terra, narração em português e trilha própria.

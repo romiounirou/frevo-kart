@@ -6,7 +6,7 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - **Livro de arte:** mudou algo que se vê ou se sente? Antes do commit, rode `livro/atualiza.sh "título curto" "o que mudou e por quê"` (aceita imagens no fim) e inclua `livro/` no commit. Só entra o que aconteceu de verdade.
 - **O Quackbo não muda.** Ele vem de `tools/fontes/quackbo.glb` e é a régua de qualidade dos outros pilotos.
 - **Amandinha** é bailarina, ruiva e de olhos castanhos. **Mel Cabrita** é uma maltês branca de pelo comprido. A **capivara** é fofinha. **MC Passinho** dança brega funk; **Zé do Governo** veste a camisa do governo, com o nome e a bandeira de Pernambuco e sem logotipo de gestão. Fotos enviadas pelo autor servem só de referência e não entram no repositório nem no livro.
-- **Carreira** (`scripts/carreira.gd`): os dez pilotos originais, Amandinha, Mel, MC Passinho e Zé do Governo ficam sempre abertos; capivara, maestro, boi e cangaceira se conquistam nos duelos. Peça nova precisa de modelo em `tools/pecas.py`, miniatura em `texturas/pecas` e um jeito de ser liberada.
+- **Carreira** (`scripts/carreira.gd`): oito pilotos ficam sempre abertos (Passista, Amandinha, Mel, MC Passinho, Zé do Governo, Boneco, Caranguejo e Papangu); os outros dez e o mundo aberto (duelo do capítulo 7, `CAP_LIVRE`) se conquistam nos duelos. Peça nova precisa de modelo em `tools/pecas.py`, miniatura em `texturas/pecas` e um jeito de ser liberada.
 - Shopping, loja e empresa não levam nome real.
 - **La Ursa** segue a foto de referência do autor: máscara de papel machê, olhos caídos e separados, bocarra, corpo felpudo.
 - Ruas, prédios e marcos o mais fiéis possível. O que for estimado deve ser dito como estimativa.
@@ -15,6 +15,9 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - Nada de personagens, nomes ou desenhos da Nintendo. Nenhum dado pessoal do autor no jogo, nos textos ou nos commits.
 
 - **Nada pode ficar no caminho dos karts.** Depois de gerar qualquer pista, `python3 tools/confere_rua.py` tem de dizer LIVRE em todas.
+- **Mundo aberto** (`scripts/mundo.gd`, `tools/livre.py`): regenerou `treze_maio` ou `recife_antigo`? Rode `python3 tools/linha.py treze_maio recife_antigo`, importe (os dois `livre_*.glb` ficam sem níveis de detalhe no `.import`) e passe o teste `livre`.
+- **Conquista nova** entra em `Conquistas.LISTA`, em `dados/conquistas_lojas.json` (três lojas) e precisa de alguém que a conte. Teste: `conquistas`.
+- **Abertura** (`scripts/abertura.gd`): o som manda no tempo. Mudou um tempo? Só em `tools/12_abertura.py`. Fotos por instante: `testes/abertura.tscn -- --em=3,13`.
 - **Novo Cais** é o projeto pronto, com uma única torre em obras. No **cemitério**, nada de plateia, ambulante, letreiro ou nome em túmulo.
 
 ## Como trabalhar

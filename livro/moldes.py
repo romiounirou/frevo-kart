@@ -156,3 +156,58 @@ def item(nome, lado=560, giro=28, sobe=20):
         if ok.any(): Z[y0:y1, x0:x1][ok] = z[ok]; G[y0:y1, x0:x1][ok] = (np.c_[u[ok], v[ok], w[ok]] @ A[tr])
     n_ = G[..., :3]; n_ = n_ / np.maximum(np.linalg.norm(n_, axis=2, keepdims=True), 1e-6); n_ = np.where(n_[..., 2:] < 0, -n_, n_); un = lambda *v: np.array(v) / np.linalg.norm(v); d1 = np.clip(n_ @ un(-.5, .75, .65), 0, 1); d2 = np.clip(n_ @ un(.8, .1, .4), 0, 1); h_ = np.clip(n_ @ un(-.27, .4, .9), 0, 1) ** 60; lin_ = G[..., 3:6] ** 2.2
     luz = (.30 + .22 * n_[..., 1:2] + .95 * d1[..., None] + .22 * d2[..., None]); cor = lin_ * luz + (h_ * G[..., 6] * .55)[..., None] + ((1 - n_[..., 2]) ** 4 * .10)[..., None]; im = np.dstack([np.clip(cor, 0, 1) ** (1 / 2.2), Z > -1e8]); Image.fromarray((im * 255).astype('u1'), 'RGBA').resize((lado, lado), Image.LANCZOS).save(s); return s
+
+# ------------------------------------------------------------------ mundo aberto: o mesmo mapa de meio metro que o jogo consulta
+def livre(k):
+    import base64, io
+    J = json.load(open(f'{RAIZ}/dados/livre_{k}.json', encoding='utf8')); return J, np.array(Image.open(io.BytesIO(base64.b64decode(J['mapa']))).convert('RGB'))
+CHAO_CORES = {0: '#ffffff', 1: '#ffe48a', 2: '#7cc48a', 3: '#f6c65b', 5: '#a9cdf2'}      # rua, calçada, grama, praça, água
+def mapa_livre(k, amplia=1, janela=None):
+    """cor por tipo de chão; o que é sólido fica escuro. janela = (x0, y0, x1, y1) em pontos do mapa"""
+    p = f'{RAIZ}/dados/livre_{k}.json'; s = f'{CACHE}/livre3_{k}_{int(os.path.getmtime(p))}_{amplia}_{"_".join(map(str, janela or ()))}.png'
+    if os.path.exists(s): return s
+    J, M = livre(k); hx = lambda c: [int(c[i:i + 2], 16) for i in (1, 3, 5)]; tipo = M[..., 1] & 15; o = np.zeros(M.shape, 'u1')
+    for v, c in CHAO_CORES.items(): o[tipo == v] = hx(c)
+    o[(M[..., 0] < 128) & (tipo != 5)] = hx('#24366f'); fora = (M[..., 2] < 128) & (tipo != 5) & (M[..., 0] >= 128); o[fora] = hx('#5b6ba6')      # onde o kart não chega
+    if janela: o = o[janela[1]:janela[3], janela[0]:janela[2]]
+    im = Image.fromarray(o); im = im.resize((im.width * amplia, im.height * amplia), Image.NEAREST) if amplia > 1 else im; im.save(s); return s
+
+# ------------------------------------------------------------------ um piloto esculpido, desenhado aqui a partir do modelo do jogo
+def escultura(arq, partes=None, giro=180, sobe=8, lado=1000, enq=None):
+    """partes = nomes dos nós que entram; enq = (cx, cy, altura) do quadro, em metros, já girado. Luz de cima à esquerda, com sombra própria"""
+    p = f'{RAIZ}/modelos/{arq}.glb'; s = f'{CACHE}/esc3_{arq}_{int(os.path.getmtime(p))}_{hashlib.md5(repr((partes, giro, sobe, lado, enq)).encode()).hexdigest()[:10]}.png'
+    if os.path.exists(s): return s
+    b = open(p, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + n]); bb = b[28 + n:]; T = {5120: 'i1', 5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}; K = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4)
+    def ac(i):
+        A = J['accessors'][i]; V = J['bufferViews'][A['bufferView']]; k = K[A['type']]; dt = np.dtype(T[A['componentType']]); tam = dt.itemsize * k; ps_ = V.get('byteStride') or tam; o = V.get('byteOffset', 0) + A.get('byteOffset', 0)
+        return np.lib.stride_tricks.as_strided(np.frombuffer(bb, 'u1', ps_ * (A['count'] - 1) + tam, o), (A['count'], tam), (ps_, 1)).copy().view(dt).reshape(-1, k)
+    P, N, C, B, I, o = [], [], [], [], [], 0; LUS = dict(lataria=.7, metal=.8, olho=1., brilho=.8, farol=.8, lanterna=.6, pele=.16, borracha=.12, couro=.2, plastico=.4)
+    for nd in J['nodes']:
+        if partes and nd['name'] not in partes: continue
+        for pr in J['meshes'][nd['mesh']]['primitives']:
+            q = pr['attributes']; v = ac(q['POSITION']) + np.array(nd.get('translation', (0, 0, 0))); P.append(v); N.append(ac(q['NORMAL']) / 127.); C.append(ac(q['COLOR_0'])[:, :3] / 255.); B.append(np.full(len(v), LUS.get(J['materials'][pr['material']]['name'], .05))); I.append(ac(pr['indices']).reshape(-1, 3).astype(int) + o); o += len(v)
+    P, N, C, B, I = (np.concatenate(z) for z in (P, N, C, B, I)); g, e = math.radians(giro), math.radians(sobe)
+    R = np.array([[1, 0, 0], [0, math.cos(e), -math.sin(e)], [0, math.sin(e), math.cos(e)]]) @ np.array([[math.cos(g), 0, math.sin(g)], [0, 1, 0], [-math.sin(g), 0, math.cos(g)]]); P = P @ R.T; N = N @ R.T
+    if enq is None: a0, a1 = P.min(0), P.max(0); enq = ((a0 + a1)[0] / 2, (a0 + a1)[1] / 2, max((a1 - a0)[:2]) * 1.06)
+    def varre(Q, L, es, cx, cy, attr=None):
+        S = np.c_[(Q[:, 0] - cx) * es + L / 2, L / 2 - (Q[:, 1] - cy) * es, Q[:, 2]]; Z = np.full((L, L), -1e9, 'f4'); G = np.zeros((L, L, attr.shape[1]), 'f4') if attr is not None else None
+        for tr in I:
+            q = S[tr]; x0, y0 = np.maximum(np.floor(q[:, :2].min(0)).astype(int), 0); x1, y1 = np.minimum(np.ceil(q[:, :2].max(0)).astype(int) + 1, L)
+            if x1 <= x0 or y1 <= y0: continue
+            de = (q[1, 1] - q[2, 1]) * (q[0, 0] - q[2, 0]) + (q[2, 0] - q[1, 0]) * (q[0, 1] - q[2, 1])
+            if abs(de) < 1e-9: continue
+            X = np.arange(x0, x1) + .5; Y = (np.arange(y0, y1) + .5)[:, None]; u = ((q[1, 1] - q[2, 1]) * (X - q[2, 0]) + (q[2, 0] - q[1, 0]) * (Y - q[2, 1])) / de; v = ((q[2, 1] - q[0, 1]) * (X - q[2, 0]) + (q[0, 0] - q[2, 0]) * (Y - q[2, 1])) / de; w = 1 - u - v
+            z = u * q[0, 2] + v * q[1, 2] + w * q[2, 2]; ok = (u >= -1e-4) & (v >= -1e-4) & (w >= -1e-4) & (z > Z[y0:y1, x0:x1])
+            if ok.any():
+                Z[y0:y1, x0:x1][ok] = z[ok]
+                if G is not None: G[y0:y1, x0:x1][ok] = np.c_[u[ok], v[ok], w[ok]] @ attr[tr]
+        return Z, G
+    L = lado * 2; es = L / enq[2]; Z, G = varre(P, L, es, enq[0], enq[1], np.c_[N, C, B, P]); M = Z > -1e8; un = lambda *v: np.array(v) / np.linalg.norm(v); n_ = G[..., :3]; n_ = n_ / np.maximum(np.linalg.norm(n_, axis=2, keepdims=True), 1e-6); n_ = np.where(n_[..., 2:] < 0, -n_, n_)
+    l1 = un(-.55, .72, .62); ax = un(*np.cross([0, 1, 0], l1)); ay = np.cross(l1, ax); RL = np.array([ax, ay, l1]); PL = P @ RL.T; a0, a1 = PL.min(0), PL.max(0); LS = 1400; eS = LS / (max((a1 - a0)[:2]) * 1.05); cS = (a0 + a1) / 2; ZS, _ = varre(PL, LS, eS, cS[0], cS[1])
+    W = (G[..., 7:10] + n_ * .006) @ RL.T; u0 = ((W[..., 0] - cS[0]) * eS + LS / 2); v0 = (LS / 2 - (W[..., 1] - cS[1]) * eS); som_ = np.zeros((L, L)); passos = [(a, c) for a in (-6, -3, 0, 3, 6) for c in (-6, -3, 0, 3, 6)]      # sombra de borda macia
+    for a, c in passos: som_ += ZS[np.clip(v0 + c, 0, LS - 1).astype(int), np.clip(u0 + a, 0, LS - 1).astype(int)] < W[..., 2] + .012
+    som_ /= len(passos); Zc = np.where(M, Z, -9); oc = np.zeros((L, L)); rr = [(r, k * math.pi / 6 + r) for r in (.010, .022, .045, .08) for k in range(12)]      # frestas: vizinho mais perto da câmera tampa a luz do céu
+    for r, k in rr: d = np.roll(Zc, (int(r * es * math.sin(k)), int(r * es * math.cos(k))), (0, 1)) - Zc; oc += np.clip(d / r - .15, 0, 1) * (d < r * 4)
+    oc = 1 - .85 * oc / len(rr); d1 = np.clip(n_ @ l1, 0, 1) * som_; d2 = np.clip(n_ @ un(.85, .25, .3), 0, 1); h_ = np.clip(n_ @ un(*(l1 + [0, 0, 1])), 0, 1) ** 50 * som_; lin_ = G[..., 3:6] ** 2.2
+    ceu_ = (.34 + .20 * n_[..., 1]) * oc; cor = lin_ * (ceu_[..., None] * [.92, .98, 1.12] + d1[..., None] * [1.42, 1.32, 1.14] + (d2 * .30 * oc)[..., None]) + (h_ * G[..., 6] * .6)[..., None] + ((1 - n_[..., 2]) ** 3 * .07 * oc)[..., None]
+    im = np.dstack([np.clip(cor, 0, 1) ** (1 / 2.2) * M[..., None], M]); Image.fromarray((im * 255).astype('u1'), 'RGBA').resize((lado, lado), Image.LANCZOS).save(s); return s
