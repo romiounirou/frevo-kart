@@ -356,6 +356,9 @@ func silencia() -> void:
 func nivel() -> int: return 0 if carga < .75 else 1 if carga < 1.75 else 2 if carga < 3.0 else 3
 
 func _anima(dt: float, d: Vector3, ladeira: float, fora: bool) -> void:
+	if auto and corrida and Jogo.movel() and rodando <= 0.0 and pirueta <= 0.0 and absf(corrida.eu.prog - prog) > 30.0:      # no celular, rival longe mexe braços e rodas em metade dos passos
+		if _vez % 2: rotation.y = yaw; return
+		dt *= 2.0
 	rotation = Vector3(0, yaw, 0)
 	var k := 1.0 - exp(-9.0 * dt); _esq = lerpf(_esq, der * .36, 1.0 - exp(-8.0 * dt)); _incl.x = lerpf(_incl.x, asin(clampf(ladeira, -.6, .6)) + (.10 if turbo > 0 else 0.0) - (.08 if e_fr > .1 and vel > 4 else 0.0) + (clampf(vy * .025, -.25, .25) if ar else 0.0), k); _incl.y = lerpf(_incl.y, clampf(e_vi * vel / vmax, -1, 1) * (-.07 if der == 0 else .08), k); _dy = lerpf(_dy, 0.0, k)
 	var g := 0.0; if rodando > 0.0: g = rodando / 1.05 * TAU * 2.0

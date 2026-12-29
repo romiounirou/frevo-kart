@@ -84,6 +84,7 @@ func _monta_telas() -> void:
 		var q: Dictionary = jogs[i]; var pai: Node = q.vp if q.vp else self; q.k = humanos[i]; q.k.jogador(i)
 		var c := CameraKart.new(); c.suf = q.k.suf; pai.add_child(c); c.alvo = q.k; c.make_current(); c.set_process(false); q.cam = c
 		if not dupla: pista.liga_reflexos(c, self)
+		if i == 0 and Jogo.frio > 0: esfria(Jogo.frio)
 		var ct := CanvasLayer.new(); ct.layer = 3; pai.add_child(ct); var tl := ColorRect.new(); tl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); tl.mouse_filter = Control.MOUSE_FILTER_IGNORE; var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/velocidade%s.gdshader" % ("" if Jogo.avancado() else "_leve")); mt.set_shader_parameter("farinha", load("res://texturas/part_farinha.png")); mt.set_shader_parameter("ruido", load("res://texturas/ruido.png")); tl.material = mt; ct.add_child(tl); q.tela = mt; q.pano = tl; tl.visible = not Jogo.args.has("sem_pos"); q.dano = 0.0
 		var h: Control = preload("res://scripts/hud.gd").new(); h.corrida = self; h.eu = q.k; h.principal = i == 0; var cl2 := CanvasLayer.new(); cl2.layer = 5; pai.add_child(cl2); cl2.add_child(h); q.hud = h
 	cam = jogs[0].cam; hud = jogs[0].hud
@@ -106,10 +107,11 @@ func muda_qualidade() -> void:
 		for r in q.cam.reflexos: r.queue_free()
 		q.cam.reflexos.clear(); q.cam.reflexo_rua = null; pista.apaga_espelhos(); if q.vp == null: pista.liga_reflexos(q.cam, self)
 		else: Jogo.aplica_vista(q.vp)
+	if Jogo.frio > 0: esfria(Jogo.frio)
 func _telas(dt: float) -> void:
 	for q in jogs:
 		if not Jogo.avancado():      # no celular o filtro só existe quando há algo para mostrar
-			var k0: Kart = q.k; q.pano.visible = not Jogo.args.has("sem_pos") and (k0.turbo > 0.0 or q.get("tb", 0.0) > .02 or absf(k0.vel) > 22.0 or k0.mela > 0.0 or q.dano > .01); if not q.pano.visible: q.dano = 0.0; continue
+			var k0: Kart = q.k; q.pano.visible = not Jogo.args.has("sem_pos") and (k0.turbo > 0.0 or q.get("tb", 0.0) > .02 or (absf(k0.vel) > 22.0 and int(Jogo.cfg.qualidade) > 1 and Jogo.frio == 0) or k0.mela > 0.0 or q.dano > .01); if not q.pano.visible: q.dano = 0.0; continue
 		var k: Kart = q.k; var m: ShaderMaterial = q.tela; q.dano = move_toward(q.dano, 0.0, dt * 2.2); q.tb = lerpf(q.get("tb", 0.0), 1.0 if k.turbo > 0.0 else 0.0, 1.0 - exp(-9.0 * dt)); m.set_shader_parameter("vel", clampf(absf(k.vel) / 30.0, 0, 1.3)); m.set_shader_parameter("turbo", q.tb); m.set_shader_parameter("mela", clampf(k.mela / 1.6, 0, 1)); m.set_shader_parameter("chuva", clampf(chuva_t, 0, 1)); m.set_shader_parameter("dano", q.dano); m.set_shader_parameter("calor", pista.calor * (1.0 - _molha)); var gb: Basis = q.cam.global_basis; m.set_shader_parameter("horizonte", .5 - (gb.z.y / maxf(.2, Vector2(gb.z.x, gb.z.z).length())) / (2.0 * tan(deg_to_rad(q.cam.fov * .5)))); m.set_shader_parameter("efeitos", 1.0 if not Jogo.args.has("cine") and Jogo.cfg.get("desfoque", true) else (.08 if Jogo.args.has("cine") else .25)); var v: Viewport = q.cam.get_viewport(); var z := v.get_visible_rect().size; m.set_shader_parameter("razao", z.x / z.y)
 func _mais_moedas() -> void:
 	var s0 := float(pista.J.largada) + 30.0; var n := 0
@@ -122,6 +124,13 @@ func _mesh(m: Mesh, tr: Transform3D, mat: Material = null) -> MeshInstance3D:
 	var i := MeshInstance3D.new(); i.mesh = m; i.transform = tr; if mat: i.material_override = mat
 	if int(Jogo.cfg.qualidade) < 2 and (m == Visual.malha("item_moeda") or m == Visual.malha("item_caixa")): i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.visibility_range_end = 150.0
 	add_child(i); return i
+## Degraus do celular quente: sem brilho e com sombra curta; depois só a sombra dos karts por perto.
+func esfria(n: int) -> void:
+	pista.ambiente.glow_enabled = n == 0 and int(Jogo.cfg.qualidade) > 1 and Jogo._alivio < 2
+	if n == 0:
+		pista._luz_q()
+		if Jogo._alivio > 0: alivia(Jogo._alivio)
+	else: pista.sol.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; pista.sol.directional_shadow_max_distance = [0.0, 45.0, 34.0, 24.0][n]
 ## Último recurso da fluidez automática, quando nem a resolução menor segura os 60 quadros. 1: sem desfoque e sem oclusão; 2: sombra curta e sem brilho.
 func alivia(n: int) -> void:
 	var e := pista.ambiente; e.ssao_enabled = false; e.ssil_enabled = false; e.ssr_enabled = false; e.sdfgi_enabled = false

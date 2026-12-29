@@ -16,7 +16,7 @@ Se o jogo engasgar, baixe os Gráficos em Opções.
 
 ### O que ainda não foi testado
 
-O jogo é feito e conferido em um servidor Linux sem placa de vídeo: as imagens saem de desenho por software, e as corridas de teste rodam sem tela. A versão para Mac já foi aberta em um Mac de verdade, onde engasgou e mostrou falhas de luz; as correções foram medidas aqui, não lá. **O APK do Android, os controles físicos e a tela de toque ainda não foram experimentados em aparelho nenhum.**
+O jogo é feito e conferido em um servidor Linux sem placa de vídeo: as imagens saem de desenho por software, e as corridas de teste rodam sem tela. A versão para Mac já foi aberta em um Mac de verdade, onde engasgou e mostrou falhas de luz; as correções foram medidas aqui, não lá. O APK do Android já foi jogado em um celular, que esquentou bastante; a versão 1.3.2 trata disso, mas o ganho ainda não foi medido em aparelho. **Os controles físicos ainda não foram experimentados.**
 
 ## Controles
 
@@ -263,7 +263,9 @@ Para Android, além do modelo de exportação, são precisos o Java, um SDK com 
 SDK_ANDROID=/pasta/sdk CHAVE=/pasta/chave.keystore CHAVE_SENHA=senha tools/exporta_android.sh
 ```
 
-No celular o jogo usa o modo Mobile do Godot. A folhagem é própria (`shaders/folha_leve.gdshader`) e, em Baixa e Média, rua, paredes e água usam os shaders `*_leve`, com bem menos leituras por pixel. A resolução do 3D vai de 540 linhas (Baixa) a 1200 (Ultra), e a simulação roda a 60 passos por segundo, metade do computador. Trânsito, pedestres, aves, pipas e barcos são calculados noutro núcleo (`scripts/vida.gd`).
+No celular o jogo usa o modo Mobile do Godot. A folhagem é própria (`shaders/folha_leve.gdshader`) e, em Baixa e Média, rua, paredes e água usam os shaders `*_leve`, com bem menos leituras por pixel. A resolução do 3D vai de 540 linhas (Baixa) a 1080 (Ultra), e a simulação roda a 60 passos por segundo, metade do computador. Trânsito, pedestres, aves, pipas e barcos são calculados noutro núcleo (`scripts/vida.gd`).
+
+**Calor.** Em Quadros, o Equilibrado (padrão) usa uma fração exata da tela: 40 quadros em telas de 120 Hz, 45 nas de 90 Hz e 60 nas de 60 Hz, ou 30 se o Android não informar a temperatura. Na pausa e no menu parado o jogo cai para 30. Com a Fluidez em Automática ele lê a folga de temperatura do Android a cada 10 segundos e alivia em três degraus: menos nitidez e sombra mais curta, menos quadros e, por fim, o mínimo. A imagem volta inteira quando o aparelho esfria. O Medidor mostra essa folga: 100% é quando o Android começa a frear.
 
 O desenho em núcleo separado do Godot (`--render-thread separate`) foi testado e deixado de fora: o jogo trava ao fechar. Em Opções, Vídeo, o Medidor mostra quadros por segundo e onde o tempo é gasto.
 

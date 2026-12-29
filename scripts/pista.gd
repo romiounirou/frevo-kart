@@ -78,7 +78,10 @@ func contraluz(frente: Vector3, d: float, ss: float, llat: float) -> float:
 	if hora in ["por", "tarde"]:
 		var ds := sol.global_basis.z; var a := Vector2(frente.x, frente.z).normalized().dot(Vector2(ds.x, ds.z).normalized()); alvo = smoothstep(.70, .95, a) * (1.0 - .75 * sombra(ss, llat)) * (1.0 if hora == "por" else .45)
 	dourado = lerpf(dourado, alvo, 1.0 - exp(-.7 * d)); return dourado
+var _dou := -1.0
 func aplica_dourado() -> void:
+	if absf(dourado - _dou) < .002: return
+	_dou = dourado
 	RenderingServer.global_shader_parameter_set("dourado", dourado); var e := ambiente; e.glow_intensity = _brilho0 * (1.0 - .3 * dourado); e.tonemap_exposure = _exp0 * (1.0 - .07 * dourado); e.ambient_light_energy = _amb0 * (1.0 - .06 * dourado); e.fog_sun_scatter = .22 - .12 * dourado; e.volumetric_fog_density = _nev0 * (1.0 - .45 * dourado); e.fog_density = _den0 * (1.0 - .45 * dourado); sol.light_volumetric_fog_energy = 1.6 - .9 * dourado
 ## 1 quando aquele ponto da rua está na sombra de um prédio neste horário
 func sombra(s: float, lat: float) -> float:
@@ -169,10 +172,10 @@ func muda_qualidade() -> void:
 func _q() -> int: return 2 if Engine.is_editor_hint() else int(Jogo.cfg.qualidade)
 func _luz_q() -> void:
 	var q := _q(); var mv := not Engine.is_editor_hint() and not Jogo.avancado(); var e := ambiente
-	sol.directional_shadow_mode = (DirectionalLight3D.SHADOW_ORTHOGONAL if q == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q < 3 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS) if mv else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q > 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sol.directional_shadow_max_distance = ([48.0, 80.0, 120.0, 200.0] if mv else [65.0, 95.0, 200.0, 320.0])[q]; sol.directional_shadow_split_1 = .06 if q > 1 and not mv else .22; sol.directional_shadow_split_2 = .18 if not mv else .4; sol.directional_shadow_split_3 = .45 if not mv else .7; sol.directional_shadow_blend_splits = not mv or q > 1
+	sol.directional_shadow_mode = (DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q < 3 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS) if mv else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q > 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sol.directional_shadow_max_distance = ([45.0, 60.0, 110.0, 180.0] if mv else [65.0, 95.0, 200.0, 320.0])[q]; sol.directional_shadow_split_1 = .06 if q > 1 and not mv else .22; sol.directional_shadow_split_2 = .18 if not mv else .4; sol.directional_shadow_split_3 = .45 if not mv else .7; sol.directional_shadow_blend_splits = not mv or q > 1
 	sol.light_angular_distance = 0.0 if q < 3 or mv else 1.2; sol.shadow_blur = [.9, 1.2, 1.6, 1.35][q]      # penumbra variável granula e pisca em movimento: só na Ultra
-	e.glow_enabled = q > 0; if mv: return      # o resto só existe no renderizador do computador
+	e.glow_enabled = q > (1 if mv else 0); if mv: return      # o resto só existe no renderizador do computador
 	e.ssao_enabled = q > 0; RenderingServer.environment_set_ssao_quality([0, 1, 2, 2][q] as RenderingServer.EnvironmentSSAOQuality, q < 3, .5, 2, 50.0, 220.0)
 	e.ssil_enabled = q > 2; e.ssr_enabled = q > 2; e.sdfgi_enabled = q > 2; e.volumetric_fog_enabled = q > 1
 func _ceu(c: Dictionary) -> void:

@@ -55,8 +55,23 @@ func _ready() -> void:
 	for i in 60: c._physics_process(1.0 / 120.0); c.cam._process(1.0 / 120.0)
 	if Jogo._tela: Jogo._tela.visible = false
 	if A.has("cpu"): await _cpu(c); get_tree().quit(); return
+	for i in 60: c.pista._process(1.0 / 30.0)      # os postes acendem aos poucos
 	await _espera(4); c.process_mode = Node.PROCESS_MODE_DISABLED; await _mede("como está")
 	if A.has("saida"): get_viewport().get_texture().get_image().save_jpg(A.saida, .9)
+	if A.has("compara"):      # Média do celular na 1.3.1 contra a de agora, alternadas no mesmo processo para o ruído não decidir
+		var e1: Environment = c.pista.ambiente; var s1: DirectionalLight3D = c.pista.sol; var v1 := get_tree().root; var x1: float = v1.scaling_3d_scale; var soma := [0.0, 0.0, 0.0]
+		for i in 9:
+			var k := i % 3; e1.glow_enabled = k == 0; s1.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if k == 0 else DirectionalLight3D.SHADOW_ORTHOGONAL; s1.directional_shadow_max_distance = [80.0, 60.0, 45.0][k]; v1.scaling_3d_scale = x1 * [720.0 / 660.0, 1.0, .9][k]
+			c.jogs[0].pano.visible = k == 0; var r1 := await _mede(["1.3.1", "agora", "agora, morno"][k]); soma[k] += r1.quadro / 3.0
+			if i < 3 and A.has("fotos"): get_viewport().get_texture().get_image().save_jpg("%s/compara_%s_%d.jpg" % [A.fotos, Jogo.pista, k], .93)
+		print("média por quadro: 1.3.1 %.0f ms, agora %.0f ms (%d%%), morno %.0f ms (%d%%)" % [soma[0], soma[1], roundi(soma[1] / soma[0] * 100.0), soma[2], roundi(soma[2] / soma[0] * 100.0)]); get_tree().quit(); return
+	if A.has("luzes"):      # custo das luzes pequenas à noite, alternado para o ruído não decidir
+		var lz: Array = c.find_children("*", "OmniLight3D", true, false) + c.find_children("*", "SpotLight3D", true, false); var acesas := lz.filter(func(x): return x.is_visible_in_tree()); print("luzes acesas: ", acesas.size()); var so := [0.0, 0.0, 0.0]
+		for i in 9:
+			var k := i % 3
+			for j in acesas.size(): acesas[j].visible = k == 0 or (k == 1 and j % 2 == 0)
+			so[k] += (await _mede(["todas", "metade", "nenhuma"][k])).quadro / 3.0
+		print("média com luzes: todas %.0f, metade %.0f, nenhuma %.0f ms" % so); get_tree().quit(); return
 	if A.has("treme"):      # --treme=pasta: quadros parados (0, 1) e com a câmera andando 3 cm (2, 3, 4), para achar o que pisca
 		c.hud.visible = false; for q in c.jogs: if q.has("tela"): c.hud.visible = false
 		await _espera(3)

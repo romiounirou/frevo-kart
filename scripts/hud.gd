@@ -144,7 +144,7 @@ func _medidor(d: float) -> void:
 	_med.visible = Jogo.cfg.medidor; if not _med.visible: return
 	_mt2 += d; _mn2 += 1; _pior = maxf(_pior, d); if _mt2 < .5: return
 	var v := get_tree().root; var id := v.get_viewport_rid()
-	_med.text = "%d quadros por segundo   pior %d ms   vídeo %.1f ms   jogo %.1f ms   imagem %d linhas   %d núcleos" % [roundi(_mn2 / _mt2), roundi(_pior * 1000.0), RenderingServer.viewport_get_measured_render_time_gpu(id), (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0 + RenderingServer.viewport_get_measured_render_time_cpu(id), roundi(v.size.y * v.scaling_3d_scale), OS.get_processor_count()]; _mt2 = 0.0; _mn2 = 0; _pior = 0.0
+	_med.text = "%d quadros por segundo   pior %d ms   vídeo %.1f ms   jogo %.1f ms   imagem %d linhas   %d núcleos%s" % [roundi(_mn2 / _mt2), roundi(_pior * 1000.0), RenderingServer.viewport_get_measured_render_time_gpu(id), (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0 + RenderingServer.viewport_get_measured_render_time_cpu(id), roundi(v.size.y * v.scaling_3d_scale), OS.get_processor_count(), "" if Jogo.folga < 0.0 else "   calor %d%%" % roundi(Jogo.folga * 100.0)]; _mt2 = 0.0; _mn2 = 0; _pior = 0.0
 ## Roleta do item: os ícones descem como em caça-níquel e o sorteado salta.
 func _des_item(r: Rect2) -> void:
 	var e: Kart = eu

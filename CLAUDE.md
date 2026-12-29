@@ -19,6 +19,7 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - Script com `class_name` novo, modelo ou textura nova: `godot --headless --import` antes de rodar.
 - Os nós dos karts têm nome fixo (`piloto`, `cabeca`, `braco_e/d`, `ante_e/d`, `mao_e/d`, `volante`): `scripts/kart.gd` e `scripts/gesto.gd` animam por eles. O taco do Sahur faz parte de `mao_d`.
 - Mudou um `tools/*.py`? Gere de novo e faça commit dos dois.
+- Calor no celular: `Jogo.teto()` decide os quadros, `Jogo.ajusta_calor()` os degraus e `corrida.esfria()` a imagem. Efeito novo no celular tem de passar por eles. Teste: `controles.tscn -- --toque --so_calor`; custo: `desempenho.tscn -- --movel --compara`.
 - Android usa o renderizador Mobile: shader ou luz nova tem de ser vista também com `--rendering-method mobile`. A chave de assinatura (`*.keystore`, `*.senha`) nunca entra no repositório.
 - Arquivos do repositório com menos de 100 MB. Pacotes prontos ficam fora dele, em `../entrega/`.
 

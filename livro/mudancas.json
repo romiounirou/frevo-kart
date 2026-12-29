@@ -166,5 +166,14 @@
    "corrida_passinho.jpg",
    "corrida_governo.jpg"
   ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "O celular pede sombra",
+  "texto": "O calor do Recife é tema do jogo, mas não era para sair pela tampa do celular. Agora a corrida segue o ritmo da tela, descansa na pausa e alivia sozinha quando o aparelho esquenta.",
+  "imagens": [
+   "frio_opcoes.jpg",
+   "frio_caxanga.jpg"
+  ]
  }
 ]

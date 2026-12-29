@@ -145,7 +145,7 @@ func aplica_tela() -> void:
 	v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if avancado() else Viewport.SCREEN_SPACE_AA_DISABLED      # nos celulares o MSAA sai quase de graça
 	_vistas = _vistas.filter(func(x): return is_instance_valid(x) and x != v); _vistas.append(v); _fluido = 1.0; _inutil = 0; _alivio = 0; _teste = 0.0; _poe_escala()
 	RenderingServer.global_shader_parameter_set("detalhe", float(q)); RenderingServer.sub_surface_scattering_set_quality([0, 0, 1, 2][q] as RenderingServer.SubSurfaceScatteringQuality)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED); Engine.max_fps = [30, 60, 0][clampi(int(cfg.quadros), 0, 2)]      # telas de 120 Hz fariam a placa trabalhar o dobro
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED); _ritmo()      # telas de 120 Hz fariam a placa trabalhar o dobro
 	if not v.size_changed.is_connected(_mudou_janela): v.size_changed.connect(_mudou_janela)
 	v.mesh_lod_threshold = ([4.0, 2.2, 1.2, 0.7] if avancado() else [5.0, 3.0, 1.8, 1.0])[q]
 	RenderingServer.directional_shadow_atlas_set_size(([1536, 2048, 4096, 8192] if avancado() else [1024, 1536, 2048, 4096])[q], true)
@@ -156,7 +156,7 @@ func aplica_tela() -> void:
 var _vistas: Array[Viewport] = []; var _fluido := 1.0; var _tq := 0.0; var _nq := 0; var _bom := 0; var _espera := 6; var _ruim := 0; var _alivio := 0
 var _teste := 0.0; var _inutil := 0      # quadros antes da última queda de resolução; quantas quedas não ajudaram em nada
 ## Linhas do 3D no celular em cada qualidade: é a diferença que mais se vê entre um nível e outro.
-const LINHAS := [540.0, 720.0, 900.0, 1200.0]
+const LINHAS := [540.0, 660.0, 864.0, 1080.0]
 ## Troca de qualidade na hora, também no meio da corrida.
 func troca_qualidade() -> void:
 	aplica_tela(); Visual.troca_qualidade(); var c := get_tree().current_scene
@@ -165,6 +165,7 @@ func troca_qualidade() -> void:
 signal mudou_controle(ligou: bool)
 var controle := false
 func _input(e: InputEvent) -> void:
+	_parado = 0.0; if Engine.max_fps == 30 and movel(): _tr = 0.0      # tocou: o menu volta a 60 na hora
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > .5): controle = true
 	elif e is InputEventScreenTouch or e is InputEventKey: controle = false
 ## Nome da tecla ou do botão, conforme o que está na mão.
@@ -183,11 +184,58 @@ func _poe_escala() -> void:
 	var altura: int = get_tree().root.size.y; var q := int(cfg.qualidade); var rd := RenderingServer.get_rendering_device()
 	for v in _vistas:
 		if not is_instance_valid(v): continue
-		if not avancado(): v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = clampf(LINHAS[q] / maxf(1.0, altura) * _fluido, .3, 1.0); continue
+		if not avancado(): v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR; v.scaling_3d_scale = clampf(LINHAS[q] / maxf(1.0, altura) * _fluido * [1.0, .9, .82, .74][frio], .25, 1.0); continue
 		var e: float = ([.7, .85, 1.0, 1.0] if v == get_tree().root else [.6, .75, .95, 1.0])[q] * _folga(altura) * _fluido
 		v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if e > .99 or rd == null or not avancado() else Viewport.SCALING_3D_MODE_METALFX_SPATIAL if rd.has_feature(RenderingDevice.SUPPORTS_METALFX_SPATIAL) else Viewport.SCALING_3D_MODE_FSR; v.fsr_sharpness = .6; v.texture_mipmap_bias = .25
 		v.scaling_3d_scale = clampf(e, .3, 1.0)
+## Celular frio. O que mais esquenta é a quantidade de quadros: no Equilibrado o jogo usa uma fração exata da tela (120 Hz vira 40, 90 vira 45) e, parado na pausa ou no menu, cai para 30.
+## Enquanto corre, consulta a folga de temperatura do Android e alivia antes de o sistema frear o aparelho. frio: 0 normal, 1 menos nitidez e efeitos, 2 menos quadros, 3 o mínimo.
+var frio := 0; var folga := -1.0; var _tc := 0.0; var _morno := 0; var _parado := 0.0; var _energia: Object = null; var _olhou := false; var _tr := 0.0
+func movel() -> bool: return OS.has_feature("mobile") or args.has("movel")
+## Quadros por segundo da corrida. hz: a frequência da tela.
+func teto(hz: float) -> int:
+	var q := clampi(int(cfg.quadros), 0, 2)
+	if not movel(): return [30, 60, 0][q]
+	if hz < 20.0: hz = 60.0
+	var calmo := roundi(hz / ceilf((hz - 1.0) / 48.0)); var n: int = [30, calmo, 60][q]
+	if q == 1 and hz < 75.0: n = 60 if folga >= 0.0 else 30      # tela de 60 Hz: só arrisca 60 se der para vigiar a temperatura
+	if frio >= 2: n = mini(n, calmo)
+	return mini(n, 30) if frio >= 3 else n
+func _ritmo() -> void:
+	var n := teto(DisplayServer.screen_get_refresh_rate())
+	if movel() and is_inside_tree():
+		var c := get_tree().current_scene; var corre: bool = c != null and c.has_method("alivia")
+		if get_tree().paused or (not corre and _parado > 4.0): n = 30
+		elif not corre: n = 60
+	Engine.max_fps = n      # repetido de propósito: quando a tela é refeita (girar, voltar ao jogo), o Android esquece o ritmo
+## Folga de temperatura: 0 frio, 1 é quando o Android começa a frear. Sem o sensor devolve -1.
+func _le_calor() -> float:
+	if not OS.has_feature("android"): return -1.0
+	if not _olhou:
+		_olhou = true; var rt: Object = Engine.get_singleton("AndroidRuntime") if Engine.has_singleton("AndroidRuntime") else null
+		var cx: Object = rt.getApplicationContext() if rt else null
+		if cx: _energia = cx.getSystemService("power")
+	if _energia == null: return -1.0
+	var f := -1.0
+	if _energia.has_java_method("getThermalHeadroom"): var h = _energia.getThermalHeadroom(10); if (h is float or h is int) and is_finite(h) and h > 0.0: f = float(h)
+	if _energia.has_java_method("getCurrentThermalStatus"): var e = _energia.getCurrentThermalStatus(); if e is int: f = maxf(f, [0.0, .88, .96, 1.05][clampi(e, 0, 3)])
+	return f
+## Sobe um degrau quando esquenta e só desce depois de um bom tempo frio, para a imagem não ficar mudando.
+func ajusta_calor(f: float) -> void:
+	folga = f; if f < 0.0 or not cfg.fluidez: return
+	var antes := frio; var pede := 3 if f >= .95 else 2 if f >= .84 else 1 if f >= .74 else 0
+	if pede > frio: frio += 1; _morno = 0
+	elif f < [0.0, .64, .74, .85][frio]:
+		_morno += 1; if _morno >= 4: frio -= 1; _morno = 0
+	else: _morno = 0
+	if frio == antes: return
+	_teste = 0.0; _tq = 0.0; _nq = 0; _bom = 0; _ruim = 0
+	_poe_escala(); _ritmo(); var c := get_tree().current_scene
+	if c and c.has_method("esfria"): c.esfria(frio)
 func _process(d: float) -> void:
+	if movel():
+		_parado += d; _tr -= d; if _tr <= 0.0: _tr = .5; _ritmo()
+		_tc -= d; if _tc <= 0.0 and OS.has_feature("android"): _tc = 10.0; ajusta_calor(_le_calor())      # o Android pede ao menos 10 s entre leituras
 	if not cfg.fluidez or args.has("pista") or d > .3 or DisplayServer.get_name() == "headless": return
 	var c := get_tree().current_scene
 	if c == null or not c.has_method("alivia") or get_tree().paused or Engine.time_scale < .9 or not c.valendo: _tq = 0.0; _nq = 0; return
@@ -196,7 +244,7 @@ func _process(d: float) -> void:
 	var f := _nq / _tq; _tq = 0.0; _nq = 0; ajusta_fluidez(f, c)
 ## f: quadros por segundo medidos no último trecho.
 func ajusta_fluidez(f: float, c: Node) -> void:
-	var antes := _fluido; var meta := 30.0 if int(cfg.quadros) == 0 else 60.0; var piso := .55 if avancado() else .75
+	var antes := _fluido; var meta := 60.0 if Engine.max_fps == 0 else float(mini(60, Engine.max_fps)); var piso := .55 if avancado() else .75
 	if _teste > 0.0:      # a última queda de resolução ajudou? se não, o gargalo é outro: devolve a nitidez e corta efeitos
 		_inutil = _inutil + 1 if f < _teste * 1.05 and f < meta * .92 else 0; _teste = 0.0
 		if _inutil >= 2: _fluido = 1.0; _poe_escala(); if _alivio < 2: _alivio += 1; c.alivia(_alivio)

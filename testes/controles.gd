@@ -1,5 +1,6 @@
 extends Node
 ## Pausa, opções no meio da corrida, acelerador automático, controle externo, inclinação e níveis de qualidade.
+## --so_calor roda só a parte da temperatura; --sem_calor roda o resto.
 ## xvfb-run godot --rendering-method mobile --rendering-driver vulkan res://testes/controles.tscn -- --toque [--fotos=pasta]
 const Toque := preload("res://scripts/toque.gd")
 var ruim := []; var c: Node
@@ -22,6 +23,7 @@ func _ready() -> void:
 	Jogo.pista = Jogo.args.get("ver", "olinda"); Jogo.piloto = "sahur"; Jogo.args["pista"] = Jogo.pista; Jogo.args["n"] = "3"; Jogo.cfg.qualidade = 0; Jogo.cfg.acelera = true; Jogo.cfg.dirige = 0; Jogo.aplica_tela(); get_tree().change_scene_to_file("res://cenas/corrida.tscn")
 	while c == null or c.get("karts") == null or c.karts.size() < 3 or c.hud == null: await _q(1); c = get_tree().current_scene
 	while c.t < 1.0: c._physics_process(1.0 / 60.0)
+	if Jogo.args.has("so_calor"): Jogo.cfg.qualidade = 1; Jogo.troca_qualidade(); _calor(); _fim(); return
 	# acelerador automático e freio
 	var k: Kart = c.eu; k.le_entrada(); _ok(k.e_ac == 1.0, "automático acelera sozinho"); Som.toque["fr"] = 1.0; k.le_entrada(); _ok(k.e_ac < 1.0 and k.e_fr == 1.0, "o freio manda no automático"); Som.toque["fr"] = 0.0
 	Jogo.cfg.acelera = false; k.le_entrada(); _ok(k.e_ac == 0.0, "manual espera o pedal"); var tq: Control = c.hud.find_children("*", "Control", true, false).filter(func(x): return x.get_script() == Toque)[0]
@@ -44,4 +46,18 @@ func _ready() -> void:
 	# fluidez: a resolução só cai se ajudar
 	Jogo.cfg.fluidez = true; Jogo.cfg.qualidade = 1; Jogo.aplica_tela(); for i in 6: Jogo.ajusta_fluidez(28.0, c)
 	_ok(Jogo._fluido == 1.0 and Jogo._alivio > 0, "se baixar a nitidez não ajuda, ela volta e os efeitos saem"); Jogo.aplica_tela(); Jogo.ajusta_fluidez(40.0, c); _ok(Jogo._fluido < 1.0 or DisplayServer.get_name() == "headless", "se falta quadro, a nitidez cai")
+	if not Jogo.args.has("sem_calor"): _calor()
+	_fim()
+func _fim() -> void:
 	print("CONTROLES: ", "PASSOU" if ruim.is_empty() else "FALHOU %s" % [ruim]); get_tree().quit(0 if ruim.is_empty() else 1)
+func _calor() -> void:
+	# celular frio: ritmo conforme a tela e a temperatura
+	Jogo.args["movel"] = "1"; Jogo.aplica_tela(); Jogo.cfg.quadros = 1; Jogo.folga = -1.0; var tt := []; for hz in [60.0, 90.0, 120.0, 144.0]: tt.append(Jogo.teto(hz))
+	_ok(tt == [30, 45, 40, 48], "Equilibrado usa uma fração exata da tela %s" % [tt]); Jogo.folga = .4; _ok(Jogo.teto(60.0) == 60, "tela de 60 Hz com sensor e frio corre a 60")
+	var e0: float = get_tree().root.scaling_3d_scale; for i in 3: Jogo.ajusta_calor(1.02)
+	_ok(Jogo.frio == 3 and Jogo.teto(120.0) == 30 and Jogo.teto(60.0) == 30 and c.pista.sol.directional_shadow_max_distance < 25.0, "aparelho quente: 30 quadros e sombra curta"); _ok(get_tree().root.scaling_3d_scale < e0 or DisplayServer.get_name() == "headless", "aparelho quente: menos linhas")
+	c.muda_qualidade(); _ok(c.pista.sol.directional_shadow_max_distance < 25.0, "trocar a qualidade não esquece que está quente")
+	for i in 3: Jogo.ajusta_calor(.5)
+	_ok(Jogo.frio == 3, "não volta na primeira brisa"); for i in 12: Jogo.ajusta_calor(.5)
+	_ok(Jogo.frio == 0 and c.pista.sol.directional_shadow_max_distance > 50.0 and is_equal_approx(get_tree().root.scaling_3d_scale, e0), "esfriou: a imagem volta inteira")
+	Jogo.cfg.quadros = 2; Jogo._ritmo(); var solto := Engine.max_fps; get_tree().paused = true; Jogo._ritmo(); _ok(solto == 60 and Engine.max_fps == 30, "na pausa o jogo descansa em 30"); get_tree().paused = false; Jogo.args.erase("movel")
