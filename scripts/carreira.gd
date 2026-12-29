@@ -1,5 +1,5 @@
 class_name Carreira extends RefCounted
-## Modo carreira: oito capítulos de quatro etapas. As etapas dão estrelas, os duelos liberam pilotos e as moedas de qualquer corrida abrem peças.
+## Modo carreira: dez capítulos de quatro etapas. As etapas dão estrelas, os duelos liberam pilotos e as moedas de qualquer corrida abrem peças.
 ## etapa: nome, modo, pista, ritmo, horário ("" = o da pista), texto, rival do duelo, peças do rival
 const CAPS := [
 	{"nome": "Concentração", "pista": "recife_antigo", "premio": "pil_capivara", "tx": "O bloco ainda está se juntando. Hora de aprender o caminho.", "e": [
@@ -32,6 +32,16 @@ const CAPS := [
 		["Teimosia", "batalha", "teimosa", 1, "", "Três balões por kart, entre a orla e as ruas dos pescadores."],
 		["Canal aceso", "eliminacao", "agamenon", 2, "", "Um a menos a cada vinte segundos, dos dois lados do canal."],
 		["Duelo na Caxangá", "duelo", "caxanga", 2, "por", "O Caboclo de Lança veio do interior só para essa reta.", "caboclo", {"corpo": "corpo_flecha", "roda": "roda_branca", "asa": "asa_estandarte"}]]},
+	{"nome": "Coração do Recife", "pista": "ilha", "premio": "cor_barro", "tx": "Antes de virar cidade grande, tudo cabia entre o rio e o mar.", "e": [
+		["Conexão rápida", "rapida", "ilha", 1, "", "Pontes, porto e casarões, numa volta pela ilha inteira."],
+		["Volta no parque", "tempo", "treze_maio", 1, "", "Três voltas em torno do gradil azul, contra o relógio."],
+		["Sombra de mangueira", "moedas", "rosa_silva", 1, "", "Dois minutos de moeda na avenida mais verde da Zona Norte."],
+		["Duelo na ilha", "duelo", "ilha", 2, "noite", "A La Ursa quer dinheiro, e a rua inteira é dela.", "ursa", {"corpo": "corpo_buggy", "roda": "roda_carroca", "asa": "asa_radiola"}]]},
+	{"nome": "Beira do cais", "pista": "novo_cais", "premio": "cor_neblina", "tx": "De um lado a cidade que vem aí. Do outro, a que descansa.", "e": [
+		["Torres acesas", "rapida", "novo_cais", 2, "noite", "A praça nova, a maré e centenas de janelas ligadas."],
+		["Entre as alamedas", "eliminacao", "santo_amaro", 1, "", "Rua estreita, lua alta e um a menos a cada vinte segundos."],
+		["Maré baixa", "tempo", "novo_cais", 2, "", "Três voltas ao pôr do sol, sem ninguém na frente."],
+		["Duelo da meia-noite", "duelo", "santo_amaro", 2, "", "O Galo da Madrugada chegou cedo demais. Ou tarde.", "galo", {"corpo": "corpo_flecha", "roda": "roda_neon", "asa": "asa_estandarte"}]]},
 	{"nome": "Arrastão", "pista": "casa_forte", "premio": "pil_cangaceira", "tx": "Terça-feira gorda. Agora é ritmo de Arrastão.", "e": [
 		["Sombra boa", "rapida", "casa_forte", 2, "", "Casa Forte e Poço da Panela no ritmo mais rápido."],
 		["Conde da Boa Vista", "eliminacao", "derby", 2, "noite", "A avenida acesa e ninguém querendo ser o último."],

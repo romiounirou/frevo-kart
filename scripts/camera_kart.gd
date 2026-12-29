@@ -14,6 +14,7 @@ var _rec := 0.0
 var _rol := 0.0
 var ini := true
 var _tf := 0.0                  # tempo desde a chegada
+var _na_lente := {}      # há quanto tempo cada rival está dentro da lente
 func _ready() -> void:
 	far = 4500.0; near = .12; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; process_priority = 100; modo = int(Jogo.cfg.get("camera", 0)); if Jogo.args.has("cam"): modo = int(Jogo.args.cam)
 	muda_qualidade()
@@ -53,8 +54,10 @@ func _process(d: float) -> void:
 		var fr := -global_basis.z; var ds := global_position.distance_to(o)
 		for k: Kart in alvo.corrida.karts:
 			if k == alvo or k.fora_jogo: continue
-			var r := k.get_global_transform_interpolated().origin + Vector3.UP * .75 - global_position; var dl := r.length()
-			k.corpo.visible = dl > (1.3 if k.corpo.visible else 2.1) or dentro
+			var r := k.get_global_transform_interpolated().origin + Vector3.UP * .75 - global_position; var ho := Vector2(r.x, r.z).length(); var ci := -r.y - .75      # afastamento no chão e folga acima da cabeça
+			# quem passa voando pela lente fica nela um ou dois quadros: apagar nesse instante é o que se via como piscada
+			if ho > 1.25 or ci > .35 or dentro: _na_lente.erase(k); k.corpo.visible = true
+			elif ho < .95 and ci < .2: _na_lente[k] = _na_lente.get(k, 0.0) + d; k.corpo.visible = k.corpo.visible and _na_lente[k] < .12
 			if not dentro: var ad := r.dot(fr); pede = maxf(pede, (1.0 - smoothstep(1.1, 2.3, absf(r.dot(global_basis.x)))) * smoothstep(-1.5, .6, ad) * (1.0 - smoothstep(ds - 1.8, ds - .6, ad)))
 	_sobe = lerpf(_sobe, pede, 1.0 - exp(-(5.0 if pede > _sobe else 1.8) * d))
 	if Jogo.args.has("cine"):     # enquadramento de cartão-postal: direita, altura, frente; alvo; campo de visão, no referencial da rua

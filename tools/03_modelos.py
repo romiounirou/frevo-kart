@@ -265,6 +265,7 @@ def fim(m,n): R.append((n,m.grava(f'{DEST}/{n}.glb')))
 import pilotos      # os nove pilotos esculpidos; o Quackbo continua com o modelo original
 pilotos.H.update(VC=VC,VM_=VM_,PULSO=PULSO,VR=VR,sombrinha=sombrinha); SO=[a for a in sys.argv[1:] if a in PIL]; pilotos.DET=1.5 if '--rascunho' in sys.argv else 1.0
 if SO_PECAS: sys.exit()
+SO_CEM='so=cemiterio' in sys.argv; SO_VEG='so=vegetacao' in sys.argv; SV=SV or SO_CEM or SO_VEG
 for n,(fn,c1,c2) in PIL.items():
     if SV or SO and n not in SO: continue
     m=novo(); kart(m,c1,c2); t0=time.time(); pilotos.PIL.get(n,fn)(m); fim(m,f'kart_{n}'); print(n,sum(len(np.concatenate(b[4]))//3 for b in m.b.values()),'triângulos',round(time.time()-t0,1),'s',flush=True)
@@ -286,15 +287,6 @@ def palma(m,p,a,L,el,larg=.95,n=6,k=1.):
         P=G.reshape(-1,3); I=[]
         for i in range(n): j=2*i; I+=[(j,j+1,j+3),(j,j+3,j+2)]
         N=np.tile([0,.85,0],(len(P),1))+ (P-np.array(p))*.12; N/=np.linalg.norm(N,axis=1,keepdims=True); m.add('folha_palma',P,N,uv.reshape(-1,2),c.reshape(-1,4),np.array(I))
-@prop('coqueiro')
-def _(m):
-    h=8.6; t=np.linspace(0,1,10); m.tubo('tronco',np.c_[1.5*t**1.8,h*t,.4*np.sin(t*2)],.17*(1-.45*t)+.12*np.exp(-t*12),'#a08a6c',9); top=np.array([1.5,h,.4*math.sin(2)]); rr=random.Random(4)
-    for i in range(17): palma(m,top,i*2.4,rr.uniform(3.1,3.9),rr.uniform(.15,1.15),.72,6,rr.uniform(.85,1.15))
-    for i in range(5): a=i*1.25; m.esfera('plastico',top+[math.cos(a)*.26,-.24,math.sin(a)*.26],(.17,.2,.17),'#6f9a35' if i%3 else '#b5893f',9,7)
-@prop('imperial')
-def _(m):
-    m.torno('tronco',[(.5,0),(.42,1),(.33,4),(.38,8),(.3,13),(.24,14)],(0,0,0),'#c3bcae',14); m.torno('plastico',[(.24,0),(.3,.4),(.2,2),(.1,2.4)],(0,14,0),'#6f9447',12); rr=random.Random(5)
-    for i in range(16): palma(m,(0,16.1,0),i*2.4,rr.uniform(3.4,4.2),rr.uniform(.3,1.25),.7,6,rr.uniform(.85,1.1))
 def copa(m,cs,tam,n,sem,k=1.0,tom=(1,1,1)):
     rr=random.Random(sem); T=sum(r[0]*r[1]*r[2] for _,r in cs)
     for c,r in cs:
@@ -305,10 +297,6 @@ def copa(m,cs,tam,n,sem,k=1.0,tom=(1,1,1)):
 def galhos(m,h,r,n,ab,col,sem):
     rr=random.Random(sem); m.tubo('tronco',[(0,-.2,0),(0,h*.5,.05),(.05,h,0)],[r*1.35,r,r*.8],col,10)
     for i in range(n): a=i*6.283/n+rr.uniform(-.3,.3); m.tubo('tronco',[(.05,h*.92,0),(math.cos(a)*ab*.5,h*1.25,math.sin(a)*ab*.5),(math.cos(a)*ab,h*1.6,math.sin(a)*ab)],[r*.6,r*.4,r*.15],col,7)
-@prop('arvore')
-def _(m): galhos(m,2.6,.22,5,1.5,'#7d6a55',1); copa(m,[((0,4.9,0),(2.5,1.7,2.5)),((1.1,4.2,.7),(1.6,1.2,1.6)),((-1.2,4.4,-.5),(1.7,1.2,1.6))],1.0,74,11)
-@prop('mangueira')
-def _(m): galhos(m,2.8,.38,6,2.3,'#5f5142',2); copa(m,[((0,6.4,0),(3.7,3.0,3.7)),((1.9,4.9,1),(2.3,1.7,2.3)),((-1.8,5,-1.2),(2.4,1.8,2.3))],1.35,96,12,.82,(.86,.95,.9))
 def mangue(m,h,copas,n,sem,k):
     # mangue-vermelho: tronco fino erguido sobre raízes-escora em arco
     rr=random.Random(sem); m.tubo('tronco',[(0,1.15,0),(.08,h*.55,.05),(.0,h*.8,0)],[.13,.1,.06],'#8a7763',6,False)
@@ -450,5 +438,6 @@ def bgig(m,roupa,pele,cab_,chapeu):
         for i in range(16): a=i*.3927; m.esfera('pelo',(math.cos(a)*.45,3.75-.25*math.sin(a)*(1 if math.sin(a)>0 else 0)*0,math.sin(a)*.3+.12),(.24,.3,.24),cab_,9,7)
         m.esfera('pelo',(0,3.85,.06),(.52,.35,.46),cab_,14,10); m.esfera('tecido_pop',(.42,3.95,-.3),(.16,.16,.1),'#ff5fa2',9,7)
 prop('boneco_a')(lambda m:bgig(m,'#137a43','#e9b48c','#17100e','#137a43')); prop('boneco_b')(lambda m:bgig(m,'#e4262c','#c68a5c','#2a1710',None))
-import objetos,soltos; VIDA=True; objetos.monta(prop,pessoa,loft,PELE) if not SO_SOLTOS else None; soltos.monta(prop,PELE)
+import objetos,soltos,cemiterio,vegetacao; VIDA=True; vegetacao.monta(prop) if SO_VEG or not SV else None; cemiterio.monta(prop) if SO_CEM or SO_VEG is False and not SV else None
+if not SO_CEM and not SO_VEG: objetos.monta(prop,pessoa,loft,PELE) if not SO_SOLTOS else None; soltos.monta(prop,PELE)
 print(len(R),'modelos',sum(q for _,q in R),'triângulos'); [print(' ',a,b) for a,b in R[-32:]]

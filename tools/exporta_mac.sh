@@ -6,7 +6,7 @@ RAIZ="$(cd "$(dirname "$0")/.." && pwd)"; SAIDA="$(realpath -m "${1:-$RAIZ/../en
 mkdir -p "$COPIA" "$(dirname "$SAIDA")"
 mkdir -p "$COPIA"      # guarda o .godot da cópia: na segunda vez só converte o que mudou
 (cd "$COPIA" && for x in *; do [ "$x" = "*" ] || rm -rf -- "./$x"; done)
-(cd "$RAIZ" && tar cf - --exclude=./.git --exclude=./.godot --exclude=./livro --exclude=./previas --exclude=./texturas/hd .) | tar xf - -C "$COPIA"
+(cd "$RAIZ" && tar cf - --exclude=./.git --exclude=./.godot --exclude=./livro --exclude=./previas --exclude=./docs --exclude=./texturas/hd .) | tar xf - -C "$COPIA"
 sed -i 's|^textures/vram_compression/import_s3tc_bptc=true|&\ntextures/vram_compression/import_etc2_astc=true|' "$COPIA/project.godot"
 godot --headless --path "$COPIA" --import > "$COPIA/../frevo-kart-mac-import.txt" 2>&1
 python3 "$RAIZ/tools/comprime_cenas.py" "$COPIA"

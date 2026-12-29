@@ -14,7 +14,7 @@ void vertex(){ wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; }
 void fragment(){
 	vec2 p=wp.xz; float t=TIME; float d=length(wp-CAMERA_POSITION_WORLD); float at=1.0/(1.0+d*.006);
 	vec2 n1=texture(ondas,p/23.0+vec2(t*.012,t*.009)).xy-.5,n2=texture(ondas,p/7.3-vec2(t*.021,-t*.014)).xy-.5,n3=texture(ondas,p/71.0+vec2(-t*.006,t*.004)).xy-.5;
-	vec2 n=(n1*.9+n2*.55+n3*1.1)*onda*mix(.35,1.0,at); vec3 nw=normalize(vec3(n.x,1.0,n.y)); vec3 nv=normalize((VIEW_MATRIX*vec4(nw,0.0)).xyz); NORMAL=nv;
+	vec2 n=(n1*.9+n2*.55+n3*1.1)*onda*mix(.10,1.0,at*at); vec3 nw=normalize(vec3(n.x,1.0,n.y)); vec3 nv=normalize((VIEW_MATRIX*vec4(nw,0.0)).xyz); NORMAL=nv;
 	float z0=zlin(SCREEN_UV,INV_PROJECTION_MATRIX); float esp=max(VERTEX.z-z0,0.0); vec2 uvr=SCREEN_UV+n*.05*clamp(esp,0.0,1.0)*at; float zr=zlin(uvr,INV_PROJECTION_MATRIX); if(zr>VERTEX.z){ uvr=SCREEN_UV; zr=z0; } esp=max(VERTEX.z-zr,0.0);
 	vec3 vw=normalize(wp-CAMERA_POSITION_WORLD); float funda=esp*abs(vw.y)+.001; 
 	float ab=exp(-funda/clareza*.55); vec3 fund=textureLod(tela,uvr,0.0).rgb; vec3 corpo=mix(fundo,raso,exp(-funda*.55/clareza*.35)); corpo*=mix(1.0,.10,noite);

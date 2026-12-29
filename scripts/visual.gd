@@ -7,8 +7,14 @@ const AM := Color("#ffd21a")
 const VM := Color("#e0262c")
 const VD := Color("#149a46")
 const PAPEL := Color("#fff8e8")
-static func fonte_titulo() -> Font: return load("res://fontes/titulo.ttf")
-static func fonte_texto() -> Font: return load("res://fontes/texto.ttf")
+## guardadas aqui: sem dono, a fonte era descartada na troca de cena e o texto virava blocos brancos
+static var _ftit: Font; static var _ftex: Font
+static func fonte_titulo() -> Font:
+	if _ftit == null: _ftit = load("res://fontes/titulo.ttf")
+	return _ftit
+static func fonte_texto() -> Font:
+	if _ftex == null: _ftex = load("res://fontes/texto.ttf")
+	return _ftex
 static func material(n: String) -> Material:
 	if not _mat.has(n):
 		var c := "res://materiais/%s.tres" % n

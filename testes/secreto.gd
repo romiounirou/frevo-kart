@@ -4,10 +4,15 @@ extends Node
 var ruins := 0
 func ok(n: String, v: bool) -> void: print(("ok     " if v else "FALHOU ") + n); ruins += 0 if v else 1
 func q(n := 4) -> void: for i in n: await get_tree().process_frame
-func clica(p: Vector2, segura := 0) -> void:
+## espera em segundos de jogo e de relógio, para valer com e sem --fixed-fps
+func espera(x: float) -> void:
+	var a := Time.get_ticks_usec(); var g := 0.0
+	while g < x or (Time.get_ticks_usec() - a) / 1e6 < x: await get_tree().process_frame; g += get_process_delta_time() if Engine.time_scale > 0.0 else 1.0 / 60.0
+func clica(p: Vector2, segura := 0, seg := 0.0) -> void:
 	for on in [true, false]:
 		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.position = p; e.global_position = p; e.pressed = on; get_viewport().push_input(e, true)
 		if on: await q(1 + segura)
+		if on and seg > 0.0: await espera(seg)
 	await q(1)
 func bt(o, n: String, v = null) -> Vector2:
 	for r in o.rects: if r[1] == n and (v == null or str(r[2]) == str(v)): return (r[0] as Rect2).get_center()
@@ -21,7 +26,7 @@ func _vai() -> void:
 	var arv := get_tree(); get_parent().remove_child(self); arv.root.add_child(self); Jogo.pista = Jogo.args.get("ver", "recife_antigo"); arv.change_scene_to_file("res://cenas/menu.tscn"); await q(20)
 	var m = arv.current_scene; var L := Vector2(300, 150); var tudo0: bool = Jogo.cfg.tudo; var pista0 := Jogo.pista
 	for i in 6: await clica(L)
-	ok("seis toques não abrem", m.senha == null); await q(70); await clica(L); ok("toque atrasado recomeça", m.senha == null)
+	ok("seis toques não abrem", m.senha == null); await espera(1.0); await clica(L); ok("toque atrasado recomeça", m.senha == null)
 	for i in 6: await clica(L)
 	ok("sete toques abrem a senha", m.senha != null)
 	if m.senha == null: fim(); return
@@ -49,7 +54,7 @@ func _vai() -> void:
 	I.verbo = 6; var s0: float = I.s; await q(30); ok("dirige pela pista", I.s > s0 + 2.0); await foto("dirige")
 	await clica(bt(I, "ritmo", 3)); s0 = I.s; await q(10); ok("congelar para o tempo", is_equal_approx(I.s, s0) and Engine.time_scale == 0.0); await clica(bt(I, "quadro")); ok("anda um quadro", I.s > s0 and I.s < s0 + .5); await clica(bt(I, "ritmo", 0)); I.verbo = 0
 	await clica(bt(I, "lugar", 1)); ok("vai a um lugar famoso", I.lugar == 1); await clica(bt(I, "gira")); ok("voo livre", not I.gira)
-	var p0: Vector3 = I.pos; await clica(bt(I, "sobe"), 25); ok("sobe", I.pos.y > p0.y + 1.0 and I.sobe == 0); await foto("voo")
+	var p0: Vector3 = I.pos; await clica(bt(I, "sobe"), 0, .5); ok("sobe", I.pos.y > p0.y + 1.0 and I.sobe == 0); await foto("voo")
 	for b in ["linhas", "fundo"]: await clica(bt(I, b))
 	await q(2); await foto("tracado"); await clica(bt(I, "fundo")); await clica(bt(I, "pecas")); await clica(bt(I, "quem", 1)); ok("troca de piloto", I.quem != Jogo.piloto)
 	await clica(bt(I, "limpa")); await q(2); ok("esconde a tela", I.limpa and I.rects.is_empty()); await foto("limpo"); await clica(a); ok("um toque traz de volta", not I.limpa)

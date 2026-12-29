@@ -8,4 +8,6 @@ render_priority = 0
 shader = ExtResource("s")
 shader_parameter/tex = ExtResource("tex")
 shader_parameter/forca = 0.3
-shader_parameter/corte = 0.35
+shader_parameter/corte = 0.4
+shader_parameter/enche = 0.08
+shader_parameter/rente = 0.0

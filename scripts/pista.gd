@@ -43,6 +43,11 @@ const CLIMA := {
 	"apipucos": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .5},
 	"teimosa": {"cb": 1.12, "cs": 1.12, "luz": [Color(.95,1.0,1.05), Color(1.03,1.005,.95), 1.07, 1.12], "gr": .32, "el": 57.0, "az": 60.0, "sol": Color(1, .965, .88), "e": 1.95, "topo": Color(.07, .30, .72), "hor": Color(.66, .85, .95), "nuv": Color(1, 1, 1), "snuv": Color(.62, .71, .82), "cob": .42, "amb": 1.0, "fog": Color(.72, .86, .94), "fd": .0008, "noite": 0.0, "raso": Color(.22, .74, .68), "fundo": Color(.015, .23, .36), "cl": .75, "onda": 1.15},
 	"agamenon": {"cb": .72, "cs": 1.75, "luz": [Color(.95,.95,1.10), Color(1.10,.99,.86), 1.07, 1.12], "gr": .80, "el": 9.5, "az": 104.0, "sol": Color(1, .58, .30), "e": 1.75, "topo": Color(.13, .17, .42), "hor": Color(1, .56, .33), "nuv": Color(1, .66, .48), "snuv": Color(.42, .30, .45), "cob": .52, "amb": 1.05, "fog": Color(.86, .52, .42), "fd": .0013, "noite": .55, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .8, "onda": .5},
+	"santo_amaro": {"cb": .72, "cs": 1.75, "luz": [Color(.95,.95,1.10), Color(1.10,.99,.86), 1.07, 1.12], "gr": .80, "el": 9.5, "az": 104.0, "sol": Color(1, .58, .30), "e": 1.75, "topo": Color(.13, .17, .42), "hor": Color(1, .56, .33), "nuv": Color(1, .66, .48), "snuv": Color(.42, .30, .45), "cob": .52, "amb": 1.05, "fog": Color(.86, .52, .42), "fd": .0013, "noite": .55, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .8, "onda": .5},
+	"rosa_silva": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .5},
+	"novo_cais": {"cb": 1.12, "cs": 1.12, "luz": [Color(.95,1.0,1.05), Color(1.03,1.005,.95), 1.07, 1.12], "gr": .32, "el": 57.0, "az": 60.0, "sol": Color(1, .965, .88), "e": 1.95, "topo": Color(.07, .30, .72), "hor": Color(.66, .85, .95), "nuv": Color(1, 1, 1), "snuv": Color(.62, .71, .82), "cob": .42, "amb": 1.0, "fog": Color(.72, .86, .94), "fd": .0008, "noite": 0.0, "raso": Color(.21, .37, .28), "fundo": Color(.045, .16, .15), "cl": .6, "onda": 1.15},
+	"treze_maio": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .5},
+	"ilha": {"cb": .92, "cs": 1.35, "luz": [Color(.96,.98,1.06), Color(1.06,1.0,.90), 1.06, 1.12], "gr": .55, "el": 24.0, "az": 100.0, "sol": Color(1, .80, .55), "e": 1.75, "topo": Color(.13, .31, .62), "hor": Color(.98, .80, .60), "nuv": Color(1, .90, .78), "snuv": Color(.60, .55, .66), "cob": .50, "amb": .95, "fog": Color(.93, .76, .62), "fd": .00055, "noite": .0, "raso": Color(.14, .44, .52), "fundo": Color(.05, .27, .42), "cl": .35, "onda": .5},
 	"retornos": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .55},
 }
 
@@ -54,7 +59,7 @@ const HORAS := {
 	"por": {"nome": "Pôr do sol", "rel": "17:15", "ar": 28.5, "asf": 39.0, "de": "travessia", "az": 104.0},
 	"noite": {"nome": "Noite", "rel": "20:30", "ar": 26.5, "asf": 29.0, "de": "pontes", "az": -120.0},
 }
-const HORA_PADRAO := {"recife_antigo": "por", "pontes": "noite", "boa_viagem": "meio", "olinda": "manha", "via_mangue": "manha", "travessia": "por", "jaqueira": "manha", "casa_forte": "tarde", "derby": "manha", "bairro_novo": "meio", "retornos": "tarde", "caxanga": "manha", "agamenon": "noite", "universitaria": "manha", "apipucos": "por", "teimosa": "manha"}
+const HORA_PADRAO := {"recife_antigo": "por", "pontes": "noite", "boa_viagem": "meio", "olinda": "manha", "via_mangue": "manha", "travessia": "por", "jaqueira": "manha", "casa_forte": "tarde", "derby": "manha", "bairro_novo": "meio", "retornos": "tarde", "caxanga": "manha", "agamenon": "noite", "universitaria": "manha", "apipucos": "por", "teimosa": "manha", "santo_amaro": "noite", "rosa_silva": "manha", "novo_cais": "por", "treze_maio": "manha", "ilha": "tarde"}
 var hora := "tarde"
 var ar := 30.0
 var asf := 45.0
@@ -234,7 +239,7 @@ func _agua(c: Dictionary) -> void:
 	var m: ShaderMaterial = Visual.material("agua").duplicate(); m.set_shader_parameter("raso", c.raso); m.set_shader_parameter("fundo", c.fundo); m.set_shader_parameter("clareza", c.cl); m.set_shader_parameter("onda", c.onda); m.set_shader_parameter("passos", [0, 10, 18, 26][_q()]); m.set_shader_parameter("espuma", 1.0 if id == "boa_viagem" else .6)
 	Visual.ajusta_shader(m); _mat_agua = m; a.layers = Reflexo.CAMADA; a.material_override = m; a.position.y = .02; add_child(a)
 	var f := MeshInstance3D.new(); var p2 := PlaneMesh.new(); p2.size = Vector2(9000, 9000); f.mesh = p2; f.position.y = -4.0; var mf := StandardMaterial3D.new(); mf.albedo_color = c.fundo.lerp(Color(.35, .32, .22), .35); mf.roughness = 1.0; f.material_override = mf; add_child(f)
-func multi(malha: Mesh, T: Array, vis := 0.0, sombra := true, mat: Material = null) -> void:
+func multi(malha: Mesh, T: Array, vis := 0.0, sombra := true, mat: Material = null, de := 0.0) -> void:
 	var g := {}
 	for t: Transform3D in T:
 		var k := Vector2i(floori(t.origin.x / 170.0), floori(t.origin.z / 170.0))
@@ -246,21 +251,52 @@ func multi(malha: Mesh, T: Array, vis := 0.0, sombra := true, mat: Material = nu
 		for i in l.size(): mm.set_instance_transform(i, Transform3D(l[i].basis, l[i].origin - o))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = o
 		if vis > 0.0: mi.visibility_range_end = vis + 120.0; mi.visibility_range_end_margin = 20.0
+		if de > 0.0: mi.visibility_range_begin = de
 		if not sombra: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if mat: mi.material_override = mat
 		(_pai if _pai else self).add_child(mi)
 func _instancias() -> void:
 	var g := {}
 	for q in J.inst:
-		if not g.has(q[0]): g[q[0]] = []
-		var o := Vector3(q[1], q[3], q[2]); var b := Basis(Vector3.UP, q[5]).scaled(Vector3.ONE * float(q[4]))
-		g[q[0]].append(Transform3D(b, o))
+		var o := Vector3(q[1], q[3], q[2]); var b := Basis(Vector3.UP, q[5]).scaled(Vector3.ONE * float(q[4])); var k := _especie(q[0], o)
+		if not g.has(k): g[k] = []
+		g[k].append(Transform3D(b, o))
 		match q[0]:
 			"poste": _lamp.append(o + b * Vector3(1.9, 7.6, 0))
 			"poste_colonial": _lamp.append(o + Vector3(0, 3.6, 0))
 			"poste_ponte": _lamp.append(o + Vector3(0, 4.6, 0))
-	var arv := ["mangue_a", "mangue_b", "arvore", "mangueira", "coqueiro", "imperial", "baoba"]
+	var arv := ["mangue_a", "mangue_b", "baoba"]
+	for k: String in g.keys():
+		if ResourceLoader.exists("res://modelos/obj_%s_l.glb" % k): _planta(k, g[k]); g.erase(k)
+	_canteiros()
 	for k in g: multi(Visual.malha("obj_" + k), g[k], [520.0, 900.0, 0.0, 0.0][_q()] if k in arv else [120.0, 180.0, 260.0, 260.0][_q()], _q() > 1 or k in arv or k == "boneco")
+## Cada tipo do mapa vira uma espécie de verdade, escolhida pela posição: assim nenhuma rua fica com a mesma árvore repetida.
+const ESPECIES := {"arvore": ["arvore", "castanhola", "arvore", "ficus", "flamboyant", "arvore", "castanhola"], "coqueiro": ["coqueiro", "coqueiro_b", "coqueiro_c", "coqueiro"], "mangueira": ["mangueira", "mangueira", "ficus"]}
+static func _sorte(p: Vector3) -> int: return absi(int(floorf(p.x * 7.3) * 73.0 + floorf(p.z * 5.1) * 179.0))
+func _especie(k: String, p: Vector3) -> String:
+	if not ESPECIES.has(k): return k
+	var l: Array = ESPECIES[k]; return l[_sorte(p) % l.size()]
+## De perto, a planta cheia; de longe (e sempre nas qualidades do celular), a leve.
+func _planta(k: String, T: Array) -> void:
+	if _q() < 2: multi(Visual.malha("obj_%s_l" % k), T, [420.0, 800.0][_q()], false); return
+	var perto: float = 190.0 if _q() == 2 else 260.0
+	multi(Visual.malha("obj_" + k), T, perto - 120.0); multi(Visual.malha("obj_%s_l" % k), T, 0.0, _q() > 2, null, perto)
+## Canteiro no pé das árvores perto da pista: moita podada, moita florida e touceira.
+func _canteiros() -> void:
+	var q := _q(); if q == 0: return
+	var perto := {}; for i in range(0, n, 4): perto[Vector2i(floori(pts[i].x / 24.0), floori(pts[i].z / 24.0))] = true
+	var g := [[], [], []]; var r := RandomNumberGenerator.new(); var dens: float = [0.0, .35, .75, 1.0][q]
+	for v in J.inst:
+		if not v[0] in VERDES or str(v[0]).begins_with("mangue_"): continue
+		var o := Vector3(v[1], v[3], v[2]); var c := Vector2i(floori(o.x / 24.0), floori(o.z / 24.0)); var ok := false
+		for a in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]: ok = ok or perto.has(c + a)
+		r.seed = _sorte(o) + 1
+		if not ok or r.randf() > dens * .62: continue
+		var tipo := r.randi() % 3; var m := r.randi_range(3, 5); var gi := r.randf() * TAU
+		for i in m:
+			var a := gi + i * TAU / m; var t := tipo if r.randf() < .75 else r.randi() % 3
+			g[t].append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(.62, .95)), o + Vector3(cos(a), 0, sin(a)) * (.62 if v[0] != "imperial" else .85)))
+	for t in 3: if g[t].size(): multi(Visual.malha("obj_arbusto_%d" % t), g[t], [0.0, 1.0, 20.0, 60.0][q], q > 2)
 const GESTOS := [4, 0, 1, 3, 2, 5, 6, 0, 1, 2]
 func _gente(i: int) -> ShaderMaterial: var m: ShaderMaterial = Visual.material("gente").duplicate(); m.set_shader_parameter("gesto", GESTOS[i]); return m
 func _publico() -> void:

@@ -4,13 +4,15 @@ import math, numpy as np, shapely
 from shapely.geometry import Polygon, Point, LineString
 from malha import *; from marcos import *
 CORRIDA=('caxanga','universitaria','apipucos','teimosa','agamenon')      # as cinco pistas da copa Bom de Corrida (1.3)
-NOVAS=('jaqueira','casa_forte','derby','bairro_novo')+CORRIDA
+CORACAO=('santo_amaro','rosa_silva','novo_cais','treze_maio')      # com a ilha, a copa Coração do Recife (1.4)
+NOVAS=('jaqueira','casa_forte','derby','bairro_novo')+CORRIDA+CORACAO
 LOJAS=['SAPATARIA','LANCHONETE','ÓTICA','TECIDOS','PAPELARIA','DISCOS','CHAVEIRO','CALDO DE CANA','PADARIA','FARMÁCIA','LIVRARIA','BIJUTERIAS','ARMARINHO','RELOJOARIA','TAPIOCA','BRINQUEDOS','MODAS','CELULARES','COPIADORA','CAFÉ','BOLO DE ROLO','MERCADINHO','SALÃO','BANCA','SUCOS','CALÇADOS']
 CASA=['#f4ead6','#f2d9a8','#e7b9a0','#dfe6da','#f0c98f','#cfe0e4','#f7f2e6','#e8c9b8','#d9c3a0']
 COL=['#e8503a','#f2b632','#3f8fc9','#52a56b','#f08a3c','#d9668f','#f7f0df','#2fa6a0','#f4d35e']
 TORRE=['#f3efe6','#e7e0d2','#d9d5cc','#c9b79c','#eae6de','#b99a80','#dfe3e4']
 def zona(k,lo,la,A,d,rg):
     """-> estilo, andares, altura, cor, cor do detalhe, telhado"""
+    if k in CORACAO: import novas14; return novas14.zona(k,lo,la,A,d,rg)
     if k=='casa_forte':
         poco=lo<-34.9222 and la<-8.0350
         if poco and A<520: nf=1 if rg.random()<.72 else 2; return 'colonial',nf,nf*3.6+.3,rg.choice(COL+CASA),'#fbf7ec','telha'

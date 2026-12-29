@@ -7,8 +7,9 @@ float vn(vec2 p){ return texture(ruido_sh,p/64.0).b; }
 void vertex(){ vc=COLOR; wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; nw=(MODEL_MATRIX*vec4(NORMAL,0.0)).xyz; }
 void fragment(){
 	vec2 u=vec2(UV.x,-UV.y); float e=vc.a; vec3 cp=lin(vc.rgb); float sem=h21(floor(vc.rg*251.0)+floor(vc.b*83.0)); float sem2=fract(sem*17.31);
-	vec2 cel,jan; float moldura=.10,fundo=.16; bool torre=false,antigo=false;
-	if(e>.8){cel=vec2(2.3,3.5);jan=vec2(.24,.32);antigo=true;fundo=.24;}
+	vec2 cel,jan; float moldura=.10,fundo=.16; bool torre=false,antigo=false,pele=e>.93;
+	if(pele){cel=vec2(1.9,3.05);jan=vec2(.475,.40);moldura=.02;fundo=.07;}      // pele de vidro do chão ao teto
+	else if(e>.8){cel=vec2(2.3,3.5);jan=vec2(.24,.32);antigo=true;fundo=.24;}
 	else if(e>.7){cel=vec2(2.5,4.1);jan=vec2(.23,.33);antigo=true;fundo=.26;}
 	else if(e>.5){cel=vec2(2.3,2.95);jan=vec2(.33,.23);torre=true;moldura=.05;}
 	else if(e>.4){cel=vec2(3.4,2.95);jan=vec2(.30,.21);torre=true;moldura=.05;}
@@ -40,7 +41,7 @@ void fragment(){
 	float esc=smoothstep(.45,.85,vn(vec2(u.x*5.0,u.y*.35)))*abaixo*.34*det+smoothstep(.52,.88,vn(vec2(u.x*1.7,u.y*.07+sem*9.0)))*.17+smoothstep(.55,.9,vn(u*.45+sem*31.0))*.07;
 	pa*=mix(vec3(1.0),vec3(.50,.49,.45),clamp(esc*idade*(torre?.5:.9),0.0,.7)); pa*=mix(vec3(.62,.59,.53),vec3(1.0),smoothstep(-.2,1.3,u.y+vn(u*2.0)*.6)); pa=mix(pa,pa*.72,antigo?0.0:(1.0-smoothstep(0.0,.05,peit-.02-fr.y))*0.0);
 	// ar-condicionado sob a janela
-	if(!antigo){
+	if(!antigo&&!pele){
 		vec2 a=(fr-vec2(cj.x+(h2-.5)*jj.x,cj.y-jj.y-.105))*cel; float tem=step(.60,h3)*step(3.0,u.y)*det*step(.2,jj.x);
 		float cx=step(abs(a.x),.40)*step(abs(a.y),.27)*tem; float som=step(abs(a.x),.44)*step(abs(a.y+.10),.30)*tem; pa=mix(pa,pa*.45,som*(1.0-cx)); float r=length(a-vec2(-.10,0.0));
 		vec3 cc=vec3(.62,.62,.59)*(.85+.3*h1); cc*=1.0-.55*(1.0-smoothstep(.20,.21,r))*(.6+.4*step(.5,fract(r*22.0))); pa=mix(pa,cc,cx);
@@ -57,5 +58,6 @@ void fragment(){
 	vec3 jnl=mix(mix(reb,dentro,vidro),cf,esq*vidro);
 	vec3 c=mix(pa,antigo?min(tx*vec3(.86,.83,.75),vec3(.9)):min(pa*1.12+.02,vec3(.9)),m); c=mix(c,jnl,g);
 	float gl=g*vidro*(1.0-esq); ALBEDO=c; ROUGHNESS=mix(brilho,.07,gl); METALLIC=gl*.12; SPECULAR=mix(torre?.5:.3,.85,gl); AO=1.0-.35*m*(1.0-g); 
-	float aceso=step(.52,h21(id*1.7+floor(vc.gb*61.0)+3.1)); EMISSION=mix(vec3(1.0,.62,.26),vec3(.75,.85,1.0),step(.86,h1))*gl*aceso*noite*(.18+.6*h1)*(cort>.5?.55:1.0);
+	float aceso=step(.52,h21(id*1.7+floor(vc.gb*61.0)+3.1)); float lz=fract(h1*17.3); vec3 luz=lz<.34?vec3(1.0,.58,.22):lz<.60?vec3(1.0,.74,.42):lz<.80?vec3(1.0,.88,.68):lz<.93?vec3(.80,.90,1.0):vec3(.38,.58,1.0);      // lâmpada quente, neutra, fria e o azul da televisão
+	EMISSION=luz*gl*aceso*noite*(.30+.70*h1)*mix(1.0,1.9,longe)*(cort>.5?.55:1.0);
 }

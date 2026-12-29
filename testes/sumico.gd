@@ -10,6 +10,8 @@ func _ready() -> void:
 	Jogo.pista = Jogo.args.ver; Jogo.args["pista"] = Jogo.args.ver; Jogo.args["auto"] = "1"; if Jogo.args.has("movel"): Engine.physics_ticks_per_second = 60
 	c = load("res://cenas/corrida.tscn").instantiate(); add_child(c); c._tc = .05
 func _process(_d: float) -> void:
+	_olha(_d); if c.valendo: ant["cam"] = c.cam.global_position
+func _olha(_d: float) -> void:
 	if not c.valendo or c.t < .5: return
 	var cam: Camera3D = c.cam; var fr := -cam.global_basis.z
 	for k: Kart in c.karts:
@@ -25,10 +27,10 @@ func _process(_d: float) -> void:
 		var y: float = c.pista.ponto(k.s, k.lat).y; if o.y < y - .35: _nota("afundou na rua", k, "%.2f m em %s@%d" % [y - o.y, c.pista.rua(k.s), int(k.s)])
 		var r := o - cam.global_position; var na_frente := r.dot(fr) > .3 and (r + Vector3.UP * .75).length() > 2.2 and r.length() < 60.0 and cam.is_position_in_frustum(o + Vector3.UP * .6); var v: bool = k.corpo.is_visible_in_tree()
 		if vis.has(k) and v != vis[k]:
-			if na_frente: _nota("apareceu ou sumiu à vista da câmera", k, "%s a %.1f m" % ["apareceu" if v else "sumiu", r.length()])
+			if na_frente: _nota("apareceu ou sumiu à vista da câmera", k, "%s a %.1f m, câmera andou %.1f m (kart %.1f m), era %.1f m, atraso do quadro %.2f" % ["apareceu" if v else "sumiu", r.length(), cam.global_position.distance_to(ant.get("cam", cam.global_position)), c.cam.alvo.vel * _d, ant.get(k, 0.0), _d])
 			if c.t - ult.get(k, -9.0) < .5 and na_frente: _nota("piscou", k, "a %.1f m" % r.length())
 			ult[k] = c.t
-		vis[k] = v
+		vis[k] = v; ant[k] = r.length()
 		if not v and na_frente: some[k.id] = some.get(k.id, 0) + 1
 	if c.t > float(Jogo.args.get("ate", "90")) or c.karts.all(func(k): return k.fim):
 		print("SUMIÇO %s: %s  quadros escondido à vista %s" % [Jogo.pista, "PASSOU" if n.is_empty() else "FALHOU %s" % n, some]); for q in ex: print("   ", q, ": ", ex[q])

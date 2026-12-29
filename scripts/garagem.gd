@@ -30,9 +30,11 @@ const PECAS := {
 	"cor_noite": ["Noite dos Tambores", "Azul-noite e roxo.", 0, 0, 0, 0],
 	"cor_perola": ["Renda", "Marfim e dourado.", 0, 0, 0, 0],
 	"cor_grafite": ["Asfalto quente", "Grafite e laranja.", 0, 0, 0, 0],
+	"cor_barro": ["Barro do Alto", "Telha, creme e azulejo azul.", 0, 0, 0, 0],
+	"cor_neblina": ["Vidro do cais", "Azul de vidro, prata e pôr do sol.", 0, 0, 0, 0],
 	"cor_ouro": ["Kart de ouro", "Só para quem fechou a carreira.", 0, 0, 0, 0],
 }
-const CORES := {"cor_frevo": ["#e4262c", "#ffd21a", "#1f64d6"], "cor_mangue": ["#2c6246", "#c9a23a", "#efe6c8"], "cor_caju": ["#f26a1b", "#ffe08a", "#7a2a10"], "cor_mare": ["#0f8fa8", "#eef7f5", "#0a4a63"], "cor_goiaba": ["#f0567a", "#4a9a4b", "#fff3e6"], "cor_noite": ["#1c1f4a", "#8a5cff", "#f4f4f4"], "cor_perola": ["#efe6d6", "#c9a35a", "#7a5a2a"], "cor_grafite": ["#343941", "#ff7a1a", "#f4f4f4"], "cor_ouro": ["#f6c945", "#fff0b8", "#b98316"]}
+const CORES := {"cor_frevo": ["#e4262c", "#ffd21a", "#1f64d6"], "cor_mangue": ["#2c6246", "#c9a23a", "#efe6c8"], "cor_caju": ["#f26a1b", "#ffe08a", "#7a2a10"], "cor_mare": ["#0f8fa8", "#eef7f5", "#0a4a63"], "cor_goiaba": ["#f0567a", "#4a9a4b", "#fff3e6"], "cor_noite": ["#1c1f4a", "#8a5cff", "#f4f4f4"], "cor_perola": ["#efe6d6", "#c9a35a", "#7a5a2a"], "cor_grafite": ["#343941", "#ff7a1a", "#f4f4f4"], "cor_barro": ["#b4532e", "#f2e3c6", "#1d5fa8"], "cor_neblina": ["#5f8ea6", "#e9eef0", "#ff8a3c"], "cor_ouro": ["#f6c945", "#fff0b8", "#b98316"]}
 const ORIGINAIS := {"passinho": ["#ff2f92", "#19d3e6"], "governo": ["#f4f4ee", "#1747a6"], "quackbo": ["#4d5b34", "#d3202a"], "sahur": ["#8a5428", "#f0c02c"], "passista": ["#e4262c", "#ffd21a"], "amandinha": ["#e98aa6", "#f5d583"], "mel": ["#f2b632", "#2a2630"], "caboclo": ["#1f64d6", "#e4262c"], "boneco": ["#137a43", "#ffd21a"], "ursa": ["#6b3d1e", "#f2a33a"], "galo": ["#ffc713", "#1f64d6"], "caranguejo": ["#d8472a", "#2a8f6d"], "papangu": ["#8e2fc4", "#17b6c4"], "tubarao": ["#2e5f86", "#f26a1b"], "capivara": ["#2f8f6b", "#f06a1e"], "maestro": ["#1b3f9c", "#eebd3a"], "cangaceira": ["#8a4f26", "#e4262c"], "boi": ["#2a2233", "#d6249a"]}
 const TIPOS := ["corpo", "roda", "asa", "cor"]
 const TIPO_TX := {"corpo": "Carroceria", "roda": "Rodas", "asa": "Enfeite", "cor": "Pintura"}

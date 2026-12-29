@@ -13,14 +13,14 @@ const GRUPOS := {
 	"praia": [["bola", -.5, 1.0, 0.0], ["cadeira", .7, 1.4, 0.0], ["bola", 1.6, .8, 0.0]],
 	"maracatu": [["alfaia", -.8, 1.3, 0.0], ["alfaia", .0, 1.45, 0.0], ["alfaia", .8, 1.3, 0.0]],
 	"mudanca": [["papelao", -.35, 1.4, 0.0], ["papelao", .35, 1.45, 0.0], ["papelao", .0, 1.42, .45], ["cadeira", 1.2, 1.3, 0.0]]}
-const QUAIS := {"recife_antigo": ["maracatu", "bar", "feira", "obra"], "olinda": ["maracatu", "bar", "feira", "cocos"], "boa_viagem": ["praia", "cocos", "bar", "obra"], "bairro_novo": ["praia", "cocos", "bar", "feira"], "via_mangue": ["obra"], "retornos": ["obra"], "casa_forte": ["feira", "bar", "obra", "mudanca"], "jaqueira": ["bar", "cocos", "feira", "obra"], "derby": ["feira", "obra", "mudanca", "bar"], "pontes": ["obra", "bar", "maracatu"], "caxanga": ["obra", "feira", "mudanca", "bar"], "agamenon": ["obra", "bar", "feira"], "universitaria": ["feira", "obra", "cocos"], "apipucos": ["bar", "mudanca", "feira", "obra"], "teimosa": ["praia", "cocos", "bar", "feira"], "travessia": ["obra", "feira", "bar", "cocos", "maracatu"]}
-const BICHOS := {"via_mangue": "guaiamum", "retornos": "guaiamum", "jaqueira": "capivara", "casa_forte": "capivara", "pontes": "guaiamum", "travessia": "guaiamum", "apipucos": "capivara", "universitaria": "capivara"}
+const QUAIS := {"recife_antigo": ["maracatu", "bar", "feira", "obra"], "olinda": ["maracatu", "bar", "feira", "cocos"], "boa_viagem": ["praia", "cocos", "bar", "obra"], "bairro_novo": ["praia", "cocos", "bar", "feira"], "via_mangue": ["obra"], "retornos": ["obra"], "casa_forte": ["feira", "bar", "obra", "mudanca"], "jaqueira": ["bar", "cocos", "feira", "obra"], "derby": ["feira", "obra", "mudanca", "bar"], "pontes": ["obra", "bar", "maracatu"], "caxanga": ["obra", "feira", "mudanca", "bar"], "agamenon": ["obra", "bar", "feira"], "universitaria": ["feira", "obra", "cocos"], "apipucos": ["bar", "mudanca", "feira", "obra"], "teimosa": ["praia", "cocos", "bar", "feira"], "travessia": ["obra", "feira", "bar", "cocos", "maracatu"], "ilha": ["obra", "maracatu", "bar", "feira"], "treze_maio": ["cocos", "feira", "mudanca"], "rosa_silva": ["feira", "obra", "mudanca", "bar"], "novo_cais": ["cocos", "obra", "bar"], "santo_amaro": []}
+const BICHOS := {"via_mangue": "guaiamum", "retornos": "guaiamum", "jaqueira": "capivara", "casa_forte": "capivara", "pontes": "guaiamum", "travessia": "guaiamum", "apipucos": "capivara", "universitaria": "capivara", "rosa_silva": "capivara", "novo_cais": "guaiamum"}
 const GARCAS := ["via_mangue", "retornos", "apipucos"]
 const NADA := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3(0, -60, 0))
 var c: Node; var p: Pista; var _r := RandomNumberGenerator.new(); var _t := 0.0
 var _mm := {}; var _soltos := []; var _balde := {}; var _mexe := []; var _bolas := []; var _cocos := []
 var _bandos := []; var _bichos := []; var _cao := {}; var _aguas := []; var _peixes := []; var _palmas := []
-var _prox := 9.0; var _raj := 0.0; var _raj_t := 0.0; var _fila := []; var _ult := ""; var tombos := 0; var eventos := {}
+var _prox := 9.0; var _raj := 0.0; var _raj_t := 0.0; var _fila := []; var _ult := ""; var tombos := 0; var eventos := {}; var ceu: CeuMar
 func _init(corrida: Node) -> void: c = corrida; p = corrida.pista; name = "CenaViva"; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 func _q() -> int: return int(Jogo.cfg.qualidade)
 func _novo(nome: String, malha: String, n: int, tipo := -1, extra := {}) -> void:
@@ -34,6 +34,7 @@ func _novo(nome: String, malha: String, n: int, tipo := -1, extra := {}) -> void
 	add_child(o); _mm[nome] = m
 func _ready() -> void:
 	_r.seed = hash(p.id) + 5; _arruma(); _pombos(); _bicharada(); _agua_perto()
+	ceu = CeuMar.new(c); add_child(ceu)      # helicópteros, lanchas e gente nas varandas (anda sozinho, em _process)
 	for q in p.J.inst: if q[0] == "coqueiro": _palmas.append(Vector3(q[1], q[3], q[2]))
 	_prox = _r.randf_range(5.0, 9.0)
 ## calçada livre daquele lado: a da Via Mangue, junto à mureta, não tem espaço
@@ -44,7 +45,7 @@ func _chao(s: float, lat: float) -> Vector3:
 # ------------------------------------------------------------------ objetos soltos
 func _arruma() -> void:
 	var tipos: Array = QUAIS.get(p.id, ["obra"]); var salto: float = [62.0, 44.0, 34.0, 28.0][_q()]; var ini := float(p.J.largada) + 45.0; var fim := (float(p.J.largada) + p.L - 40.0) if p.fechado else float(p.J.chegada); var conta := {}; var i := 0; var s := ini
-	while s < fim:
+	while s < fim and tipos.size():      # no cemitério não há nada solto
 		var lado := 1.0 if _r.randf() < .5 else -1.0; if not _cabe(lado): lado = -lado
 		var g: Array = GRUPOS[tipos[(i + _r.randi() % 2) % tipos.size()]]; i += 1; var gi := i
 		for o in g: _poe(o[0], s + o[1], lado, o[2], o[3], gi, conta)
@@ -212,7 +213,9 @@ func _nada(dt: float) -> void:
 # ------------------------------------------------------------------ acontecimentos
 func _depois(x: float, f: Callable) -> void: _fila.append([x, f])
 func acontece(qual := "") -> String:
-	var k: Kart = c.humanos[_r.randi() % c.humanos.size()]; var lista := ["fogos", "papel", "bola", "rajada", "caramelo", "caramelo", "peixes", "cocos", "buzina", "bola"]; if qual != "": lista = [qual]
+	var k: Kart = c.humanos[_r.randi() % c.humanos.size()]; var lista := ["fogos", "papel", "bola", "rajada", "caramelo", "caramelo", "peixes", "cocos", "buzina", "bola"]
+	if p.id == "santo_amaro": lista = ["rajada", "caramelo"]      # sem festa nem barulho
+	if qual != "": lista = [qual]
 	for t in 8:
 		var e: String = lista[_r.randi() % lista.size()]; if e == _ult and qual == "": continue
 		var ok := false; var fr := p.enrola(k.s + clampf(absf(k.vel) * 2.4, 26.0, 66.0)); var o := p.ponto(fr)

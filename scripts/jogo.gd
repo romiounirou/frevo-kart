@@ -1,13 +1,14 @@
 extends Node
 ## Estado global: escolhas do jogador, copa, recordes, qualidade gráfica e troca de cenas.
 
-const PISTAS: Array[String] = ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia", "jaqueira", "casa_forte", "derby", "bairro_novo", "retornos", "caxanga", "agamenon", "universitaria", "apipucos", "teimosa"]
+const PISTAS: Array[String] = ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia", "jaqueira", "casa_forte", "derby", "bairro_novo", "retornos", "caxanga", "agamenon", "universitaria", "apipucos", "teimosa", "santo_amaro", "rosa_silva", "novo_cais", "treze_maio", "ilha"]
 ## pistas que usam o cenário de outra
 const MODELO := {"retornos": "via_mangue"}
 const COPAS := [
 	["Copa Pernambuco", ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia"]],
 	["Copa dos Bairros", ["retornos", "jaqueira", "casa_forte", "derby", "bairro_novo"]],
 	["Copa Reta Grande", ["caxanga", "agamenon", "universitaria", "apipucos", "teimosa"]],
+	["Copa Coração do Recife", ["ilha", "treze_maio", "rosa_silva", "novo_cais", "santo_amaro"]],
 ]
 const INFO := {
 	"recife_antigo": ["Marco Zero", "Recife Antigo", "Fim de tarde pela Alfredo Lisboa, Rua do Bom Jesus e Cais da Alfândega.", 3, 1.8],
@@ -26,6 +27,11 @@ const INFO := {
 	"universitaria": ["Cidade Universitária", "Campus da UFPE, na Várzea", "Quatro retas largas e quatro esquinas em volta do campus.", 2, 3.6],
 	"apipucos": ["Açude de Apipucos", "Apipucos e Macaxeira", "Atravessa o açude, desce a Avenida Norte e sobe o morro de volta.", 3, 2.6],
 	"teimosa": ["Brasília Teimosa", "Entre o Pina e o mar", "Orla aberta de um lado, rua de pescador do outro.", 2, 3.5],
+	"santo_amaro": ["Alamedas de Santo Amaro", "Cemitério de Santo Amaro", "Noite de lua entre palmeiras-imperiais e capelinhas, à luz de velas.", 3, 1.1],
+	"rosa_silva": ["Rosa e Silva", "Das Graças à Jaqueira", "Da saída do Entroncamento ao parque, sob mangueiras e edifícios.", 1, 2.5],
+	"novo_cais": ["Novo Cais", "Cais José Estelita", "A orla da Bacia do Pina e as torres novas, com os velhos galpões ao lado.", 3, 1.4],
+	"treze_maio": ["Parque 13 de Maio", "Santo Amaro e Boa Vista", "Por dentro do parque e em volta da Faculdade de Direito.", 2, 1.5],
+	"ilha": ["Ilha do Porto Digital", "Recife Antigo", "Duas pontes, os armazéns do porto e os casarões que viraram tecnologia.", 2, 2.8],
 }
 ## nome, descrição, velocidade, aceleração, manobra, peso (1 a 5)
 const PILOTOS := {
@@ -54,9 +60,9 @@ const PONTOS := [15, 12, 10, 8, 6, 4, 3, 1]
 const QUALIDADES := ["Baixa", "Média", "Alta", "Ultra"]
 
 const MODOS := {
-	"carreira": ["Carreira", "Oito capítulos, duelos, pilotos novos e peças para o kart."],
+	"carreira": ["Carreira", "Dez capítulos, duelos, pilotos novos e peças para o kart."],
 	"rapida": ["Corrida", "Uma pista, oito karts, itens liberados."],
-	"copa": ["Copa", "Três copas: Pernambuco, Bairros e Reta Grande."],
+	"copa": ["Copa", "Quatro copas, das pontes ao Coração do Recife."],
 	"tempo": ["Contra o relógio", "Só você, três caldos de cana e o fantasma do seu recorde."],
 	"eliminacao": ["Eliminação", "A cada 20 segundos o último colocado sai da rua."],
 	"batalha": ["Batalha de balões", "Três balões por kart. Acerte os outros e proteja os seus."],

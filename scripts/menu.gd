@@ -194,7 +194,7 @@ func _des_logo(c: Control) -> void:
 
 const MODO_FOTO := {"carreira": "jaqueira", "rapida": "recife_antigo", "copa": "travessia", "tempo": "via_mangue", "eliminacao": "pontes", "batalha": "olinda", "moedas": "boa_viagem", "passeio": "recife_antigo"}
 const MODO_TX := {
-	"carreira": "Oito capítulos do sábado de Zé Pereira à Quarta-feira ingrata. Junte estrelas, vença os duelos e libere pilotos e peças para montar o seu kart.",
+	"carreira": "Dez capítulos do sábado de Zé Pereira à Quarta-feira ingrata. Junte estrelas, vença os duelos e libere pilotos e peças para montar o seu kart.",
 	"rapida": "Uma pista, oito karts e todos os itens liberados. Largada, derrapagem e bagunça.",
 	"copa": "Copa Pernambuco, Copa dos Bairros ou Copa Reta Grande. Cada chegada vale pontos e quem somar mais sobe no lugar mais alto do pódio.",
 	"tempo": "Só você, três caldos de cana e o fantasma do seu recorde.",

@@ -14,6 +14,9 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - Mãos no volante enquanto dirige; só largam na comemoração, na tacada e nas manobras. O taco fica na mão do Tung Tung Tung Sahur. Sol sem ofuscar a pista.
 - Nada de personagens, nomes ou desenhos da Nintendo. Nenhum dado pessoal do autor no jogo, nos textos ou nos commits.
 
+- **Nada pode ficar no caminho dos karts.** Depois de gerar qualquer pista, `python3 tools/confere_rua.py` tem de dizer LIVRE em todas.
+- **Novo Cais** é o projeto pronto, com uma única torre em obras. No **cemitério**, nada de plateia, ambulante, letreiro ou nome em túmulo.
+
 ## Como trabalhar
 - **Uma pista desenhada por vez.** Sem placa de vídeo, cada uma gasta de 8 a 10 GB de memória. Menus e vitrine são leves, e testes sem tela podem rodar juntos.
 - Script com `class_name` novo, modelo ou textura nova: `godot --headless --import` antes de rodar.

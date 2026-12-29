@@ -1,6 +1,6 @@
 # Frevo Kart
 
-Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São dezesseis pistas, dezoito pilotos, modo carreira com kart para montar, mais sete modos, catorze itens e tela dividida para dois jogadores.
+Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São vinte e uma pistas, dezoito pilotos, modo carreira com kart para montar, mais sete modos, catorze itens e tela dividida para dois jogadores.
 
 ## Jogar
 
@@ -88,6 +88,11 @@ O primeiro controle é do jogador 1 e o segundo, do jogador 2. Os dois não pode
 | Cidade Universitária | Em volta do campus da UFPE, na Várzea | 3,6 km, 2 voltas | Manhã |
 | Açude de Apipucos | Ponte do açude, Avenida Norte e o morro do Mandacaru | 2,6 km, 3 voltas | Pôr do sol |
 | Brasília Teimosa | A orla e as ruas do bairro, entre o Pina e o mar | 3,5 km, 2 voltas | Manhã |
+| Ilha do Porto Digital | Volta pela ilha do Recife: Cais do Apolo, duas pontes, armazéns do porto e Rua do Apolo | 2,8 km, 2 voltas | Tarde |
+| Parque 13 de Maio | Em volta do parque e da Faculdade de Direito | 1,5 km, 2 voltas | Manhã |
+| Rosa e Silva | Do Entroncamento ao Parque da Jaqueira | 2,5 km, ponta a ponta | Manhã |
+| Novo Cais | Cais José Estelita já com o projeto pronto: torres, praça e parque na beira da água | 1,4 km, 3 voltas | Pôr do sol |
+| Alamedas de Santo Amaro | As alamedas do cemitério, à noite | 1,1 km, 3 voltas | Noite |
 
 O traçado vem do OpenStreetMap. São **estimativas**: a largura jogável das ruas, a altura e a cor de boa parte das fachadas, o prédio usado como Quartel do Derby todo o interior do shopping, que tem nome inventado, e a altura e as rampas do viaduto da Caxangá.
 
@@ -138,7 +143,7 @@ Os quatro marcados com “carreira” começam trancados. Cada um sai no duelo q
 
 ## Modo carreira
 
-Oito capítulos, com quatro etapas cada. Cada etapa vale até três estrelas, e a última é sempre um duelo contra um piloto. Vencer o duelo abre o capítulo seguinte e entrega o prêmio: um piloto, uma peça de kart ou a pintura de ouro.
+Dez capítulos, com quatro etapas cada. Cada etapa vale até três estrelas, e a última é sempre um duelo contra um piloto. Vencer o duelo abre o capítulo seguinte e entrega o prêmio: um piloto, uma peça de kart ou a pintura de ouro.
 
 As moedas juntadas em qualquer modo vão para o cofre. A cada 25 moedas sai uma peça nova para a garagem.
 
@@ -179,7 +184,7 @@ Quem termina entre os três primeiros comemora do seu jeito, com a câmera de fr
 
 | Modo | Como funciona | Para dois |
 |---|---|---|
-| Carreira | Oito capítulos com estrelas, duelos, pilotos e peças para liberar | Não |
+| Carreira | Dez capítulos com estrelas, duelos, pilotos e peças para liberar | Não |
 | Corrida | Uma pista, oito karts, itens liberados | Sim |
 | Copa Pernambuco | As seis pistas clássicas em sequência, somando pontos | Não |
 | Copa dos Bairros | Cinco pistas de bairro em sequência, somando pontos | Não |
@@ -219,13 +224,23 @@ Gráficos (Baixa, Média, Alta, Ultra), volume da música, dos efeitos e da narr
 
 Cadeiras de bar, cones, cocos, caixas e bolas ficam soltos na rua e voam quando um kart bate neles. Pombos levantam voo, o vira-lata caramelo corre atrás de quem passa, tainhas saltam perto da ponte e capivaras e guaiamuns olham da beira. No meio da prova podem vir uma bola na rua, fogos, papel picado, cocos caindo e uma rajada de vento, sempre em ordem diferente. Nada disso muda o resultado.
 
+Helicópteros cruzam o céu ao longe, lanchas navegam na Bacia do Pina e no Capibaribe, e moradores acompanham a corrida das varandas. À noite, cada prédio acende parte das janelas, em tons diferentes.
+
+As árvores são de oito tipos: oitizeiro, mangueira, fícus, castanhola, flamboyant, coqueiro, palmeira-imperial e baobá, com canteiros no pé das que ficam perto da pista. De longe, e no celular, entra uma versão mais leve de cada uma.
+
 ## O que é real e o que é estimado
 
 **Vem do mapa:** traçado e nome das ruas, contorno dos prédios, rios, mar, pontes, relevo e a altura dos prédios que têm esse dado.
 
 **Céu da noite:** as estrelas estão onde aparecem no Recife às 20h30 de uma terça de Carnaval (17/02/2026), mais brilhantes do que a cidade deixa ver. A Lua foi posta onde o jogo precisa de luz, não na posição do dia.
 
-**É estimativa:** a altura dos demais prédios, as fachadas, as cores do casario e o desenho dos monumentos, modelados sem fotos. O mastro em A da Ponte Estaiada é uma interpretação: não encontramos fonte para a forma e a altura exatas.
+**É estimativa:** a altura dos demais prédios, as fachadas, as cores do casario e o desenho dos monumentos. Nas cinco pistas da Copa Coração do Recife, cores e formas dos prédios mais visíveis foram conferidas em fotos de rua abertas.
+
+**Novo Cais:** o projeto ainda não existe na rua. As duas avenidas, a praça cívica no eixo da Dantas Barreto, o Parque da Orla e o térreo aberto seguem o que foi publicado; o número de torres, as alturas, as posições e as cores são estimativa. Uma torre aparece em obras por escolha do jogo.
+
+**Cemitério de Santo Amaro:** as alamedas, a capela central e os contornos vêm do mapa; os túmulos são inventados e não têm nome.
+
+ O mastro em A da Ponte Estaiada é uma interpretação: não encontramos fonte para a forma e a altura exatas.
 
 **É do jogo:** público, bandeirinhas, muretas, itens e a largura das ruas mais estreitas.
 
@@ -352,6 +367,10 @@ godot --headless --fixed-fps 60 res://testes/especiais.tscn
 
 ```bash
 godot --headless --fixed-fps 60 res://testes/volta.tscn -- --ver=olinda
+godot --headless --fixed-fps 60 res://testes/sumico.tscn -- --ver=olinda      # alguém some ou pisca?
+godot --headless res://testes/ceu_mar.tscn -- --ver=novo_cais                 # helicópteros, lanchas e varandas
+godot --headless res://testes/plantas.tscn
+python3 tools/confere_rua.py                                                  # nada pode estar no meio da rua
 ```
 
 | Teste | O que confere |
@@ -379,6 +398,7 @@ Dá para acrescentar imagens no fim do comando.
 ## Créditos
 
 - **Mapa:** © OpenStreetMap contributors (licença ODbL), via Overture Maps Foundation.
+- **Fotos de rua usadas como referência (nenhuma está no jogo):** colaboradores do Mapillary (CC BY-SA 4.0) e do Wikimedia Commons, nas páginas do Parque 13 de Maio, da Faculdade de Direito, da Avenida Rosa e Silva e do Cemitério de Santo Amaro.
 - **Relevo:** AWS Terrain Tiles (Mapzen/Tilezen).
 - **Céu da noite:** posições das estrelas do catálogo do d3-celestial (© Olaf Frohn, licença BSD de 3 cláusulas); Via Láctea a partir do panorama de ESO/S. Brunier (CC BY 4.0, recortado, projetado e recolorido); Lua da NASA/GSFC/Arizona State University (domínio público).
 - **Letras:** Lilita One e Barlow Semi Condensed, licença SIL OFL, em `fontes/OFL.txt`.

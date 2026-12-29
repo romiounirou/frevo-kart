@@ -175,5 +175,56 @@
    "frio_opcoes.jpg",
    "frio_aviso.jpg"
   ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "Cinco pistas no coração da cidade",
+  "texto": "Ilha do Porto Digital, Parque 13 de Maio, Rosa e Silva, Novo Cais e as alamedas de Santo Amaro. Os traçados saem do mapa; as cores e as formas dos prédios mais visíveis foram conferidas em fotos de rua abertas.",
+  "imagens": [
+   "corrida_ilha_5.jpg",
+   "corrida_rosa_silva_5.jpg"
+  ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "O Novo Cais já pronto",
+  "texto": "O autor pediu o cais como ele vai ficar. Entraram as torres, a praça, o parque na beira da água e uma única torre em obras. Quantidade, altura e posição das torres são estimativa.",
+  "imagens": [
+   "corrida_novo_cais_5.jpg",
+   "novo_cais_20.jpg"
+  ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "Uma corrida sem plateia",
+  "texto": "Em Santo Amaro não há torcida, ambulante nem nome em túmulo. Só palmeira-imperial, vela e lua.",
+  "imagens": [
+   "santo_amaro_520.jpg"
+  ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "Árvore com folha",
+  "texto": "As copas eram bolas verdes. Agora mangueira, fícus, castanhola, flamboyant, oitizeiro, coqueiro e palmeira-imperial têm folhagem própria, com canteiros no pé.",
+  "imagens": [
+   "treze_maio_700.jpg"
+  ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "Gente na varanda, lancha na bacia",
+  "texto": "Helicópteros cruzam o céu, lanchas passam pela Bacia do Pina e moradores aparecem nas varandas. À noite, cada prédio acende parte das janelas em tons diferentes.",
+  "imagens": [
+   "ceu_heli.jpg",
+   "ceu_varanda.jpg"
+  ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "Um prédio em cima da rua",
+  "texto": "O autor viu um prédio no meio da pista. Era a Caixa d'Água da Sé, que passava meio metro por cima do calçamento. Ela recuou, e a conferência de rua livre passou a enxergar paredes grandes nas vinte e uma pistas.",
+  "imagens": [
+   "olinda_caixa_recuada.jpg"
+  ]
  }
 ]

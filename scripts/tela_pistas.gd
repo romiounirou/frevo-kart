@@ -25,6 +25,11 @@ const TEXTOS := {
 	"universitaria": "Reta, esquina, reta. O riacho do Cavouco cruza a pista e o Hospital das Clínicas vigia tudo lá de cima.",
 	"apipucos": "Ponte sobre o açude, descida na Avenida Norte e ladeira no Mandacaru, com o sol se pondo na água.",
 	"teimosa": "Começa na orla, com o mar batendo no enrocamento, e se enfia nas ruas coloridas do bairro dos pescadores.",
+	"santo_amaro": "Alamedas retas e estreitas, capelinhas brancas e velas acesas. De noite, sob a lua, passe com respeito e com cuidado nas esquinas.",
+	"rosa_silva": "Desce a Rosa e Silva entre mangueiras e torres da Zona Norte até o Parque da Jaqueira.",
+	"novo_cais": "O cais como vai ficar: torres de vidro, a praça na beira da água e a última obra ainda com o guindaste girando.",
+	"treze_maio": "Em volta do parque mais antigo do Recife: gradil azul, palmeiras-imperiais e a Faculdade de Direito na esquina.",
+	"ilha": "Cais do Apolo, pontes, armazéns do porto e os casarões do polo de tecnologia, até o Marco Zero.",
 }
 func ids() -> Array: return Jogo.copa_pistas() if copa else Jogo.PISTAS + ["?"]
 var _bas: Control; var _viv: Control; var _ass := []      # camada parada e camada viva: a parada só se refaz quando algo muda

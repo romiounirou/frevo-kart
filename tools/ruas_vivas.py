@@ -15,6 +15,8 @@ def vida(G):
     if VM: vag=[]
     # ---- mobiliário e ambulantes atrás da grade ----
     ocup=[]; prox=[0,0]; TIPOS=(['coco','queijo','milho','sorvete','banca','orelhao','banco','lixeira','lixeira','vaso','vaso','caramelo','caramelo','moto_0','moto_1','banco'] if not OL else ['coco','queijo','milho','sorvete','banco','lixeira','vaso','vaso','caramelo','caramelo'])
+    if k=='santo_amaro': TIPOS=['vaso','vaso','banco','vaso','caramelo']
+    if k=='novo_cais': TIPOS+=['banco','banco','vaso','vaso']
     if BV: TIPOS+=['coco','coco','queijo','sorvete']
     LARG=dict(coco=1.3,queijo=1.3,milho=1.3,sorvete=1.3,banca=2.1,banco=1.1,vaso=.6,caramelo=.5,moto_0=1.,moto_1=1.,orelhao=.6,lixeira=.5)
     arv=cKDTree(np.array([[q[1],q[2]] for q in inst])) if inst else None; passo=(26 if TR else 13 if k=='derby' else 17)//2
@@ -44,7 +46,7 @@ def vida(G):
                     if i-ini>=8: out['passeio'].append([ini,i-1,s*(CALC+3.0)])
                     ini=None
     # ---- muros pintados fecham os vazios entre as casas ----
-    if NB:
+    if NB and k not in('novo_cais','santo_amaro'):
         for q,s in enumerate((-1,1)):
             i=6
             def pode(i):
@@ -71,7 +73,7 @@ def vida(G):
                                 texto(m,'tinta',t,a,.02,cs)
                 i=j+rg.randint(1,3)
     # ---- fiação entre os postes do mesmo lado ----
-    if (NB or TR or k=='pontes' or BV) and not VM:
+    if (NB or TR or k=='pontes' or BV) and not VM and k not in('santo_amaro','novo_cais'):      # no Novo Cais a rede é enterrada
         PO={-1:[],1:[]}
         for t,x,z,y,_,_ in [q for q in inst if q[0]=='poste']: d_,i=tr.query((x,z)); PO[1 if (np.array([x,z])-C[i])@NR[i]>0 else -1].append((int(i),x,y,z))
         for s,L in PO.items():

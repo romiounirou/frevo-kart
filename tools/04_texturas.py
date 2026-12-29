@@ -127,17 +127,8 @@ def faixa():
         d.text((i*w+w/2,Hh/2),t,font=f,fill=c,anchor='mm')
     im.save(f'{D}/faixa.png')
 def folhas():
-    """palma de coqueiro e tufo de folhas com transparência"""
-    im=Image.new('RGBA',(512,1024),(70,110,40,0)); d=ImageDraw.Draw(im); r=np.random.default_rng(40)
-    for i in range(46):
-        t=i/45; y=985-t*930; L=(math_sin(t*2.9+.16)*.85+.13)*250
-        for s in(-1,1):
-            g=int(118+r.uniform(-24,28)); c=(int(g*.66),g,int(g*.34),255); q=y+r.uniform(-5,5); dy=-L*.55; d.polygon([(256,q-6),(256+s*L*.5,q+dy*.62-5),(256+s*L,q+dy+34),(256+s*L*.5,q+dy*.62+8),(256,q+6)],fill=c)
-    d.line([(256,1020),(256,30)],fill=(150,150,70,255),width=11); a=np.asarray(im); im.save(f'{D}/folha_palma.png')
-    im=Image.new('RGBA',(1024,1024),(52,84,34,0)); d=ImageDraw.Draw(im)
-    for i in range(520):
-        a_=r.uniform(0,6.283); q=430*r.random()**.55; x,y=512+q*np.cos(a_),512+q*np.sin(a_); l=r.uniform(46,82); w=l*.36; b=a_+r.uniform(-.9,.9); k=.62+.5*(i/520)+r.uniform(-.1,.1); c=(int(74*k),int(118*k),int(42*k),255); u=np.array([np.cos(b),np.sin(b)]); v=np.array([-u[1],u[0]]); p=np.array([x,y]); d.polygon([tuple(p-u*l*.5),tuple(p-u*l*.1+v*w*.5),tuple(p+u*l*.5),tuple(p-u*l*.1-v*w*.5)],fill=c); d.line([tuple(p-u*l*.4),tuple(p+u*l*.4)],fill=tuple(int(q_*1.25) for q_ in c[:3])+(255,),width=3)
-    im.save(f'{D}/folha_tufo.png')
+    """folhagem inteira em folhas.py"""
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import folhas as F; F.tudo(D)
 from math import sin as math_sin
 def gradil():
     im=Image.new('RGBA',(256,256),(20,24,28,0)); d=ImageDraw.Draw(im); c=(30,34,40,255)
