@@ -22,6 +22,7 @@ func muda_qualidade() -> void:
 	if Jogo.avancado() and int(Jogo.cfg.qualidade) > 0 and DisplayServer.get_name() != "headless" and not Jogo.args.has("sem_pos"):
 		borrao = EfeitoDesfoque.new(); borrao.amostras = [0, 7, 10, 16][int(Jogo.cfg.qualidade)]; var co := Compositor.new(); co.compositor_effects = [borrao]; compositor = co
 func treme(v: float) -> void: _tr = maxf(_tr, v)
+var _sobe := 0.0
 func _process(d: float) -> void:
 	if alvo == null: return
 	if alvo.humano and Input.is_action_just_pressed("camera" + suf): modo = (modo + 1) % 4; ini = true; Jogo.cfg["camera"] = modo
@@ -41,17 +42,21 @@ func _process(d: float) -> void:
 		if absf(q3.y) > l3: c3 -= alvo.pista.nrm[alvo.pista.ind(q3.x)] * (q3.y - signf(q3.y) * l3)
 		c3.y = maxf(c3.y, q3.z + .7); global_position = c3; look_at(_p + Vector3.UP * lerpf(1.0, 1.12, g)); _fov = lerpf(_fov, 50.0, 1.0 - exp(-2.5 * d)); fov = _fov
 	else:
-		var y := _y + (PI if tras else 0.0); var f := Vector3(-sin(y), 0, -cos(y)); var m2 := modo if modo < 3 else 0; var dist: float = [4.5, 6.4, 3.4][m2] + _rec * (.9 if m2 != 2 else .5); var alt: float = [1.90, 2.75, 1.0][m2] - vk * .10
+		var y := _y + (PI if tras else 0.0); var f := Vector3(-sin(y), 0, -cos(y)); var m2 := modo if modo < 3 else 0; var dist: float = [4.5, 6.4, 3.4][m2] + _rec * (.9 if m2 != 2 else .5); var alt: float = [1.90, 2.75, 1.0][m2] - vk * .10 + _sobe * [1.0, .5, 1.3][m2]
 		var c := _p - f * dist + Vector3.UP * alt; var q := alvo.pista.projeta(c, alvo.idx, 9); var lim := alvo.pista.limite(q.x, q.y) + .45
 		if absf(q.y) > lim: c -= alvo.pista.nrm[alvo.pista.ind(q.x)] * (q.y - signf(q.y) * lim)
 		c.y = maxf(c.y, q.z + .75); global_position = c; look_at(_p + f * 5.0 + Vector3.UP * (.85 if m2 != 2 else .95)); global_basis = global_basis * Basis(Vector3.BACK, _rol); global_position += global_basis * sac
 		var fv := 63.0 + vk * 13.0 + tb * 12.0; _fov = lerpf(_fov, fv, 1.0 - exp(-(6.0 if tb > 0 else 3.5) * d)); fov = _fov
-	# some com quem ficar entre a câmera e o kart do jogador
+	# Rival entre a câmera e o jogador: ninguém é apagado. A câmera sobe um pouco e enxerga por cima; só some quem ficar praticamente dentro da lente.
+	var pede := 0.0
 	if alvo.corrida and get_viewport() == alvo.corrida.get_viewport():
 		var fr := -global_basis.z; var ds := global_position.distance_to(o)
 		for k: Kart in alvo.corrida.karts:
-			if k == alvo: continue
-			var r := k.global_position - global_position; var ad := r.dot(fr); k.corpo.visible = not k.fora_jogo and not (ad > -2.0 and ad < ds - 1.4 and absf(r.dot(global_basis.x)) < 1.9)
+			if k == alvo or k.fora_jogo: continue
+			var r := k.get_global_transform_interpolated().origin + Vector3.UP * .75 - global_position; var dl := r.length()
+			k.corpo.visible = dl > (1.3 if k.corpo.visible else 2.1) or dentro
+			if not dentro: var ad := r.dot(fr); pede = maxf(pede, (1.0 - smoothstep(1.1, 2.3, absf(r.dot(global_basis.x)))) * smoothstep(-1.5, .6, ad) * (1.0 - smoothstep(ds - 1.8, ds - .6, ad)))
+	_sobe = lerpf(_sobe, pede, 1.0 - exp(-(5.0 if pede > _sobe else 1.8) * d))
 	if Jogo.args.has("cine"):     # enquadramento de cartão-postal: direita, altura, frente; alvo; campo de visão, no referencial da rua
 		var q: PackedFloat64Array = String(Jogo.args.cine).split(";")[mini(alvo.corrida._ft, String(Jogo.args.cine).split(";").size() - 1)].split_floats(":"); var y2 := alvo.mov; var fx := Vector3(-sin(y2), 0, -cos(y2)); var dx := Vector3(cos(y2), 0, -sin(y2)); look_at_from_position(o + dx * q[0] + Vector3.UP * q[1] + fx * q[2], o + dx * q[3] + Vector3.UP * q[4] + fx * q[5]); fov = q[6]
 		for k: Kart in alvo.corrida.karts: k.corpo.visible = true
