@@ -157,5 +157,14 @@
   "imagens": [
    "corrida_agamenon.jpg"
   ]
+ },
+ {
+  "quando": "29/12/2026",
+  "titulo": "O passinho e a camisa",
+  "texto": "Dois pedidos para fazer rir. O MC Passinho põe o pelotão inteiro para dançar brega funk, e o Zé do Governo ganhou uma camisa e nunca mais tirou.",
+  "imagens": [
+   "corrida_passinho.jpg",
+   "corrida_governo.jpg"
+  ]
  }
 ]

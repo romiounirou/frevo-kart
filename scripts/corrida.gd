@@ -390,7 +390,7 @@ func _efeito(k: Kart, it: String) -> void:
 				o.mela = 5.0; efe.estoura("farinha", o.global_position + Vector3.UP * .9); var q := _de(o); if q: q.tela.set_shader_parameter("semente", _rng.randf() * 90.0)
 		"caranguejo", "tubarao": _arma(k, it, 2.2); if it == "tubarao": Som.narra("tubarao"); if meu: Som.toca("lanca")
 # ------------------------------------------------------------------ especiais: um por piloto, com o frevômetro cheio
-const ESPECIAIS := {"passista": "Passo de frevo", "amandinha": "Pirueta", "mel": "Latidão", "capivara": "Banho de rio", "maestro": "Marcação do compasso", "boi": "Arrasta-boi", "cangaceira": "Emboscada", "caboclo": "Investida da lança", "boneco": "Gigante de Olinda", "ursa": "Quem não dá é pirangueiro", "galo": "Canto do Galo", "tubarao": "Ataque do tubarão", "caranguejo": "Corda de caranguejo", "papangu": "Mela-mela geral", "quackbo": "Rajada de coco", "sahur": "Tacada"}
+const ESPECIAIS := {"passinho": "Solta o passinho", "governo": "Gazeou a aula", "passista": "Passo de frevo", "amandinha": "Pirueta", "mel": "Latidão", "capivara": "Banho de rio", "maestro": "Marcação do compasso", "boi": "Arrasta-boi", "cangaceira": "Emboscada", "caboclo": "Investida da lança", "boneco": "Gigante de Olinda", "ursa": "Quem não dá é pirangueiro", "galo": "Canto do Galo", "tubarao": "Ataque do tubarão", "caranguejo": "Corda de caranguejo", "papangu": "Mela-mela geral", "quackbo": "Rajada de coco", "sahur": "Tacada"}
 func _cheio(k: Kart) -> void:
 	if k.humano: Som.toca("manobra", 1.3); avisa(k, "%s pronto!" % ESPECIAIS[k.id])
 func especial(k: Kart) -> void:
@@ -402,6 +402,8 @@ func especial(k: Kart) -> void:
 	match k.id:
 		"passista": k.escudo = maxf(k.escudo, 6.0); k.impulso(2.6, 1.42); k.vibra = 1.4
 		"amandinha": k.pirueta = 2.6; k.grudado = 0.0; k.impulso(2.6, 1.26); k.vibra = 2.6; _rodopio(k)
+		"passinho": k.vibra = 3.0; k.impulso(2.6, 1.28); _paredao(k)
+		"governo": _gazeia(k)
 		"mel": _latido(k); k.impulso(1.3, 1.26); k.vibra = 1.2
 		"capivara": _efeito(k, "toro"); k.escudo = maxf(k.escudo, 5.0); k.impulso(1.4, 1.26)
 		"maestro": k.vibra = 3.0; _compasso(k)
@@ -427,6 +429,25 @@ func _rodopio(k: Kart) -> void:
 			if o != k and not o.fim and not o.fora_jogo and o.imune <= 0.0 and not o.forte() and o.global_position.distance_to(k.global_position) < 4.2: var dv := o.global_position - k.global_position; dv.y = 0.0; o.emp += dv.normalized() * 9.0; _acerta(k, o, .8)
 		for a in armas: if a.dono != k and a.p.distance_to(k.global_position) < 4.0: a.t = 999.0; a.vivo = false
 		await get_tree().create_timer(.42, false, true).timeout
+## Passinho do MC: o som abre em ondas e quem é pego dança sem querer, perdendo velocidade.
+func _paredao(k: Kart) -> void:
+	Som.toca("passinho", 1.0, 1.0 if k.humano else -9.0); if k.humano: Som.narra("passinho", 1)
+	for i in 4:
+		if not is_instance_valid(k) or k.fora_jogo or k.fim: return
+		efe.estoura("onda", k.global_position + Vector3.UP * .8); efe.estoura("caixa", k.global_position + Vector3.UP * 1.4); if k.humano: treme(k, .3)
+		for o: Kart in karts:
+			if o == k or o.fim or o.fora_jogo or o.imune > 0.0 or o.danca > 0.0 or o.forte() or o.global_position.distance_to(k.global_position) > 18.0: continue
+			if o.escudo > 0.0: o.escudo = 0.0; o.imune = 1.0; continue
+			o.danca = 2.6; o.turbo = 0.0; k.acertos += 1; efe.estoura("moeda", o.global_position + Vector3.UP * 1.5)
+			if o.humano: avisa(o, "Caiu no passinho!"); Som.toca("solta", 1.4)
+		await get_tree().create_timer(.68, false, true).timeout
+## Zé do Governo gazeia: toca a sineta, voa caderno e por um tempo nada pega nele.
+func _gazeia(k: Kart) -> void:
+	k.grudado = 0.0; k.molhado = 0.0; k.mela = 0.0; k.danca = 0.0; k.rodando = 0.0; k.imune = maxf(k.imune, 3.4); k.vibra = 1.4; k.impulso(3.2, 1.36)
+	Som.toca("sineta", 1.0, 0.0 if k.humano else -10.0); if k.humano: Som.narra("gazeou", 1)
+	for i in 5:
+		if not is_instance_valid(k) or k.fora_jogo: return
+		efe.estoura("caderno", k.global_position + Vector3.UP * 1.0); await get_tree().create_timer(.22, false, true).timeout
 ## Latido da Mel: quem está perto se assusta, perde velocidade e sai da frente.
 func _latido(k: Kart) -> void:
 	Som.toca("latido", 1.0, 2.0 if k.humano else -8.0); efe.estoura("onda", k.global_position + Vector3.UP * .8)

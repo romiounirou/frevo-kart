@@ -52,6 +52,7 @@ var imune := 0.0
 var vacuo := 0.0
 var rojao := 0.0                # piloto automático em chamas
 var grudado := 0.0              # preso na tapioca
+var danca := 0.0                # pego pelo passinho do MC: dança sem querer e perde velocidade
 var mela := 0.0                 # goma na cara
 var pneu := 60.0                # temperatura dos pneus, em graus
 var motor := 82.0               # temperatura do motor
@@ -156,7 +157,7 @@ func _anima_volante(dt: float) -> void:
 	if rodando > 0.0: alvo = sin(rodando * 16.0) * .9
 	_vol = lerpf(_vol, alvo, 1.0 - exp(-13.0 * dt)); vibra = maxf(0.0, vibra - dt)
 	var tremor := sin(_rg * 3.1) * clampf(vel / vmax, 0, 1.3) * .006 if not ar else 0.0
-	gesto.quer = manobra or vibra > 0.0 or (fim and not fora_jogo and alegre); gesto.chora = fim and not alegre
+	gesto.moda = "passinho" if danca > 0.0 else ""; gesto.quer = manobra or vibra > 0.0 or danca > 0.0 or (fim and not fora_jogo and alegre); gesto.chora = fim and not alegre
 	gesto.anima(dt, _vol + tremor, Vector3(-.05 * e_ac, 0, e_vi * .10 + der * .07), Vector3(0, e_vi * .38, e_vi * .10), sin(_rg * .5) * .008)
 	if _tacadas > 0 and gesto.golpe < 0.0: _tacadas -= 1; gesto.golpe = 0.0; if corrida: corrida.tacada(self)
 
@@ -235,7 +236,7 @@ func passo(dt: float, livre: bool) -> void:
 	t_volta += dt if livre and not fim else 0.0
 	if fora_jogo: return
 	escudo = maxf(0.0, escudo - dt); galo = maxf(0.0, galo - dt); pirueta = maxf(0.0, pirueta - dt); molhado = maxf(0.0, molhado - dt); rodando = maxf(0.0, rodando - dt); imune = maxf(0.0, imune - dt)
-	rojao = maxf(0.0, rojao - dt); grudado = maxf(0.0, grudado - dt); mela = maxf(0.0, mela - dt); gigante = maxf(0.0, gigante - dt); t_combo = maxf(0.0, t_combo - dt); _vez += 1
+	rojao = maxf(0.0, rojao - dt); grudado = maxf(0.0, grudado - dt); mela = maxf(0.0, mela - dt); danca = maxf(0.0, danca - dt); gigante = maxf(0.0, gigante - dt); t_combo = maxf(0.0, t_combo - dt); _vez += 1
 	if turbo > 0.0: turbo -= dt
 	else: forca_turbo = 1.0
 	if auto or fim or rojao > 0.0: if _vez % 2 == 0: _ia(dt * 2.0)      # a IA decide a cada dois passos
@@ -249,6 +250,7 @@ func passo(dt: float, livre: bool) -> void:
 	if rajada > 0: t_rajada -= dt; if t_rajada <= 0.0: t_rajada = .17; rajada -= 1; corrida.dispara(self)
 	if rojao > 0.0: impulso(.1, 1.62); e_ac = 1.0; e_fr = 0.0; e_de = false
 	if auto and mela > 0.0 and _vez % 2 == 0: e_vi = clampf(e_vi + sin(mela * 5.0 + peso * 9.0) * .32, -1, 1)
+	if danca > 0.0: e_vi = clampf(e_vi + sin(danca * 14.0) * .22, -1, 1)
 	# --- derrapagem ---
 	var ap := e_de and not _de_ant; _de_ant = e_de
 	if ap and ar and tar > .06 and not manobra: manobra = true; evento.emit(self, "manobra")
@@ -265,7 +267,7 @@ func passo(dt: float, livre: bool) -> void:
 	_pulo = maxf(0.0, _pulo - dt)
 	_esquenta(dt)
 	# --- velocidade ---
-	var alvo := vmax * (1.0 + .008 * mini(moedas, 10)) * (.80 if molhado > 0.0 else 1.0) * (.48 if grudado > 0.0 and rojao <= 0.0 else 1.0) * (.90 if auto and mela > 0.0 else 1.0) * (1.0 - clampf((motor - 108.0) * .0032, 0.0, .075)) * lerpf(.97, 1.0, clampf((aderencia - .8) * 5.0, 0.0, 1.0))
+	var alvo := vmax * (1.0 + .008 * mini(moedas, 10)) * (.80 if molhado > 0.0 else 1.0) * (.48 if grudado > 0.0 and rojao <= 0.0 else 1.0) * (.90 if auto and mela > 0.0 else 1.0) * (.58 if danca > 0.0 and rojao <= 0.0 else 1.0) * (1.0 - clampf((motor - 108.0) * .0032, 0.0, .075)) * lerpf(.97, 1.0, clampf((aderencia - .8) * 5.0, 0.0, 1.0))
 	if auto and corrida: alvo *= corrida.elastico(self)
 	var fora := absf(lat) > pista.meia(s) + .1
 	if fora and galo <= 0.0 and turbo <= 0.0: alvo *= .80

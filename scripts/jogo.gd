@@ -32,6 +32,8 @@ const PILOTOS := {
 	"passista": ["Passista", "Ferve em qualquer curva", 3, 4, 5, 2],
 	"amandinha": ["Amandinha", "Bailarina na ponta do pedal", 4, 4, 5, 1],
 	"mel": ["Mel Cabrita", "Pelo ao vento, patas no volante", 3, 5, 4, 1],
+	"passinho": ["MC Passinho", "Solta o brega funk", 4, 5, 4, 1],
+	"governo": ["Zé do Governo", "Ganhou a camisa e nunca mais tirou", 3, 4, 4, 3],
 	"caboclo": ["Caboclo de Lança", "Rei do maracatu rural", 4, 3, 3, 4],
 	"boneco": ["Boneco Gigante", "Desce ladeira sem freio", 5, 1, 2, 5],
 	"ursa": ["La Ursa", "Quer dinheiro e pódio", 4, 2, 3, 5],
@@ -52,9 +54,9 @@ const PONTOS := [15, 12, 10, 8, 6, 4, 3, 1]
 const QUALIDADES := ["Baixa", "Média", "Alta", "Ultra"]
 
 const MODOS := {
-	"carreira": ["Carreira", "Seis capítulos, duelos, pilotos novos e peças para o kart."],
+	"carreira": ["Carreira", "Oito capítulos, duelos, pilotos novos e peças para o kart."],
 	"rapida": ["Corrida", "Uma pista, oito karts, itens liberados."],
-	"copa": ["Copa", "Duas copas: a Pernambuco e a dos Bairros."],
+	"copa": ["Copa", "Três copas: Pernambuco, Bairros e Reta Grande."],
 	"tempo": ["Contra o relógio", "Só você, três caldos de cana e o fantasma do seu recorde."],
 	"eliminacao": ["Eliminação", "A cada 20 segundos o último colocado sai da rua."],
 	"batalha": ["Batalha de balões", "Três balões por kart. Acerte os outros e proteja os seus."],

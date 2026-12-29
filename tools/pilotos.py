@@ -636,5 +636,79 @@ def boi(m):
     for s in(-1,1):
         for i in range(16): q.append((V(s*(.155+rr.uniform(-.01,.02)),.405,.030+rr.uniform(-.03,.05)),V(s*rr.uniform(.4,1.0),-.1,rr.uniform(-.2,.9)),rr.uniform(.22,.36)))
     tiras(m,q,['#e4262c','#ffd21a','#1f7ad6','#1fa34a','#ffffff','#f26a1b','#d6249a'],rr,larg=.030,mat='tecido_fita',cai=.80,ff=base,folga=.018)
+def manga_curta(cor_,barra=None,mat='tecido_pop',r=(.092,.090)):
+    """manga de camiseta por cima do braço nu, com barra na boca"""
+    def g(c,no,s,e):
+        if no!='braco': return
+        n=e/np.linalg.norm(e); c.p(mat,Vol(tubo([(0,0,0),e*.28,e*.60],[r[0],r[0],r[1]]),cor_).r(lambda P:.0035*np.sin(P@n*70+fbm(P,14,2)*4)),None,.0072)
+        if barra: c.p(mat,toro_eixo(e*.60,n,r[1]-.004,.0095),barra,.0055)
+    return g
+def desenho(im,cx,cy,w):
+    """pinta uma imagem na frente da roupa; o fundo dela é a cor do pano"""
+    A=(np.asarray(im.convert('RGB'),float)/255)**2.2; h_,w_=A.shape[:2]; k=w/w_
+    def g(P): u=np.clip((-(P[:,0]-cx)/k+w_/2).astype(int),0,w_-1); v=np.clip(((cy-P[:,1])/k+h_/2).astype(int),0,h_-1); return A[v,u]
+    return g
+def passinho(m):
+    """MC do passinho: cabelo descolorido na régua, óculos espelhado, corrente grossa, dente de ouro, regata neon e bermuda"""
+    PE='#8a5230'; RS='#ff2f92'; CI='#19d3e6'; LM='#c8f22a'; OU='#f2c230'; NV='#f4e2a0'; HA='#22130d'; cn=no_corpo(m); f=tronco(RS,.96,1.0).r(vinco(.004))
+    def neon(P,C):
+        d=P[:,1]+.55*np.abs(P[:,0]); q=((d*11)%1); C=mistura(C,np.tile(lin('#ff7a1f'),(len(P),1)),passo(P[:,1],.10,.34)*.85); C=np.where(((q<.30)&(P[:,1]<.36))[:,None],lin(CI)[None],C); return np.where(((q>.30)&(q<.40)&(P[:,1]<.36))[:,None],lin(LM)[None],C)
+    f.t(neon); cn.p('tecido_pop',f); b=Vol(f.o[0][1],RS); b.o=list(f.o); cn.p('pele',tubo([(0,.35,0),(0,.50,0)],[.094,.072]),PE); cn.p('tecido_pop',toro((0,.408,-.002),.112,.012,1,(1,.92)),LM,.0055)
+    def elo(P): a=np.arctan2(P[:,0],-P[:,2]); return .0042*np.sin(a*58)
+    p=cola(b,[(x,.372-.150*(1-(x/.135)**2)) for x in np.linspace(-.135,.135,25)],.010,-.42); cn.p('ouro',desl(tubo(p,.0135),lambda P:.0040*np.sin(P[:,0]*330)),OU,.0042); c=p[12]
+    cn.p('ouro',Vol(elip(c+[0,-.040,-.012],(.040,.040,.012)),OU).s(toro(c+[0,-.040,-.024],.030,.0035,2),.002,'#8a6410').u(caixa(c+[0,-.040,-.024],(.010,.040,.006),.003),.002,'#fff0b0').u(elip(c+[.010,-.056,-.024],(.012,.009,.005)),.002,'#fff0b0'),None,.0032)      # medalhão com nota musical
+    pernas(cn,'pele',PE,None,dobras=0,gordo=.92); cn.p('tecido_pop',Vol(esp(tubo(curva([(.105,.06,0),(.162,.098,-.16),(.200,.108,-.31)],12),raios([.112,.112,.106],12))),CI).t(lambda P,C:np.where((np.abs(np.abs(P[:,0])-.215-.10*np.clip(-P[:,2],0,.3)*0)<.020)[:,None],lin(LM)[None],C)).r(lambda P:.005*np.sin(P[:,2]*44+fbm(P,12,2)*3)),None,.0072)
+    cn.p('tecido_pop',esp(tubo([(.152,.020,-.590),(.156,.060,-.555)],[.060,.058])),'#ffffff',.0065); tenis(cn,'#ffffff',LM,'couro',RS,CI); cn.faz()
+    def pulseira(c,no,s,e):
+        n=e/np.linalg.norm(e)
+        if no=='ante' and s>0: c.p('ouro',toro_eixo(e*.72,n,.046,.010),OU,.0042); c.p('ouro',elip(e*.72+V(0,.050,0),(.026,.014,.026)),'#fff0b0',.0042)
+        if no=='ante' and s<0: [c.p('plastico',toro_eixo(e*t,n,.045,.0065),k,.0042) for t,k in((.66,RS),(.72,LM),(.78,CI))]
+    braco(m,'pele',PE,(.076,.064,.046),(.168,.335,0),mao=PE,mat_mao='pele',tipo='mao',dobras=0,pele=PE,enfeite=pulseira)
+    # ---- cabeça
+    cn=no_cabeca(m,.51,.17,.0064); f=cranio(PE,.99,.96,1.02,(.031,.032)); f.t(corado('#c25a48',(.120,.125,-.190),.070,.30)); orelha(f,.228,.185,.02); base=Vol(f.o[0][1],PE); base.o=list(f.o)
+    la,_,_=sorriso(cn,f,.090,.092,.036,.058,'#a24a48',lambda P:np.where(((P[:,0]>.016)&(P[:,0]<.044))[:,None],lin('#ffc21a')[None],lin('#fffaf0')[None]),alt=.030,grosso=.0070,lado=.10); cn.p('pele',la)
+    # sobrancelha com o risquinho e bigode fininho
+    sobrancelha(cn,f,[(.050,.330),(.100,.352),(.118,.350)],[.008,.012,.010],HA); sobrancelha(cn,f,[(.132,.345),(.150,.338),(.172,.318)],[.009,.008,.003],HA)
+    p=cola(f,curva([(.010,.128,0),(.050,.130,0),(.092,.122,0)],12)[:,:2],.002); cn.p('pelo',ambos(tubo(p,raios([.0035,.0058,.0020],12))),HA,.0040); cn.p('pelo',elip(cola(base,[(0,.022)],.0)[0],(.020,.018,.010)),HA,.0042); cn.p('pele',f)
+    # cabelo nevado, baixinho, com risco do lado e degradê
+    def corte(P): z=P[:,2]; x=np.abs(P[:,0]); return .376-.040*passo(x,.12,.20)-.135*passo(z,-.095,-.030)*passo(x,.10,.17)-.12*passo(z,.03,.15)-P[:,1]
+    def nev(P): C=np.tile(lin(NV),(len(P),1)); g=fbm(P,70,2)[:,None]; C=C*(.90+.16*g); lado=1-passo(P[:,1],.215,.330); C=mistura(C,np.tile(lin('#7a5a36'),(len(P),1)),lado*.75); r=np.abs(P[:,1]-(.350+.22*(P[:,2]-.02))); return np.where(((r<.0075)&(P[:,2]>-.03)&(P[:,2]<.13)&(np.abs(P[:,0])>.13))[:,None],lin(PE)[None],C)
+    cn.p('pelo',Vol(inter(infla(base,.016),corte),nev).r(lambda P:.0030*np.abs(ruido(P,75))),None,.0052)
+    # óculos de lente única por lado, espelhada
+    def lente(s): return lambda P:mistura(mistura(np.tile(lin('#ff3fa8'),(len(P),1)),np.tile(lin('#ff9a2a'),(len(P),1)),passo(P[:,1],.205,.262)),np.tile(lin('#3fe0ff'),(len(P),1)),np.exp(-((P[:,0]*s*1.0-.055-(P[:,1]-.235)*.9)/.014)**2)*.9+passo(np.abs(P[:,0]),.125,.180)*.6)
+    for s in(-1,1):
+        c0=V(s*.100,.236,-.200); R=rotY(s*.50)@rotZ(s*.20); lf=lambda k,c0=c0,R=R:(lambda P:(lambda q:np.maximum((np.abs(q[:,0]/(.102*k))**2.6+np.abs((q[:,1]-.10*q[:,0])/(.062*k))**2.6)**(1/2.6)-1,np.abs(q[:,2])/.030-1)*.030)((P-c0)@R)); cn.p('brilho',inter(lf(1.0),elip(c0+[0,0,.060],(.150,.110,.092))),lente(s),.0038); cn.p('metal',inter(lf(1.13),elip(c0+[0,0,.058],(.215,.165,.0985)),lambda P,lf=lf:-lf(.93)(P)),'#20232b',.0040); cn.p('metal',fio([(s*.188,.252,-.150),(s*.232,.240,-.060),(s*.244,.222,.020)],[.015,.011,.007],10),'#20232b',.0045)
+    cn.p('metal',fio([(-.034,.246,-.234),(0,.254,-.246),(.034,.246,-.234)],.0110,8),'#20232b',.0042)
+    for s in(-1,1): cn.p('brilho',elip((s*.252,.140,.004),(.011,.011,.011)),'#ffffff' if s<0 else OU,.0036)
+    cn.faz()
+def governo(m):
+    """Zé do Governo: a camisa branca do governo, com a bandeira e o nome no peito, jeans, bigodinho ralo, cachinhos e lápis na orelha"""
+    from PIL import Image,ImageDraw,ImageFont; import os
+    PE='#c08455'; BR='#f8f8f4'; AZ='#1747a6'; AM='#ffc81e'; VM='#e02a30'; VD='#14904a'; JE='#3c5f96'; HA='#1d110d'; FO=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','fontes')
+    im=Image.new('RGB',(1040,760),BR); d=ImageDraw.Draw(im); X,Y,W,Hh=350,470,340,250; d.rectangle((X,Y,X+W,Y+165),AZ); d.rectangle((X,Y+165,X+W,Y+Hh),'#ffffff'); d.rectangle((X-4,Y-4,X+W+4,Y+Hh+4),outline='#9aa6bd',width=5)      # bandeira de Pernambuco
+    for k,c in enumerate((VM,AM,VD)): r=135-k*22; d.arc((X+W/2-r,Y+160-r,X+W/2+r,Y+160+r),180,360,fill=c,width=23)
+    d.ellipse((X+W/2-26,Y+100,X+W/2+26,Y+152),AM); d.ellipse((X+W/2-9,Y+4,X+W/2+9,Y+22),AM); d.rectangle((X+W/2-9,Y+176,X+W/2+9,Y+242),VM); d.rectangle((X+W/2-30,Y+192,X+W/2+30,Y+210),VM)
+    for tx,y,larg,c in(('GOVERNO',16,1000,AZ),('DE PERNAMBUCO',282,1000,AZ)):
+        n=400
+        while True:
+            F=ImageFont.truetype(os.path.join(FO,'titulo.ttf'),n); q=d.textbbox((0,0),tx,font=F)
+            if q[2]-q[0]<=larg: break
+            n-=4
+        d.text((520-(q[2]+q[0])/2,y-q[1]),tx,font=F,fill=c)
+    cn=no_corpo(m); f=tronco(BR,1.0,1.02).r(vinco(.0038)); f.t(lambda P,C:np.where((np.abs(P[:,1]-.112)<.014)[:,None],lin(AZ)[None],np.where((np.abs(P[:,1]-.086)<.007)[:,None],lin(AM)[None],C))); cn.p('tecido_pop',f); b=Vol(f.o[0][1],BR); b.o=list(f.o)
+    cn.p('tecido_pop',inter(lambda P:b(P)-.0036+.0060*passo(np.maximum(np.abs(P[:,0])-.142,np.abs(P[:,1]-.300)-.100),-.012,0),lambda P:-b(P)-.007,lambda P:np.abs(P[:,0])-.146,lambda P:np.abs(P[:,1]-.300)-.104,lambda P:P[:,2]),desenho(im,0,.300,.268),.0026)
+    cn.p('pele',tubo([(0,.35,0),(0,.50,0)],[.100,.076]),PE); cn.p('tecido_pop',toro((0,.416,-.002),.110,.016,1,(1,.92)),AZ,.0055)
+    pernas(cn,'tecido_pop',JE,'#1c1f27','#f4f4ee',.96,dobras=.0055,cadarco='#ffffff'); cn.faz()
+    braco(m,'pele',PE,(.074,.060,.043),(.168,.335,0),mao=PE,mat_mao='pele',tipo='mao',dobras=0,pele=PE,enfeite=manga_curta(BR,AZ))
+    # ---- cabeça
+    cn=no_cabeca(m,.51,.17,.0064); f=cranio(PE,.98,.90,1.10,(.027,.028)); f.t(corado('#dc6a52',(.120,.128,-.190),.070,.38)); orelha(f,.232,.185,.02,1.18); olhos_h(cn,f,.090,.230,-.136,.080,'#4a2814',.80,.90,-.10)
+    base=Vol(f.o[0][1],PE); base.o=list(f.o); la,_,_=sorriso(cn,f,.082,.092,.034,.056,'#ab4f45',alt=.026,grosso=.0068,lado=-.16); cn.p('pele',la)
+    for s,h in((-1,.030),(1,.0)): p=cola(f,curva([(s*.044,.332+h,0),(s*.096,.356+h,0),(s*.156,.330+h,0)],16)[:,:2],.004); cn.p('pelo',tubo(p,raios([.007,.0115,.004],16)),HA,.0046)      # uma sobrancelha desconfiada
+    for s in(-1,1): p=cola(f,curva([(s*.012,.126,0),(s*.044,.124,0),(s*.078,.114,0)],10)[:,:2],.001); cn.p('pelo',tubo(p,raios([.0026,.0042,.0018],10)),'#4a2c1e',.0036)
+    cn.p('pele',f)
+    def lados(P): z=P[:,2]; x=np.abs(P[:,0]); return .350-.130*passo(z,-.070,-.010)*passo(x,.10,.17)-.12*passo(z,.03,.15)-P[:,1]
+    cn.p('pelo',Vol(inter(infla(base,.007),lados),HA).t(lambda P,C:mistura(C,np.tile(lin('#6a4630'),(len(P),1)),(1-passo(P[:,1],.18,.33))*.7)),None,.0062)
+    cabelo_cachos(cn,HA,[((0,.385,.030),(.196,.110,.180)),((0,.420,-.090),(.150,.075,.095)),((.090,.430,-.030),(.100,.080,.110)),((-.090,.430,-.030),(.100,.080,.110))],.0080)
+    u=V(-.02,.34,-1); u/=np.linalg.norm(u); o=V(-.250,.226,.085); cn.p('madeira',tubo([o,o+u*.170],.0115),AM,.0042); cn.p('madeira',tubo([o+u*.170,o+u*.204],[.0112,.0030]),'#f0cfa0',.0036); cn.p('borracha',elip(o-u*.012,(.0125,.0125,.016)),'#f08a9a',.0042); cn.faz()
 K_h=['#e4262c','#ffd21a']
-PIL=dict(amandinha=amandinha,mel=mel,capivara=capivara,maestro=maestro,cangaceira=cangaceira,boi=boi,ursa=ursa,sahur=sahur,passista=passista,caboclo=caboclo,boneco=boneco,galo=galo,tubarao=tubarao,caranguejo=caranguejo,papangu=papangu)
+PIL=dict(passinho=passinho,governo=governo,amandinha=amandinha,mel=mel,capivara=capivara,maestro=maestro,cangaceira=cangaceira,boi=boi,ursa=ursa,sahur=sahur,passista=passista,caboclo=caboclo,boneco=boneco,galo=galo,tubarao=tubarao,caranguejo=caranguejo,papangu=papangu)

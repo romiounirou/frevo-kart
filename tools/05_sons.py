@@ -53,6 +53,22 @@ def fx():
     r=filt(ruido(d,15),900,3800); F['pneu']=r*.8+sum(np.sin(2*np.pi*f*t+3*np.sin(2*np.pi*11*t)) for f in(1130,1510))*.35
     for n,x in F.items(): grava(n,x,3)
     return 'efeitos '+str(len(F))
+def golpes():      # brega funk do MC Passinho e sineta da escola
+    F={}; d16=.085; n=int(SR*(32*d16+.5)); x=np.zeros(n)
+    def poe(y,p,v): i=int(p*d16*SR); x[i:i+len(y)]+=y[:n-i]*v
+    t=T(.20); bumbo=np.sin(2*np.pi*(52*t+7*(1-np.exp(-t/.022))*.5))*np.exp(-t/.075)+filt(ruido(.20,41),1500,6000)*.25*np.exp(-t/.004)
+    t=T(.13); lata=(sum(np.sin(2*np.pi*f*t) for f in(782,1240,1893,2710))*.28+filt(ruido(.13,42),2200,9000)*.8)*np.exp(-t/.032)
+    t=T(.05); chia=filt(ruido(.05,43),6500)*np.exp(-t/.012)
+    for i in range(32):
+        if i%16 in(0,3,6,8,11,14): poe(bumbo,i,1.25)
+        if i%16 in(3,6,11,14) or i in(29,31): poe(lata,i,.75)
+        if i%2==0: poe(chia,i,.35)
+    for p,m in((0,69),(3,72),(6,76),(8,74),(11,72),(14,69),(16,67),(19,72),(22,76),(24,79),(27,76),(30,74)):
+        t=T(.20); f=mid(m); y=np.tanh(2.2*(np.sin(2*np.pi*f*t)+.5*np.sin(4*np.pi*f*t)+.33*np.sin(6*np.pi*f*t)))*np.exp(-t/.085); poe(y,p,.36); poe(y,p+1.5,.12); t=T(.22); g=mid(m-36); poe(np.tanh(2*np.sin(2*np.pi*g*t))*np.exp(-t/.12),p,.55)
+    F['passinho']=np.tanh(x*.8)
+    t=T(1.35); am=.35+.65*np.abs(np.sin(2*np.pi*11.5*t))**.5; F['sineta']=(sum(np.sin(2*np.pi*f*t)*a for f,a in((1410,1),(2230,.7),(3380,.5),(4720,.3)))*am+filt(ruido(1.35,44),3000)*.12*am)*np.minimum(t/.01,1)*np.where(t>.95,np.exp(-(t-.95)/.11),1)
+    for k,y in F.items(): grava(k,y,4)
+    return 'golpes '+str(len(F))
 def rua():      # cena viva: o que tomba, late, voa e estoura
     F={}; bate=lambda t,f,d:np.sin(2*np.pi*f*t*np.exp(-t*2.5))*np.exp(-t/d)
     t=T(.45); F['tomba_plastico']=sum(np.where(t>a,bate(np.maximum(t-a,0),f,.045)*g,0) for a,f,g in((0,310,1),(.13,365,.5),(.23,340,.3)))+filt(ruido(.45,21),700,3800)*np.exp(-t/.030)*.9
@@ -184,6 +200,7 @@ MUS=dict(musica_frevo=frevo,musica_mangue=mangue,musica_ciranda=ciranda,musica_m
 def faz(n): 
     if n=='fx': return fx()
     if n=='rua': return rua()
+    if n=='golpes': return golpes()
     x=MUS[n](); grava(n,x,5,.8); return n+f' {len(x)/SR:.1f}s'
 if __name__=='__main__':
-    with ProcessPoolExecutor(3) as e: print(*e.map(faz,sys.argv[1:] or ['musica_frevo','musica_mangue','musica_ciranda','musica_menu','fx','rua']),sep='\n')
+    with ProcessPoolExecutor(3) as e: print(*e.map(faz,sys.argv[1:] or ['musica_frevo','musica_mangue','musica_ciranda','musica_menu','fx','rua','golpes']),sep='\n')

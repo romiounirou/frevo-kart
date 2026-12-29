@@ -4,6 +4,7 @@ class_name Gesto extends RefCounted
 const TOMBO := 1.012        # inclinação do volante (igual a tools/03_modelos.py)
 const PULSO := Vector3(.197, .062, .022)
 var id := ""
+var moda := ""                # coreografia emprestada: quem é pego pelo passinho dança como o MC
 var piloto: Node3D; var cabeca: Node3D; var volante: Node3D
 var festa := 0.0             # 0 dirigindo, 1 comemorando
 var quer := false            # liga a comemoração
@@ -65,7 +66,7 @@ func _braco(m: Dictionary, rel: Transform3D, vol: float, f: float, q: Dictionary
 ## Coreografia de cada um, no compasso do frevo. Mãos em braçadas a partir do ombro (x para fora, y para cima, -z para a frente).
 func _passo() -> Dictionary:
 	var b := t * TAU * 2.25; var s := sin(b); var c := cos(b); var s2 := sin(b * .5); var s4 := sin(b * .25)
-	match id:
+	match moda if moda != "" else id:
 		"passista": return {"me": Vector3(.35, .70 + .28 * s, -.25), "md": Vector3(.35, .70 - .28 * s, -.25), "tor": Vector3(0, .42 * s2, .16 * s2), "cab": Vector3(.08, 0, .20 * s), "pos": Vector3(0, absf(s) * .05, 0)}
 		"amandinha":      # braços do balé: segunda posição, sobem em coroa e o corpo gira
 			var al := .5 - .5 * cos(b * .25); var lado := sin(b * .125); return {"me": Vector3(.92 - .62 * al, .12 + .80 * al, -.22), "md": Vector3(.92 - .62 * al, .12 + .80 * al, -.22), "tor": Vector3(-.05 * al, .95 * lado, .10 * s4), "cab": Vector3(-.10 + .16 * al, -.45 * lado, .16 * s4), "pos": Vector3(0, .07 * al, 0)}
@@ -74,6 +75,10 @@ func _passo() -> Dictionary:
 		"capivara": return {"me": Vector3(.52, .20 + .05 * s2, -.40), "md": Vector3(.52, .62 + .10 * s2, -.20), "tor": Vector3(-.06, .10 * s4, .05 * s2), "cab": Vector3(-.06, .16 * s4, .04 * s2), "pos": Vector3(0, absf(s2) * .02, 0)}
 		"maestro": return {"me": Vector3(.60 + .20 * s2, .42 - .22 * s, -.45), "md": Vector3(.60 - .20 * s2, .55 + .34 * s, -.40), "tor": Vector3(.05 * s, .22 * s2, 0), "cab": Vector3(.12 * s, .18 * s2, .06 * s2), "pos": Vector3(0, absf(s2) * .03, 0)}
 		"boi": return {"me": Vector3(.80, .10 + .20 * s2, -.20), "md": Vector3(.80, .10 - .20 * s2, -.20), "tor": Vector3(-.14 + .10 * s, .50 * s2, .10 * s2), "cab": Vector3(-.28 + .20 * s, .40 * s2, .16 * s), "pos": Vector3(.04 * s2, absf(s) * .05, 0)}
+		"passinho":      # tranco de quadril no grave e braços alternados
+			var tr := maxf(0.0, s); return {"me": Vector3(.42, .02 + .52 * maxf(0.0, s2), -.50), "md": Vector3(.42, .02 + .52 * maxf(0.0, -s2), -.50), "tor": Vector3(.30 * tr - .10, .34 * s2, .20 * s2), "cab": Vector3(-.24 * tr + .06, -.20 * s2, .16 * s2), "pos": Vector3(.07 * s2, absf(c) * .04, -.06 * tr)}
+		"governo":      # mostra a camisa, depois joga os braços para o alto
+			var k2 := smoothstep(.50, .62, fmod(t, 2.2) / 2.2) - smoothstep(.92, 1.0, fmod(t, 2.2) / 2.2); return {"me": Vector3(-.02 + .06 * absf(s2), -.18 + .05 * s, -.42).lerp(Vector3(.45, .84 + .10 * s, -.12), k2), "md": Vector3(-.02 + .06 * absf(s2), -.18 - .05 * s, -.42).lerp(Vector3(.45, .84 - .10 * s, -.12), k2), "tor": Vector3(-.12 * (1.0 - k2), .20 * s2, .08 * s * k2), "cab": Vector3(-.16 + .24 * k2, .22 * s2 * (1.0 - k2), .14 * s * k2), "pos": Vector3(0, .06 * k2 * absf(s), 0)}
 		"cangaceira": return {"me": Vector3(.78, -.02 + .06 * s, .05), "md": Vector3(.35, .88 + .10 * s, -.18), "tor": Vector3(0, .34 * s2, .10 * s), "cab": Vector3(.06, -.30 * s2, .08 * s), "pos": Vector3(.05 * s2, absf(s) * .05, 0)}
 		"caboclo": return {"me": Vector3(.92, .30 + .15 * s, -.15), "md": Vector3(.92, .30 - .15 * s, -.15), "tor": Vector3(0, .65 * s2, 0), "cab": Vector3(.05, .30 * s2, .42 * sin(b * 1.5)), "pos": Vector3(0, absf(s2) * .04, 0)}
 		"boneco": return {"me": Vector3(.86, .05 + .42 * s2, -.10), "md": Vector3(.86, .05 - .42 * s2, -.10), "tor": Vector3(0, .62 * s4, .10 * s2), "cab": Vector3(.06, .35 * s4, .10 * s2), "pos": Vector3(0, absf(s2) * .06, 0)}

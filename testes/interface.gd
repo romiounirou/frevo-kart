@@ -28,7 +28,7 @@ func _garagem(ch: String) -> void:
 	await _q(10); var g: Control = _tela("TelaGaragem"); ok[ch] = g != null
 	if g == null: return
 	await _t(KEY_RIGHT); await _t(KEY_ENTER); ok["peca_trancada"] = _tela("TelaGaragem") != null; await _t(KEY_LEFT); await _t(KEY_ENTER)
-const ESPERADO := {"modos": true, "pilotos": true, "garagem": true, "peca_trancada": true, "volta_garagem": true, "carreira": true, "trancada": true, "etapa": "recife_antigo rapida 0", "piloto_trancado": true, "volta_mapa": true, "piloto": "amandinha", "pistas": true, "pista": "via_mangue", "ritmo": 2, "voltou": true, "mouse_piloto": "boneco", "mouse_pista": "olinda", "sorteio": "?", "correr": "olinda", "corrida_abriu": true, "corrida_montada": true, "voltou_ao_menu": true, "dupla_pistas": true}
+const ESPERADO := {"modos": true, "pilotos": true, "garagem": true, "peca_trancada": true, "volta_garagem": true, "carreira": true, "trancada": true, "etapa": "recife_antigo rapida 0", "piloto_trancado": true, "volta_mapa": true, "piloto": "amandinha", "pistas": true, "pista": "via_mangue", "ritmo": 2, "voltou": true, "mouse_piloto": "governo", "mouse_pista": "olinda", "sorteio": "?", "correr": "olinda", "corrida_abriu": true, "corrida_montada": true, "voltou_ao_menu": true, "dupla_pistas": true}
 func _confere() -> void:
 	var ruim := []
 	for k in ["p1", "ocupado", "p1_ficou"]:

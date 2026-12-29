@@ -5,8 +5,8 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 ## Regras da direção do jogo
 - **Livro de arte:** mudou algo que se vê ou se sente? Antes do commit, rode `livro/atualiza.sh "título curto" "o que mudou e por quê"` (aceita imagens no fim) e inclua `livro/` no commit. Só entra o que aconteceu de verdade.
 - **O Quackbo não muda.** Ele vem de `tools/fontes/quackbo.glb` e é a régua de qualidade dos outros pilotos.
-- **Amandinha** é bailarina, ruiva e de olhos castanhos. **Mel Cabrita** é uma maltês branca de pelo comprido. A **capivara** é fofinha. Fotos enviadas pelo autor servem só de referência e não entram no repositório nem no livro.
-- **Carreira** (`scripts/carreira.gd`): os dez pilotos originais, Amandinha e Mel ficam sempre abertos; capivara, maestro, boi e cangaceira se conquistam nos duelos. Peça nova precisa de modelo em `tools/pecas.py`, miniatura em `texturas/pecas` e um jeito de ser liberada.
+- **Amandinha** é bailarina, ruiva e de olhos castanhos. **Mel Cabrita** é uma maltês branca de pelo comprido. A **capivara** é fofinha. **MC Passinho** dança brega funk; **Zé do Governo** veste a camisa do governo, com o nome e a bandeira de Pernambuco e sem logotipo de gestão. Fotos enviadas pelo autor servem só de referência e não entram no repositório nem no livro.
+- **Carreira** (`scripts/carreira.gd`): os dez pilotos originais, Amandinha, Mel, MC Passinho e Zé do Governo ficam sempre abertos; capivara, maestro, boi e cangaceira se conquistam nos duelos. Peça nova precisa de modelo em `tools/pecas.py`, miniatura em `texturas/pecas` e um jeito de ser liberada.
 - Shopping, loja e empresa não levam nome real.
 - **La Ursa** segue a foto de referência do autor: máscara de papel machê, olhos caídos e separados, bocarra, corpo felpudo.
 - Ruas, prédios e marcos o mais fiéis possível. O que for estimado deve ser dito como estimativa.

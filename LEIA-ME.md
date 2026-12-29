@@ -1,6 +1,6 @@
 # Frevo Kart
 
-Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São dezesseis pistas, dezesseis pilotos, modo carreira com kart para montar, mais sete modos, catorze itens e tela dividida para dois jogadores.
+Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São dezesseis pistas, dezoito pilotos, modo carreira com kart para montar, mais sete modos, catorze itens e tela dividida para dois jogadores.
 
 ## Jogar
 
@@ -126,6 +126,8 @@ Notas de 1 a 5.
 | Quackbo | 4 | 4 | 2 | 4 |
 | Tung Tung Tung Sahur | 5 | 3 | 2 | 3 |
 | Amandinha | 4 | 4 | 5 | 1 |
+| MC Passinho | 4 | 5 | 4 | 1 |
+| Zé do Governo | 3 | 4 | 4 | 3 |
 | Mel Cabrita | 3 | 5 | 4 | 1 |
 | Capivara do Capibaribe (carreira) | 2 | 4 | 4 | 4 |
 | Maestro (carreira) | 4 | 3 | 4 | 3 |
@@ -160,6 +162,8 @@ O **frevômetro** enche com derrapagem, manobra no ar, ultrapassagem, moeda, vá
 | Papangu | Mela-mela geral: suja a tela de quem está à frente e ganha embalo |
 | Quackbo | Rajada de coco: seis cocos em sequência |
 | Tung Tung Tung Sahur | Tacada: três giros do taco, que derrubam quem estiver ao alcance |
+| MC Passinho | Solta o passinho: turbo e brega funk; quem está perto dança sem querer e perde velocidade |
+| Zé do Governo | Gazeou a aula: toca a sineta, voa caderno, turbo longo e nada pega nele por uns segundos |
 | Amandinha | Pirueta: gira na ponta, solta pétalas, empurra quem encosta e sai com turbo |
 | Mel Cabrita | Latido: o susto para quem está em volta, e ela dispara |
 | Capivara do Capibaribe | Chama o toró, fica protegida e acelera na água |
