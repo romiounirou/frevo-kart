@@ -1,6 +1,6 @@
 class_name Carreira extends RefCounted
-## Modo carreira: dez capítulos de quatro etapas. As etapas dão estrelas, os duelos liberam pilotos e as moedas de qualquer corrida abrem peças.
-## etapa: nome, modo, pista, ritmo, horário ("" = o da pista), texto, rival do duelo, peças do rival
+## Modo carreira: dez capítulos de quatro etapas. As etapas dão estrelas, cada duelo libera o rival vencido (e, em seis deles, uma peça especial), e as moedas de qualquer corrida abrem peças e pilotos.
+## etapa: nome, modo, pista, moto (cilindrada), horário ("" = o da pista), texto, rival do duelo, peças do rival
 const CAPS := [
 	{"nome": "Concentração", "pista": "recife_antigo", "premio": "pil_capivara", "tx": "O bloco ainda está se juntando. Hora de aprender o caminho.", "e": [
 		["Primeira saída", "rapida", "recife_antigo", 0, "", "Oito karts pelo Marco Zero."],
@@ -42,21 +42,22 @@ const CAPS := [
 		["Entre as alamedas", "eliminacao", "santo_amaro", 1, "", "Rua estreita, lua alta e um a menos a cada vinte segundos."],
 		["Maré baixa", "tempo", "novo_cais", 2, "", "Três voltas ao pôr do sol, sem ninguém na frente."],
 		["Duelo da meia-noite", "duelo", "santo_amaro", 2, "", "O Galo da Madrugada chegou cedo demais. Ou tarde.", "galo", {"corpo": "corpo_flecha", "roda": "roda_neon", "asa": "asa_estandarte"}]]},
-	{"nome": "Arrastão", "pista": "casa_forte", "premio": "pil_cangaceira", "tx": "Terça-feira gorda. Agora é ritmo de Arrastão.", "e": [
-		["Sombra boa", "rapida", "casa_forte", 2, "", "Casa Forte e Poço da Panela no ritmo mais rápido."],
+	{"nome": "Arrastão", "pista": "casa_forte", "premio": "pil_cangaceira", "tx": "Terça-feira gorda. Agora é hora de acelerar.", "e": [
+		["Sombra boa", "rapida", "casa_forte", 2, "", "Casa Forte e Poço da Panela com o motor cheio."],
 		["Conde da Boa Vista", "eliminacao", "derby", 2, "noite", "A avenida acesa e ninguém querendo ser o último."],
 		["Guerra no mangue", "batalha", "retornos", 2, "", "Três balões e dois retornos."],
 		["Duelo da Cangaceira", "duelo", "via_mangue", 2, "tarde", "Ela não pede passagem.", "cangaceira", {"corpo": "corpo_buggy", "roda": "roda_cravo", "asa": "asa_aerofolio"}]]},
 	{"nome": "Quarta-feira ingrata", "pista": "travessia", "premio": "cor_ouro", "tx": "Acabou o Carnaval. Falta dizer isso ao Sahur.", "e": [
-		["Último baque", "rapida", "recife_antigo", 2, "noite", "O Marco Zero de madrugada, no ritmo de Arrastão."],
+		["Último baque", "rapida", "recife_antigo", 2, "noite", "O Marco Zero de madrugada, sem ninguém tirando o pé."],
 		["Moeda de ouro", "moedas", "boa_viagem", 2, "por", "Dois minutos, sete rivais e a orla inteira."],
 		["Sé de noite", "rapida", "olinda", 2, "noite", "Ladeira, farol e pedra lisa."],
 		["Duelo final", "duelo", "travessia", 2, "por", "Tung Tung Tung Sahur, do Marco Zero ao Alto da Sé.", "sahur", {"corpo": "corpo_flecha", "roda": "roda_sombrinha", "asa": "asa_sombrinha"}]]},
 ]
-## Ordem em que as moedas abrem as peças: uma a cada PRECO moedas juntadas.
+## Ordem em que as moedas abrem peças e pilotos: um a cada PRECO moedas juntadas, em qualquer modo. Os pilotos daqui também saem no duelo deles, o que vier primeiro.
 const PRECO := 25
-const FILA := ["cor_frevo", "roda_branca", "asa_prancha", "corpo_rolima", "cor_mangue", "asa_alfaia", "roda_cravo", "cor_caju", "corpo_buggy", "asa_estandarte", "cor_mare", "roda_carroca", "asa_sombrinha", "corpo_besouro", "cor_goiaba", "roda_sombrinha", "cor_noite", "corpo_jangada", "asa_vela", "cor_perola", "cor_grafite"]
-const TRANCADOS := ["capivara", "maestro", "boi", "cangaceira"]
+const FILA := ["cor_frevo", "roda_branca", "pil_quackbo", "asa_prancha", "corpo_rolima", "cor_mangue", "pil_tubarao", "asa_alfaia", "roda_cravo", "cor_caju", "corpo_buggy", "pil_caboclo", "asa_estandarte", "cor_mare", "roda_carroca", "pil_ursa", "asa_sombrinha", "corpo_besouro", "cor_goiaba", "roda_sombrinha", "pil_galo", "cor_noite", "corpo_jangada", "asa_vela", "cor_perola", "pil_sahur", "cor_grafite"]
+const FILA_14 := ["cor_frevo", "roda_branca", "asa_prancha", "corpo_rolima", "cor_mangue", "asa_alfaia", "roda_cravo", "cor_caju", "corpo_buggy", "asa_estandarte", "cor_mare", "roda_carroca", "asa_sombrinha", "corpo_besouro", "cor_goiaba", "roda_sombrinha", "cor_noite", "corpo_jangada", "asa_vela", "cor_perola", "cor_grafite"]      # a ordem até a versão 1.4: quem já tinha a peça continua com ela
+const TRANCADOS := ["capivara", "maestro", "quackbo", "boi", "tubarao", "caboclo", "ursa", "galo", "cangaceira", "sahur"]      # na ordem dos capítulos
 const BONUS := [10, 8, 6, 5, 4, 3, 2, 1]
 const NOTA_TEMPO := [.62, .74, .84]      # média da volta, em fração da velocidade do ritmo, para 1, 2 e 3 estrelas
 static func est() -> Dictionary:
@@ -64,6 +65,7 @@ static func est() -> Dictionary:
 	var c: Dictionary = Jogo.cfg.carreira
 	if not c.get("estrelas") is Dictionary: c["estrelas"] = {}
 	if not c.has("moedas"): c["moedas"] = 0
+	if not c.get("tinha") is Array: c["tinha"] = FILA_14.slice(0, int(int(c.moedas) / float(PRECO)))
 	return c
 static func estrelas(c: int, e: int) -> int: return int(est().estrelas.get("%d.%d" % [c, e], 0))
 static func soma() -> int:
@@ -83,14 +85,21 @@ static func proxima() -> Vector2i:
 ## um piloto (pil_x) ou peça já foi liberado?
 static func tem(id: String) -> bool:
 	if Jogo.args.has("tudo") or Jogo.cfg.get("tudo", false) or id in Garagem.BASE.values(): return true
-	for c in CAPS.size(): if CAPS[c].premio == id: return fechado(c)
-	var i := FILA.find(id); return i < 0 or moedas() >= (i + 1) * PRECO
+	var c := duelo_de(id); if c >= 0 and fechado(c): return true
+	var i := FILA.find(id); if i < 0: return c < 0
+	return moedas() >= (i + 1) * PRECO or id in est().tinha
+## capítulo cujo duelo libera este piloto ou peça (-1 se só sai com moedas)
+static func duelo_de(id: String) -> int:
+	for c in CAPS.size(): if id in premios(c): return c
+	return -1
+static func premios(c: int) -> Array: var p := "pil_" + str(CAPS[c].e[3][6]); return [p] if CAPS[c].premio == p else [p, CAPS[c].premio]
 static func piloto_livre(id: String) -> bool: return not id in TRANCADOS or tem("pil_" + id)
 static func pilotos_livres() -> Array: return Jogo.PILOTOS.keys().filter(func(p: String): return piloto_livre(p))
 ## o que falta para liberar, em uma frase
 static func falta(id: String) -> String:
-	for c in CAPS.size(): if CAPS[c].premio == id: return "Vença o duelo do capítulo %d da carreira." % (c + 1)
-	var n := (FILA.find(id) + 1) * PRECO - moedas(); return "Falta 1 moeda." if n == 1 else "Faltam %d moedas." % n
+	var c := duelo_de(id); var i := FILA.find(id); var n := (i + 1) * PRECO - moedas()
+	if c >= 0: return "Vença o duelo do capítulo %d da carreira" % (c + 1) + ("." if i < 0 else " ou junte mais %s." % ("1 moeda" if n == 1 else "%d moedas" % n))
+	return "Falta 1 moeda." if n == 1 else "Faltam %d moedas." % n
 static func nome(id: String) -> String: return Jogo.PILOTOS[id.trim_prefix("pil_")][0] if id.begins_with("pil_") else Garagem.PECAS[id][0]
 static func etapa() -> Array: return CAPS[Jogo.carreira.x].e[Jogo.carreira.y] if Jogo.carreira.x >= 0 else []
 static func prepara(c: int, e: int) -> void:
@@ -112,7 +121,9 @@ static func nota(lugar: int, karts: int, tempo: float) -> int:
 	return maxi(0, 4 - lugar)
 ## Fecha as contas de uma corrida. Devolve estrelas, moedas ganhas e a lista do que foi liberado agora.
 static func apura(lugar: int, karts: int, tempo: float, moe: int) -> Dictionary:
-	var c := est(); var tudo := (FILA + CAPS.map(func(q: Dictionary): return q.premio)); var antes := tudo.filter(func(i: String): return tem(i)); var n := nota(lugar, karts, tempo); var g := 2
+	var c := est(); var tudo := FILA.duplicate()
+	for k in CAPS.size(): for p: String in premios(k): if not p in tudo: tudo.append(p)
+	var antes := tudo.filter(func(i: String): return tem(i)); var n := nota(lugar, karts, tempo); var g := 2
 	if Jogo.modo == "moedas": g = int(moe / 3.0)
 	elif not Jogo.modo in ["tempo", "passeio"]: g = moe
 	if Jogo.modo == "tempo": g = 4

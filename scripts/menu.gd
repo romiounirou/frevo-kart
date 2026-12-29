@@ -128,6 +128,7 @@ func _traz_karts() -> void:
 	ResourceLoader.load_threaded_request(_arq_kart(_vem))
 func _limpa(volta := Callable()) -> Control:
 	if _pag: _pag.queue_free()
+	_guarda_moto()
 	_voltar = volta; _pag = Control.new(); _pag.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _pag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_pag); _fundo = "frevo"; _tc = 0.0; _no_titulo = false; return _pag
 func _poe(c: Control, r: Rect2, ax := 0.0, ay := 0.0) -> Control:
 	_pag.add_child(c); c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay; c.offset_left = r.position.x; c.offset_top = r.position.y; c.offset_right = r.end.x; c.offset_bottom = r.end.y; return c
@@ -211,7 +212,7 @@ func modos() -> void:
 			Jogo.carreira = Vector2i(-1, -1); _quem = 0
 			if id == "carreira": carreira(); return
 			Jogo.modo = id
-			pilotos(), 430, alt)
+			(pilotos if id == "passeio" else motos).call(), 430, alt)
 		_poe(b, Rect2(34 + (l.size() - 1 - i) * alt * Des.INC, 106 + i * (alt + 6), 430, alt)); b.focus_entered.connect(func(): est.id = id; est.t = _t); bs.append(b)
 		if id == est.id: foco = b
 	pn.draw.connect(func():
@@ -225,6 +226,34 @@ func modos() -> void:
 		for s in Des.linhas(Des.g(), MODO_TX[id], 24, r.size.x - 40): y += 31; Des.texto(pn, Des.g(), Vector2(r.position.x - 26, y), s, 24, Color.WHITE, {ow = 8}))
 	var tw := pn.create_tween().set_loops(); tw.tween_callback(pn.queue_redraw); tw.tween_interval(.016)
 	_botao_voltar(inicio); _desliza(bs); (foco if foco else bs[0]).grab_focus()
+## A cilindrada: quatro motos no lugar da dificuldade. Cada uma muda a velocidade da prova e o quanto os rivais apertam.
+var _motos := {}; var _moto: Node3D
+func _poe_moto(i: int) -> void:
+	if not _motos.has(i): var m: Node3D = (load("res://modelos/moto_%s.glb" % ["50", "100", "150", "300"][i]) as PackedScene).instantiate(); Visual.veste(m); _prato.add_child(m); m.scale = Vector3.ONE * 1.5; _motos[i] = m
+	if _kart: _kart.visible = false
+	for q in _motos: _motos[q].visible = q == i
+	if _moto != _motos[i]: _moto = _motos[i]; _prato.scale = Vector3.ONE * .82; create_tween().tween_property(_prato, "scale", Vector3.ONE, .32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+func _guarda_moto() -> void:
+	if _moto == null: return
+	for q in _motos: _motos[q].visible = false
+	_moto = null
+	if _kart: _kart.visible = true
+func motos() -> void:
+	_limpa(modos); _vitrine_visivel(true); var cam: Camera3D = _vp.get_child(0); cam.v_offset = -.30; cam.h_offset = -.10; _titulo("Escolha a moto"); var bs := []; var est := {t = _t}; var pn := Control.new(); pn.mouse_filter = MOUSE_FILTER_IGNORE; _pag.add_child(pn); pn.set_anchors_and_offsets_preset(PRESET_FULL_RECT); var alt := 92.0
+	for i in 4:
+		var b := _botao(Jogo.CLASSES[i], func(): Jogo.classe = i; _quem = 0; pilotos(), 470, alt); _poe(b, Rect2(34 + (3 - i) * alt * Des.INC, 122 + i * (alt + 12), 470, alt)); bs.append(b)
+		b.focus_entered.connect(func(): Jogo.classe = i; est.t = _t; _poe_moto(i))
+	pn.draw.connect(func():
+		var z := pn.size; var i: int = Jogo.classe; var e := Des.mola((_t - est.t) * 3.0)
+		for k in 4:
+			var r: Rect2 = bs[k].get_rect(); var p := Vector2(r.end.x + 46, r.get_center().y); var eu: bool = k == i; pn.draw_circle(p + Vector2(3, 5), 41, Color(Des.TINTA, .4)); pn.draw_circle(p, 40, Des.TINTA); pn.draw_circle(p, 36, [Color("#12b5a6"), Des.VERM, Des.AZUL, Color("#f07a1a")][k] if eu else Color("#2b4fae")); var cc: PackedStringArray = Jogo.CLASSES_CC[k].split(" "); Des.texto(pn, Des.t(), p + Vector2(0, 9), cc[0], 34 if eu else 30, Color.WHITE, {al = 1, ow = 9}); Des.texto(pn, Des.g(), p + Vector2(0, 27), cc[1], 17, Color.WHITE, {al = 1, ow = 6})
+		var q := Rect2(z.x - 600 + (1.0 - e) * 60.0, z.y - 172, 560, 128); Des.quadro(pn, q, Des.AZUL, Des.NOITE, Color.WHITE, 4.0); var y := q.position.y + 34
+		for s in Des.linhas(Des.g(), Jogo.CLASSES_TX[i], 22, 500): Des.texto(pn, Des.g(), Vector2(q.position.x + 30, y), s, 22, Color.WHITE, {ow = 7}); y += 28
+		for j in 2:
+			var x := q.position.x + 18 + j * 268; var yb := q.end.y - 24; Des.texto(pn, Des.g(), Vector2(x, yb + 7), ["Velocidade", "Rivais"][j], 19, Des.OURO, {ow = 6})
+			for k in 4: var c := Rect2(x + (106 if j == 0 else 66) + k * 34, yb - 9, 30, 17); pn.draw_rect(c.grow(2), Des.TINTA); pn.draw_rect(c, ([Des.VERDE, Des.OURO, Color("#f07a1a"), Des.VERM][k]) if k <= i else Color(1, 1, 1, .16)))
+	var tw := pn.create_tween().set_loops(); tw.tween_callback(pn.queue_redraw); tw.tween_interval(.016)
+	_botao_voltar(modos); _desliza(bs); bs[Jogo.classe].grab_focus()
 ## Emblema redondo de cada modo, desenhado na hora.
 func _des_emblema(c: Control, id: String, p: Vector2) -> void:
 	var T := Des.TINTA; c.draw_circle(p + Vector2(4, 6), 66, Color(T, .4)); c.draw_circle(p, 64, T); c.draw_circle(p, 58, Color.WHITE); c.draw_circle(p, 51, {"carreira": Color("#c2185b"), "rapida": Des.VERM, "copa": Des.AZUL, "tempo": Des.VERDE, "eliminacao": Color("#7a1fa3"), "batalha": Des.BRASA, "moedas": Color("#0c8f8f"), "passeio": Color("#2f86d6")}[id])
@@ -244,7 +273,7 @@ func _des_emblema(c: Control, id: String, p: Vector2) -> void:
 var _p1 := "passista"
 var _quem := 0                  # qual jogador está escolhendo
 func pilotos() -> void:
-	var tras: Callable = (carreira if Jogo.carreira.x >= 0 else modos) if _quem == 0 else func(): _quem = 0; pilotos()
+	var tras: Callable = (carreira if Jogo.carreira.x >= 0 else modos if Jogo.modo == "passeio" else motos) if _quem == 0 else func(): _quem = 0; pilotos()
 	_limpa(tras); _vitrine_visivel(true); (_vp.get_child(0) as Camera3D).v_offset = -.62; var s := TelaPilotos.new(); s.jogador = _quem; s.ocupado = _p1 if Jogo.dois and _quem == 1 else ""; s.mostra.connect(_mostra); s.voltar.connect(tras); s.escolheu.connect(func(id: String):
 		Jogo.piloto = id; garagem())
 	_pag.add_child(s)
@@ -254,7 +283,7 @@ func garagem() -> void:
 	s.pronto.connect(func(c: Dictionary):
 		if _quem == 0: Jogo.cfg.kart = c.duplicate(); Jogo.salva()
 		else: Jogo.kart2 = c.duplicate()
-		if Jogo.dois and _quem == 0: _p1 = id; _quem = 1; Jogo.piloto = "quackbo" if id != "quackbo" else "passista"; pilotos(); return
+		if Jogo.dois and _quem == 0: _p1 = id; _quem = 1; Jogo.piloto = "mel" if id != "mel" else "passista"; pilotos(); return
 		if Jogo.dois: Jogo.piloto2 = id; Jogo.piloto = _p1; pistas(); return
 		if Jogo.carreira.x >= 0: Jogo.ir_corrida()
 		elif Jogo.modo == "copa": classes()

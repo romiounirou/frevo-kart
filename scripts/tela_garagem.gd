@@ -60,7 +60,7 @@ static func moeda(c: CanvasItem, p: Vector2, r := 15.0) -> void:
 static func cofre(c: CanvasItem, dir: Vector2) -> void:      # moedas juntadas e quanto falta para a próxima peça
 	var m := Carreira.moedas(); var n := int(m / float(Carreira.PRECO)); var fim := n >= Carreira.FILA.size(); var r := Rect2(dir.x - 260, dir.y, 250, 42); Des.quadro(c, r, Color("#33429c"), Des.NOITE, Color(1, 1, 1, .5), 1.5); moeda(c, r.position + Vector2(24, 21)); Des.texto(c, Des.t(), r.position + Vector2(50, 30), str(m), 26, Color.WHITE, {ow = 8})
 	if fim: Des.texto(c, Des.g(), r.position + Vector2(236, 28), "Garagem completa", 17, Des.OURO, {al = 2, ow = 6}); return
-	Des.placa(c, Rect2(r.position + Vector2(122, 23), Vector2(112, 9)), Des.TINTA); Des.placa(c, Rect2(r.position + Vector2(122, 23), Vector2(112.0 * (m % Carreira.PRECO) / Carreira.PRECO, 9)), Des.OURO, Des.BRASA); Des.texto(c, Des.g(), r.position + Vector2(234, 18), "Próxima peça", 15, Color.WHITE, {al = 2, ow = 5})
+	Des.placa(c, Rect2(r.position + Vector2(122, 23), Vector2(112, 9)), Des.TINTA); Des.placa(c, Rect2(r.position + Vector2(122, 23), Vector2(112.0 * (m % Carreira.PRECO) / Carreira.PRECO, 9)), Des.OURO, Des.BRASA); Des.texto(c, Des.g(), r.position + Vector2(234, 18), "Próximo prêmio", 15, Color.WHITE, {al = 2, ow = 5})
 func _des_base() -> void:
 	if size.x < 100: return
 	var c := _cam_; var z := size; var T := Des.TINTA; var li := Color(T, 0); var jc: Color = [Des.VERM, Des.AZUL][jogador]

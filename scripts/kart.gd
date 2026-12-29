@@ -107,6 +107,8 @@ var _gv := 0.0
 var _faiscas: Array[GPUParticles3D] = []
 var _fumaca: Array[GPUParticles3D] = []
 var _fogo: Array[GPUParticles3D] = []
+var _brasa: Array[GPUParticles3D] = []
+var _torrao: Array[GPUParticles3D] = []
 var _sombrinha: MeshInstance3D
 var _luz: OmniLight3D
 var _motor: AudioStreamPlayer3D
@@ -139,14 +141,14 @@ func prepara(p: Pista, c: Node, quem: String, h: bool, classe: int) -> void:
 	gesto = Gesto.new(corpo, quem)
 	_sombrinha = MeshInstance3D.new(); _sombrinha.mesh = Visual.malha("item_sombrinha"); _sombrinha.position = Vector3(0, 1.35, .1); _sombrinha.scale = Vector3.ONE * 1.7; _sombrinha.visible = false; corpo.add_child(_sombrinha)
 	for x in [-.62, .62]:
-		_faiscas.append(_part(Vector3(x, .08, .85), 34, .34, Vector3(0, 2.6, 2.4), 1.7, .05, Color.WHITE, true, .5))
-		_fumaca.append(_part(Vector3(x, .12, .9), 26 if h else 14, .95, Vector3(0, .9, 1.2), .7, .62, Color(1, 1, 1, .34), false, 0.0)); _agua.append(_part(Vector3(x, .10, .95), 30 if h else 14, .5, Vector3(0, 2.3, 2.6), .9, .16, Color(.86, .92, .97, .5), false, 1.2, 3))
-	for x in [-.32, .32]: _fogo.append(_part(Vector3(x, .66, 1.3), 24, .2, Vector3(0, .3, 5.0), .4, .17, Color(1, .6, .15), true, .0))
+		_faiscas.append(_part("faisca", Vector3(x, .06, .88), 46))
+		_fumaca.append(_part("pneu", Vector3(x, .10, .95), 44)); _agua.append(_part("gota", Vector3(x, .10, .95), 44)); (_agua[-1].draw_pass_1.surface_get_material(0) as StandardMaterial3D).albedo_color = Color.WHITE * lerpf(1.0, .34, pista.noite); _torrao.append(_part("torrao", Vector3(x, .06, .95), 16))
+	for x in [-.32, .32]: _fogo.append(_part("fogo", Vector3(x, .66, 1.24), 22)); _brasa.append(_part("brasa", Vector3(x, .66, 1.3), 16))
 	_luz = OmniLight3D.new(); _luz.position = Vector3(0, .6, 1.4); _luz.omni_range = 5.0; _luz.light_energy = 0.0; _luz.light_color = Color(1, .6, .2); add_child(_luz)
 	if pista.noite > .3 and (h or int(Jogo.cfg.qualidade) > 1):
 		var f := SpotLight3D.new(); f.position = Vector3(0, .5, -1.1); f.rotation.x = -.09; f.spot_range = 34; f.spot_angle = 34; f.light_energy = 7.0 if h else 3.0; f.light_color = Color(1, .93, .78); f.shadow_enabled = false; corpo.add_child(f)
 	pneu = p.asf + 14.0; motor = 74.0 + (p.ar - 26.0) * 1.4
-	_vapor = _part(Vector3(0, .78, .85), 22 if h else 10, 1.1, Vector3(0, 1.7, .8), .5, .55, Color(1, 1, 1, .38), false, -.05)
+	_vapor = _part("vapor", Vector3(0, .78, .85), 24)
 	_orbita = Node3D.new(); _orbita.position.y = .35; add_child(_orbita); _orbita.visible = false
 	for i in 3: var mg := MeshInstance3D.new(); mg.mesh = Visual.malha("item_manga"); mg.position = Vector3(cos(i * TAU / 3), 0, sin(i * TAU / 3)) * 1.35; mg.scale = Vector3.ONE * .8; _orbita.add_child(mg)
 	_motor = Som.no3d(self, "motor", -9.0 if h else -13.0); _chiado = Som.no3d(self, "pneu", -60.0)
@@ -175,21 +177,8 @@ func jogador(i: int) -> void:
 func poe_vidas(q: int) -> void:
 	vidas = q; var cor: Color = preload("res://scripts/minimapa.gd").cor(id)
 	for i in q: var b := MeshInstance3D.new(); b.mesh = Visual.malha("item_balao"); b.position = Vector3([-.34, 0, .34][i], 1.62, .92); b.scale = Vector3.ONE * 1.15; var m := StandardMaterial3D.new(); m.albedo_color = cor; m.roughness = .18; m.clearcoat_enabled = true; m.rim_enabled = true; m.rim = .4; m.subsurf_scatter_enabled = true; m.subsurf_scatter_strength = .4; b.material_override = m; corpo.add_child(b); _baloes.append(b)
-func _part(pos: Vector3, qt: int, vida: float, v: Vector3, esp: float, tam: float, cor: Color, luz: bool, grav: float, fm := -1) -> GPUParticles3D:
-	var g := GPUParticles3D.new(); g.amount = qt; g.lifetime = vida; g.emitting = false; g.position = pos; g.local_coords = false; g.visibility_aabb = AABB(Vector3(-8, -3, -8), Vector3(16, 8, 16))
-	var m := ParticleProcessMaterial.new(); m.direction = v.normalized(); m.initial_velocity_min = v.length() * .6; m.initial_velocity_max = v.length() * 1.2; m.spread = 12.0 + esp * 22.0; m.gravity = Vector3(0, -9.8 * grav * 1.6, 0); m.scale_min = .6; m.scale_max = 1.3
-	var c := Curve.new(); c.add_point(Vector2(0, .5 if not luz else 1.0)); c.add_point(Vector2(1, 1.6 if not luz else 0.0)); var ct := CurveTexture.new(); ct.curve = c; m.scale_curve = ct
-	var gr := Gradient.new(); gr.set_color(0, cor); gr.set_color(1, Color(cor, 0.0)); var gt := GradientTexture1D.new(); gt.gradient = gr; m.color_ramp = gt
-	g.process_material = m
-	var q := QuadMesh.new(); q.size = Vector2.ONE * tam; var mt := StandardMaterial3D.new(); mt.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.vertex_color_use_as_albedo = true; mt.albedo_texture = Som.bolinha()
-	if luz: mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; mt.albedo_color = Color(2.2, 2.2, 2.2)
-	q.material = mt; g.draw_pass_1 = q
-	if fm >= 0 or not luz:
-		var f := Efeitos.forma(maxi(fm, 0) if fm >= 0 else 4, tam, false, lerpf(1.0, .42, pista.noite)); g.draw_pass_1 = f; m.angle_min = -180; m.angle_max = 180
-		if fm < 0: m.anim_offset_min = 0.0; m.anim_offset_max = 1.0; m.angular_velocity_min = -50; m.angular_velocity_max = 50; m.damping_min = .6; m.damping_max = 1.4; m.scale_max = 1.7
-	elif tam < .08:      # faísca esticada na direção do voo
-		q.size = Vector2(tam * .55, tam * 3.4); mt.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; g.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
-	add_child(g); return g
+func _part(tipo: String, pos: Vector3, n: int) -> GPUParticles3D:
+	var esc: float = [.45, .7, 1.0, 1.35][int(Jogo.cfg.qualidade)]; var g := Efeitos.jato(tipo, int(n * esc * (1.0 if humano else .5) * (.6 if Jogo.movel() and tipo in ["pneu", "vapor"] else 1.0))); g.position = pos; g.visibility_range_end = 45.0 if Jogo.movel() else 110.0; add_child(g); return g
 
 func posiciona(ss: float, l: float) -> void:
 	s = pista.enrola(ss); lat = l; idx = pista.ind(s); prog = ss; var t := pista.base_em(s, l); global_position = t.origin; var d := pista.direcao(s); yaw = atan2(-d.x, -d.z); mov = yaw; _chao_ant = global_position.y; rotation.y = yaw; reset_physics_interpolation()
@@ -375,11 +364,16 @@ func _anima(dt: float, d: Vector3, ladeira: float, fora: bool) -> void:
 	var nv := nivel()
 	for f in _faiscas: 
 		f.emitting = der != 0 and nv > 0 and not ar
-		if nv > 0: (f.draw_pass_1.material as StandardMaterial3D).albedo_color = CORES[nv - 1] * 2.6
+		if nv > 0: (f.draw_pass_1.material as ShaderMaterial).set_shader_parameter("cor", Vector3(CORES[nv - 1].r, CORES[nv - 1].g, CORES[nv - 1].b))
 	# poeira conforme o piso: areia clara na calçada, pó cinza no paralelepípedo, fumaça de borracha na derrapagem e água no molhado
-	var umido: float = maxf(pista.molhado, .8 if molhado > 0.0 else 0.0); var deriva := (der != 0 and not ar) or rodando > 0.0; var cf := Color(.93, .93, .95) if deriva else Color(.80, .70, .54)
+	var umido: float = maxf(pista.molhado, .8 if molhado > 0.0 else 0.0); var deriva := (der != 0 and not ar) or rodando > 0.0; var cf := Color(.90, .94, .97) if umido > .3 else Color(.90, .90, .92) if not fora else Color(.72, .60, .44)
 	_cor_f = _cor_f.lerp(cf, k)
-	for f in _fumaca: f.emitting = (deriva and umido < .3) or (fora and vel > 8.0 and umido < .3) or (vel > 6.0 and e_ac > .5 and vel < vmax * .38 and not ar); (f.draw_pass_1.material as StandardMaterial3D).albedo_color = _cor_f * lerpf(1.0, .42, pista.noite)
+	var arranca := vel > 1.5 and e_ac > .5 and vel < vmax * .38 and not ar
+	for f in _fumaca:
+		f.emitting = not ar and (deriva or (fora and vel > 6.0) or arranca or (umido > .3 and vel > 9.0)); f.amount_ratio = 1.0 if deriva and umido < .3 else .75 if fora else .5
+		(f.draw_pass_1.material as ShaderMaterial).set_shader_parameter("cor", _cor_f)
+	for f in _torrao: f.emitting = fora and vel > 5.0 and not ar and umido < .3
+	for f in _brasa: f.emitting = turbo > 0.0
 	for f in _agua: f.emitting = umido > .3 and vel > 7.0 and not ar; f.amount_ratio = clampf(vel / vmax, .2, 1.0)
 	for f in _fogo: f.emitting = turbo > 0.0
 	if corrida and corrida.efe and not ar:      # marcas de pneu

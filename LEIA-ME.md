@@ -96,7 +96,16 @@ O primeiro controle é do jogador 1 e o segundo, do jogador 2. Os dois não pode
 
 O traçado vem do OpenStreetMap. São **estimativas**: a largura jogável das ruas, a altura e a cor de boa parte das fachadas, o prédio usado como Quartel do Derby todo o interior do shopping, que tem nome inventado, e a altura e as rampas do viaduto da Caxangá.
 
-Na seleção de pista dá para trocar o horário e o ritmo: Passeio, Folia ou Arrastão, do mais lento ao mais rápido. No pôr do sol, os trechos em que a rua real aponta para o poente ficam em contraluz.
+Depois do modo vem a moto, que faz o papel da dificuldade. Quanto maior a cilindrada, mais rápida a prova e mais os rivais apertam:
+
+| Moto | Cilindrada | Velocidade | Rivais |
+|---|---|---|---|
+| Cinquentinha | 50 cc | 72 km/h | Tranquilos |
+| Pipoca 100 | 100 cc | 90 km/h | Atentos |
+| Leque 150 | 150 cc | 108 km/h | Insistentes |
+| Barro 300 | 300 cc | 126 km/h | Colados em você |
+
+Na seleção de pista dá para trocar o horário e a moto. No pôr do sol, os trechos em que a rua real aponta para o poente ficam em contraluz.
 
 ## Calor
 
@@ -145,7 +154,9 @@ Os quatro marcados com “carreira” começam trancados. Cada um sai no duelo q
 
 Dez capítulos, com quatro etapas cada. Cada etapa vale até três estrelas, e a última é sempre um duelo contra um piloto. Vencer o duelo abre o capítulo seguinte e entrega o prêmio: um piloto, uma peça de kart ou a pintura de ouro.
 
-As moedas juntadas em qualquer modo vão para o cofre. A cada 25 moedas sai uma peça nova para a garagem.
+O jogo começa com oito pilotos: Passista, Amandinha, Mel Cabrita, MC Passinho, Zé do Governo, Boneco, Caranguejo e Papangu. Os outros dez são os rivais da carreira, e cada um entra no elenco quando perde o duelo do seu capítulo. Alguns duelos também dão uma peça especial do kart.
+
+As moedas juntadas em qualquer modo vão para o cofre. A cada 25 moedas sai um prêmio: uma peça para a garagem ou, de vez em quando, um piloto.
 
 ## Monte seu kart
 
@@ -249,22 +260,18 @@ As árvores são de oito tipos: oitizeiro, mangueira, fícus, castanhola, flambo
 Com os modelos de exportação do Godot 4.6.3 instalados:
 
 ```bash
-mkdir -p ../entrega/FrevoKart-Windows ../entrega/FrevoKart-Linux
+tools/exporta_pc.sh windows
 ```
 
 ```bash
-godot --headless --export-release Windows
-```
-
-```bash
-godot --headless --export-release Linux
+tools/exporta_pc.sh linux
 ```
 
 ```bash
 godot --headless --script tools/pacote_hd.gd -- /pasta/hd.pck
 ```
 
-Os dois primeiros gravam em `../entrega/`. Para Mac (Apple Silicon e Intel):
+Os dois primeiros gravam `FrevoKart-Windows.zip` e `FrevoKart-Linux.zip` em `../entrega/`. Para Mac (Apple Silicon e Intel):
 
 ```bash
 tools/exporta_mac.sh

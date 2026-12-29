@@ -38,7 +38,7 @@ func _ready() -> void:
 	pista = (load("res://cenas/pista_%s.tscn" % Jogo.pista) as PackedScene).instantiate(); add_child(pista)
 	var J := pista.J; total = pista.L * float(J.voltas) if J.fechado else float(J.chegada) - float(J.largada)
 	_cria_objetos(J)
-	var ids: Array = Carreira.pilotos_livres(); ids.erase(Jogo.piloto); if Jogo.dois: ids.erase(Jogo.piloto2)
+	var ids: Array = Jogo.PILOTOS.keys(); ids.erase(Jogo.piloto); if Jogo.dois: ids.erase(Jogo.piloto2)
 	if Jogo.args.has("dois") and not Jogo.dois: Jogo.dois = true; ids.erase(Jogo.piloto2)
 	Jogo.prepara_controles(); ids.shuffle() if not Jogo.args.has("pista") else null
 	ids = ids.slice(0, 6 if Jogo.dois else 7)
@@ -53,7 +53,7 @@ func _ready() -> void:
 	if Jogo.modo == "copa" and Jogo.copa_etapa > 0: ids.sort_custom(func(a, b): return Jogo.copa_pontos[a] > Jogo.copa_pontos[b])
 	for i in ids.size():
 		var k := Kart.new(); add_child(k); var hum: bool = ids[i] == Jogo.piloto or (Jogo.dois and ids[i] == Jogo.piloto2); k.pecas = (Jogo.cfg.kart if ids[i] == Jogo.piloto else Jogo.kart2) if hum else et[7] if duelo else Garagem.sorteia(ids[i], Jogo.pista) if int(Jogo.cfg.qualidade) > 0 else {}; k.prepara(pista, self, ids[i], hum, Jogo.classe)
-		if duelo and not hum: k.hab = [.93, .95, .96, .97, .98, .99][Jogo.carreira.x]
+		if duelo and not hum: k.hab = lerpf(.93, .99, Jogo.carreira.x / 9.0)
 		if hum and Jogo.args.has("auto"): k.auto = true; k.hab = .97
 		var h := pista.meia(float(J.largada)); k.posiciona(float(J.largada) - 6.0 - i * 3.4, (h * .42) * (1 if i % 2 else -1))
 		k.prog = -6.0 - i * 3.4; k.lugar = i + 1; k.evento.connect(_evento); k.cheio.connect(_cheio); karts.append(k)
@@ -214,8 +214,8 @@ func elastico(k: Kart) -> float:
 	if k.humano or eu == null: return 1.0
 	var alvo: float = eu.prog
 	for h in humanos: if not h.fora_jogo: alvo = maxf(alvo, h.prog)
-	if Jogo.modo in ["batalha", "moedas"]: return 1.0 + clampf((alvo - k.prog) / 120.0, -.22, .10) - [.05, .025, .0][Jogo.classe]
-	return 1.0 + clampf((alvo - k.prog) / 260.0, -.06, .05) - [.05, .025, .0][Jogo.classe]
+	if Jogo.modo in ["batalha", "moedas"]: return 1.0 + clampf((alvo - k.prog) / 120.0, -.22, .10) - [.05, .025, .0, -.015][Jogo.classe]
+	return 1.0 + clampf((alvo - k.prog) / 260.0, -.06, .05) - [.05, .025, .0, -.015][Jogo.classe]
 func desvia(k: Kart, sa: float, l: float) -> float:
 	for p in pocas:
 		if absf(dist_s(p[0], sa)) < 6.0 and absf(l - p[1]) < 2.4: l = p[1] + 2.9 * (1.0 if k.lat > p[1] else -1.0)
@@ -614,8 +614,22 @@ func _terminou() -> void:
 	if encerrada: for q in jogs: q.hud.chegou(q.k.lugar)
 	if Jogo.modo == "tempo" and recorde_novo: _grava_fantasma()
 	if Jogo.modo != "passeio": ganho = Carreira.apura(eu.lugar if not eu.fora_jogo else maxi(eu.lugar, 2), karts.size(), eu.tempo_final, eu.moedas)
-	await get_tree().create_timer(5.0).timeout
+	if not Jogo.dois: _limpa_rua(); _adianta_danca()      # as pernas do dançarino saem em outro núcleo
+	# a câmera passeia por vários ângulos; depois de dois segundos, Enter, botão ou toque pula para o resultado
+	var tf := 0.0; var solto := false
+	while tf < (9.0 if not Jogo.dois and not eu.fora_jogo else 5.0):
+		await get_tree().process_frame; tf += get_process_delta_time(); var ap := Input.is_action_pressed("ui_accept") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		if tf > 2.0 and ap and solto: break
+		if not ap: solto = true
 	hud.resultado(tabela())
+func _limpa_rua() -> void:      # nada de caixa ou moeda entre a câmera e quem está comemorando
+	for c in caixas + moedas: c.t = 9999.0; c.no.visible = false
+var _td := -1
+var _tdr := []
+func _adianta_danca() -> void:
+	if _td < 0 and not Dancarino._prontas.has(eu.id): _td = WorkerThreadPool.add_task(Dancarino.trabalha.bind(eu.id, Dancarino.colhe(eu.id), _tdr))
+func espera_danca() -> void:
+	if _td >= 0: WorkerThreadPool.wait_for_task_completion(_td); _td = -1; Dancarino._prontas[eu.id] = _tdr
 func tabela() -> Array:
 	var o := karts.duplicate(); o.sort_custom(func(a, b): return a.lugar < b.lugar); var r := []; var ult := t
 	var corre: bool = Jogo.modo in ["rapida", "copa", "tempo", "passeio"]
@@ -665,6 +679,16 @@ func _process(_d: float) -> void:
 var _nf := 0
 var _posto := false
 var _ft := 0
+var _vit := []; var _tv := 0.0; var _nv := 0
+func _tira_vitoria() -> void:      # --vitoria=.8,3,5: um retrato em cada instante da comemoração
+	if _vit.is_empty(): _vit = Array(String(Jogo.args.vitoria).split_floats(",")); eu.fim = true; eu.alegre = true; eu.auto = true; eu.lugar = 1; _limpa_rua()
+	if _nv == 0:
+		while _tv < _vit[0]:
+			_tv += 1.0 / 60.0; _physics_process(1.0 / 60.0); cam._process(1.0 / 60.0)
+		for k in karts: k.reset_physics_interpolation()
+	_nv += 1
+	if _nv < 4: return
+	_nv = 0; get_viewport().get_texture().get_image().save_jpg("%s/vitoria_%s.jpg" % [Jogo.args.saida, str(_vit[0])], .9); _vit.pop_front(); if _vit.is_empty(): get_tree().quit()
 func _tira_foto() -> void:   # modo de teste: --foto=5,20,40 --saida=/pasta (adianta a simulação sem desenhar)
 	if Jogo.args.has("pos") and not _posto and t > _fotos[0] - 1.0:      # junta o pelotão num ponto da pista para o retrato
 		_posto = true; var ps := String(Jogo.args.pos).split(";"); var s0 := float(ps[mini(_ft, ps.size() - 1)])
@@ -675,19 +699,28 @@ func _tira_foto() -> void:   # modo de teste: --foto=5,20,40 --saida=/pasta (adi
 	if _nf == 0:
 		for q in jogs: q.cam.ini = true; q.cam._fov = 74.0
 	if Jogo._tela: Jogo._tela.visible = false
+	if Jogo.args.has("vitoria"): hud.visible = false; _tira_vitoria(); return
 	hud._cont.modulate.a = 0.0
 	if Jogo.args.has("cine"): hud.visible = false
 	for k in karts: k.reset_physics_interpolation()
 	if _nf == 0 and Jogo.args.has("painel"):      # --painel=pausa ou --painel=resultado
 		if Jogo.args.painel == "pausa": hud.pausa()
 		else: hud.resultado(tabela())
-	if _nf == 0 and Jogo.args.has("golpe"): eu.frevo = 1.0; eu.rodando = 0.0; especial(eu)      # --golpe=quadros até a foto
+	if _nf == 0 and Jogo.args.has("golpe") and not Jogo.args.has("rastro"): eu.frevo = 1.0; eu.rodando = 0.0; especial(eu)      # --golpe=quadros até a foto
 	if _nf == 0 and Jogo.args.has("chegada"): eu.fim = true; eu.alegre = true; eu.auto = true; eu.lugar = 1; hud.chegou(1)
+	if Jogo.args.has("rastro"):      # --rastro=derrapa|fogo|terra: segura o kart soltando partículas até a foto (junto com --golpe=quadros)
+		match Jogo.args.rastro:
+			"derrapa":
+				eu.vel = 16.0; eu._esq = .36
+				for f in eu._fumaca + eu._faiscas: f.emitting = true; f.amount_ratio = 1.0
+			"fogo": eu.turbo = 1.0
+			"terra": eu.lat = -pista.meia(eu.s) - .9; eu.vel = 15.0
 	_nf += 1
 	if _nf < int(Jogo.args.get("golpe", Jogo.args.get("chegada", 26 if Jogo.args.has("painel") else 9))): return
 	_nf = 0; get_viewport().get_texture().get_image().save_jpg("%s/corrida_%s_%d.jpg" % [Jogo.args.saida, Jogo.pista, int(_fotos[0])], .9); _fotos.pop_front(); _ft += 1; _posto = false
 	if _fotos.is_empty(): get_tree().quit()
 func _exit_tree() -> void:
+	espera_danca()
 	Engine.time_scale = 1.0
 	if get_viewport(): get_viewport().disable_3d = false
 	RenderingServer.global_shader_parameter_set("molhado", 0.0)

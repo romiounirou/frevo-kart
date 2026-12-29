@@ -69,7 +69,7 @@ func _confirma() -> void:
 	if not copa: Jogo.pista = atual() if ids()[sel] != "?" else Jogo.PISTAS[randi() % Jogo.PISTAS.size()]
 	correr.emit()
 func _muda_hora(d: int) -> void: var o := [""] + Pista.HORAS.keys(); Jogo.hora = o[posmod(o.find(Jogo.hora) + d, o.size())]; Som.toca("clique", 1.4, -10.0)
-func _muda_ritmo(d: int) -> void: Jogo.classe = posmod(Jogo.classe + d, 3); Som.toca("clique", 1.4, -10.0)
+func _muda_ritmo(d: int) -> void: Jogo.classe = posmod(Jogo.classe + d, Jogo.CLASSES.size()); Som.toca("clique", 1.4, -10.0)
 func _gui_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_left", true) or e.is_action_pressed("ui_right", true):
 		var d := -1 if e.is_action_pressed("ui_left", true) else 1; accept_event()
@@ -165,12 +165,12 @@ func _des_base() -> void:
 	_des_mapa(Rect2(z.x - 266, 24, 221, 288), id, sorte)
 	# hora e ritmo
 	var hh: String = Jogo.hora if Jogo.hora != "" else Pista.HORA_PADRAO[id]; var H: Dictionary = Pista.HORAS[hh]
-	_seletor(_r_hora(), "%s %s, %d °C" % [H.nome, H.rel, roundi(H.ar)] if not sorte or Jogo.hora != "" else "Hora de cada pista", linha == 1); _seletor(_r_ritmo(), "Ritmo " + Jogo.CLASSES[Jogo.classe], linha == 2)
+	_seletor(_r_hora(), "%s %s, %d °C" % [H.nome, H.rel, roundi(H.ar)] if not sorte or Jogo.hora != "" else "Hora de cada pista", linha == 1); _seletor(_r_ritmo(), "Moto: " + Jogo.CLASSES[Jogo.classe], linha == 2)
 	# cartões
 	for i in ids().size(): if i != sel and _cartao(i).end.x > -40.0 and _cartao(i).position.x < z.x + 40.0: _des_cartao(_bas, i, 0.0)
 	for k in 2:      # ainda há pistas para este lado
 		if (_rol > 4.0 if k == 0 else _rol < _rol_max() - 4.0): var c := Vector2(26.0 if k == 0 else z.x - 26.0, 596.0); var dd := -1.0 if k == 0 else 1.0; _bas.draw_circle(c, 23, T); _bas.draw_circle(c, 20, Des.AZUL); _bas.draw_colored_polygon(PackedVector2Array([c + Vector2(dd * 10, 0), c + Vector2(-dd * 6, -11), c + Vector2(-dd * 6, 11)]), Des.OURO)
-	Des.texto(_bas, Des.g(), Vector2(z.x * .5, 686), "Setas ou toque escolhem, arraste a faixa para ver todas. Para cima, mude a hora e o ritmo." if not copa else "As pistas em sequência, somando pontos. Passe do último cartão para ver a outra copa.", 20, Color(1, 1, 1, .88), {al = 1, ow = 7}); Des.texto(_bas, Des.g(), Vector2(z.x * .5, 709), "Mapa: © colaboradores do OpenStreetMap, Overture Maps Foundation", 14, Color(1, 1, 1, .55), {al = 1, ow = 4})
+	Des.texto(_bas, Des.g(), Vector2(z.x * .5, 686), "Setas ou toque escolhem, arraste a faixa para ver todas. Para cima, mude a hora e a moto." if not copa else "As pistas em sequência, somando pontos. Passe do último cartão para ver a outra copa.", 20, Color(1, 1, 1, .88), {al = 1, ow = 7}); Des.texto(_bas, Des.g(), Vector2(z.x * .5, 709), "Mapa: © colaboradores do OpenStreetMap, Overture Maps Foundation", 14, Color(1, 1, 1, .55), {al = 1, ow = 4})
 func _des_vivo() -> void:
 	if size.x < 100: return
 	var z := size; var id := atual(); var sorte: bool = ids()[sel] == "?"; var qm := _quadro_mapa()

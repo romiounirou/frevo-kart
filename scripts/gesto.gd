@@ -64,19 +64,28 @@ func _braco(m: Dictionary, rel: Transform3D, vol: float, f: float, q: Dictionary
 	m.m.transform = Transform3D(bm, w - bm * pv)
 
 ## Coreografia de cada um, no compasso do frevo. Mãos em braçadas a partir do ombro (x para fora, y para cima, -z para a frente).
+## Pirueta de ponta da Amandinha, em pé: x = giro (voltas em radianos), y = quanto está na ponta, z = plié. Prepara, gira quatro vezes e termina aberta.
+static func pirueta(tt: float) -> Vector3:
+	var f := fmod(tt, 4.8); var u := clampf((f - .95) / 2.35, 0.0, 1.0); var a := lerpf(u * u * (3.0 - 2.0 * u), 1.0 - pow(1.0 - u, 1.7), .6); var sobe := smoothstep(.85, 1.15, f) * (1.0 - smoothstep(3.20, 3.55, f))
+	return Vector3(a * TAU * 4.0, sobe, smoothstep(.25, .75, f) * (1.0 - smoothstep(.85, 1.08, f)) + .55 * smoothstep(3.25, 3.5, f) * (1.0 - smoothstep(3.6, 4.2, f)))
+## Compasso do passinho do Jamal: x = lado do pé que bate (desliza de -1 a 1), y = força da batida (0 a 1). Duas batidas para cada lado.
+static func jamal(tt: float) -> Vector2:
+	var b := fmod(tt * 2.6, 4.0); var l := 1.0 if b < 2.0 else -1.0; var troca := smoothstep(0.0, .28, fmod(b, 2.0)); var p := fmod(b, 1.0); return Vector2(l * (troca * 2.0 - 1.0), smoothstep(.02, .30, p) * (1.0 - smoothstep(.55, .98, p)))
 func _passo() -> Dictionary:
 	var b := t * TAU * 2.25; var s := sin(b); var c := cos(b); var s2 := sin(b * .5); var s4 := sin(b * .25)
 	match moda if moda != "" else id:
 		"passista": return {"me": Vector3(.35, .70 + .28 * s, -.25), "md": Vector3(.35, .70 - .28 * s, -.25), "tor": Vector3(0, .42 * s2, .16 * s2), "cab": Vector3(.08, 0, .20 * s), "pos": Vector3(0, absf(s) * .05, 0)}
 		"amandinha":      # braços do balé: segunda posição, sobem em coroa e o corpo gira
 			var al := .5 - .5 * cos(b * .25); var lado := sin(b * .125); return {"me": Vector3(.92 - .62 * al, .12 + .80 * al, -.22), "md": Vector3(.92 - .62 * al, .12 + .80 * al, -.22), "tor": Vector3(-.05 * al, .95 * lado, .10 * s4), "cab": Vector3(-.10 + .16 * al, -.45 * lado, .16 * s4), "pos": Vector3(0, .07 * al, 0)}
+		"pirueta":      # abre os braços, fecha no giro, sobe em coroa e termina em segunda posição; a cabeça marca a frente
+			var pi := pirueta(t); var fe: float = pi.y; var co := smoothstep(.35, .75, fmod(pi.x, TAU * 4.0) / (TAU * 4.0)) * fe; var br := Vector3(.90, .06, -.22).lerp(Vector3(-.12, -.02, -.62), fe).lerp(Vector3(-.10, .93, -.20), co); var am := smoothstep(.2, .7, pi.z) * (1.0 - fe); return {"me": br, "md": br.lerp(Vector3(-.05, .0, -.66), am), "tor": Vector3(-.05 + .10 * pi.z, 0, 0), "cab": Vector3(-.05, -sin(pi.x) * .75 * fe, .05 * (1.0 - fe)), "pos": Vector3.ZERO}
 		"mel":      # sacode o pelo e abana com as patas
 			var sac := sin(t * TAU * 7.0) * smoothstep(1.2, 1.4, fmod(t, 2.4)) * (1.0 - smoothstep(2.1, 2.3, fmod(t, 2.4))); return {"me": Vector3(.30, .52 + .22 * absf(s), -.52), "md": Vector3(.30, .52 + .22 * absf(c), -.52), "tor": Vector3(.05, .20 * sac, .10 * s2), "cab": Vector3(-.16, .10 * s2, .16 * s2 + .34 * sac), "pos": Vector3(0, absf(s) * .06, 0)}
 		"capivara": return {"me": Vector3(.52, .20 + .05 * s2, -.40), "md": Vector3(.52, .62 + .10 * s2, -.20), "tor": Vector3(-.06, .10 * s4, .05 * s2), "cab": Vector3(-.06, .16 * s4, .04 * s2), "pos": Vector3(0, absf(s2) * .02, 0)}
 		"maestro": return {"me": Vector3(.60 + .20 * s2, .42 - .22 * s, -.45), "md": Vector3(.60 - .20 * s2, .55 + .34 * s, -.40), "tor": Vector3(.05 * s, .22 * s2, 0), "cab": Vector3(.12 * s, .18 * s2, .06 * s2), "pos": Vector3(0, absf(s2) * .03, 0)}
 		"boi": return {"me": Vector3(.80, .10 + .20 * s2, -.20), "md": Vector3(.80, .10 - .20 * s2, -.20), "tor": Vector3(-.14 + .10 * s, .50 * s2, .10 * s2), "cab": Vector3(-.28 + .20 * s, .40 * s2, .16 * s), "pos": Vector3(.04 * s2, absf(s) * .05, 0)}
-		"passinho":      # tranco de quadril no grave e braços alternados
-			var tr := maxf(0.0, s); return {"me": Vector3(.42, .02 + .52 * maxf(0.0, s2), -.50), "md": Vector3(.42, .02 + .52 * maxf(0.0, -s2), -.50), "tor": Vector3(.30 * tr - .10, .34 * s2, .20 * s2), "cab": Vector3(-.24 * tr + .06, -.20 * s2, .16 * s2), "pos": Vector3(.07 * s2, absf(c) * .04, -.06 * tr)}
+		"passinho":      # passinho do Jamal: dois pra um lado, dois pro outro, quadril ao contrário e as mãos acompanhando os pés
+			var j := jamal(t); var l: float = j.x; var p: float = j.y; return {"me": Vector3(-l * (.26 + .34 * p) + .10, -.26 + .30 * p, -.52 - .10 * p), "md": Vector3(l * (.26 + .34 * p) + .10, -.26 + .30 * p, -.52 - .10 * p), "tor": Vector3(-.10 - .10 * p, -.30 * l * p, (.10 + .13 * p) * -l), "cab": Vector3(.06 - .14 * p, -.34 * l, .12 * l * p), "pos": Vector3(-.05 * l * p, -.02 * p, 0)}
 		"governo":      # mostra a camisa, depois joga os braços para o alto
 			var k2 := smoothstep(.50, .62, fmod(t, 2.2) / 2.2) - smoothstep(.92, 1.0, fmod(t, 2.2) / 2.2); return {"me": Vector3(-.02 + .06 * absf(s2), -.18 + .05 * s, -.42).lerp(Vector3(.45, .84 + .10 * s, -.12), k2), "md": Vector3(-.02 + .06 * absf(s2), -.18 - .05 * s, -.42).lerp(Vector3(.45, .84 - .10 * s, -.12), k2), "tor": Vector3(-.12 * (1.0 - k2), .20 * s2, .08 * s * k2), "cab": Vector3(-.16 + .24 * k2, .22 * s2 * (1.0 - k2), .14 * s * k2), "pos": Vector3(0, .06 * k2 * absf(s), 0)}
 		"cangaceira": return {"me": Vector3(.78, -.02 + .06 * s, .05), "md": Vector3(.35, .88 + .10 * s, -.18), "tor": Vector3(0, .34 * s2, .10 * s), "cab": Vector3(.06, -.30 * s2, .08 * s), "pos": Vector3(.05 * s2, absf(s) * .05, 0)}

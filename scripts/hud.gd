@@ -187,6 +187,7 @@ func _fecha_opcoes() -> void:
 func _segue() -> void:
 	if Jogo.proxima_etapa(): Jogo.ir_corrida()
 	else: Jogo.args["podio"] = 1; Jogo.ir_menu()
+func eu_bem(i: int) -> bool: return i in [0, 1, 2] or Jogo.modo in ["tempo", "passeio"]
 func resultado(T: Array) -> void:
 	for q in corrida.jogs: q.hud._jogo.visible = false
 	var copa: bool = Jogo.modo == "copa"
@@ -196,13 +197,15 @@ func resultado(T: Array) -> void:
 		if T[i][2] and meu < 0: meu = i
 	_letreiro(v, "Você venceu!" if meu == 0 and not Jogo.dois and Jogo.modo != "tempo" else Jogo.MODOS[Jogo.modo][0], 58, Des.OURO if meu == 0 else Color.WHITE); var sb := Visual.rotulo(corrida.pista.J.nome if not copa else "Etapa %d de %d, %s" % [Jogo.copa_etapa + 1, Jogo.copa_pistas().size(), corrida.pista.J.nome], 24, Color.WHITE, false, 7); sb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(sb)
 	if corrida.recorde_novo: var rn := Visual.rotulo("Novo recorde seu nesta pista!", 24, Visual.AM, true, 8); rn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(rn)
+	if T.size() and not Jogo.dois:      # ao lado da tabela, quem correu comemora dançando
+		var pai := v.get_parent(); pai.remove_child(v); var fila := HBoxContainer.new(); fila.add_theme_constant_override("separation", 14); pai.add_child(fila); fila.add_child(v); corrida.espera_danca(); fila.add_child(Dancarino.palco(T[maxi(meu, 0)][0], 330, 400, eu_bem(meu)))
 	var tb := Control.new(); tb.custom_minimum_size = Vector2(680, T.size() * 50.0 + 6.0); v.add_child(tb); var t0 := Time.get_ticks_msec(); var pts := Jogo.copa_pontos.duplicate()
 	tb.draw.connect(func():
 		for i in T.size():
 			var q: Array = T[i]; var eu2: bool = q[2]; var e := Des.mola((Time.get_ticks_msec() - t0) * .0022 - i * .12)
 			if e <= .01: continue
 			var r := Rect2(14 + (1.0 - e) * 420.0, 4 + i * 50, 652, 41); var tx := Color(1, 1, 1, clampf(e, 0, 1)); Des.quadro(tb, r, Color(Des.OURO if eu2 else Color("#3a62d8"), tx.a), Color(Des.BRASA if eu2 else Color("#1c3488"), tx.a), Color(1, 1, 1, .95 if eu2 else .35), 2.5 if eu2 else 1.0, false); Des.rosto(tb, q[0], Rect2(r.position.x + 62, r.position.y - 3, 52, 44), tx)
-			Des.texto(tb, Des.t(), Vector2(r.position.x + 34, r.position.y + 32), str(i + 1), 32, [Des.OURO, Color("#eaf0fa"), Color("#f2a25c")][i] if i < 3 and not eu2 else tx, {al = 1, ow = 9, inc = .12}); Des.texto(tb, Des.g(), Vector2(r.position.x + 134, r.position.y + 29), Jogo.PILOTOS[q[0]][0], 24, tx, {ow = 6}); Des.texto(tb, Des.g(), Vector2(r.position.x + 480, r.position.y + 29), q[4], 23, tx, {al = 2, ow = 6})
+			Des.texto(tb, Des.t(), Vector2(r.position.x + 34, r.position.y + 32), str(i + 1), 32, [Des.OURO, Color("#eaf0fa"), Color("#f2a25c")][i] if i < 3 and not eu2 else tx, {al = 1, ow = 9, inc = .12}); Des.texto(tb, Des.g(), Vector2(r.position.x + 134, r.position.y + 29), Jogo.PILOTOS[q[0]][0], 24, tx, {ow = 6}); Des.texto(tb, Des.g(), Vector2(r.position.x + 480 if copa else r.end.x - 22, r.position.y + 29), q[4], 23, tx, {al = 2, ow = 6})
 			if copa: Des.texto(tb, Des.t(), Vector2(r.position.x + 550, r.position.y + 30), "+%d" % q[3], 25, Des.OURO if not eu2 else tx, {al = 2, ow = 7}); Des.texto(tb, Des.t(), Vector2(r.end.x - 18, r.position.y + 30), str(pts[q[0]]), 25, tx, {al = 2, ow = 7}))
 	var tw := tb.create_tween().set_loops(); tw.tween_callback(tb.queue_redraw); tw.tween_interval(.016)
 	var G: Dictionary = corrida.ganho; var car: bool = Jogo.carreira.x >= 0

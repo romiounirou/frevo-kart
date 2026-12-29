@@ -1,0 +1,19 @@
+FREVO KART para Windows
+
+COMO ABRIR
+1. Extraia o zip inteiro para uma pasta. Não abra de dentro do zip.
+2. Abra FrevoKart.exe. O arquivo FrevoKart.pck precisa ficar na mesma pasta.
+3. O programa não tem assinatura paga. Se o Windows mostrar "O Windows protegeu o computador",
+   clique em "Mais informações" e em "Executar assim mesmo".
+
+PRECISA DE
+Windows 10 ou 11 de 64 bits e placa de vídeo com Vulkan ou DirectX 12. Mantenha o driver de vídeo atualizado.
+
+CONTROLES (teclado)
+Acelerar W ou seta para cima        Frear e ré S ou seta para baixo
+Virar A e D ou setas                Derrapar Espaço ou Shift
+Usar item E ou Enter                Golpe especial F
+Controles de videogame também funcionam. A lista completa está em Ajuda, no menu.
+
+SE ENGASGAR
+Opções, Vídeo: baixe os Gráficos para Média ou Baixa.

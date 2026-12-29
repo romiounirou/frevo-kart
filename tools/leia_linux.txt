@@ -1,0 +1,20 @@
+FREVO KART para Linux
+
+COMO ABRIR
+1. Extraia o zip inteiro para uma pasta.
+2. Abra FrevoKart.x86_64. O arquivo FrevoKart.pck precisa ficar na mesma pasta.
+3. Se ele não abrir com dois cliques, rode no terminal, dentro da pasta:
+   chmod +x FrevoKart.x86_64
+   ./FrevoKart.x86_64
+
+PRECISA DE
+Linux de 64 bits (x86_64) e placa de vídeo com Vulkan. Mantenha o driver de vídeo atualizado.
+
+CONTROLES (teclado)
+Acelerar W ou seta para cima        Frear e ré S ou seta para baixo
+Virar A e D ou setas                Derrapar Espaço ou Shift
+Usar item E ou Enter                Golpe especial F
+Controles de videogame também funcionam. A lista completa está em Ajuda, no menu.
+
+SE ENGASGAR
+Opções, Vídeo: baixe os Gráficos para Média ou Baixa.

@@ -6,7 +6,7 @@ var cap := 0; var et := 0
 var _t := 0.0; var _tm := 0.0; var _trem := 0.0; var _cam_: Control; var _viv: Control; var _ass := []
 const MODO_TX := {"rapida": "Corrida", "tempo": "Contra o relógio", "eliminacao": "Eliminação", "batalha": "Batalha de balões", "moedas": "Caça às moedas", "duelo": "Duelo"}
 func _ready() -> void:
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT); focus_mode = FOCUS_ALL; var p := Jogo.carreira if Jogo.carreira.x >= 0 else Carreira.proxima(); cap = p.x; et = p.y; _cam_ = Control.new(); _viv = Control.new()
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT); focus_mode = FOCUS_ALL; var p := Jogo.carreira if Jogo.carreira.x >= 0 else Carreira.proxima(); cap = int(Jogo.args.get("cap", p.x)); et = p.y; _cam_ = Control.new(); _viv = Control.new()
 	for q in [[_cam_, _des_base], [_viv, _des_vivo]]: var c: Control = q[0]; c.mouse_filter = MOUSE_FILTER_IGNORE; c.set_anchors_and_offsets_preset(PRESET_FULL_RECT); c.draw.connect(q[1]); add_child(c)
 	grab_focus.call_deferred()
 func _vai(c: int, e: int) -> void:
@@ -77,18 +77,20 @@ func _des_base() -> void:
 		if a: for k in 3: estrela(c, Vector2(r.get_center().x - 20 + (k - 1) * 36, r.end.y - 21), 14, k < Carreira.estrelas(cap, i))
 		else: TelaGaragem.cadeado(c, Vector2(r.get_center().x - 20, r.end.y - 25), .9)
 	var y := 424.0; Des.letreiro(c, Vector2(462, y + 18), E[0], 44, Des.OURO if ab else Color(.8, .82, .92), Des.VERM if ab else Color("#3a3d50")); var yy := y + 28.0
-	for q in [["%s, %s, ritmo %s" % [MODO_TX[E[1]], Jogo.INFO[E[2]][0], Jogo.CLASSES[E[3]]], 24, 1.0], [E[5] if ab else "Ganhe ao menos uma estrela na etapa anterior." if Carreira.aberta(cap, 0) else "Vença o duelo do capítulo anterior.", 21, .92]]:
+	for q in [["%s, %s, moto %s" % [MODO_TX[E[1]], Jogo.INFO[E[2]][0], Jogo.CLASSES[E[3]]], 24, 1.0], [E[5] if ab else "Ganhe ao menos uma estrela na etapa anterior." if Carreira.aberta(cap, 0) else "Vença o duelo do capítulo anterior.", 21, .92]]:
 		for l: String in Des.linhas(Des.g(), q[0], q[1], 385): yy += 26.0; Des.texto(c, Des.g(), Vector2(462 - (yy - y) * .13, yy), l, q[1], Color(1, 1, 1, q[2]), {ow = 8})      # quebra antes do painel do prêmio
 	y = minf(yy - 90.0, y + 44.0)
 	var gx := 434.0; var g := Carreira.metas(cap, et)
 	for i in g.size(): for k in 3: if k < g[i][0]: estrela(c, Vector2(gx + k * 26, y + 124 + i * 34), 10, true)
 	for i in g.size(): Des.texto(c, Des.g(), Vector2(gx + 84, y + 131 + i * 34), g[i][1], 21, Color.WHITE, {ow = 7})
 	# prêmio do capítulo
-	var rp := Rect2(z.x - 420, 462, 370, 108); var pr: String = K.premio; var tem := Carreira.tem(pr); Des.quadro(c, rp, Color("#33429c"), Des.NOITE, Des.OURO if tem else Color(1, 1, 1, .55), 2.5); var ri := Rect2(rp.position + Vector2(18, 6), Vector2(100, 96)); Des.placa(c, ri, Color(T, .5))
-	if pr.begins_with("pil_"): Des.rosto(c, pr.trim_prefix("pil_"), ri, Color.WHITE if tem else Color(.10, .11, .22))
-	else: TelaGaragem.icone(c, pr, ri.grow(-4), Color.WHITE if tem else Color(.25, .27, .4))
-	Des.texto(c, Des.g(), rp.position + Vector2(136, 34), "Liberado" if tem else "O duelo libera", 19, Des.OURO, {ow = 6}); var ls := Des.linhas(Des.t(), Carreira.nome(pr), 26, 210)
-	for i in ls.size(): Des.texto(c, Des.t(), rp.position + Vector2(130 - i * 6, 64 + i * 28), ls[i], 26, Color.WHITE, {ow = 9, inc = .12})
+	var pre := Carreira.premios(cap); var n := pre.size(); var lp := 370.0 if n == 1 else 212.0
+	for i in n:
+		var pr: String = pre[i]; var tem := Carreira.tem(pr); var rp := Rect2(z.x - 420 + (0.0 if n == 1 else -56.0 + i * (lp + 14)), 462, lp, 108); Des.quadro(c, rp, Color("#33429c"), Des.NOITE, Des.OURO if tem else Color(1, 1, 1, .55), 2.5); var ri := Rect2(rp.position + Vector2(18, 6), Vector2(100, 96) if n == 1 else Vector2(78, 96)); Des.placa(c, ri, Color(T, .5))
+		if pr.begins_with("pil_"): Des.rosto(c, pr.trim_prefix("pil_"), ri, Color.WHITE if tem else Color(.10, .11, .22))
+		else: TelaGaragem.icone(c, pr, ri.grow(-4), Color.WHITE if tem else Color(.25, .27, .4))
+		var tx := ri.size.x + (36 if n == 1 else 26); var tam := 26 if n == 1 else 20; Des.texto(c, Des.g(), rp.position + Vector2(tx, 34 if n == 1 else 28), "Liberado" if tem else "O duelo libera" if n == 1 else "Prêmio", 19 if n == 1 else 16, Des.OURO, {ow = 6}); var ls := Des.linhas(Des.t(), Carreira.nome(pr), tam, lp - tx - 14)
+		for k in ls.size(): Des.texto(c, Des.t(), rp.position + Vector2(tx - 6 - k * 5, (64 if n == 1 else 52) + k * (tam + 2)), ls[k], tam, Color.WHITE, {ow = 9 if n == 1 else 7, inc = .12})
 	Des.texto(c, Des.g(), Vector2(z.x * .5, 702), "Cima e baixo trocam de capítulo, esquerda e direita de etapa, Enter corre.", 20, Color(1, 1, 1, .88), {al = 1, ow = 7})
 func _des_vivo() -> void:
 	if size.x < 100: return

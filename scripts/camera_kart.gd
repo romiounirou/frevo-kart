@@ -13,6 +13,7 @@ var _fov := 68.0
 var _rec := 0.0
 var _rol := 0.0
 var ini := true
+var _tom := -1; var _ponto_fixo := Vector3.ZERO      # tomada atual da comemoração e o pé da câmera parada na calçada
 var _tf := 0.0                  # tempo desde a chegada
 var _na_lente := {}      # há quanto tempo cada rival está dentro da lente
 func _ready() -> void:
@@ -22,6 +23,24 @@ func muda_qualidade() -> void:
 	compositor = null; borrao = null
 	if Jogo.avancado() and int(Jogo.cfg.qualidade) > 0 and DisplayServer.get_name() != "headless" and not Jogo.args.has("sem_pos"):
 		borrao = EfeitoDesfoque.new(); borrao.amostras = [0, 7, 10, 16][int(Jogo.cfg.qualidade)]; var co := Compositor.new(); co.compositor_effects = [borrao]; compositor = co
+var _tk := 0.0
+## Tomadas da comemoração: rente ao chão pela lateral, o rosto de perto, a câmera parada na calçada e a volta por cima.
+func _tomada(n: int) -> void:
+	var yy := alvo.yaw; var fr := Vector3(-sin(yy), 0, -cos(yy)); var la := Vector3(cos(yy), 0, -sin(yy)); var lado := -signf(alvo.lat + .01); var c := _p; var m := _p + Vector3.UP * .8; var campo := 55.0
+	match n:
+		1: c = _p + la * lado * (2.3 - _tk * .15) + fr * (2.2 - _tk * 1.1) + Vector3.UP * .42; m = _p + Vector3.UP * .82; campo = 58.0
+		2: c = _p + fr * (2.15 - _tk * .10) + la * lado * (.75 - _tk * .32) + Vector3.UP * 1.45; m = _p + Vector3.UP * 1.22; campo = 40.0
+		3: c = _ponto_fixo; m = _p + Vector3.UP * .75; campo = clampf(rad_to_deg(2.0 * atan(1.9 / maxf(c.distance_to(m), 1.5))), 14.0, 62.0)
+		4: var a := yy + 2.4 + _tk * .55; c = _p + Vector3(-sin(a), 0, -cos(a)) * -4.6 + Vector3.UP * (4.4 - _tk * .5); m = _p + Vector3.UP * .5; campo = 52.0
+	if n != 3:
+		var q := alvo.pista.projeta(c, alvo.idx, 9); var lim := alvo.pista.limite(q.x, q.y) + .45
+		if absf(q.y) > lim: c -= alvo.pista.nrm[alvo.pista.ind(q.x)] * (q.y - signf(q.y) * lim)
+		c.y = maxf(c.y, q.z + .38)
+	global_position = c; look_at(m); _fov = campo; fov = campo
+func _pos_fim(d: float) -> void:
+	for k: Kart in alvo.corrida.karts: if k != alvo and not k.fora_jogo: k.corpo.visible = k.global_position.distance_to(global_position) > 1.6
+	if self == alvo.corrida.cam: alvo.pista.contraluz(-global_basis.z, d, alvo.s, alvo.lat); alvo.pista.aplica_dourado()
+	_pos()
 func treme(v: float) -> void: _tr = maxf(_tr, v)
 var _sobe := 0.0
 func _process(d: float) -> void:
@@ -39,7 +58,11 @@ func _process(d: float) -> void:
 		var b := t.basis * alvo.corpo.basis.orthonormalized(); var olho := t * (alvo.corpo.transform * Vector3(0, 1.235, .20)); global_basis = b.rotated(b.y.normalized(), alvo.e_vi * .13).orthonormalized() * Basis(Vector3.RIGHT, -.27 + alvo._incl.x * -.3) * Basis(Vector3.BACK, _rol * -.5); global_position = olho + global_basis * (sac * .6)
 		_fov = lerpf(_fov, 74.0 + vk * 9.0 + tb * 9.0, 1.0 - exp(-5.0 * d)); fov = _fov
 	elif alvo.fim and alvo.humano and not alvo.fora_jogo:      # a câmera dá a volta e olha a comemoração de frente
-		_tf += d; var g := smoothstep(0.0, 1.0, _tf / 1.3); var y3 := _y + g * 2.62 + sin(_tf * .55) * .35 * g; var f3 := Vector3(-sin(y3), 0, -cos(y3)); var c3 := _p - f3 * lerpf(4.8, 3.5, g) + Vector3.UP * lerpf(1.9, 1.35, g); var q3 := alvo.pista.projeta(c3, alvo.idx, 9); var l3 := alvo.pista.limite(q3.x, q3.y) + .45
+		_tf += d; var tm := 0 if _tf < 2.4 else 1 + int((_tf - 2.4) / 1.9) % 5
+		if tm != _tom: _tom = tm; _tk = 0.0; _ponto_fixo = alvo.pista.ponto(alvo.pista.enrola(alvo.s + 7.0 + alvo.vel * .95), signf(alvo.lat + .01) * -.72 * alvo.pista.meia(alvo.s)) + Vector3.UP * 1.0
+		_tk += d
+		if tm in [1, 2, 3, 4]: _tomada(tm); if tm > 0: _pos_fim(d); return
+		var g := smoothstep(0.0, 1.0, _tf / 1.3); var y3 := _y + g * 2.62 + sin(_tf * .55) * .35 * g; var f3 := Vector3(-sin(y3), 0, -cos(y3)); var c3 := _p - f3 * lerpf(4.8, 3.5, g) + Vector3.UP * lerpf(1.9, 1.35, g); var q3 := alvo.pista.projeta(c3, alvo.idx, 9); var l3 := alvo.pista.limite(q3.x, q3.y) + .45
 		if absf(q3.y) > l3: c3 -= alvo.pista.nrm[alvo.pista.ind(q3.x)] * (q3.y - signf(q3.y) * l3)
 		c3.y = maxf(c3.y, q3.z + .7); global_position = c3; look_at(_p + Vector3.UP * lerpf(1.0, 1.12, g)); _fov = lerpf(_fov, 50.0, 1.0 - exp(-2.5 * d)); fov = _fov
 	else:

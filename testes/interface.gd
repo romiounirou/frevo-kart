@@ -5,6 +5,7 @@ func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; await get_tree().process_frame; reparent(get_tree().root); get_tree().current_scene = null; get_tree().change_scene_to_file("res://cenas/menu.tscn"); await _q(20)
 	_guarda = Jogo.cfg.duplicate(true); Jogo.cfg.carreira = {}; Jogo.cfg.kart = {}; Jogo.piloto = "passista"; Jogo.pista = "recife_antigo"; Jogo.hora = ""; Jogo.classe = 1
 	await _t(KEY_ENTER); ok["modos"] = _m()._titulo_atual == "Escolha o modo"; await _t(KEY_DOWN); await _t(KEY_DOWN); await _t(KEY_UP); await _t(KEY_UP); await _t(KEY_ENTER)
+	ok["motos"] = _m()._titulo_atual == "Escolha a moto" and _m()._moto != null and Jogo.modo == "rapida"; await _t(KEY_DOWN); ok["moto_escolhida"] = Jogo.classe; await _t(KEY_ENTER); ok["moto_guardada"] = _m()._moto == null
 	var p: Control = _tela("TelaPilotos"); ok["pilotos"] = p != null and Jogo.modo == "rapida"; await _t(KEY_RIGHT); await _t(KEY_RIGHT); await _t(KEY_LEFT); ok["piloto"] = Jogo.piloto; await _t(KEY_ENTER); await _garagem("garagem")
 	var s: Control = _tela("TelaPistas"); ok["pistas"] = s != null; await _t(KEY_RIGHT); await _t(KEY_RIGHT); ok["pista"] = s.atual(); await _t(KEY_UP); await _t(KEY_RIGHT); ok["ritmo"] = Jogo.classe; await _t(KEY_UP); await _t(KEY_RIGHT); ok["hora"] = Jogo.hora; await _t(KEY_ESCAPE); ok["volta_garagem"] = _tela("TelaGaragem") != null; await _t(KEY_ESCAPE); ok["voltou"] = _tela("TelaPilotos") != null
 	# mouse: segundo cartão, clique de novo confirma
@@ -31,7 +32,7 @@ func _garagem(ch: String) -> void:
 	await _q(10); var g: Control = _tela("TelaGaragem"); ok[ch] = g != null
 	if g == null: return
 	await _t(KEY_RIGHT); await _t(KEY_ENTER); ok["peca_trancada"] = _tela("TelaGaragem") != null; await _t(KEY_LEFT); await _t(KEY_ENTER)
-const ESPERADO := {"modos": true, "pilotos": true, "garagem": true, "peca_trancada": true, "volta_garagem": true, "carreira": true, "trancada": true, "etapa": "recife_antigo rapida 0", "piloto_trancado": true, "volta_mapa": true, "piloto": "amandinha", "pistas": true, "pista": "via_mangue", "ritmo": 2, "voltou": true, "mouse_piloto": "governo", "mouse_pista": "olinda", "sorteio": "?", "correr": "olinda", "corrida_abriu": true, "corrida_montada": true, "voltou_ao_menu": true, "dupla_pistas": true, "cartoes_largos": true, "arrastar_nao_troca": true, "ultimo_na_tela": true, "capitulos_na_tela": true, "ultimo_capitulo": true}
+const ESPERADO := {"modos": true, "pilotos": true, "garagem": true, "peca_trancada": true, "volta_garagem": true, "carreira": true, "trancada": true, "etapa": "recife_antigo rapida 0", "piloto_trancado": true, "volta_mapa": true, "motos": true, "moto_escolhida": 2, "moto_guardada": true, "piloto": "amandinha", "pistas": true, "pista": "via_mangue", "ritmo": 3, "voltou": true, "mouse_piloto": "governo", "mouse_pista": "olinda", "sorteio": "?", "correr": "olinda", "corrida_abriu": true, "corrida_montada": true, "voltou_ao_menu": true, "dupla_pistas": true, "cartoes_largos": true, "arrastar_nao_troca": true, "ultimo_na_tela": true, "capitulos_na_tela": true, "ultimo_capitulo": true}
 func _confere() -> void:
 	var ruim := []
 	for k in ["p1", "ocupado", "p1_ficou"]:

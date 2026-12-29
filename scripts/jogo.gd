@@ -54,8 +54,11 @@ const PILOTOS := {
 	"boi": ["Bumba Meu Boi", "Quando ele vem, a rua abre", 4, 2, 2, 5],
 	"cangaceira": ["Cangaceira", "Não pede passagem", 5, 3, 4, 2],
 }
-const CLASSES := ["Passeio", "Folia", "Arrastão"]
-const VEL := [20.0, 25.0, 30.0]
+## Cilindradas: a moto escolhida manda na velocidade da corrida e em quanto os rivais apertam. Só a Cinquentinha tem nome de verdade.
+const CLASSES := ["Cinquentinha", "Pipoca 100", "Leque 150", "Barro 300"]
+const CLASSES_CC := ["50 cc", "100 cc", "150 cc", "300 cc"]
+const CLASSES_TX := ["De ir na padaria. Devagar, sem pressa e boa para aprender.", "Barulhenta e valente. O ritmo de uma corrida normal.", "De quem entrega antes da hora. Rápida, e os rivais não perdoam.", "Só para quem já caiu e gostou. Velocidade de sobra e rival mordendo."]
+const VEL := [20.0, 25.0, 30.0, 35.0]
 const PONTOS := [15, 12, 10, 8, 6, 4, 3, 1]
 const QUALIDADES := ["Baixa", "Média", "Alta", "Ultra"]
 
@@ -90,7 +93,7 @@ var _tela: CanvasLayer
 
 func _init() -> void:   # texturas em alta num pacote opcional ao lado do executável
 	if OS.has_feature("mobile"): cfg.qualidade = 0; cfg.desfoque = false; cfg.acelera = true
-	if OS.has_feature("macos"): cfg.qualidade = 1      # primeira abertura no Mac: começa em Média; quem quiser sobe em Opções
+	if OS.has_feature("macos") or RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU: cfg.qualidade = 1      # primeira abertura no Mac ou em PC com vídeo integrado: começa em Média; quem quiser sobe em Opções
 	var b := OS.get_executable_path().get_base_dir()
 	for hd: String in [b.path_join("hd.pck"), b.path_join("../../../hd.pck")]:      # no Mac o executável fica dentro do .app
 		if OS.has_feature("template") and FileAccess.file_exists(hd): ProjectSettings.load_resource_pack(hd, false); break
@@ -302,7 +305,7 @@ func avancado() -> bool:
 
 func inicia_copa() -> void:
 	modo = "copa"; copa_etapa = 0; copa_pontos = {}
-	var r: Array = Carreira.pilotos_livres(); r.erase(piloto); r.shuffle(); r = r.slice(0, 7); r.append(piloto)   # os mesmos 7 rivais na copa inteira
+	var r: Array = PILOTOS.keys(); r.erase(piloto); r.shuffle(); r = r.slice(0, 7); r.append(piloto)   # os mesmos 7 rivais na copa inteira
 	for k in r: copa_pontos[k] = 0
 	pista = copa_pistas()[0]; hora = ""
 

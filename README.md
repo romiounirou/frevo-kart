@@ -3,7 +3,7 @@
 <h1 align="center">Frevo Kart</h1>
 
 <p align="center"><b>Corrida de kart pelas ruas de verdade do Recife e de Olinda.</b><br>
-21 pistas · 18 pilotos · carreira · tela dividida · Mac e Android · Godot 4.6</p>
+21 pistas · 18 pilotos · carreira · tela dividida · Windows, Mac, Linux e Android · Godot 4.6</p>
 
 ---
 
@@ -15,6 +15,7 @@ Do Marco Zero ao Alto da Sé, o traçado de cada pista sai do mapa: rua, esquina
 - **18 pilotos** com jeito próprio, do Passista ao Tung Tung Tung Sahur, cada um com o seu golpe especial.
 - **Oito modos:** carreira, corrida, copa, contra o relógio, eliminação, batalha de balões, caça às moedas e passeio.
 - **Carreira em dez capítulos**, com duelos, pilotos para liberar e kart para montar peça por peça.
+- **Quatro motos no lugar da dificuldade:** Cinquentinha, Pipoca 100, Leque 150 e Barro 300.
 - **14 itens** da terra, narração em português e trilha própria.
 - **Calor que pesa:** na hora mais quente, asfalto, motor e pneu mudam o comportamento do kart.
 - **Rua viva:** plateia, ambulantes, capivaras, barcos, helicópteros e gente na varanda.
@@ -45,6 +46,8 @@ Do Marco Zero ao Alto da Sé, o traçado de cada pista sai do mapa: rua, esquina
 Os pacotes prontos não ficam no repositório, por causa do tamanho.
 
 - **Mac (Apple ou Intel):** extraia o zip e abra `Frevo Kart`. Na primeira vez, autorize em Ajustes do Sistema, Privacidade e Segurança.
+- **Windows (10 ou 11, 64 bits):** extraia o zip e abra `FrevoKart.exe`. Se aparecer o aviso do SmartScreen, escolha Mais informações e Executar assim mesmo.
+- **Linux (64 bits):** extraia o zip e rode `./FrevoKart.x86_64`.
 - **Android (arm64):** instale o APK e permita a fonte desconhecida.
 - **Pelo código:** abra `project.godot` no [Godot 4.6.3](https://godotengine.org/download/archive/4.6.3-stable/) e aperte F5. A primeira abertura importa os modelos e demora alguns minutos.
 
