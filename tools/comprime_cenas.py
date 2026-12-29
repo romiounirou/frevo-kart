@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """tools/comprime_cenas.py pasta_do_projeto : encolhe as cenas já importadas (.godot/imported/*.scn) sem mudar nada no conteúdo.
-O Godot grava essas cenas em blocos de 4 KB, que comprimem mal. Aqui os blocos passam a 1 MB, no mesmo formato, que o motor lê do mesmo jeito.
+O Godot grava essas cenas em blocos de 4 KB, que comprimem mal. Aqui os blocos passam a 16 MB, no mesmo formato, que o motor lê do mesmo jeito.
 Use só na cópia de exportação. Precisa de: pip install zstandard"""
 import glob, hashlib, os, re, struct, sys
 from concurrent.futures import ProcessPoolExecutor
 import zstandard as Z
-BLOCO = 1 << 20
+BLOCO = 1 << 24
 def le(b):
     m, bs, tot = struct.unpack('<III', b[4:16])
     if m != 2: return None      # só mexe no que já está em zstd
@@ -16,7 +16,7 @@ def le(b):
         p += s
     r = b''.join(o); assert len(r) == tot; return r
 def grava(r):
-    c = Z.ZstdCompressor(level=17); n = len(r) // BLOCO + 1; P = [c.compress(r[i * BLOCO:(i + 1) * BLOCO]) for i in range(n)]
+    c = Z.ZstdCompressor(compression_params=Z.ZstdCompressionParameters.from_level(22, window_log=24)); n = len(r) // BLOCO + 1; P = [c.compress(r[i * BLOCO:(i + 1) * BLOCO]) for i in range(n)]
     return b'RSCC' + struct.pack('<III', 2, BLOCO, len(r)) + struct.pack('<%dI' % n, *map(len, P)) + b''.join(P) + b'RSCC'
 def um(f):
     b = open(f, 'rb').read()
