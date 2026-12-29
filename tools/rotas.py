@@ -3,7 +3,7 @@ import json, math, sys, os, itertools, collections
 import numpy as np, shapely, networkx as nx, pyarrow.parquet as pq
 from scipy.ndimage import gaussian_filter1d
 RAW=os.environ.get('RAW','raw')
-LARG={'trunk':14,'primary':14,'secondary':12.5,'tertiary':12,'residential':10.5,'living_street':10,'pedestrian':10.5,'unclassified':10.5,'service':10,'unknown':10,'galeria':13}
+LARG={'trunk':14,'primary':14,'secondary':12.5,'tertiary':12,'residential':10.5,'living_street':10,'pedestrian':10.5,'unclassified':10.5,'service':10,'unknown':10,'galeria':13,'footway':9}
 PISTAS={
  'recife_antigo':dict(nome='Marco Zero',bairro='Recife Antigo',voltas=3,fechado=True,origem=(-34.8718,-8.0630),
    pts=[(-34.87135,-8.06335),(-34.87045,-8.06080),(-34.87085,-8.06055),(-34.87120,-8.06165),(-34.87165,-8.06262),(-34.87375,-8.06235),(-34.87440,-8.06375),(-34.87385,-8.06560),(-34.87335,-8.06610),(-34.87215,-8.06540)]),
@@ -35,6 +35,16 @@ PISTAS={
    pts=[(-34.89800,-8.05550),(-34.89620,-8.05280),(-34.89350,-8.04900),(-34.89120,-8.04600),(-34.89010,-8.04480),(-34.88960,-8.04580),(-34.89150,-8.04720),(-34.89400,-8.05080),(-34.89600,-8.05370),(-34.89755,-8.05600),(-34.89755,-8.05680),(-34.89810,-8.05670)]),
  'bairro_novo':dict(nome='Bairro Novo e Casa Caiada',bairro='Olinda, à beira-mar',voltas=2,fechado=True,origem=(-34.8405,-7.9970),atalho_nome='Shopping de Casa Caiada',atalho=[(-34.84230,-7.99240),(-34.84190,-7.99290),(-34.84150,-7.99322),(-34.84100,-7.99345),(-34.84085,-7.99400),(-34.84050,-7.99432),(-34.84008,-7.99435)],
    pts=[(-34.83930,-8.00150),(-34.83880,-7.99800),(-34.83865,-7.99500),(-34.83870,-7.99250),(-34.84020,-7.99190),(-34.84200,-7.99155),(-34.84230,-7.99240),(-34.84085,-7.99400),(-34.84008,-7.99435),(-34.83940,-7.99500),(-34.83960,-7.99800),(-34.84030,-8.00220)]),
+ 'santo_amaro':dict(nome='Alamedas de Santo Amaro',bairro='Cemitério de Santo Amaro',voltas=3,fechado=True,origem=(-34.8848,-8.0493),larg=8.6,passeios='Alameda de Santo Amaro',
+   pts=[(-34.88373,-8.05046),(-34.88430,-8.05050),(-34.88525,-8.05055),(-34.88580,-8.05058),(-34.88602,-8.04960),(-34.88620,-8.04870),(-34.88612,-8.04856),(-34.88535,-8.04754),(-34.88512,-8.04870),(-34.88502,-8.04933),(-34.88484,-8.04933),(-34.88435,-8.04945),(-34.88340,-8.04938),(-34.88291,-8.04932)]),
+ 'rosa_silva':dict(nome='Rosa e Silva',bairro='Do Entroncamento à Jaqueira',voltas=1,fechado=False,origem=(-34.9010,-8.0425),
+   pts=[(-34.89710,-8.04980),(-34.89700,-8.04600),(-34.89800,-8.04250),(-34.89900,-8.04050),(-34.90020,-8.03820),(-34.90160,-8.03640),(-34.90490,-8.03850),(-34.90700,-8.03560)]),
+ 'novo_cais':dict(nome='Novo Cais',bairro='Cais José Estelita, em São José',voltas=3,fechado=True,origem=(-34.8865,-8.0752),
+   pts=[(-34.88880,-8.07662),(-34.88800,-8.07590),(-34.88650,-8.07520),(-34.88560,-8.07502),(-34.88370,-8.07435),(-34.88375,-8.07375),(-34.88510,-8.07390),(-34.88620,-8.07430),(-34.88800,-8.07490),(-34.88890,-8.07560),(-34.88940,-8.07640)]),
+ 'treze_maio':dict(nome='Parque 13 de Maio',bairro='Santo Amaro e Boa Vista',voltas=2,fechado=True,origem=(-34.8818,-8.0573),larg=9.0,passeios='Parque 13 de Maio',
+   pts=[(-34.88112,-8.05876),(-34.88030,-8.05740),(-34.87965,-8.05675),(-34.88030,-8.05655),(-34.88095,-8.05650),(-34.88140,-8.05600),(-34.88142,-8.05575),(-34.88200,-8.05542),(-34.88235,-8.05570),(-34.88256,-8.05660),(-34.88220,-8.05693),(-34.88200,-8.05720),(-34.88285,-8.05778),(-34.88335,-8.05900),(-34.88300,-8.05925),(-34.88260,-8.05958),(-34.88172,-8.05842)]),
+ 'ilha':dict(nome='Ilha do Porto Digital',bairro='Recife Antigo e Santo Antônio',voltas=2,fechado=True,origem=(-34.8740,-8.0628),
+   pts=[(-34.87270,-8.05900),(-34.87330,-8.06080),(-34.87375,-8.06220),(-34.87500,-8.06205),(-34.87650,-8.06160),(-34.87640,-8.06300),(-34.87630,-8.06400),(-34.87615,-8.06550),(-34.87600,-8.06680),(-34.87480,-8.06800),(-34.87355,-8.06650),(-34.87270,-8.06570),(-34.87290,-8.06300),(-34.87245,-8.06200),(-34.87170,-8.06080),(-34.87190,-8.06030),(-34.87170,-8.05920)]),
 }
 def proj(o):
     kx=111320*math.cos(math.radians(o[1])); ky=110574
@@ -50,12 +60,12 @@ def rota(k):
     box=shapely.box(min(lo)-.004,min(la)-.004,max(lo)+.004,max(la)+.004)
     R,G=carrega('segment',box); g=nx.Graph()
     for r,l in zip(R,G):
-        if r['subtype']!='road' or r['class'] in('footway','steps','cycleway','path','track'): continue
+        if r['subtype']!='road' or r['class'] in(('steps','cycleway','path','track') if P.get('passeios') else ('footway','steps','cycleway','path','track')): continue
         c=shapely.get_coordinates(l); x,z=f(c[:,0],c[:,1]); key=[tuple(q) for q in np.round(c,6)]
         pen={'primary':1,'secondary':1,'tertiary':1,'trunk':1,'service':2.2,'unknown':1.8}.get(r['class'],1.05)
         for i in range(len(c)-1):
             d=math.hypot(x[i+1]-x[i],z[i+1]-z[i])
-            g.add_edge(key[i],key[i+1],w=d*pen,nome=nome(r) or '',cls=r['class'],ponte=eh_ponte(r),mu=mao_unica(r))
+            g.add_edge(key[i],key[i+1],w=d*pen,nome=nome(r) or (P.get('passeios','') if r['class']=='footway' else ''),cls=r['class'],ponte=eh_ponte(r),mu=mao_unica(r))
     if 'atalho' in P:      # trecho fora das ruas: a galeria do shopping
         c=[tuple(q) for q in P['atalho']]; K=np.array(list(g.nodes)); kx=math.cos(math.radians(P['origem'][1])); pr=lambda q:tuple(K[int(np.argmin(np.hypot((K[:,0]-q[0])*kx,K[:,1]-q[1])))]); c=[pr(c[0])]+c[1:-1]+[pr(c[-1])]
         for a_,b_ in zip(c,c[1:]): g.add_edge(a_,b_,w=.01,nome=P['atalho_nome'],cls='galeria',ponte=False,mu=False)

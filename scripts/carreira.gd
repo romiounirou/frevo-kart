@@ -72,7 +72,7 @@ static func proxima() -> Vector2i:
 	return Vector2i(CAPS.size() - 1, 3)
 ## um piloto (pil_x) ou peça já foi liberado?
 static func tem(id: String) -> bool:
-	if Jogo.args.has("tudo") or id in Garagem.BASE.values(): return true
+	if Jogo.args.has("tudo") or Jogo.cfg.get("tudo", false) or id in Garagem.BASE.values(): return true
 	for c in CAPS.size(): if CAPS[c].premio == id: return fechado(c)
 	var i := FILA.find(id); return i < 0 or moedas() >= (i + 1) * PRECO
 static func piloto_livre(id: String) -> bool: return not id in TRANCADOS or tem("pil_" + id)

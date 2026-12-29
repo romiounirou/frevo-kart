@@ -37,8 +37,8 @@ void fragment(){
 	} else if(!antigo){ float laje_=1.0-smoothstep(.10,.10+fw.y,abs(fr.y-.02)); base=mix(base,min(base*1.18,vec3(.9)),laje_*.8*det); base*=1.0-.35*(1.0-smoothstep(.0,.02+fw.y,abs(fr.y-.12)))*det; }
 	vec3 pa=tx*base;
 	float idade=.35+.65*fract(sem*5.7); float peit=cj.y-jj.y; float abaixo=smoothstep(.0,.03,peit-fr.y)*(1.0-smoothstep(.0,peit+.02,peit-fr.y))*(1.0-smoothstep(jj.x,jj.x+.06,l.x))*existe;
-	float esc=smoothstep(.45,.85,vn(vec2(u.x*5.0,u.y*.35)))*abaixo*.42*det+smoothstep(.52,.88,vn(vec2(u.x*1.7,u.y*.07+sem*9.0)))*.26+smoothstep(.55,.9,vn(u*.45+sem*31.0))*.12;
-	pa*=mix(vec3(1.0),vec3(.50,.49,.45),clamp(esc*idade*(torre?.75:1.15),0.0,.7)); pa*=mix(vec3(.62,.59,.53),vec3(1.0),smoothstep(-.2,1.3,u.y+vn(u*2.0)*.6)); pa=mix(pa,pa*.72,antigo?0.0:(1.0-smoothstep(0.0,.05,peit-.02-fr.y))*0.0);
+	float esc=smoothstep(.45,.85,vn(vec2(u.x*5.0,u.y*.35)))*abaixo*.34*det+smoothstep(.52,.88,vn(vec2(u.x*1.7,u.y*.07+sem*9.0)))*.17+smoothstep(.55,.9,vn(u*.45+sem*31.0))*.07;
+	pa*=mix(vec3(1.0),vec3(.50,.49,.45),clamp(esc*idade*(torre?.5:.9),0.0,.7)); pa*=mix(vec3(.62,.59,.53),vec3(1.0),smoothstep(-.2,1.3,u.y+vn(u*2.0)*.6)); pa=mix(pa,pa*.72,antigo?0.0:(1.0-smoothstep(0.0,.05,peit-.02-fr.y))*0.0);
 	// ar-condicionado sob a janela
 	if(!antigo){
 		vec2 a=(fr-vec2(cj.x+(h2-.5)*jj.x,cj.y-jj.y-.105))*cel; float tem=step(.60,h3)*step(3.0,u.y)*det*step(.2,jj.x);

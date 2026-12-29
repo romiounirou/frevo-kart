@@ -3,9 +3,21 @@ import math, numpy as np, shapely, shapely.ops, shapely.affinity
 from shapely.geometry import Polygon, box, Point
 from malha import *
 BR='#f6f1e6'; PEDRA='#d9c39a'; VERDEF='#2f5d50'
-def esquadria(m,x0,x1,y0,y1,z,col,porta,px=2,py=3):
-    c=np.array([*cor(col),1.0 if porta else 0.0]); 
+def esquadria(m,x0,x1,y0,y1,z,col,porta,px=2,py=3,tipo=None):
+    c=np.array([*cor(col),.35 if tipo=='veneziana' else 1.0 if porta else 0.0]); 
     m.add('esquadria',[(x0,y0,z),(x1,y0,z),(x1,y1,z),(x0,y1,z)],[(0,0,1)]*4,[(0,py),(px,py),(px,0),(0,0)],c,[0,1,2,0,2,3])
+MO='moldura'      # argamassa pintada das molduras e cornijas; a 'pedra' fica para igrejas e portais de cantaria
+def arco(ow,b,r,n=9):
+    """contorno do vão: retângulo até b-r e meia elipse em cima, centrado em x=0"""
+    return [(ow/2*math.cos(a),b-r+r*math.sin(a)) for a in np.linspace(0,math.pi,n)]
+def vao_arco(m,xc,ow,a,b,r,cp,cd,ce,mat,fundo,e,porta):
+    """fecha os cantos de um vão já recortado, formando o arco, e põe a moldura em volta"""
+    P=arco(ow,b,r); q=len(P)//2
+    for s in(P[:q+1]+[(ow/2,b)],[(-ow/2,b)]+P[q:]): m.perfil(mat,Polygon(s).buffer(0),(xc,0,fundo),(1,0,0),(0,1,0),(0,0,1),-fundo,cp)
+    F=[(x*(ow/2+e)/(ow/2),b-r+(y-b+r)*(r+e)/r) for x,y in P]; m.perfil(MO,Polygon(F+P[::-1]).buffer(0),(xc,0,-.01),(1,0,0),(0,1,0),(0,0,1),.08,cd)
+    for s in(-1,1): m.caixa(MO,(xc+s*(ow/2+e/2),(a+b-r)/2,.03),(e,b-r-a,.08),cd,faces='xXZ')
+    m.caixa(MO,(xc,b+e*.7,.06),(e*1.3,e*1.8,.16),cd,faces='xXYyZ')      # pedra de fecho
+    if not porta: m.caixa(MO,(xc,a-.05,.06),(ow+e*2.4,.1,.17),cd,faces='xXYyZ')
 def moldura(m,x0,x1,y0,y1,col,e=.14,p=.07,mat='pedra',base=True):
     zc=p/2-.01
     m.caixa(mat,((x0-e/2),(y0+y1)/2,zc),(e,y1-y0,p),col,faces='xXZ'); m.caixa(mat,((x1+e/2),(y0+y1)/2,zc),(e,y1-y0,p),col,faces='xXZ')
@@ -53,6 +65,7 @@ def frente_loja(m,xc,ow,a,b,passo,hf,cd,rng,det):
     if rng.random()<.40:
         t=cor(rng.choice(LET)); P=[(xc-passo*.45,b+.04,.05),(xc+passo*.45,b+.04,.05),(xc+passo*.45,b-.42,1.15),(xc-passo*.45,b-.42,1.15)]; m.quad('tecido',P[3],P[2],P[1],P[0],t); m.quad('tecido',(P[3][0],b-.62,1.15),(P[2][0],b-.62,1.15),P[2],P[3],t)
     else: m.caixa('concreto',(xc,hf-.05,.5),(passo,.13,1.0),cd,faces='xXYyZ')
+AZULEJO=0.      # fração dos sobrados com a frente azulejada, ligada só no centro do Recife
 def fachada(m,L,H,nf,est,cp,cd,ce,rng,yb,det=True):
     """fachada histórica: est 'colonial' | 'ecletico' | 'centro'"""
     passo={'colonial':2.3,'ecletico':2.5,'centro':2.8}[est]; hf=H/nf; nb=int((L-.5)/passo)
@@ -70,34 +83,44 @@ def fachada(m,L,H,nf,est,cp,cd,ce,rng,yb,det=True):
                 else: a,b2=(.95,min(hf*.82,2.6)) if hf>2.8 else (.8,hf-.35)
                 vs.append((xc-ow/2,xc+ow/2,y+a,y+b2)); vaos.append((xc,ow,y+a,y+b2,f,pr))
         fx.append((y,y+hf,vs))
-    parede(m,L,fx,cp,y_base=yb,fundo=-.2 if det else -.12,mat='parede' if est!='centro' else 'parede_nova')
+    mp='parede' if est!='centro' else 'parede_nova'; fu=-.2 if det else -.12
+    if AZULEJO and est=='ecletico' and rng.random()<AZULEJO: mp='azulejo'; cp=rng.choice(['#ffffff','#fff3d2','#e4f3ea','#ffffff'])
+    parede(m,L,fx,cp,y_base=yb,fundo=fu,mat=mp); redondo=rng.random()<(.55 if est=='ecletico' else .40); folhas=rng.random()<(.60 if est=='colonial' else .30)
     for xc,ow,a,b,f,pr in vaos:
         loja=est=='centro' and f==0
         if loja: frente_loja(m,xc,ow,a,b,L/nb,hf,cd,rng,det)
-        else: esquadria(m,xc-ow/2,xc+ow/2,a,b,-.19 if det else -.11,ce,pr,2,4 if b-a>2 else 2)
+        else: esquadria(m,xc-ow/2,xc+ow/2,a,b,-.19 if det else -.11,ce,pr,2,4 if b-a>2 else 2,'veneziana' if folhas and not pr and est!='centro' and rng.random()<.55 else None)
         if est=='centro' and f>0 and det:
             m.caixa('concreto',(xc,a-.05,.06),(ow+.12,.09,.16),cd,faces='xXYyZ')
             if rng.random()<.38: ar_cond(m,xc+rng.uniform(-.3,.3)*ow,a-.42)
             if f==1 and rng.random()<.35: grade_ferro(m,xc-ow/2,xc+ow/2,a,b)
         if est!='centro' and det:
-            moldura(m,xc-ow/2,xc+ow/2,a,b,cd,e=.15 if est=='colonial' else .2,base=not pr)
-            if est=='ecletico' and f>0:
-                m.perfil('pedra',Polygon([(-ow*.72,0),(ow*.72,0),(0,.36)]),(xc,b+.3,0),(1,0,0),(0,1,0),(0,0,1),.12,cd)
+            if redondo: vao_arco(m,xc,ow,a,b,ow*(.16 if est=='colonial' else .46),cp,cd,ce,mp,fu,.15 if est=='colonial' else .2,pr)
+            else: moldura(m,xc-ow/2,xc+ow/2,a,b,cd,e=.15 if est=='colonial' else .2,base=not pr,mat=MO)
+            if est=='ecletico' and f>0 and not redondo:
+                m.perfil(MO,Polygon([(-ow*.72,0),(ow*.72,0),(0,.36)]),(xc,b+.3,0),(1,0,0),(0,1,0),(0,0,1),.12,cd)
             if est=='colonial' and not pr and f==0 and rng.random()<.5:   # folhas abertas
                 for s in(-1,1): m.caixa('madeira',(xc+s*(ow*.5+.17+ow*.24),(a+b)/2,.05),(ow*.46,b-a,.05),ce,faces='xXYyZ')
             if f>0 and hf>2.9 and (f==1 or rng.random()<.5): sacada(m,xc,a-.02,ow+.5,.55,cd)
     if est!='centro':
         k=.22 if est=='colonial' else .34
-        for i,(dy,p) in enumerate(((0,.10),(.13,.2),(.26,k))): m.caixa('pedra',(L/2,H-.32+dy,p/2),(L,.13,p),cd,faces='xXYyZ')
-        for x in(.14,L-.14): m.caixa('pedra',(x,H/2-.16,.04),(.28,H-.32,.08),cd,faces='xXZ')
-        m.caixa('pedra',(L/2,.22,.035),(L,.45,.07),cor(cd,.8),faces='xXYZ')
+        for i,(dy,p) in enumerate(((0,.10),(.13,.2),(.26,k))): m.caixa(MO,(L/2,H-.32+dy,p/2),(L,.13,p),cd,faces='xXYyZ')
+        for x in(.14,L-.14): m.caixa(MO,(x,H/2-.16,.04),(.28,H-.32,.08),cd,faces='xXZ')
+        m.caixa(MO,(L/2,.22,.035),(L,.45,.07),cor(cd,.8),faces='xXYZ')
         if est=='ecletico':
-            for f in range(1,nf): m.caixa('pedra',(L/2,f*hf,.06),(L,.16,.12),cd,faces='xXYyZ')
-            m.caixa('reboco',(L/2,H+.5,-.12),(L,1.0,.24),cp,faces='xXYzZ'); m.caixa('pedra',(L/2,H+1.03,-.1),(L,.12,.36),cd,faces='xXYyzZ')
-            if L>7: m.perfil('pedra',Polygon([(-1.6,0),(1.6,0),(1.2,.5),(.5,.75),(0,1.15),(-.5,.75),(-1.2,.5)]),(L/2,H+1.09,-.2),(1,0,0),(0,1,0),(0,0,1),.22,cd)
-            for i in range(int(L/2.5)+1): m.torno('pedra',[(.12,0),(.17,.1),(.06,.2),(.16,.4),(.1,.55),(0,.68)],(min(L-.15,max(.15,i*2.5)),H+1.09,-.1),cd,8)
+            for f in range(1,nf): m.caixa(MO,(L/2,f*hf,.06),(L,.16,.12),cd,faces='xXYyZ')
+            m.caixa('reboco',(L/2,H+.5,-.12),(L,1.0,.24),cp,faces='xXYzZ'); m.caixa(MO,(L/2,H+1.03,-.1),(L,.12,.36),cd,faces='xXYyzZ')
+            if L>7: m.perfil(MO,Polygon([(-1.6,0),(1.6,0),(1.2,.5),(.5,.75),(0,1.15),(-.5,.75),(-1.2,.5)]),(L/2,H+1.09,-.2),(1,0,0),(0,1,0),(0,0,1),.22,cd)
+            for i in range(int(L/2.5)+1): m.torno(MO,[(.12,0),(.17,.1),(.06,.2),(.16,.4),(.1,.55),(0,.68)],(min(L-.15,max(.15,i*2.5)),H+1.09,-.1),cd,8)
     else:
         for f in range(1,nf+1): m.caixa('concreto',(L/2,f*hf-.12,.09),(L,.24,.18),cd,faces='xXYyZ')
+        if det and nf>3 and nb>1:      # prédio moderno do centro: lâminas verticais entre as janelas e painéis coloridos sob elas
+            k=rng.random(); p=L/nb; pc=rng.choice(['#3f7f86','#c9803a','#8a9a5b','#b5523c','#5f7fa3'])
+            if k<.62:
+                for i in range(nb+1): m.caixa('concreto',(min(L-.08,max(.08,i*p)),(H+hf)/2,.22),(.14,H-hf,.44),cd,faces='xXZ')
+            if k>.40:
+                for f in range(1,nf):
+                    for i in range(nb): m.caixa('parede_nova',((i+.5)*p,f*hf+.42,.025),(p*.74,.72,.05),pc,faces='Z')
 def arestas(p):
     c=np.asarray(p.exterior.coords)[:,:2]
     if area2(c)>0: c=c[::-1]

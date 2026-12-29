@@ -41,6 +41,15 @@ func _process(d: float) -> void:
 	for g: Gesto in _gestos: g.anima(d)
 	_tg = maxf(0.0, _tg - d); if _gestos.size() == 1: _gestos[0].quer = _tg > 0.0
 	if _prato: _prato.rotation.y = .62 + sin(_t * .5) * .75 + PI * _pr
+## Modo secreto: sete toques seguidos no nome do jogo abrem a senha.
+var _no_titulo := false; var _toques := 0; var _toque_t := -9.0; var senha: Senha = null
+func _segredo(p: Vector2) -> void:
+	if not _no_titulo or senha != null or not Senha.NOME.has_point(p): _toques = 0; return
+	_toques = _toques + 1 if _t - _toque_t < Senha.JANELA else 1; _toque_t = _t
+	if _toques < Senha.TOQUES: return
+	_toques = 0; Som.toca("item", 1.2, -6.0); senha = Senha.new(); add_child(senha); senha.entrou.connect(func(): preload("res://scripts/inspecao.gd").entra()); senha.saiu.connect(func(): senha = null)
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _segredo(e.position)
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel") and _voltar.is_valid(): Som.toca("clique", .8, -6.0); _voltar.call()
 func _draw() -> void:
@@ -119,7 +128,7 @@ func _traz_karts() -> void:
 	ResourceLoader.load_threaded_request(_arq_kart(_vem))
 func _limpa(volta := Callable()) -> Control:
 	if _pag: _pag.queue_free()
-	_voltar = volta; _pag = Control.new(); _pag.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _pag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_pag); _fundo = "frevo"; _tc = 0.0; return _pag
+	_voltar = volta; _pag = Control.new(); _pag.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _pag.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_pag); _fundo = "frevo"; _tc = 0.0; _no_titulo = false; return _pag
 func _poe(c: Control, r: Rect2, ax := 0.0, ay := 0.0) -> Control:
 	_pag.add_child(c); c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay; c.offset_left = r.position.x; c.offset_top = r.position.y; c.offset_right = r.end.x; c.offset_bottom = r.end.y; return c
 func _botao(txt: String, f: Callable, larg := 340.0, alt := 58.0) -> BotaoFrevo:
@@ -142,7 +151,7 @@ func _quadro_pag(r: Rect2, ax := 0.0) -> void:
 # ------------------------------------------------------------------ páginas
 func inicio() -> void:
 	if _prato == null: get_tree().change_scene_to_file("res://cenas/menu.tscn"); return      # volta do pódio
-	_limpa(); _fundo = "foto"; _vitrine_visivel(true); _poe_kart(Jogo.piloto)
+	_limpa(); _fundo = "foto"; _no_titulo = true; _vitrine_visivel(true); _poe_kart(Jogo.piloto)
 	var lg := Control.new(); lg.mouse_filter = MOUSE_FILTER_IGNORE; _poe(lg, Rect2(0, 0, 640, 300)); lg.draw.connect(_des_logo.bind(lg)); var tw := lg.create_tween().set_loops(); tw.tween_callback(lg.queue_redraw); tw.tween_interval(.016)
 	var v := _coluna(50, 300, 380, 6); var p := _botao("Jogar", func():
 		Jogo.dois = false

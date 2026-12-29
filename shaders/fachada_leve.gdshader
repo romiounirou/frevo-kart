@@ -16,7 +16,7 @@ void fragment(){
 	vec3 tx=texture(parede,u/4.0).rgb; vec3 base=cp;
 	if(tp.x>.5){ vec3 ac=sm.y<.2?vec3(.30,.17,.10):sm.y<.4?vec3(.09,.16,.27):sm.y<.55?vec3(.10,.22,.18):sm.y<.75?vec3(.42,.33,.22):vec3(.22,.23,.25); base=mix(base,ac,step(.40,sm.x)*step(mod(id.x+floor(sm.x*7.0),4.0+floor(sm.y*3.0)),.5)*.92); }
 	base*=1.0-.28*(1.0-smoothstep(.0,.03+fw.y,fr.y))*(1.0-longe)*(1.0-tp.y);
-	float suja=texture(ruido_sh,vec2(u.x*.03,u.y*.004)+sm).b; vec3 pa=tx*base*mix(1.0,.72,smoothstep(.45,.85,suja)*(.35+.5*sm.y))*mix(.72,1.0,smoothstep(-.2,1.4,u.y));
+	float suja=texture(ruido_sh,vec2(u.x*.03,u.y*.004)+sm).b; vec3 pa=tx*base*mix(1.0,.82,smoothstep(.45,.85,suja)*(.35+.5*sm.y))*mix(.72,1.0,smoothstep(-.2,1.4,u.y));
 	float topo=smoothstep(jj.y*.55,jj.y,(fr.y-.52))*(1.0-longe); float mont=(1.0-smoothstep(.018,.022+fw.x,l.x))*(1.0-longe);      // sombra da verga e montante do meio
 	vec3 dentro=mix(vec3(.030,.036,.042),h2<.4?vec3(.36,.35,.32):vec3(.10,.10,.095),step(.45,h1))*(1.0-.6*topo); dentro=mix(dentro,tp.y>.5?vec3(.62):vec3(.42,.43,.43),mont);
 	vec3 mold=mix(min(pa*1.12+.02,vec3(.9)),min(tx*vec3(.86,.83,.75),vec3(.9)),tp.y); ALBEDO=mix(mix(pa,mold,m),dentro,g); float gl=g*(1.0-mont); ROUGHNESS=mix(.85,.12,gl); SPECULAR=mix(.3,.8,gl);

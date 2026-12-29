@@ -434,6 +434,11 @@ AURORA=[C[i] for i in range(0,n,8) if 'Aurora' in nomes[i]]
 def marca(nm,txt,c): marcos.append([nm,txt,float(c[0]),float(c[1])])
 loc=lambda lo,la:np.array([(lo-O[0])*kx,-(la-O[1])*ky])
 def perto(c): return C[tr.query(c)[1]]
+def afasta(p,folga,maximo=6.):
+    """recua um marco cuja escadaria ou pórtico entraria na rua"""
+    c=np.asarray(p.centroid.coords[0]); v=c-perto(c); v/=max(1e-6,math.hypot(*v)); q=p; s=0.
+    while corr.distance(q)<folga and s<maximo: s+=.4; q=shapely.affinity.translate(p,*(v*s))
+    return q
 def torre(p,y,nf,cp,cd,rg,det,forte=False):
     """prédio residencial de praia: garagem no embasamento, pastilha, varandas, cobertura com casa de máquinas e caixa d'água"""
     q=p.simplify(.6); q=q if q.geom_type=='Polygon' and len(q.exterior.coords)>3 else p; AN=2.95; pe=3.6 if nf<9 or forte else 6.4; alt=nf*AN; st=.35+.1*rg.randint(0,3); st=min(st,.55); cc=cor(cd,.92)
@@ -528,6 +533,7 @@ for e in ESP:
     if not j: continue
     j=min(j,key=lambda q:gb[q].distance(Point(e[0]))*4+shapely.distance(cent[q],Point(e[0]))); 
     if d_an[j]<R1+(120 if not VM else 400): especiais[j]=e; e[0]=np.array(cent[j].coords[0])
+MARCOS.AZULEJO=.20 if k in('recife_antigo','pontes','derby') else .08 if k=='travessia' else 0.
 finais=[MALL.buffer(.5)] if IM else []; cnt=dict(det=0,med=0,longe=0); LIMD=9 if TR else 22 if VM else 14 if N3 else 26      # nas pistas da 1.3 o detalhe caro fica só no que encosta na calçada
 for j in ordem:
     g=gb[j]; A=g.area; d=d_an[j]
@@ -560,14 +566,14 @@ for j in ordem:
                 alvo=ig; frente=top+u*30
                 finais.append(ig.buffer(.6))
             else: alvo=rr; frente=fr
-            igreja(m,alvo,frente,y,H=11.5 if t!='igreja2s' else 14,torres=2 if '2' in t else 1,cp='#f7f3e8' if t!='igreja2s' else '#f3ead2')
+            alvo=afasta(alvo,1.1,3.); igreja(m,alvo,frente,y,H=11.5 if t!='igreja2s' else 14,torres=2 if '2' in t else 1,cp='#f7f3e8' if t!='igreja2s' else '#f3ead2')
         elif t=='capela': BA.capela(m,p,fr,y)
         elif t=='neogotica': BA.neogotica(m,p,loc(-34.9193,-8.0346),y)
         elif t=='cinema': BA.cinema(m,p,lambda q:perto(q)-q,y,rg); ALTOS.append((p,y+45))
         elif t=='quartel': BA.quartel(m,p,lambda q:perto(q)-q,y,rg); ALTOS.append((p,y+12))
         elif t=='estacao': BA.estacao(m,p,y,e[3])
         elif t=='malakoff': malakoff(m,p,fr,y)
-        elif t=='teatro': teatro(m,p,fr,y)
+        elif t=='teatro': teatro(m,afasta(p,3.4),fr,y)
         elif t=='caixa': caixa_dagua(m,c,y)
         elif t=='holiday': torre(p,y,17,'#ded9cc','#f2efe8',rg,True,True)
         elif t=='riomar':
@@ -721,7 +727,7 @@ for x,z,nn in pts:
     if nn=='Baobá': t='baoba'; marca('Baobá','Árvore africana centenária, tombada na cidade.',(x,z)) if d<60 else None
     inst.append([t,x,z,float(H(x,z)),rr.uniform(.8,1.25),rr.uniform(0,6.28)])
 # ---- cenografia de cada pista ----
-def P_(s): return int(round(s/2))%n
+def P_(s): return int(round(s/2))%n if fechado else min(max(int(round(s/2)),0),n-1)
 def fio(i,h,estilo,sag=.9):
     A=C[i]-NR[i]*(hw[i]+CALC-.1); B=C[i]+NR[i]*(hw[i]+CALC-.1); N_=26; m.no=f'enfeite_{i//48}'; w=2*(hw[i]+CALC)
     p=[(A+(B-A)*t,yt[i]+h-sag*4*t*(1-t)) for t in np.linspace(0,1,N_+1)]; m.tubo('ferro',[(q[0],y,q[1]) for q,y in p],.018,'#333333',4,False)
@@ -758,6 +764,17 @@ rng=random.Random(3)
 def placa_letras(txt,c,y,olha,h,cores):
     d=olha-c; an=math.atan2(d[0],d[1]); m.no='letreiro_'+txt
     with m.com(rotY(an),(c[0],y,c[1])): w=texto(m,'plastico',txt,h,h*.28,cores); m.caixa('concreto',(0,-.2,0),(w+1.2,.5,h*.6),'#e8e4da')
+CORES_LETRA=['#e4262c','#ffc713','#1fa34a','#1f64d6','#f26a1b','#8e2fc4']
+def letreiro(txt,s0,tam=2.0,recuo=3.0):
+    """letras de praça no primeiro canto livre a partir de s0 metros"""
+    for t_ in(tam,tam*.8,tam*.6):
+        mt=len(txt)*t_*.40+.7      # meia largura do letreiro, que fica de frente para quem vem
+        for s_ in range(0,int(L),6):
+            i=P_(s0+s_)
+            for q in(1,-1):
+                c_=C[i]+NR[i]*q*(hw[i]+CALC+max(recuo,mt+.6))
+                if not naponte[i] and terra.contains(Point(c_)) and livre(c_,mt+.3) and ruas.distance(Point(c_))>1 and tr.query(c_)[0]>hw[i]+mt: placa_letras(txt,c_,float(H(*c_))+.4,C[i-14],t_,CORES_LETRA); return
+    print('letreiro sem lugar',txt)
 if RE and not NB or TR:
     y=BASE; tc=loc(-34.86945,-8.06458) if False else loc(-34.86985,-8.06330)
     mole=shapely.ops.nearest_points(terra.union(longe).difference(box(-1e5,-1e5,loc(-34.8703,0)[0],1e5)),Point(tc))[0]; tc=np.array(mole.coords[0])+np.array([6,0]); m.no='marco_cristal'; torre_cristal(m,tc,BASE)
@@ -771,7 +788,7 @@ if RE and not NB or TR:
         t=a_*math.pi/8; r_=9.4 if a_%4==0 else 7.5 if a_%2==0 else 5.4; u=np.array([math.sin(t),-math.cos(t)]); v=np.array([-u[1],u[0]])
         for sg,c_ in((1,'#1c3f6e' if a_%2==0 else '#c9962e'),(-1,'#e0a63a' if a_%2==0 else '#7d2a20')): m.chapa('piso_marco',Polygon([cz_,cz_+v*sg*1.0+u*1.6,cz_+u*r_]).buffer(0),BASE+.27+.004*(a_%4),c_)
     m.torno('pedra',[(.9,0),(.9,.25),(.55,.35),(.5,1.5),(.7,1.6),(0,1.7)],(cz_[0],BASE+.28,cz_[1]),'#cdbf9f',20)
-    placa_letras('RECIFE',C[i]+NR[i]*s*(hw[i]+CALC+3.4)+D[i]*18,BASE+.35,C[i]+D[i]*2,2.3,['#e4262c','#ffc713','#1fa34a','#1f64d6','#f26a1b','#8e2fc4'])
+    letreiro('RECIFE',i*2+18,2.3)
     for t in(('Paço do Frevo','Museu dedicado ao frevo, patrimônio da humanidade.',-34.8717,-8.0614),('Rua do Bom Jesus','Abrigou a Kahal Zur Israel, primeira sinagoga das Américas.',-34.87135,-8.06205),('Cais do Sertão','Museu do sertão nordestino e de Luiz Gonzaga.',-34.87005,-8.0600),('Forte do Brum','Forte do século XVII que guardava a entrada do porto.',-34.8712,-8.0540)):
         q=loc(t[2],t[3]); 
         if tr.query(q)[0]<70: marca(t[0],t[1],q)
@@ -791,7 +808,7 @@ if OL or TR:
         q=loc(t[2],t[3]); 
         if tr.query(q)[0]<50: marca(t[0],t[1],q)
     if OL:
-        i=P_(L-70); s=1 if livre(C[i]+NR[i]*(hw[i]+8),4) else -1; c_=C[i]+NR[i]*s*(hw[i]+CALC+3); placa_letras('OLINDA',c_,float(H(*c_))+.4,C[i-14],2.3,['#e4262c','#ffc713','#1fa34a','#1f64d6','#f26a1b','#8e2fc4'])
+        letreiro('OLINDA',L-70,2.3)
 if k=='bairro_novo':
     I=[i for i in range(n) if 'Beira Mar' in nomes[i]]; marca('Orla de Olinda','Bairro Novo e Casa Caiada de frente para o mar.',C[I[len(I)//3]])
     for j,i in enumerate(I[::3]):
@@ -802,7 +819,7 @@ if k=='bairro_novo':
         if j%13==4:
             p=C[i]+NR[i]*s*(w+4)
             if terra.contains(Point(p)): inst.append(['quiosque',float(p[0]),float(p[1]),float(H(*p)),1,math.atan2(-NR[i][1]*-s,NR[i][0]*-s)])
-    i=I[len(I)//4]; s=1 if NR[i][0]>0 else -1; c_=C[i]+NR[i]*s*(hw[i]+CALC+2.6); placa_letras('BAIRRO NOVO',c_,float(H(*c_))+.4,C[i-12],2.0,['#e4262c','#ffc713','#1fa34a','#1f64d6','#f26a1b','#8e2fc4'])
+    letreiro('BAIRRO NOVO',I[len(I)//4]*2,2.0)
 if k=='derby':
     marca('Avenida Conde da Boa Vista','A avenida do comércio e dos ônibus, da Aurora ao Derby.',C[P_(900)]); marca('Praça do Derby','Jardim histórico, com o coreto e o lago.',loc(-34.8991,-8.0567))
     g=max([q for q in pega('infrastructure',reg)[1][[nome(r)=='Passarela Shopping Boa Vista' for r in pega('infrastructure',reg)[0]]]],key=lambda q:q.length); c_=np.asarray(g.coords)[:,:2] if g.geom_type=='LineString' else np.asarray(g.minimum_rotated_rectangle.exterior.coords)[[0,2]]; c0=c_.mean(0); i=int(tr.query(c0)[1]); m.no='marco_passarela'; BA.passarela(m,C[i]-NR[i]*(hw[i]+CALC+7),C[i]+NR[i]*(hw[i]+CALC+7),BASE)
@@ -816,17 +833,6 @@ if k=='casa_forte':
                     p=Point(rr.uniform(a,c_),rr.uniform(b,d_)); u=rr.uniform(.5,1.0)
                     if q.buffer(-u).contains(p): m.torno('plastico',[(0,.0),(u,.0),(u*1.02,.12)],(p.x,.06,p.y),rr.choice(['#4f8f3f','#5f9f4a','#3f7f3a']),14)
 if k=='jaqueira': marca('Parque da Jaqueira','O parque de sete hectares onde a Zona Norte caminha e corre.',loc(-34.9048,-8.0369)); marca('Parque da Tamarineira','Área verde do antigo hospital, com árvores centenárias.',loc(-34.9022,-8.0340)); marca('Beira do Capibaribe','A Avenida Rui Barbosa corre junto do rio.',C[P_(150)])
-CORES_LETRA=['#e4262c','#ffc713','#1fa34a','#1f64d6','#f26a1b','#8e2fc4']
-def letreiro(txt,s0,tam=2.0,recuo=3.0):
-    """letras de praça no primeiro canto livre a partir de s0 metros"""
-    for t_ in(tam,tam*.8,tam*.6):
-        mt=len(txt)*t_*.40+.7      # meia largura do letreiro, que fica de frente para quem vem
-        for s_ in range(0,int(L),6):
-            i=P_(s0+s_)
-            for q in(1,-1):
-                c_=C[i]+NR[i]*q*(hw[i]+CALC+max(recuo,mt+.6))
-                if not naponte[i] and terra.contains(Point(c_)) and livre(c_,mt+.3) and ruas.distance(Point(c_))>1 and tr.query(c_)[0]>hw[i]+mt: placa_letras(txt,c_,float(H(*c_))+.4,C[i-14],t_,CORES_LETRA); return
-    print('letreiro sem lugar',txt)
 if k=='caxanga':
     marca('Avenida Caxangá','Quase seis quilômetros em linha reta, a avenida mais conhecida da Zona Oeste.',C[P_(700)]); marca('Parque de Exposições do Cordeiro','Todo ano vira a feira de animais mais antiga da cidade.',loc(-34.9251,-8.0447)); marca('Hospital Getúlio Vargas','No começo da avenida, no Cordeiro.',loc(-34.9224,-8.0515)); marca('Canal do Cavouco','Nasce no campus da universidade e cruza a Caxangá.',loc(-34.9309,-8.0450)); marca('Viaduto da Caxangá','A BR-101 passa por cima da avenida.',loc(-34.9420,-8.0389)); letreiro('CAXANGÁ',300)
     VD_=shapely.union_all(BA.viaduto(globals(),('Viaduto da Caxangá','Rodovia Governador Mário Covas'),loc(-34.9420,-8.0389))); shapely.prepare(VD_); inst=[q for q in inst if not VD_.contains(Point(q[1],q[2]))]; F=STRtree(finais)

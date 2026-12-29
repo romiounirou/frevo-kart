@@ -78,7 +78,7 @@ var copa_etapa := 0
 var copa_qual := 0
 func copa_pistas() -> Array: return COPAS[copa_qual][1]
 var copa_pontos := {}
-var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "kart": {}}
+var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "kart": {}, "tudo": false}
 var args := {}
 var _tela: CanvasLayer
 
@@ -321,19 +321,19 @@ func ir_menu() -> void: _troca("res://cenas/menu.tscn", "Frevo Kart", "")
 
 var _vez := 0      # se pedirem outra cena no meio de uma carga, a última vale
 func _troca(cena: String, titulo: String, sub: String) -> void:
-	_vez += 1; var v := _vez
+	_vez += 1; var v := _vez; var na_rua := not cena.ends_with("menu.tscn")
 	get_tree().paused = false
 	Som.para_tudo()
 	if _tela: _tela.queue_free()
 	_tela = CanvasLayer.new(); _tela.layer = 50; add_child(_tela)
 	var c: Control = preload("res://scripts/tela_carga.gd").new()
-	c.titulo = titulo; c.sub = sub; c.pista = pista if cena.ends_with("corrida.tscn") else ""
+	c.titulo = titulo; c.sub = sub; c.pista = pista if na_rua else ""
 	_tela.add_child(c)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if v != _vez: return
 	# carrega o modelo da pista em segundo plano, com progresso real
-	var alvo := "res://modelos/pista_%s.glb" % (MODELO.get(pista, pista) if cena.ends_with("corrida.tscn") else PISTAS[0])
+	var alvo := "res://modelos/pista_%s.glb" % (MODELO.get(pista, pista) if na_rua else PISTAS[0])
 	ResourceLoader.load_threaded_request(alvo, "", true)      # texturas, materiais e malhas em vários núcleos
 	var pr := []
 	while ResourceLoader.load_threaded_get_status(alvo, pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:

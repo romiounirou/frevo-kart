@@ -71,6 +71,11 @@ def telha():   # telha canal de barro: capa e canal alternados, desalinhadas, co
 def reboco():      # cal desempenada à mão, várias demãos: marcas da desempenadeira, fissuras e remendos
     f=ruido(16,2.2); g=fino(17,.7); y,x=np.mgrid[:N,:N]/N; a1,a2=torce(130,60); w=ruido(131,2.0); ar=np.sin(2*np.pi*(np.round(9)*x+np.round(5)*y)+16*(ruido(132,2.8)-.5))*passo(.35,.7,w); tr=trincas(133,.75,.52); m=passo(.58,.80,ruido(19,2.3)); re=passo(.655,.67,ruido(134,2.9)); po=passo(2.0,2.8,-fino(135,1.5))
     v=.90+.12*(f-.5)+.012*g+.012*ar-.10*m-.05*re-.30*tr-.16*po; c=np.stack([v,v*(.994-.012*m),v*(.978-.03*m)],-1); salva('reboco',c,.016*g+.10*ar+gaussian_filter(f,2.2*K,mode='wrap')*1.3+.22*re-.40*tr-.16*po,.90+.02*g-.06*m,2.5)
+def azulejo():      # azulejo de fachada dos sobrados: 8x8 peças de 14 cm, desenho azul em quatro cantos, vidrado e rejunte
+    r=np.random.default_rng(301); k=8; y,x=np.mgrid[:N,:N]/N*k; ix,iy=np.floor(x).astype(int),np.floor(y).astype(int); u,v=x-ix,y-iy; a,b=np.minimum(u,1-u),np.minimum(v,1-v); s=np.where((ix+iy)%2==0,1,0); cx,cy=u-.5,v-.5; R=np.hypot(cx,cy); A=np.arctan2(cy,cx)
+    flor=passo(.03,-.01,R-(.17+.085*np.cos(4*A))); miolo=passo(.012,-.012,R-.055); q=np.hypot(a,b); canto=passo(.02,-.0,np.abs(q-.27)-.035)+passo(.015,-.005,q-.13); los=passo(.018,0,np.abs(np.abs(cx)+np.abs(cy)-.43)-.012); d=np.clip(flor*(1-miolo)+canto+los,0,1)
+    tom=r.normal(1,.045,(k,k))[iy,ix]; borr=.82+.30*ruido(302,1.6); g=fino(303,.8); c=mix(hexa('#f0eee4'),hexa('#2f5fa6'),d*np.clip(borr,0,1)); c=c*(tom*(.97+.012*g))[...,None]; j=passo(.030,.014,np.minimum(a,b)); c=mix(c,hexa('#a59c8a'),j*.85); que=(r.random((k,k))<.05)[iy,ix]*passo(.60,.66,ruido(304,2.0)); c=mix(c,hexa('#b9a88e'),que)
+    salva('azulejo',c,(1-j)*.5+.004*g+.05*d-.3*que+(r.normal(0,1,(k,k))[iy,ix]*cx+r.normal(0,1,(k,k))[iy,ix]*cy)*.05,.24+.55*j+.5*que+.05*ruido(305,2.0),3.)
 def pedra():      # lioz e arenito dos portais: picotado do cinzel e poros
     f=ruido(20,1.8); g=fino(21,.8); pic=fino(136,2.3); por=passo(1.7,2.6,-fino(22,1.7)); vei=trincas(137,2.2,.5); m=passo(.55,.8,ruido(138,2.4)); v=.83+.22*(f-.5)+.022*g+.03*pic; c=np.stack([v,v*.975,v*.925],-1)*(1-.32*por-.10*vei)[...,None]; c=mix(c,c*hexa('#a39b8c'),m*.6); salva('pedra',c,f*1.2+.03*g+.10*pic-.4*por,.86+.03*g-.05*m,2.8)
 def concreto():      # placas moldadas: junta, veio da forma, bolhas, escorrido e fissuras
@@ -162,5 +167,5 @@ def particulas():      # folha 4x1 de fumaça, gota, estrela, folha e respingo d
     for _ in range(46): q=R.uniform(0,6.28); s=R.uniform(.55,.95); t=R.uniform(.015,.05); a=np.maximum(a,np.clip((t-np.hypot(X-np.cos(q)*s,Y-np.sin(q)*s))*60,0,1))
     Image.fromarray((np.stack([.93+.07*f,.92+.07*f,.88+.08*f,a],-1)*255).clip(0,255).astype('u1')).save(f'{D}/part_farinha.png')
 if __name__=='__main__':
-    os.makedirs(D,exist_ok=True); F=[f for f in [asfalto,paralelo,calcada,telha,reboco,pedra,concreto,areia,grama,cimento,rocha,cais,madeira,lama,mata,micro_couro,micro_tecido,micro_borracha,micro_metal,micro_pele,micro_pintura,micro_plastico]+([] if HD else [ruido_sh,faixa,folhas,gradil,agua,particulas]) if not SO or f.__name__ in SO]
+    os.makedirs(D,exist_ok=True); F=[f for f in [asfalto,paralelo,calcada,telha,reboco,azulejo,pedra,concreto,areia,grama,cimento,rocha,cais,madeira,lama,mata,micro_couro,micro_tecido,micro_borracha,micro_metal,micro_pele,micro_pintura,micro_plastico]+([] if HD else [ruido_sh,faixa,folhas,gradil,agua,particulas]) if not SO or f.__name__ in SO]
     with ProcessPoolExecutor(3 if HD else 4) as e: [q.result() for q in [e.submit(f) for f in F]]
