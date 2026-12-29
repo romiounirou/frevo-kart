@@ -23,7 +23,7 @@ func _ready() -> void:
 	Jogo.pista = Jogo.args.get("ver", "olinda"); Jogo.piloto = "sahur"; Jogo.args["pista"] = Jogo.pista; Jogo.args["n"] = "3"; Jogo.cfg.qualidade = 0; Jogo.cfg.acelera = true; Jogo.cfg.dirige = 0; Jogo.aplica_tela(); get_tree().change_scene_to_file("res://cenas/corrida.tscn")
 	while c == null or c.get("karts") == null or c.karts.size() < 3 or c.hud == null: await _q(1); c = get_tree().current_scene
 	while c.t < 1.0: c._physics_process(1.0 / 60.0)
-	if Jogo.args.has("so_calor"): Jogo.cfg.qualidade = 1; Jogo.troca_qualidade(); _calor(); _fim(); return
+	if Jogo.args.has("so_calor"): Jogo.cfg.qualidade = 1; Jogo.troca_qualidade(); await _calor(); _fim(); return
 	# acelerador automático e freio
 	var k: Kart = c.eu; k.le_entrada(); _ok(k.e_ac == 1.0, "automático acelera sozinho"); Som.toque["fr"] = 1.0; k.le_entrada(); _ok(k.e_ac < 1.0 and k.e_fr == 1.0, "o freio manda no automático"); Som.toque["fr"] = 0.0
 	Jogo.cfg.acelera = false; k.le_entrada(); _ok(k.e_ac == 0.0, "manual espera o pedal"); var tq: Control = c.hud.find_children("*", "Control", true, false).filter(func(x): return x.get_script() == Toque)[0]
@@ -46,7 +46,7 @@ func _ready() -> void:
 	# fluidez: a resolução só cai se ajudar
 	Jogo.cfg.fluidez = true; Jogo.cfg.qualidade = 1; Jogo.aplica_tela(); for i in 6: Jogo.ajusta_fluidez(28.0, c)
 	_ok(Jogo._fluido == 1.0 and Jogo._alivio > 0, "se baixar a nitidez não ajuda, ela volta e os efeitos saem"); Jogo.aplica_tela(); Jogo.ajusta_fluidez(40.0, c); _ok(Jogo._fluido < 1.0 or DisplayServer.get_name() == "headless", "se falta quadro, a nitidez cai")
-	if not Jogo.args.has("sem_calor"): _calor()
+	if not Jogo.args.has("sem_calor"): await _calor()
 	_fim()
 func _fim() -> void:
 	print("CONTROLES: ", "PASSOU" if ruim.is_empty() else "FALHOU %s" % [ruim]); get_tree().quit(0 if ruim.is_empty() else 1)
@@ -60,4 +60,8 @@ func _calor() -> void:
 	for i in 3: Jogo.ajusta_calor(.5)
 	_ok(Jogo.frio == 3, "não volta na primeira brisa"); for i in 12: Jogo.ajusta_calor(.5)
 	_ok(Jogo.frio == 0 and c.pista.sol.directional_shadow_max_distance > 50.0 and is_equal_approx(get_tree().root.scaling_3d_scale, e0), "esfriou: a imagem volta inteira")
-	Jogo.cfg.quadros = 2; Jogo._ritmo(); var solto := Engine.max_fps; get_tree().paused = true; Jogo._ritmo(); _ok(solto == 60 and Engine.max_fps == 30, "na pausa o jogo descansa em 30"); get_tree().paused = false; Jogo.args.erase("movel")
+	# sem limite: pede confirmação, e o calor não mexe nos quadros
+	var o := TelaOpcoes.new(); add_child(o); await _q(3); Jogo.cfg.quadros = 1; o._poe(1, 3.0); _ok(Jogo.cfg.quadros == 1 and o._alerta == 1, "Livre avisa antes de ligar"); await _dedo(o._r_al(0).get_center()); _ok(Jogo.cfg.quadros == 1 and o._alerta < 0, "dá para desistir")
+	o._poe(1, 3.0); await _dedo(o._r_al(1).get_center()); _ok(Jogo.cfg.quadros == 3 and Jogo.livre() and Jogo.teto(120.0) == 0, "confirmado, fica sem limite"); for i in 3: Jogo.ajusta_calor(1.02)
+	_ok(Jogo.frio == 3 and Jogo.teto(120.0) == 0 and "quente" in c.hud._av.text, "quente no Livre: avisa e não corta quadros"); for i in 15: Jogo.ajusta_calor(.5)
+	o.queue_free(); Jogo.cfg.quadros = 2; Jogo._ritmo(); var solto := Engine.max_fps; get_tree().paused = true; Jogo._ritmo(); _ok(solto == 60 and Engine.max_fps == 30, "na pausa o jogo descansa em 30"); get_tree().paused = false; Jogo.args.erase("movel")

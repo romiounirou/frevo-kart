@@ -191,11 +191,15 @@ func _poe_escala() -> void:
 ## Celular frio. O que mais esquenta é a quantidade de quadros: no Equilibrado o jogo usa uma fração exata da tela (120 Hz vira 40, 90 vira 45) e, parado na pausa ou no menu, cai para 30.
 ## Enquanto corre, consulta a folga de temperatura do Android e alivia antes de o sistema frear o aparelho. frio: 0 normal, 1 menos nitidez e efeitos, 2 menos quadros, 3 o mínimo.
 var frio := 0; var folga := -1.0; var _tc := 0.0; var _morno := 0; var _parado := 0.0; var _energia: Object = null; var _olhou := false; var _tr := 0.0
+var _avisa := 0      # o aviso de calor aparece no máximo a cada cinco minutos
+## Quadros sem limite: no celular é a quarta opção, no computador a terceira.
+func livre() -> bool: return int(cfg.quadros) >= (3 if movel() else 2)
 func movel() -> bool: return OS.has_feature("mobile") or args.has("movel")
 ## Quadros por segundo da corrida. hz: a frequência da tela.
 func teto(hz: float) -> int:
-	var q := clampi(int(cfg.quadros), 0, 2)
-	if not movel(): return [30, 60, 0][q]
+	var q := clampi(int(cfg.quadros), 0, 3)
+	if not movel(): return [30, 60, 0, 0][q]
+	if q == 3: return 0      # Livre: a pessoa foi avisada; o calor só mexe na imagem, nunca nos quadros
 	if hz < 20.0: hz = 60.0
 	var calmo := roundi(hz / ceilf((hz - 1.0) / 48.0)); var n: int = [30, calmo, 60][q]
 	if q == 1 and hz < 75.0: n = 60 if folga >= 0.0 else 30      # tela de 60 Hz: só arrisca 60 se der para vigiar a temperatura
@@ -222,7 +226,11 @@ func _le_calor() -> float:
 	return f
 ## Sobe um degrau quando esquenta e só desce depois de um bom tempo frio, para a imagem não ficar mudando.
 func ajusta_calor(f: float) -> void:
-	folga = f; if f < 0.0 or not cfg.fluidez: return
+	folga = f; if f < 0.0: return
+	if f >= .84 and livre() and Time.get_ticks_msec() > _avisa:
+		var h = get_tree().current_scene.get("hud") if get_tree().current_scene else null
+		if h: _avisa = Time.get_ticks_msec() + 300000; h.aviso("Celular quente! Baixe os Quadros"); h._ta = 5.0
+	if not cfg.fluidez: return
 	var antes := frio; var pede := 3 if f >= .95 else 2 if f >= .84 else 1 if f >= .74 else 0
 	if pede > frio: frio += 1; _morno = 0
 	elif f < [0.0, .64, .74, .85][frio]:

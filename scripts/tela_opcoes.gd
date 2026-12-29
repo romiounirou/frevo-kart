@@ -9,7 +9,7 @@ func _abre(a: int) -> void:
 	aba = posmod(a, ABAS.size()); sel = 0; _arr = -1; _t = 0.0
 	match aba:
 		0:
-			L = [["Gráficos", "lista", "qualidade", Jogo.QUALIDADES, "Cada nível soma sombra, público, reflexo e nitidez. Se o jogo engasgar, baixe um nível."], ["Quadros", "lista", "quadros", ["30", "Equilibrado", "60"], "Quanto menos quadros, menos o aparelho esquenta. O Equilibrado acompanha a tela e a temperatura."] if Jogo.movel() else ["Quadros", "lista", "quadros", ["30", "60", "Livre"], "Imagens por segundo. Em computadores simples, 30 firmes ficam melhores que 60 falhando."], ["Fluidez", "chave", "fluidez", ["Fixa", "Automática"], "Automática ajusta a nitidez sozinha para segurar os quadros e, no celular, para esfriar o aparelho."]]
+			L = [["Gráficos", "lista", "qualidade", Jogo.QUALIDADES, "Cada nível soma sombra, público, reflexo e nitidez. Se o jogo engasgar, baixe um nível."], ["Quadros", "lista", "quadros", ["30", "Equilibrado", "60", "Livre"], "Menos quadros esquentam menos. O Equilibrado acompanha a tela e a temperatura; o Livre não tem limite."] if Jogo.movel() else ["Quadros", "lista", "quadros", ["30", "60", "Livre"], "Imagens por segundo. Em computadores simples, prefira 30 firmes. O Livre não tem limite e esquenta mais."], ["Fluidez", "chave", "fluidez", ["Fixa", "Automática"], "Automática ajusta a nitidez sozinha para segurar os quadros e, no celular, para esfriar o aparelho."]]
 			if Jogo.avancado(): L.append(["Desfoque", "chave", "desfoque", ["Não", "Sim"], "Borrão de movimento e linhas de velocidade."])
 			if not OS.has_feature("web") and not OS.has_feature("mobile"): L.append(["Tela cheia", "chave", "tela_cheia", ["Não", "Sim"], "Ocupa o monitor inteiro."])
 			L.append(["Medidor", "chave", "medidor", ["Não", "Sim"], "Mostra na corrida os quadros por segundo e o tempo que a imagem e o jogo gastam."])
@@ -22,7 +22,7 @@ func _abre(a: int) -> void:
 			L.append_array([["Volante", "lista", "direcao", ["Suave", "Normal", "Rápida"], "Quanto o kart responde a cada toque na direção."], ["Ajuda", "chave", "ajuda", ["Não", "Sim"], "O kart aponta de leve para dentro da rua. Bom para quem está começando."], ["Vibração", "chave", "vibra", ["Não", "Sim"], "O controle ou o celular treme nas batidas e nos turbos."]])
 	_e.clear(); for i in L.size(): _e.append(0.0)
 func _ready() -> void:
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT); focus_mode = FOCUS_ALL; _abre(int(Jogo.args.get("aba", 0))); grab_focus.call_deferred()
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT); focus_mode = FOCUS_ALL; _abre(int(Jogo.args.get("aba", 0))); grab_focus.call_deferred(); if Jogo.args.has("alerta"): _poe.call_deferred(1, 3.0)
 func _r_aba(i: int) -> Rect2: return Rect2(430 + i * 206, 20, 186, 44)
 func _linha(i: int) -> Rect2: return Rect2(96 + (L.size() - 1 - i) * 65 * Des.INC, 92 + i * 65, 700, 55)
 func _campo(i: int) -> Rect2: var r := _linha(i); return Rect2(r.position.x + 232, r.position.y + 7, 446, 41)
@@ -34,6 +34,7 @@ func _poe(i: int, v: float) -> void:
 	elif q[1] == "chave": v = float(posmod(int(v), 2))
 	else: v = clampf(v, 0, q[3].size() - 1)
 	if is_equal_approx(v, _val(i)): return
+	if q[2] == "quadros" and int(v) == q[3].size() - 1 and not _certeza: _alerta = i; _al = 0; _ta = 0.0; _arr = -1; Som.toca("clique", .8, -6.0); queue_redraw(); return
 	Jogo.cfg[q[2]] = v if q[1] == "nivel" else bool(int(v)) if q[1] == "chave" else int(v); _e[i] = 1.0
 	match q[2]:
 		"qualidade": Jogo.troca_qualidade()
@@ -46,7 +47,30 @@ func _poe(i: int, v: float) -> void:
 		"narracao": Som.aplica(); Som.narra("vai", 2)
 	Jogo.salva(); Som.toca("clique", 1.4, -8.0)
 func _centra() -> void: Jogo.cfg.incl_zero = preload("res://scripts/toque.gd").inclinacao(); Jogo.salva()
+## Aviso antes de tirar o limite de quadros: só liga depois de confirmado, e a escolha segura já vem marcada.
+var _alerta := -1; var _al := 0; var _ta := 0.0; var _certeza := false
+func _r_alerta() -> Rect2: return Rect2(size.x * .5 - 350, size.y * .5 - 165, 700, 330)
+func _r_al(k: int) -> Rect2: var r := _r_alerta(); return Rect2(r.position.x + 40 + k * 320, r.end.y - 78, 300, 52)
+func _decide(k: int) -> void:
+	var i := _alerta; _alerta = -1; queue_redraw()
+	if k == 1: _certeza = true; _poe(i, float(L[i][3].size() - 1)); _certeza = false
+	else: Som.toca("clique", .8, -6.0)
+func _entrada_alerta(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_cancel"): _decide(0)
+	elif e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right"): _al = 1 - _al; Som.toca("clique", 1.25, -12.0); queue_redraw()
+	elif e.is_action_pressed("ui_accept"): _decide(_al)
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
+		for k in 2: if _r_al(k).grow(6).has_point(e.position): _decide(k); break
+	accept_event()
+func _des_alerta() -> void:
+	var f := smoothstep(0.0, .18, _ta); draw_rect(Rect2(Vector2.ZERO, size), Color(.03, .05, .18, .78 * f)); var r := _r_alerta(); var mv := Jogo.movel()
+	Des.quadro(self, r, Color("#2b4fae"), Color("#16296b"), Des.OURO, 4.0, true, 0.0); Des.texto(self, Des.t(), Vector2(size.x * .5, r.position.y + 62), "Tirar o limite de quadros?", 40, Des.OURO, {al = 1, ow = 13})
+	var tx := "O jogo vai usar toda a força do celular. Ele deve esquentar bem mais e gastar a bateria mais rápido. Quando esquenta demais, o próprio aparelho freia e o jogo engasga." if mv else "O jogo vai usar toda a força da placa de vídeo. O computador esquenta mais, a ventoinha faz barulho e a bateria do notebook dura menos."
+	var y := r.position.y + 112.0
+	for l in Des.linhas(Des.g(), tx, 24, r.size.x - 90): Des.texto(self, Des.g(), Vector2(size.x * .5, y), l, 24, Color.WHITE, {al = 1, ow = 7}); y += 33.0
+	for k in 2: var b := _r_al(k); var on := _al == k; Des.quadro(self, b.grow(2.0 if on else 0.0), Des.OURO if on else Color("#33429c"), Des.BRASA if on else Des.NOITE, Color(1, 1, 1, .95 if on else .35), 3.0 if on else 1.5); Des.texto(self, Des.t(), b.get_center() + Vector2(0, 9), ["Deixar como está", "Tirar o limite"][k], 27, Color.WHITE, {al = 1, ow = 9})
 func _gui_input(e: InputEvent) -> void:
+	if _alerta >= 0: _entrada_alerta(e); return
 	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]: _abre(aba + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)); accept_event(); Som.toca("clique", 1.25, -12.0); return
 	if e is InputEventKey and e.pressed and e.keycode in [KEY_Q, KEY_E]: _abre(aba + (1 if e.keycode == KEY_E else -1)); accept_event(); Som.toca("clique", 1.25, -12.0); return
 	if sobre and e.is_action_pressed("ui_cancel"): accept_event(); Som.toca("clique", .8, -6.0); voltar.emit(); return
@@ -75,7 +99,7 @@ func _clica(i: int, f: float) -> void:
 var _ass := []
 func _process(d: float) -> void:
 	_t += d
-	var mexe := false
+	var mexe := _alerta >= 0 and _ta < .3; _ta += d
 	for i in _e.size(): if _e[i] > 0.0: _e[i] = move_toward(_e[i], 0.0, d * 4.0); mexe = true
 	var a := [sel, aba, size, L.size(), _arr, L.map(func(q): return _val(L.find(q)) if q[1] != "acao" else 0.0)]
 	if mexe or sobre or _t < 1.8 or a != _ass: _ass = a; queue_redraw()
@@ -95,5 +119,6 @@ func _draw() -> void:
 		else:
 			var n: int = q[3].size(); var g := 10.0; var w := (c.size.x - g * (n - 1)) / n
 			for k in n:
-				var b := Rect2(c.position.x + k * (w + g), c.position.y, w, c.size.y); var at: bool = int(_val(i)) == k and q[1] != "acao" or q[1] == "acao" and _e[i] > 0.0; var p := b.grow(_e[i] * 3.0 if at else 0.0); Des.placa(self, p.grow(3), T); Des.placa(self, p, Des.OURO if at else Color("#2f3f92"), Color("#ffae1c") if at else Color("#222e70")); Des.texto(self, Des.t(), p.get_center() + Vector2(0, 8), q[3][k], 23, T if at else Color(1, 1, 1, .85), {al = 1, ow = 0 if at else 7})
+				var b := Rect2(c.position.x + k * (w + g), c.position.y, w, c.size.y); var at: bool = int(_val(i)) == k and q[1] != "acao" or q[1] == "acao" and _e[i] > 0.0; var p := b.grow(_e[i] * 3.0 if at else 0.0); Des.placa(self, p.grow(3), T); Des.placa(self, p, Des.OURO if at else Color("#2f3f92"), Color("#ffae1c") if at else Color("#222e70")); Des.texto(self, Des.t(), p.get_center() + Vector2(0, 8), q[3][k], mini(23, int(23.0 * (w - 8.0) / Des.larg(Des.t(), q[3][k], 23))), T if at else Color(1, 1, 1, .85), {al = 1, ow = 0 if at else 7})
 	Des.texto(self, Des.g(), Vector2(92, 640), L[sel][4], 22, Color.WHITE, {ow = 8}); Des.texto(self, Des.g(), Vector2(92, 676), "Toque para mudar. As mudanças valem na hora." if _toca() and not Jogo.controle else "Cima e baixo escolhem, esquerda e direita mudam%s. As mudanças valem na hora." % (", LB e RB trocam de página" if Jogo.controle else ", Q e E trocam de página"), 19, Color(1, 1, 1, .8), {ow = 6})
+	if _alerta >= 0: _des_alerta()
