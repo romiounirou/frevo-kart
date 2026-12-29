@@ -35,7 +35,8 @@ func _gui_input(e: InputEvent) -> void:
 func _dentro(r: Rect2, p: Vector2) -> bool: return Geometry2D.is_point_in_polygon(p, Des.cantos(r))
 func _r_voltar() -> Rect2: return Rect2(28, 20, 146, 44)
 func _r_ok() -> Rect2: return Rect2(size.x - 312, 600, 268, 74)
-func _r_cap(i: int) -> Rect2: return Rect2(44 + (7 - i) * 18.0, 88 + i * 74, 258, 63)
+## a coluna divide a altura da tela: cabem todos os capítulos, quantos forem
+func _r_cap(i: int) -> Rect2: var n := Carreira.CAPS.size(); var v := minf(74.0, (size.y - 98.0) / n); return Rect2(44 + (n - 1 - i) * minf(18.0, 135.0 / (n - 1)), 88 + i * v, 258, v - (11.0 if v > 70.0 else 9.0))
 func _r_et(i: int) -> Rect2: var w := (size.x - 480.0 - 3 * 16.0 - 40.0) / 4.0; return Rect2(480 + i * (w + 16.0), 200, w, 168)
 func _process(d: float) -> void:
 	_t += d; _tm += d; _trem = maxf(0.0, _trem - d * 2.2); var h := -1; var m := get_local_mouse_position()
@@ -57,15 +58,15 @@ func _des_base() -> void:
 	var rv := _r_voltar(); Des.quadro(c, rv, Color("#33429c"), Des.NOITE, Color(1, 1, 1, 0), 0.0); Des.texto(c, Des.t(), rv.get_center() + Vector2(0, 9), "‹ Voltar", 26, Color.WHITE, {al = 1, ow = 8, inc = .12}); Des.texto(c, Des.t(), Vector2(204, 54), "Carreira", 38, Color.WHITE, {ow = 13, inc = .14}); estrela(c, Vector2(392, 40), 17, true); Des.texto(c, Des.t(), Vector2(416, 51), "%d/%d" % [Carreira.soma(), Carreira.maximo()], 28, Color.WHITE, {ow = 9}); TelaGaragem.cofre(c, Vector2(z.x - 40, 20))
 	for i in Carreira.CAPS.size():
 		var r := _r_cap(i); var on := i == cap; var a := Carreira.aberta(i, 0); var q: Dictionary = Carreira.CAPS[i]; var hv := not on and _dentro(r, get_local_mouse_position()); Des.quadro(c, r.grow(3.0 if on else 0.0), Des.AZUL, Des.NOITE, Des.OURO if on else Color(1, 1, 1, .9 if hv else .5), 4.0 if on else 2.0)
-		Des.foto(c, Des.postal(q.pista), r.grow(3.0 if on else 0.0), Color(1, 1, 1) if a and on else Color(.72, .74, .85) if a else Color(.20, .23, .40), Des.INC, 1.05); Des.placa(c, Rect2(r.position.x - 6, r.position.y + 31, r.size.x, 32), Color(T, .72))
+		Des.foto(c, Des.postal(q.pista), r.grow(3.0 if on else 0.0), Color(1, 1, 1) if a and on else Color(.72, .74, .85) if a else Color(.20, .23, .40), Des.INC, 1.05); Des.placa(c, Rect2(r.position.x - 6, r.end.y - 29, r.size.x, 29), Color(T, .72))
 		var n: String = q.nome; var tam := 24
 		while Des.larg(Des.t(), n, tam) > 200.0: tam -= 1
-		Des.texto(c, Des.t(), Vector2(r.position.x + 12, r.position.y + 55), n, tam, Des.OURO if on else Color.WHITE, {ow = 8, inc = .12}); Des.quadro(c, Rect2(r.position.x + 8, r.position.y - 6, 34, 30), Des.FREVO[i % 4], Color(Des.FREVO[i % 4]).darkened(.3), Color.WHITE, 1.5, false); Des.texto(c, Des.t(), Vector2(r.position.x + 25, r.position.y + 18), str(i + 1), 24, Color.WHITE, {al = 1, ow = 7})
-		if not a: TelaGaragem.cadeado(c, r.position + Vector2(r.size.x * .55, 16), .8)
+		Des.texto(c, Des.t(), Vector2(r.position.x + 12, r.end.y - 7), n, tam, Des.OURO if on else Color.WHITE, {ow = 8, inc = .12}); Des.quadro(c, Rect2(r.position.x + 8, r.position.y - 6, 34, 30), Des.FREVO[i % 4], Color(Des.FREVO[i % 4]).darkened(.3), Color.WHITE, 1.5, false); Des.texto(c, Des.t(), Vector2(r.position.x + 25, r.position.y + 18), str(i + 1), 24, Color.WHITE, {al = 1, ow = 7})
+		if not a: TelaGaragem.cadeado(c, r.position + Vector2(r.size.x * .55 + 4, r.size.y * .25), .8 if r.size.y > 56.0 else .66)
 		else:
 			var s := 0
 			for e in 4: s += Carreira.estrelas(i, e)
-			estrela(c, r.position + Vector2(r.size.x - 62, 16), 9, true); Des.texto(c, Des.t(), r.position + Vector2(r.size.x - 48, 23), "%d/12" % s, 18, Color.WHITE, {ow = 7})
+			estrela(c, r.position + Vector2(r.size.x - 62, r.size.y * .25), 9, true); Des.texto(c, Des.t(), r.position + Vector2(r.size.x - 48, r.size.y * .25 + 7), "%d/12" % s, 18, Color.WHITE, {ow = 7})
 	var ent := Des.mola(_tm * 3.4); Des.letreiro(c, Vector2(474 + (1.0 - ent) * 60.0, 136), K.nome, 54); Des.texto(c, Des.g(), Vector2(468, 172), K.tx, 22, Color.WHITE, {ow = 8})
 	for i in 4:
 		var q: Array = K.e[i]; var r := _r_et(i); var on := i == et; var a := Carreira.aberta(cap, i); var hv := not on and _dentro(r, get_local_mouse_position())

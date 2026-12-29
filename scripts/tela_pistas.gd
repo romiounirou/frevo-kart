@@ -50,7 +50,7 @@ func _ready() -> void:
 		var v := PackedVector2Array()
 		for a in _mapa.circuitos[k]: v.append(Vector2(a[0], a[1]))
 		_circ[k] = v
-	_arruma(1.0); grab_focus.call_deferred(); focus_mode = FOCUS_ALL
+	_arruma(1.0); grab_focus.call_deferred(); focus_mode = FOCUS_ALL; (func(): _desliza(1.0)).call_deferred()
 func atual() -> String:
 	var i: String = ids()[sel]; return i if i != "?" else Jogo.PISTAS[_sorte]
 func _troca(i: int) -> void:
@@ -80,13 +80,21 @@ func _gui_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("ui_up"): linha = {0: 2, 2: 1, 1: 1}[linha]; accept_event()
 	elif e.is_action_pressed("ui_down"): linha = {1: 2, 2: 0, 0: 0}[linha]; accept_event()
 	elif e.is_action_pressed("ui_accept"): accept_event(); _confirma()
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		var p: Vector2 = e.position
+	elif e is InputEventMouseMotion and _pega >= 0.0 and _rol_max() > 0.0:
+		if absf(e.position.x - _pega) > 14.0: _arrasta = true
+		if _arrasta: _rol_alvo = clampf(_pega_rol + _pega - e.position.x, 0.0, _rol_max())
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: _rol_alvo = clampf(_rol_alvo + (-160.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 160.0), 0.0, _rol_max())
+	elif e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _pega >= 0.0:
+		var foi := _arrasta; _pega = -1.0; _arrasta = false
+		if foi: return
 		for i in ids().size():
-			if _dentro(_cartao(i), p):
+			if _dentro(_cartao(i), e.position):
 				if i == sel: _confirma()
 				else: _troca(i)
 				linha = 0; return
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		var p: Vector2 = e.position; _pega = -1.0; _arrasta = false
+		if p.y > 505.0 and p.y < 655.0: _pega = p.x; _pega_rol = _rol; return      # na faixa a escolha sai ao soltar, para dar tempo de arrastar
 		if copa and Rect2(196, 14, 520, 56).has_point(p): _outra_copa()
 		elif _dentro(_r_voltar(), p): Som.toca("clique", .8, -6.0); voltar.emit()
 		elif _dentro(_r_correr(), p): _confirma()
@@ -97,16 +105,23 @@ func _r_voltar() -> Rect2: return Rect2(28, 20, 146, 44)
 func _r_correr() -> Rect2: return Rect2(size.x - 312, 432, 268, 74)
 func _r_hora() -> Rect2: return Rect2(size.x - 306, 330, 268, 38)
 func _r_ritmo() -> Rect2: return Rect2(size.x - 312, 378, 268, 38)
-func _cartao(i: int) -> Rect2: return Rect2(_x[i], 640 - _h[i], _w[i], _h[i])
+func _cartao(i: int) -> Rect2: return Rect2(_x[i] - _rol, 640 - _h[i], _w[i], _h[i])
+const LARG_MIN := 112.0      # abaixo disto o cartão vira uma fatia: a faixa passa a deslizar
+var _rol := 0.0; var _rol_alvo := 0.0; var _pega := -1.0; var _pega_rol := 0.0; var _arrasta := false; var _sel_ant := -1
+func _rol_max() -> float: var n := ids().size(); return maxf(0.0, _larg_cartao() * n + 44.0 + 13.0 * (n - 1) + 92.0 - size.x)
+func _larg_cartao() -> float: var n := ids().size(); return maxf(LARG_MIN if not copa else 0.0, (size.x - 92.0 - 13.0 * (n - 1) - 44.0) / n)
+func _desliza(f: float) -> void:
+	if sel != _sel_ant: _sel_ant = sel; _rol_alvo = 46.0 + sel * (_larg_cartao() + 13.0) + (_larg_cartao() + 44.0 - size.x) * .5      # a pista escolhida fica no meio
+	_rol_alvo = clampf(_rol_alvo, 0.0, _rol_max()); _rol = lerpf(_rol, _rol_alvo, f)
 func _arruma(f: float) -> void:
-	var n := ids().size(); var g := 13.0; var util := size.x - 92.0 - g * (n - 1); var b := (util - 44.0) / n; var x := 46.0
+	var n := ids().size(); var g := 13.0; var b := _larg_cartao(); var x := 46.0
 	for i in n: var on := i == sel; var w := b + (44.0 if on else 0.0); _x[i] = lerpf(_x[i], x, f); _w[i] = lerpf(_w[i], w, f); _h[i] = lerpf(_h[i], 118.0 if on else 88.0, f); x += w + g
 func _process(d: float) -> void:
-	_t += d; _ts += d; _tr += d; _fade = minf(1.0, _fade + d * 3.2); _arruma(1.0 - exp(-13.0 * d))
+	_t += d; _ts += d; _tr += d; _fade = minf(1.0, _fade + d * 3.2); _arruma(1.0 - exp(-13.0 * d)); _desliza(1.0 - exp(-(30.0 if _arrasta else 11.0) * d))
 	if ids()[sel] == "?" and _tr > .42 and not _indo: _tr = 0.0; _ant = atual(); _sorte = (_sorte + 1) % Jogo.PISTAS.size(); _fade = .35
 	queue_redraw(); _viv.queue_redraw(); var pr := -1
 	for i in ids().size(): if _dentro(_cartao(i), get_local_mouse_position()): pr = i
-	var a := [sel, pr, size, linha, atual(), Jogo.hora, Jogo.classe, copa, Jogo.copa_qual]
+	var a := [sel, pr, size, linha, atual(), Jogo.hora, Jogo.classe, copa, Jogo.copa_qual, roundi(_rol)]
 	if _ts < 1.4 or a != _ass: _ass = a; _bas.queue_redraw()
 func _fundo(id: String, a: float, t: float) -> void:
 	Des.foto(self, Des.postal(id), Rect2(Vector2.ZERO, size), Color(1, 1, 1, a), 0.0, 1.05 + .10 * (1.0 - exp(-t * .10)), Vector2(sin(t * .13) * .22, .0))
@@ -124,7 +139,7 @@ func _des_base() -> void:
 	var z := size; var id := atual(); var sorte: bool = ids()[sel] == "?"; var I: Array = Jogo.INFO[id]; var T := Des.TINTA
 	# topo
 	var rv := _r_voltar(); Des.quadro(_bas, rv, Color("#33429c"), Des.NOITE, Color(1, 1, 1, .0), 0.0); Des.texto(_bas, Des.t(), rv.get_center() + Vector2(0, 9), "‹ Voltar", 26, Color.WHITE, {al = 1, ow = 8, inc = .12})
-	Des.texto(_bas, Des.t(), Vector2(204, 54), "‹ %s ›" % Jogo.COPAS[Jogo.copa_qual][0] if copa else "Escolha a pista", 38, Color.WHITE, {ow = 13, inc = .14})
+	Des.texto(_bas, Des.t(), Vector2(204, 54), "‹ %s ›" % Jogo.COPAS[Jogo.copa_qual][0] if copa else "Escolha a pista  %d/%d" % [sel + 1, Jogo.PISTAS.size()] if not sorte else "Escolha a pista", 38, Color.WHITE, {ow = 13, inc = .14})
 	# lugar
 	var e := Des.mola(_ts * 3.0) if not sorte else 1.0; var x := 60.0 - (1.0 - e) * 260.0; var ba: String = "Recife e Olinda" if sorte else ("Etapa %d   " % (sel + 1) if copa else "") + I[1]
 	Des.quadro(_bas, Rect2(-60, 92, Des.larg(Des.g(), ba, 24) + 160, 40), Des.BRASA, Des.VERM, Color.WHITE, 3.0); Des.texto(_bas, Des.g(), Vector2(60, 120), ba, 24, Color.WHITE, {ow = 7})
@@ -134,7 +149,7 @@ func _des_base() -> void:
 	var y := 146.0
 	for s in L: y += tam * .98; Des.letreiro(_bas, Vector2(x, y), s, tam)
 	y += 34
-	for s in Des.linhas(Des.g(), "Deixe a sorte escolher uma das onze pistas." if sorte else TEXTOS[id], 24, 500): y += 30; Des.texto(_bas, Des.g(), Vector2(60, y - 4), s, 24, Color(1, 1, 1, clampf(_ts * 4.0, 0, 1) if not sorte else 1.0), {ow = 8})
+	for s in Des.linhas(Des.g(), "Deixe a sorte escolher uma das %d pistas." % Jogo.PISTAS.size() if sorte else TEXTOS[id], 24, 500): y += 30; Des.texto(_bas, Des.g(), Vector2(60, y - 4), s, 24, Color(1, 1, 1, clampf(_ts * 4.0, 0, 1) if not sorte else 1.0), {ow = 8})
 	if not sorte:
 		var ch := id + ("_t" if Jogo.modo == "tempo" else ""); var ls := ["%d voltas" % I[3] if I[3] > 1 else "Ponta a ponta", str(I[4]).replace(".", ",") + " km"]
 		if Jogo.modo in ["rapida", "tempo"] and Jogo.cfg.recordes.has(ch): ls.append("Recorde " + Jogo.tempo(float(Jogo.cfg.recordes[ch])))
@@ -152,8 +167,10 @@ func _des_base() -> void:
 	var hh: String = Jogo.hora if Jogo.hora != "" else Pista.HORA_PADRAO[id]; var H: Dictionary = Pista.HORAS[hh]
 	_seletor(_r_hora(), "%s %s, %d °C" % [H.nome, H.rel, roundi(H.ar)] if not sorte or Jogo.hora != "" else "Hora de cada pista", linha == 1); _seletor(_r_ritmo(), "Ritmo " + Jogo.CLASSES[Jogo.classe], linha == 2)
 	# cartões
-	for i in ids().size(): if i != sel: _des_cartao(_bas, i, 0.0)
-	Des.texto(_bas, Des.g(), Vector2(z.x * .5, 686), "Escolha com as setas ou com o mouse. Para cima, mude a hora e o ritmo." if not copa else "As pistas em sequência, somando pontos. Passe do último cartão para ver a outra copa.", 20, Color(1, 1, 1, .88), {al = 1, ow = 7}); Des.texto(_bas, Des.g(), Vector2(z.x * .5, 709), "Mapa: © colaboradores do OpenStreetMap, Overture Maps Foundation", 14, Color(1, 1, 1, .55), {al = 1, ow = 4})
+	for i in ids().size(): if i != sel and _cartao(i).end.x > -40.0 and _cartao(i).position.x < z.x + 40.0: _des_cartao(_bas, i, 0.0)
+	for k in 2:      # ainda há pistas para este lado
+		if (_rol > 4.0 if k == 0 else _rol < _rol_max() - 4.0): var c := Vector2(26.0 if k == 0 else z.x - 26.0, 596.0); var dd := -1.0 if k == 0 else 1.0; _bas.draw_circle(c, 23, T); _bas.draw_circle(c, 20, Des.AZUL); _bas.draw_colored_polygon(PackedVector2Array([c + Vector2(dd * 10, 0), c + Vector2(-dd * 6, -11), c + Vector2(-dd * 6, 11)]), Des.OURO)
+	Des.texto(_bas, Des.g(), Vector2(z.x * .5, 686), "Setas ou toque escolhem, arraste a faixa para ver todas. Para cima, mude a hora e o ritmo." if not copa else "As pistas em sequência, somando pontos. Passe do último cartão para ver a outra copa.", 20, Color(1, 1, 1, .88), {al = 1, ow = 7}); Des.texto(_bas, Des.g(), Vector2(z.x * .5, 709), "Mapa: © colaboradores do OpenStreetMap, Overture Maps Foundation", 14, Color(1, 1, 1, .55), {al = 1, ow = 4})
 func _des_vivo() -> void:
 	if size.x < 100: return
 	var z := size; var id := atual(); var sorte: bool = ids()[sel] == "?"; var qm := _quadro_mapa()

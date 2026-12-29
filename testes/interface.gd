@@ -8,7 +8,9 @@ func _ready() -> void:
 	var p: Control = _tela("TelaPilotos"); ok["pilotos"] = p != null and Jogo.modo == "rapida"; await _t(KEY_RIGHT); await _t(KEY_RIGHT); await _t(KEY_LEFT); ok["piloto"] = Jogo.piloto; await _t(KEY_ENTER); await _garagem("garagem")
 	var s: Control = _tela("TelaPistas"); ok["pistas"] = s != null; await _t(KEY_RIGHT); await _t(KEY_RIGHT); ok["pista"] = s.atual(); await _t(KEY_UP); await _t(KEY_RIGHT); ok["ritmo"] = Jogo.classe; await _t(KEY_UP); await _t(KEY_RIGHT); ok["hora"] = Jogo.hora; await _t(KEY_ESCAPE); ok["volta_garagem"] = _tela("TelaGaragem") != null; await _t(KEY_ESCAPE); ok["voltou"] = _tela("TelaPilotos") != null
 	# mouse: segundo cartão, clique de novo confirma
-	p = _tela("TelaPilotos"); await _q(30); await _c(p._cartao(4).get_center()); await _q(30); ok["mouse_piloto"] = Jogo.piloto; await _c(p._cartao(4).get_center()); await _q(20); var g: Control = _tela("TelaGaragem"); await _c(g._r_ok().get_center()); await _q(10); s = _tela("TelaPistas"); await _q(30); await _c(s._cartao(4).get_center()); await _q(40); ok["mouse_pista"] = s.atual(); await _c(s._cartao(Jogo.PISTAS.size()).get_center()); await _q(40); ok["sorteio"] = s.ids()[s.sel]; await _c(s._cartao(4).get_center()); await _q(40); await _c(s._r_correr().get_center()); await _q(5); ok["correr"] = Jogo.pista
+	p = _tela("TelaPilotos"); await _q(30); await _c(p._cartao(4).get_center()); await _q(30); ok["mouse_piloto"] = Jogo.piloto; await _c(p._cartao(4).get_center()); await _q(20); var g: Control = _tela("TelaGaragem"); await _c(g._r_ok().get_center()); await _q(10); s = _tela("TelaPistas"); await _q(30); await _c(s._cartao(4).get_center()); await _q(40); ok["mouse_pista"] = s.atual(); ok["cartoes_largos"] = s._cartao(7).size.x >= 100.0; for i in 3: await _puxa(Vector2(1000, 600), Vector2(80, 600))
+	ok["arrastar_nao_troca"] = s.atual() == "olinda"; ok["ultimo_na_tela"] = _cabe(s._cartao(Jogo.PISTAS.size()), s); await _c(s._cartao(Jogo.PISTAS.size()).get_center()); await _q(60); ok["sorteio"] = s.ids()[s.sel]; for i in 3: await _puxa(Vector2(80, 600), Vector2(1000, 600))
+	await _c(s._cartao(4).get_center()); await _q(40); await _c(s._r_correr().get_center()); await _q(5); ok["correr"] = Jogo.pista
 	# a corrida substitui o menu: espera ela entrar e volta pelo caminho normal do jogo
 	ok["corrida_abriu"] = await _ate("Corrida"); await _q(30); var cena := get_tree().current_scene; ok["corrida_montada"] = cena != null and cena.get_script() != null and (cena.get_script() as GDScript).can_instantiate() and cena.get("karts") != null and cena.get("karts").size() == 8; Jogo.ir_menu(); ok["voltou_ao_menu"] = await _ate("Menu"); await _espera_cortina()
 	# dois jogadores
@@ -20,6 +22,7 @@ func _ready() -> void:
 		await _t(KEY_UP)
 	await _t(KEY_ENTER); await _q(20); var m: Control = _tela("TelaCarreira"); ok["carreira"] = m != null
 	if m:
+		ok["capitulos_na_tela"] = range(Carreira.CAPS.size()).all(func(i): return _cabe(m._r_cap(i), m)); await _c(m._r_cap(Carreira.CAPS.size() - 1).get_center()); ok["ultimo_capitulo"] = m.cap == Carreira.CAPS.size() - 1; await _c(m._r_cap(0).get_center())
 		await _t(KEY_DOWN); await _t(KEY_ENTER); ok["trancada"] = _tela("TelaCarreira") != null; await _t(KEY_UP); await _t(KEY_ENTER); await _q(20); ok["etapa"] = "%s %s %d" % [Jogo.pista, Jogo.modo, Jogo.classe]; p = _tela("TelaPilotos"); p._troca(p._ids.find("capivara")); await _q(5); await _t(KEY_ENTER); await _q(10); ok["piloto_trancado"] = _tela("TelaPilotos") != null; await _t(KEY_ESCAPE); await _q(10); ok["volta_mapa"] = _tela("TelaCarreira") != null; Jogo.carreira = Vector2i(-1, -1)
 	Jogo.cfg = _guarda; Jogo.salva(); _confere()
 var _guarda := {}
@@ -28,7 +31,7 @@ func _garagem(ch: String) -> void:
 	await _q(10); var g: Control = _tela("TelaGaragem"); ok[ch] = g != null
 	if g == null: return
 	await _t(KEY_RIGHT); await _t(KEY_ENTER); ok["peca_trancada"] = _tela("TelaGaragem") != null; await _t(KEY_LEFT); await _t(KEY_ENTER)
-const ESPERADO := {"modos": true, "pilotos": true, "garagem": true, "peca_trancada": true, "volta_garagem": true, "carreira": true, "trancada": true, "etapa": "recife_antigo rapida 0", "piloto_trancado": true, "volta_mapa": true, "piloto": "amandinha", "pistas": true, "pista": "via_mangue", "ritmo": 2, "voltou": true, "mouse_piloto": "governo", "mouse_pista": "olinda", "sorteio": "?", "correr": "olinda", "corrida_abriu": true, "corrida_montada": true, "voltou_ao_menu": true, "dupla_pistas": true}
+const ESPERADO := {"modos": true, "pilotos": true, "garagem": true, "peca_trancada": true, "volta_garagem": true, "carreira": true, "trancada": true, "etapa": "recife_antigo rapida 0", "piloto_trancado": true, "volta_mapa": true, "piloto": "amandinha", "pistas": true, "pista": "via_mangue", "ritmo": 2, "voltou": true, "mouse_piloto": "governo", "mouse_pista": "olinda", "sorteio": "?", "correr": "olinda", "corrida_abriu": true, "corrida_montada": true, "voltou_ao_menu": true, "dupla_pistas": true, "cartoes_largos": true, "arrastar_nao_troca": true, "ultimo_na_tela": true, "capitulos_na_tela": true, "ultimo_capitulo": true}
 func _confere() -> void:
 	var ruim := []
 	for k in ["p1", "ocupado", "p1_ficou"]:
@@ -61,3 +64,13 @@ func _t(k: int) -> void:
 	await _q(6)
 func _c(p: Vector2) -> void:
 	for v in [true, false]: var e := InputEventMouseButton.new(); e.position = get_tree().root.get_final_transform() * p; e.global_position = e.position; e.button_index = MOUSE_BUTTON_LEFT; e.pressed = v; Input.parse_input_event(e); await _q(4)
+
+func _cabe(r: Rect2, c: Control) -> bool: return Rect2(Vector2.ZERO, c.size).encloses(r)
+func _puxa(a: Vector2, b: Vector2) -> void:      # arrasta com o dedo ou com o mouse
+	var x := get_tree().root.get_final_transform()
+	for i in 12:
+		var p := a.lerp(b, clampf((i - 1) / 9.0, 0.0, 1.0)); var e: InputEventMouse = InputEventMouseButton.new() if i in [0, 11] else InputEventMouseMotion.new(); e.position = x * p; e.global_position = e.position
+		if e is InputEventMouseButton: e.button_index = MOUSE_BUTTON_LEFT; e.pressed = i == 0
+		else: e.button_mask = MOUSE_BUTTON_MASK_LEFT
+		Input.parse_input_event(e); await _q(2)
+	await _q(40)
