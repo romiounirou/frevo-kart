@@ -324,10 +324,10 @@ func creditos() -> void:
 	_limpa(inicio); _vitrine_visivel(false); _quadro_pag(Rect2(76, 102, 1010, 540)); _titulo("Créditos"); var l := Visual.rotulo(CREDITOS, 22); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _poe(l, Rect2(150, 120, 860, 500)); _botao_voltar(inicio).grab_focus()
 
 func podio() -> void:
-	_limpa(inicio); var o: Array = Jogo.copa_pontos.keys()
-	if not Jogo.copa_pontos.is_empty() and Jogo.copa_pontos.keys().all(func(k): return Jogo.copa_pontos[Jogo.piloto] >= Jogo.copa_pontos[k]): Conquistas.coleciona("copas", str(Jogo.copa_qual))
+	_limpa(inicio); var o: Array = Jogo.copa_ordem()
+	if o.size() and o[0] == Jogo.piloto: Conquistas.coleciona("copas", str(Jogo.copa_qual))
 	if o.is_empty(): o = Jogo.PILOTOS.keys().slice(0, 8); for k in o: Jogo.copa_pontos[k] = 90 - o.find(k) * 9
-	o.sort_custom(func(a, b): return Jogo.copa_pontos[a] > Jogo.copa_pontos[b]); var l: int = o.find(Jogo.piloto) + 1; _vitrine_visivel(true); _vitrine = false
+	var l: int = o.find(Jogo.piloto) + 1; _vitrine_visivel(true); _vitrine = false
 	var _escond := _prato.get_children(); _gestos = []
 	for i in 3:
 		var n := Node3D.new(); _prato.add_child(n); var x: float = [0.0, -2.1, 2.1][i]; var alt: float = [1.0, .62, .34][i]; n.position = Vector3(x, 0, 0); var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.95, alt, 2.3); b.mesh = bm; b.position.y = alt / 2; var mt := StandardMaterial3D.new(); mt.albedo_color = [Visual.AM, Color("#dfe6ef"), Color("#d8894a")][i]; mt.roughness = .4; b.material_override = mt; n.add_child(b)

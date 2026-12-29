@@ -29,6 +29,7 @@ var humanos: Array[Kart] = []
 var restam := 0.0               # relógio regressivo (batalha, moedas) ou até a próxima eliminação
 var _ordem_fora := 0
 var encerrada := false
+var mostrou := false            # o resultado já está na tela
 var vistos := {}                # marcos visitados no passeio
 const VEZ_ELIM := 20.0
 const DUR := {"batalha": 180.0, "moedas": 120.0}
@@ -51,7 +52,7 @@ func _ready() -> void:
 	if Jogo.dois: ids.append(Jogo.piloto2)
 	ids.append(Jogo.piloto)
 	efe = Efeitos.new(); add_child(efe); efe.prepara(pista.noite)
-	if Jogo.modo == "copa" and Jogo.copa_etapa > 0: ids.sort_custom(func(a, b): return Jogo.copa_pontos[a] > Jogo.copa_pontos[b])
+	if Jogo.modo == "copa" and Jogo.copa_etapa > 0: var cl := Jogo.copa_ordem(); ids.sort_custom(func(a, b): return cl.find(a) < cl.find(b))
 	for i in ids.size():
 		var k := Kart.new(); add_child(k); var hum: bool = ids[i] == Jogo.piloto or (Jogo.dois and ids[i] == Jogo.piloto2); k.pecas = (Jogo.cfg.kart if ids[i] == Jogo.piloto else Jogo.kart2) if hum else et[7] if duelo else Garagem.sorteia(ids[i], Jogo.pista) if int(Jogo.cfg.qualidade) > 0 else {}; k.prepara(pista, self, ids[i], hum, Jogo.classe)
 		if duelo and not hum: k.hab = lerpf(.93, .99, Jogo.carreira.x / 9.0)
@@ -574,10 +575,19 @@ func _antes(a: Kart, b: Kart) -> bool:
 	if Jogo.modo == "batalha": return a.vidas > b.vidas if a.vidas != b.vidas else a.acertos > b.acertos if a.acertos != b.acertos else a.prog > b.prog
 	if Jogo.modo == "moedas": return a.moedas > b.moedas if a.moedas != b.moedas else a.prog > b.prog
 	if Jogo.modo == "eliminacao": return a.prog > b.prog
-	return a.tempo_final < b.tempo_final if a.fim and b.fim else a.fim if a.fim != b.fim else a.prog > b.prog
+	if a.chegada != b.chegada: return a.chegada < b.chegada if a.chegada > 0 and b.chegada > 0 else a.chegada > 0
+	return a.fim if a.fim != b.fim else a.prog > b.prog
+## Quem cruzou a faixa neste passo recebe a hora exata e um número de chegada, que não muda mais.
+var _n_cheg := 0
+func _cruza(dt: float) -> void:
+	var L := karts.filter(func(k): return k.chegada == 0 and not k.fim and k.prog >= total)
+	for k: Kart in L: k.tempo_final = t - dt * clampf((k.prog - total) / maxf(k.andou, .001), 0.0, 1.0)
+	L.sort_custom(func(a, b): return a.tempo_final < b.tempo_final if a.tempo_final != b.tempo_final else a.prog > b.prog)
+	for k: Kart in L: _n_cheg += 1; k.chegada = _n_cheg
 func _classifica() -> void:
-	var o := karts.duplicate(); o.sort_custom(_antes)
 	var corre: bool = Jogo.modo in ["rapida", "copa", "tempo"]
+	if corre or (Jogo.modo == "passeio" and not pista.fechado): _cruza(get_physics_process_delta_time())
+	var o := karts.duplicate(); o.sort_custom(_antes)
 	for i in o.size():
 		var k: Kart = o[i]; k.lugar = i + 1
 		if k.fim: continue
@@ -590,8 +600,8 @@ func _classifica() -> void:
 					if k.humano and v <= int(pista.J.voltas) and corre: _de(k).hud.volta(v, k.t_volta); Som.toca("volta"); if v == int(pista.J.voltas): Som.acelera(1.12); Som.narra("ultima", 2)
 					k.t_volta = 0.0
 		else: k.volta = 1
-		if k.prog >= total and (corre or (Jogo.modo == "passeio" and not pista.fechado)):
-			k.fim = true; k.tempo_final = t; k.item = ""; k.alegre = k.lugar <= 3 or Jogo.modo in ["tempo", "passeio"]; efe.estoura("chegada", k.global_position + Vector3.UP * 1.5); if k.humano: efe.estoura("fogos", k.global_position + Vector3.UP * 4.0)
+		if k.chegada > 0:
+			k.fim = true; k.item = ""; k.alegre = k.lugar <= 3 or Jogo.modo in ["tempo", "passeio"]; efe.estoura("chegada", k.global_position + Vector3.UP * 1.5); if k.humano: efe.estoura("fogos", k.global_position + Vector3.UP * 4.0)
 			if k.humano:
 				k.auto = true; k.hab = .97; _de(k).hud.chegou(k.lugar)
 				_no_detalhe(k)
@@ -642,7 +652,9 @@ func _terminou() -> void:
 	# a câmera passeia por vários ângulos; depois de dois segundos, Enter, botão ou toque pula para o resultado
 	var tf := 0.0; var solto := false
 	while tf < (9.0 if not Jogo.dois and not eu.fora_jogo else 5.0):
-		await get_tree().process_frame; tf += get_process_delta_time(); var ap := Input.is_action_pressed("ui_accept") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		await get_tree().process_frame
+		if get_tree().paused: solto = false; continue      # em pausa o resultado espera: senão, Recomeçar somaria a etapa duas vezes
+		tf += get_process_delta_time(); var ap := Input.is_action_pressed("ui_accept") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 		if tf > 2.0 and ap and solto: break
 		if not ap: solto = true
 	hud.resultado(tabela())
@@ -659,7 +671,7 @@ func tabela() -> Array:
 	var corre: bool = Jogo.modo in ["rapida", "copa", "tempo", "passeio"]
 	for k in o:
 		# estima o tempo de quem ainda está na rua
-		var tf: float = k.tempo_final if k.fim else maxf(ult + .2, t + (total - k.prog) / (k.vmax * .86)); ult = tf; r.append([k.id, tf, k.humano, Jogo.PONTOS[r.size()], Jogo.tempo(tf) if corre else "%d %s" % [k.moedas, "moeda" if k.moedas == 1 else "moedas"] if Jogo.modo == "moedas" else ("%d %s" % [k.vidas, "balão" if k.vidas == 1 else "balões"] if not k.fora_jogo else "caiu em " + Jogo.tempo(k.t_fora)) if Jogo.modo == "batalha" else ("sobreviveu" if not k.fora_jogo else "caiu em " + Jogo.tempo(k.t_fora))])
+		var tf: float = k.tempo_final if k.fim else maxf(ult + .2, t + (total - k.prog) / (k.vmax * .86)); ult = tf; r.append([k.id, tf, k.humano, Jogo.PONTOS[r.size()], Jogo.tempo(tf) if corre else "%d %s" % [k.moedas, "moeda" if k.moedas == 1 else "moedas"] if Jogo.modo == "moedas" else ("%d %s, %d %s" % [k.vidas, "balão" if k.vidas == 1 else "balões", k.acertos, "acerto" if k.acertos == 1 else "acertos"] if not k.fora_jogo else "caiu em " + Jogo.tempo(k.t_fora)) if Jogo.modo == "batalha" else ("sobreviveu" if not k.fora_jogo else "caiu em " + Jogo.tempo(k.t_fora))])
 	return r
 func _evento(k: Kart, tp: String) -> void:
 	match tp:

@@ -36,6 +36,6 @@ python3 tools/03_modelos.py ursa sahur --rascunho
 Sem `--rascunho` sai a versão final. Precisa de `scikit-image` e `meshoptimizer`. Meta de 70 a 150 mil triângulos por kart; o número sai na tela. Depois: importar, olhar de perto (`testes/vitrine.tscn`), refazer os retratos (`testes/retratos.tscn`) e, se aparecer, o postal da pista.
 
 ## Antes de entregar
-1. `interface`, `carreira` e `especiais` (têm de dizer PASSOU), `jogador`, `derrapagem` e `volta` em cada pista alterada. Comandos em `LEIA-ME.md`.
+1. `interface`, `carreira`, `placar` e `especiais` (têm de dizer PASSOU), `jogador`, `derrapagem` e `volta` em cada pista alterada. Comandos em `LEIA-ME.md`.
 2. Olhe as imagens. Teste verde não diz se está bonito.
 3. Mudou controle, item, modo, pista ou opção? Atualize `LEIA-ME.md` e a página Ajuda (`scripts/menu.gd`).

@@ -30,6 +30,8 @@ var prog := 0.0                 # distância total percorrida (m)
 var volta := 0
 var fim := false
 var tempo_final := 0.0
+var chegada := 0                # ordem em que cruzou a faixa (0: ainda não cruzou)
+var andou := 0.0                # avanço no último passo, para saber em que fração dele cruzou
 var voltas_t: Array[float] = []
 var t_volta := 0.0
 var contramao := 0.0
@@ -300,7 +302,7 @@ func passo(dt: float, livre: bool) -> void:
 	var q := pista.mundo.anda(self, p, dt) if solto else pista.projeta(p, idx); var ds := q.x - s
 	if solto: p.x = q.x; p.z = q.z
 	elif pista.fechado: ds = fposmod(ds + pista.L * .5, pista.L) - pista.L * .5
-	if not solto: prog += ds; s = q.x; lat = q.y; idx = pista.ind(s)
+	if not solto: prog += ds; andou = ds; s = q.x; lat = q.y; idx = pista.ind(s)
 	var lim := pista.limite(s, lat)
 	if not solto and absf(lat) > lim:
 		var r := pista.nrm[idx]; var sg := signf(lat); p -= r * (lat - sg * lim); lat = sg * lim

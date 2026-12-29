@@ -88,6 +88,8 @@ var copa_etapa := 0
 var copa_qual := 0
 func copa_pistas() -> Array: return COPAS[copa_qual][1]
 var copa_pontos := {}
+var copa_vit := {}              # etapas vencidas por cada um
+var copa_ult := {}              # lugar de cada um na última etapa
 var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "kart": {}, "tudo": false, "viu_abertura": false, "livre": {}, "conquistas": {}}
 var args := {}
 var _tela: CanvasLayer
@@ -311,11 +313,21 @@ func avancado() -> bool:
 	return RenderingServer.get_current_rendering_method() == "forward_plus"
 
 func inicia_copa() -> void:
-	modo = "copa"; copa_etapa = 0; copa_pontos = {}
+	modo = "copa"; copa_etapa = 0; copa_pontos = {}; copa_vit = {}; copa_ult = {}
 	var r: Array = PILOTOS.keys(); r.erase(piloto); r.shuffle(); r = r.slice(0, 7); r.append(piloto)   # os mesmos 7 rivais na copa inteira
 	for k in r: copa_pontos[k] = 0
 	pista = copa_pistas()[0]; hora = ""
 
+func copa_soma(T: Array) -> void:
+	for i in T.size(): var id: String = T[i][0]; copa_pontos[id] += T[i][3]; copa_ult[id] = i + 1; copa_vit[id] = int(copa_vit.get(id, 0)) + int(i == 0)
+## Classificação da copa. No empate de pontos vale quem venceu mais etapas e, depois, quem chegou na frente na última.
+func copa_ordem() -> Array:
+	var o: Array = copa_pontos.keys()
+	o.sort_custom(func(a, b):
+		if copa_pontos[a] != copa_pontos[b]: return copa_pontos[a] > copa_pontos[b]
+		if copa_vit.get(a, 0) != copa_vit.get(b, 0): return copa_vit.get(a, 0) > copa_vit.get(b, 0)
+		return copa_ult.get(a, 9) < copa_ult.get(b, 9))
+	return o
 func proxima_etapa() -> bool:
 	copa_etapa += 1
 	if copa_etapa >= copa_pistas().size(): return false

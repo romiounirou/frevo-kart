@@ -208,6 +208,8 @@ Quem termina entre os três primeiros comemora do seu jeito, com a câmera de fr
 | Passeio | Sem rivais, visitando os pontos famosos | Não |
 | Mundo aberto | O bairro inteiro, sem contenções | Não |
 
+Na copa, o empate de pontos vai para quem venceu mais etapas e, depois, para quem chegou na frente na última. Na batalha, com o mesmo número de balões, valem os acertos.
+
 ### Mundo aberto
 
 Abre ao vencer o duelo do capítulo 7 da carreira, Coração do Recife. São dois bairros, **Recife Antigo** (16 hectares de rua, calçada e praça) e **Parque 13 de Maio, Santo Amaro e Boa Vista** (30 hectares), ligados por uma passagem marcada com luz rosa.
@@ -387,6 +389,7 @@ godot --headless --fixed-fps 60 res://testes/interface.tscn
 
 ```bash
 godot --headless --fixed-fps 60 res://testes/jogador.tscn
+godot --headless res://testes/placar.tscn          # chegadas coladas, empate na copa, pausa no fim; repita com -- --dois
 ```
 
 ```bash

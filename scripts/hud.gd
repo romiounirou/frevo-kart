@@ -190,6 +190,7 @@ func _painel(larg: float) -> Array:
 func _letreiro(v: VBoxContainer, txt: String, tam: int, cor := Color.WHITE) -> void:
 	var c := Control.new(); c.custom_minimum_size = Vector2(0, tam * 1.35); v.add_child(c); c.draw.connect(func(): Des.letreiro(c, Vector2(c.size.x * .5, tam * 1.05), txt, tam, cor, Des.VERM if cor == Des.OURO else Des.AZUL, 1))
 func pausa() -> void:
+	if corrida.mostrou and not get_tree().paused: return      # o resultado tem os seus próprios botões
 	if is_instance_valid(Jogo._tela) and not get_tree().paused: return      # já está trocando de cena
 	if _opc: _fecha_opcoes()
 	if _pausa: _pausa.queue_free(); _pausa = null; get_tree().paused = false; return
@@ -205,9 +206,11 @@ func _segue() -> void:
 	else: Jogo.args["podio"] = 1; Jogo.ir_menu()
 func eu_bem(i: int) -> bool: return i in [0, 1, 2] or Jogo.modo in ["tempo", "passeio"]
 func resultado(T: Array) -> void:
+	if corrida.mostrou: return
+	corrida.mostrou = true
 	for q in corrida.jogs: q.hud._jogo.visible = false
 	var copa: bool = Jogo.modo == "copa"
-	if copa: for q in T: Jogo.copa_pontos[q[0]] += q[3]
+	if copa: Jogo.copa_soma(T)
 	var p := _painel(780); var v: VBoxContainer = p[1]; v.add_theme_constant_override("separation", 5); var meu := -1
 	for i in T.size():
 		if T[i][2] and meu < 0: meu = i
