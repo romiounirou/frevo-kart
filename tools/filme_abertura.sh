@@ -9,6 +9,6 @@ while n=$(find "$Q" -name 'q_*.jpg' | wc -l) && [ "$n" -lt "$FIM" ]; do
   eval "$TELA" godot --rendering-driver vulkan --resolution 1920x1080 --fixed-fps 30 --audio-driver Dummy res://testes/abertura.tscn -- --abre_teste --filme=30 --de=$n --q=3 --escala=.75 "--saida='$Q'"
 done
 D=$(python3 -c "print($FIM/30)"); F=$(python3 -c "print($FIM/30-1.2)")
-ffmpeg -y -loglevel error -framerate 30 -i "$Q/q_%05d.jpg" -i sons/abertura.ogg -t "$D" -vf "fade=t=in:st=0:d=.5,fade=t=out:st=$F:d=1.2,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -af "afade=t=out:st=$F:d=1.2,aresample=48000" \
+ffmpeg -y -loglevel error -framerate 30 -i "$Q/q_%05d.jpg" -i sons/abertura.ogg -t "$D" -vf "fade=t=in:st=0:d=0.5,fade=t=out:st=$F:d=1.2,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -af "afade=t=out:st=$F:d=1.2,aresample=48000" \
   -c:v libx264 -preset slow -crf 17 -profile:v high -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 192k -movflags +faststart "$SAIDA"
 ls -la "$SAIDA"
