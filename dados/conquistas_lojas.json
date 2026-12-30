@@ -32,7 +32,11 @@
   "passagem": "frevokart.passagem",
   "mergulho": "frevokart.mergulho",
   "caramelo": "frevokart.caramelo",
-  "calor": "frevokart.calor"
+  "calor": "frevokart.calor",
+  "rampas": "frevokart.rampas",
+  "rodas": "frevokart.rodas",
+  "rachas": "frevokart.rachas",
+  "bairros": "frevokart.bairros"
  },
  "play_games": {
   "primeira_corrida": "",
@@ -66,7 +70,11 @@
   "passagem": "",
   "mergulho": "",
   "caramelo": "",
-  "calor": ""
+  "calor": "",
+  "rampas": "",
+  "rodas": "",
+  "rachas": "",
+  "bairros": ""
  },
  "steam": {
   "primeira_corrida": "PRIMEIRA_CORRIDA",
@@ -100,6 +108,10 @@
   "passagem": "PASSAGEM",
   "mergulho": "MERGULHO",
   "caramelo": "CARAMELO",
-  "calor": "CALOR"
+  "calor": "CALOR",
+  "rampas": "RAMPAS",
+  "rodas": "RODAS",
+  "rachas": "RACHAS",
+  "bairros": "BAIRROS"
  }
 }

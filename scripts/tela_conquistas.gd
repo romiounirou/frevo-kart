@@ -1,11 +1,11 @@
 class_name TelaConquistas extends Control
-## Todas as conquistas, dezesseis por página: medalha, o que falta e, nas longas, quanto já andou.
+## Todas as conquistas, dezoito por página: medalha, o que falta e, nas longas, quanto já andou.
 signal voltar
-const POR := 16
+const POR := 18
 var pag := 0; var sel := 0; var _t := 0.0; var _ids: Array = Conquistas.LISTA.keys(); var _x0 := -1.0
 func _ready() -> void: set_anchors_and_offsets_preset(PRESET_FULL_RECT); focus_mode = FOCUS_ALL; grab_focus.call_deferred()
 func _paginas() -> int: return ceili(_ids.size() / float(POR))
-func _r(i: int) -> Rect2: var w := (size.x - 150.0) * .5; return Rect2(62 + (i % 2) * (w + 24) + (7 - i / 2) * 3.0, 104 + (i / 2) * 67.0, w - 20, 57)
+func _r(i: int) -> Rect2: var w := (size.x - 150.0) * .5; return Rect2(62 + (i % 2) * (w + 24) + (8 - i / 2) * 3.0, 100 + (i / 2) * 60.5, w - 20, 53)
 func _r_voltar() -> Rect2: return Rect2(28, 20, 146, 44)
 func _r_seta(k: int) -> Rect2: return Rect2(size.x * .5 - 130 + k * 200, size.y - 62, 60, 44)
 func _r_loja() -> Rect2: return Rect2(size.x - 292, 22, 250, 44)
@@ -28,7 +28,7 @@ func _draw() -> void:
 	if _tem_loja(): Des.quadro(self, _r_loja(), Color("#2b4fae"), Des.NOITE, Des.OURO, 2.5); Des.texto(self, Des.g(), _r_loja().get_center() + Vector2(0, 7), "Abrir no " + Lojas.nome(), 20, Color.WHITE, {al = 1, ow = 5})
 	for i in mini(POR, _ids.size() - pag * POR):
 		var id: String = _ids[pag * POR + i]; var q: Array = Conquistas.LISTA[id]; var ok := Conquistas.feita(id); var e := Des.mola(clampf(_t * 3.0 - i * .05, 0.0, 1.0)); var r := _r(i); r.position.x += (1.0 - e) * 60.0; var oculta: bool = q[4] and not ok
-		Des.quadro(self, r, Color("#2f63d6") if ok else Color("#1c2f73"), Color("#17307f") if ok else Color("#121e50"), Des.OURO if ok else Color(1, 1, 1, .35), 2.5 if ok else 1.5, false); preload("res://scripts/placa_conquista.gd").medalha(self, r.position + Vector2(42, 28), 20.0, ok, _t if ok else 0.0)
+		Des.quadro(self, r, Color("#2f63d6") if ok else Color("#1c2f73"), Color("#17307f") if ok else Color("#121e50"), Des.OURO if ok else Color(1, 1, 1, .35), 2.5 if ok else 1.5, false); preload("res://scripts/placa_conquista.gd").medalha(self, r.position + Vector2(42, 26), 19.0, ok, _t if ok else 0.0)
 		var x := r.position.x + 78.0; Des.texto(self, Des.t(), Vector2(x, r.position.y + 25), "Conquista secreta" if oculta else q[0], 24, Color.WHITE if ok else Color(1, 1, 1, .82), {ow = 7}); Des.texto(self, Des.g(), Vector2(x - 4, r.position.y + 47), "Continue jogando para descobrir." if oculta else q[1], 17, Color(1, 1, 1, .92 if ok else .68), {ow = 4})
 		if int(q[3]) >= 5 and not ok and not oculta:
 			var b := Rect2(r.end.x - 122, r.position.y + 13, 92, 10); draw_rect(b.grow(2), Des.TINTA); draw_rect(b, Color(1, 1, 1, .14)); draw_rect(Rect2(b.position, Vector2(b.size.x * Conquistas.progresso(id), b.size.y)), Des.OURO); Des.texto(self, Des.g(), Vector2(b.end.x, r.position.y + 46), "%d de %d" % [mini(Conquistas.conta(q[2]), q[3]), q[3]], 17, Color(1, 1, 1, .85), {al = 2, ow = 4})

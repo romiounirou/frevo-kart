@@ -46,7 +46,7 @@ static func larg(f: Font, s: String, tam: int) -> float: return f.get_string_siz
 ## o: al (0 esq, 1 centro, 2 dir), ow/oc contorno, ow2/oc2 contorno de fora, inc inclinação da letra, e escala
 static func texto(c: CanvasItem, f: Font, p: Vector2, s: String, tam: int, cor := Color.WHITE, o := {}) -> void:
 	var w := larg(f, s, tam); var al: int = o.get("al", 0); var x := -w * .5 if al == 1 else -w if al == 2 else 0.0; var e: float = o.get("e", 1.0); var q := Vector2(x, 0)
-	c.draw_set_transform_matrix(Transform2D(Vector2(e, 0), Vector2(-float(o.get("inc", .0)) * e, e), p))
+	c.draw_set_transform_matrix(Transform2D(float(o.get("giro", 0.0)), p) * Transform2D(Vector2(e, 0), Vector2(-float(o.get("inc", .0)) * e, e), Vector2(0, o.get("dy", 0.0))))
 	if o.get("ow2", 0) > 0: c.draw_string_outline(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, o.ow2, Color(o.get("oc2", TINTA), cor.a))
 	if o.get("ow", 0) > 0: c.draw_string_outline(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, o.ow, Color(o.get("oc", TINTA), cor.a))
 	c.draw_string(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, cor); c.draw_set_transform_matrix(Transform2D.IDENTITY)

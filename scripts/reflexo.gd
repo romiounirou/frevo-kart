@@ -11,6 +11,11 @@ func _init(f: Camera3D, e: float, mundo: World3D, amb: Environment) -> void:
 	# ambiente leve: mesmo céu e névoa, sem oclusão, brilho nem névoa volumétrica
 	var a: Environment = amb.duplicate(); a.ssao_enabled = false; a.ssil_enabled = false; a.ssr_enabled = false; a.sdfgi_enabled = false; a.glow_enabled = false; a.volumetric_fog_enabled = false; a.adjustment_enabled = false; a.tonemap_mode = Environment.TONE_MAPPER_LINEAR; a.tonemap_exposure = 1.0; _c.environment = a
 	use_hdr_2d = true; process_priority = 200
+var ligado := true; var agua: ShaderMaterial
+## Desligado, a água volta a refletir só o céu e a segunda câmera não gasta nada.
+func liga(b: bool) -> void:
+	if b == ligado: return
+	ligado = b; render_target_update_mode = SubViewport.UPDATE_ALWAYS if b else SubViewport.UPDATE_DISABLED; if agua: agua.set_shader_parameter("tem_espelho", 1.0 if b else 0.0)
 func atualiza() -> void:
 	if fonte == null or not is_instance_valid(fonte): return
 	var t := Vector2i(Vector2(fonte.get_viewport().get("size")) * escala); t = t.clamp(Vector2i(64, 64), Vector2i(1920, 1080))

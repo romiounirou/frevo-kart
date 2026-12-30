@@ -33,9 +33,11 @@ func _ready() -> void:
 			conta[m] = conta.get(m, 0) + 1; _carros.append({"v": v, "s": v.l * (j + _r.randf_range(.1, .8)) / k, "vel": _r.randf_range(7.0, 11.5) * (.8 if m.begins_with("onibus") else 1.0), "ida": j % 2 == 0 or v.lat == 0.0, "m": m, "i": conta[m] - 1, "on": false})
 	for m in conta: _mm[m] = _novo(m, conta[m], null, q > 1)
 	# gente andando
-	var np: int = [12, 24, 44, 60][q] if d.get("passeio", []).size() else 0
+	if p.mundo: _abre_calcadas()
+	var np: int = ([12, 24, 44, 60][q] if d.get("passeio", []).size() else 0) if p.mundo == null else [20, 40, 96, 140][q]
 	for i in 5: if np: _mm["g%d" % i] = _novo("passante_%d" % i, ceili(np / 5.0), _mat_gente(), q > 1)
 	for i in np: _gente.append({"m": "g%d" % (i % 5), "i": i / 5, "g": null, "s": 0.0, "dir": 1.0, "vel": _r.randf_range(1.05, 1.6), "on": false})
+	if p.mundo: _abre_rodas(q)
 	# pássaros em três bandos
 	var na: int = [10, 18, 27, 36][q]; var ma := ShaderMaterial.new(); ma.shader = load("res://shaders/ave.gdshader"); _mm["ave"] = _novo("ave", na, ma)
 	for i in na: _aves.append({"b": i % 3, "f": _r.randf() * TAU, "o": Vector3(_r.randf_range(-9, 9), _r.randf_range(-3, 3), _r.randf_range(-9, 9)), "e": _r.randf_range(.9, 1.3)})
@@ -78,7 +80,8 @@ func _conta(dt: float, o: Vector3, fr: Vector3) -> void:
 			var o2 := eu - pos; var na := o2.dot(d); var co: float = 5.6 if c.m.begins_with("onibus") else 2.15; c["fr"] = move_toward(float(c.get("fr", 1.0)), 0.0 if na > 0.0 and na < co + 8.0 and absf(o2.dot(x)) < 2.4 else 1.0, dt * 2.2)
 			if dq < 3600.0: perto.append([pos, d, co, 1.25 if co > 3.0 else .9])
 	_novos = perto
-	for k in _gente.size():
+	if aberto: _anda_aberto(dt, o, fr, par)
+	else: for k in _gente.size():
 		var g: Dictionary = _gente[k]
 		if g.g == null:
 			if (k + _quadro) % 10 == 0: _chama(g, o, fr)
@@ -89,7 +92,6 @@ func _conta(dt: float, o: Vector3, fr: Vector3) -> void:
 		if k % 2 != par: continue
 		var q := p.base_em(g.s, 0.0); var w := p._f(p.hw, g.s); var lat := signf(g.g[2]) * (w + absf(g.g[2])); var pos := q.origin + q.basis.x * lat; var dl := Vector2(pos.x - o.x, pos.z - o.z)
 		if dl.length_squared() > 14400.0 or (dl.dot(Vector2(fr.x, fr.z)) < -14.0): g.g = null; _grava(g.m, g.i, NADA); continue
-		if aberto: var fg := Vector2(pos.x - eu.x, pos.z - eu.z); var lf := fg.length(); if lf < 3.4: pos += Vector3(fg.x, 0, fg.y) / maxf(lf, .1) * (3.4 - lf)      # sai da frente
 		var d: Vector3 = -q.basis.z * float(g.dir); d.y = 0; d = d.normalized(); g.e = minf(1.0, g.e + dt * 5.0); _grava(g.m, g.i, Transform3D(Basis(d.cross(Vector3.UP), Vector3.UP, -d).scaled(Vector3.ONE * g.e), pos + Vector3(0, .10, 0)))
 	var fr2 := Vector3(fr.x, 0, fr.z).normalized()
 	for i in _aves.size():
@@ -105,3 +107,61 @@ func _chama(g: Dictionary, o: Vector3, fr: Vector3) -> void:
 		var q: Array = _segs[_r.randi() % _segs.size()]; var s := _r.randf_range(q[0], q[1]); var k := p.pts[int(s) % p.n]; var d := Vector2(k.x - o.x, k.z - o.z); var l := d.length()
 		if l < 24.0 or l > 115.0 or d.dot(Vector2(fr.x, fr.z)) < l * .35: continue
 		g.g = q; g.s = s * p.passo; g.dir = 1.0 if _r.randf() < .5 else -1.0; g.e = .05; return
+
+# ------------------------------------------------------------------ mundo aberto: gente em todas as calçadas e rodas de frevo
+var _calc := []; var _solto := 1.5; var _antes := Vector2.INF; var _perto_c := PackedInt32Array(); var _rodas := []
+func _abre_calcadas() -> void:
+	for q in p.mundo.vivo.V.caminhos:
+		var pts := PackedVector2Array(); var ac := PackedFloat32Array([0.0]); var ce := Vector2.ZERO
+		for v in q: pts.append(Vector2(v[0], v[1])); ce += pts[-1]
+		for i in range(1, pts.size()): ac.append(ac[i - 1] + pts[i].distance_to(pts[i - 1]))
+		_calc.append({"p": pts, "a": ac, "l": ac[-1], "c": ce / pts.size()})
+## cada roda: um casal no meio dançando e o resto em volta, batendo palma
+func _abre_rodas(q: int) -> void:
+	var G := [[0, 4], [2, 1], [3, 0], [7, 1], [5, 5]]; var conta := [0, 0, 0, 0, 0]; var L: Array = p.mundo.vivo.V.rodas
+	for r in L:
+		var n: int = r[2]
+		for i in n + 2:
+			var meio := i < 2; var a := TAU * i / n + _r.randf_range(-.12, .12); var o := Vector2(r[0], r[1]) + (Vector2.from_angle(PI * i) * .75 if meio else Vector2.from_angle(a) * _r.randf_range(1.95, 2.25)); var j := 0 if meio else 1 + posmod(i + int(r[0]), 4); var d := Vector2(r[0], r[1]) - o
+			_rodas.append({"m": "r%d" % j, "i": conta[j], "o": o, "g": atan2(-d.x, -d.y), "on": false, "f": 0.0, "d": Vector2.ZERO}); conta[j] += 1
+	for j in 5:
+		if conta[j]: var mt: ShaderMaterial = Visual.material("gente").duplicate(); mt.set_shader_parameter("gesto", G[j][1]); _mm["r%d" % j] = _novo("publico_%d" % G[j][0], conta[j], mt, q > 1)
+## quem está no caminho do kart dá um pulo para o lado
+func _foge(pos: Vector2, d: Vector2, dt: float) -> Vector2:
+	var fg := pos + d - Vector2(eu.x, eu.z); var lf := fg.length()
+	if lf < 3.0: return (d + fg / maxf(lf, .1) * minf(3.0 - lf, dt * 13.0)).limit_length(3.2)
+	return d.move_toward(Vector2.ZERO, dt * 1.1) if (pos - Vector2(eu.x, eu.z)).length() > 4.2 else d
+func _anda_aberto(dt: float, o: Vector3, fr: Vector3, par: int) -> void:
+	var y := p.mundo.base + .10; var o2 := Vector2(o.x, o.z); var f2 := Vector2(fr.x, fr.z).normalized()
+	_solto -= dt; if _antes.distance_to(o2) > 40.0: _solto = .6; _perto_c.clear()      # chegou agora: a rua já tem de estar cheia
+	_antes = o2
+	if _quadro % 30 == 1 or _perto_c.is_empty():
+		_perto_c.clear()
+		for i in _calc.size(): if _calc[i].c.distance_to(o2) < 105.0 + _calc[i].l * .5: _perto_c.append(i)
+	for k in _gente.size():
+		var g: Dictionary = _gente[k]
+		if g.g == null:
+			if _solto > 0.0 or (k + _quadro) % 8 == 0: _chama_aberto(g, o2, f2)
+			continue
+		g.s += g.dir * g.vel * dt; var v: Dictionary = g.g
+		if g.s > v.l - .1: g.dir = -1.0; g.s = v.l - .1
+		elif g.s < .1: g.dir = 1.0; g.s = .1
+		if k % 2 != par: continue
+		var a: PackedFloat32Array = v.a; var i := clampi(a.bsearch(g.s) - 1, 0, a.size() - 2); var q0: Vector2 = v.p[i]; var q1: Vector2 = v.p[i + 1]; var u := (q1 - q0).normalized(); var pos := q0.lerp(q1, clampf((g.s - a[i]) / maxf(a[i + 1] - a[i], .01), 0, 1)) + Vector2(-u.y, u.x) * float(g.lat); var dl := pos - o2
+		if dl.length_squared() > 14400.0 or (dl.dot(f2) < -30.0 and dl.length_squared() > 1600.0): g.g = null; _grava(g.m, g.i, NADA); continue
+		g.d = _foge(pos, g.d, dt * 2.0); var ds: Vector2 = g.d; pos += ds; var alt := minf(ds.length(), 1.0) * absf(sin(_t * 9.0 + k)) * .22 if ds.length_squared() > .04 else 0.0
+		g.u = (g.u as Vector2).lerp(u * g.dir, 1.0 - exp(-10.0 * dt)); var d := Vector3(g.u.x, 0, g.u.y).normalized(); g.e = minf(1.0, g.e + dt * 5.0); _grava(g.m, g.i, Transform3D(Basis(d.cross(Vector3.UP), Vector3.UP, -d).scaled(Vector3.ONE * g.e), Vector3(pos.x, y + alt, pos.y)))
+	for k in _rodas.size():
+		var g: Dictionary = _rodas[k]; var perto: bool = g.o.distance_squared_to(o2) < 10000.0
+		if not perto:
+			if g.on: g.on = false; _grava(g.m, g.i, NADA)
+			continue
+		var antes: Vector2 = g.d; g.d = _foge(g.o, g.d, dt)
+		if g.on and antes == g.d: continue      # parado: a dança é do próprio desenho
+		g.on = true; var pos: Vector2 = g.o + g.d; _grava(g.m, g.i, Transform3D(Basis(Vector3.UP, g.g), Vector3(pos.x, y + minf(g.d.length(), 1.0) * absf(sin(_t * 9.0 + k)) * .2, pos.y)))
+func _chama_aberto(g: Dictionary, o: Vector2, f: Vector2) -> void:
+	if _perto_c.is_empty(): return
+	for t in 6:
+		var v: Dictionary = _calc[_perto_c[_r.randi() % _perto_c.size()]]; var s: float = _r.randf() * v.l; var q: Vector2 = v.p[clampi(v.a.bsearch(s) - 1, 0, v.p.size() - 2)]; var d := q - o; var l := d.length()
+		if l > 96.0 or (_solto <= 0.0 and (l < 30.0 or (d.dot(f) < l * .3 and _r.randf() < .8))): continue
+		g.g = v; g.s = s; g.dir = 1.0 if _r.randf() < .5 else -1.0; g.e = .05 if _solto <= 0.0 else 1.0; g.d = Vector2.ZERO; g.lat = _r.randf_range(-.35, .35); g.u = Vector2(0, 1); return

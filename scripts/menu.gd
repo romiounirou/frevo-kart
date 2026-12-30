@@ -179,7 +179,7 @@ const MODO_TX := {
 	"batalha": "Três balões por kart. Acerte os outros, proteja os seus e seja o último de pé.",
 	"moedas": "Dois minutos para juntar mais moedas do que todo mundo. Bateu, perdeu algumas.",
 	"passeio": "Sem rivais e sem pressa. Visite os pontos famosos do circuito e veja a cidade.",
-	"livre": "As contenções saem e o bairro inteiro é seu: Recife Antigo e Parque 13 de Maio, com sombrinhas escondidas, entregas e uma passagem entre os dois.",
+	"livre": "As contenções saem e o bairro inteiro é seu: Recife Antigo e Parque 13 de Maio, com entregas, rachas, rampas, rodas de frevo e sombrinhas escondidas.",
 }
 func modos() -> void:
 	_limpa(inicio); _vitrine_visivel(false); _titulo("Dois jogadores" if Jogo.dois else "Escolha o modo"); var l: Array = Jogo.MODOS_DUPLA if Jogo.dois else Jogo.MODOS.keys(); var alt := 57.0 if l.size() > 8 else 65.0 if l.size() > 5 else 96.0; var foco: Button
@@ -216,7 +216,7 @@ func bairros() -> void:
 		var pn := Control.new(); pn.mouse_filter = MOUSE_FILTER_IGNORE; _poe(pn, Rect2(110 + i * 580, 118, 490, 380)); pn.draw.connect(func():
 			var on := b.has_focus(); Des.quadro(pn, Rect2(Vector2.ZERO, pn.size), Des.AZUL, Des.NOITE, Des.OURO if on else Color.WHITE, 5.0 if on else 3.0); Des.foto(pn, Des.postal(id), Rect2(Vector2.ZERO, pn.size), Color.WHITE, Des.INC, 1.06 + (.05 * sin(_t * .4) if on else 0.0)))
 		var tx := Control.new(); tx.mouse_filter = MOUSE_FILTER_IGNORE; _poe(tx, Rect2(92 + i * 580, 600, 500, 90)); tx.draw.connect(func():
-			Des.texto(tx, Des.g(), Vector2(250, 26), "Sombrinhas %d de 20     Entregas %d" % [g.sombrinhas.size(), int(g.entregas)], 23, Color.WHITE, {al = 1, ow = 7}); Des.texto(tx, Des.g(), Vector2(250, 56), "Lugares famosos %d" % g.lugares.size(), 21, Des.OURO, {al = 1, ow = 6}))
+			Des.texto(tx, Des.g(), Vector2(250, 26), "%d%% do bairro     Sombrinhas %d de 20" % [Mundo.porcento(id), g.sombrinhas.size()], 23, Color.WHITE, {al = 1, ow = 7}); Des.texto(tx, Des.g(), Vector2(250, 56), "Entregas %d     Rampas %d     Rodas %d     Rachas %d" % [int(g.entregas), g.saltos.size(), g.rodas.size(), int(g.rachas)], 20, Des.OURO, {al = 1, ow = 6}))
 	var tw := _pag.create_tween().set_loops(); tw.tween_callback(func(): for c in _pag.get_children(): if c is Control: c.queue_redraw()); tw.tween_interval(.05)
 	_botao_voltar(garagem); _desliza(bs); bs[maxi(0, Jogo.LIVRES.find(Jogo.pista))].grab_focus()
 func conquistas() -> void:
@@ -314,7 +314,7 @@ func ajuda() -> void:
 				var x: float = X[q]
 				for s: String in String(AJUDA[k][q]).split("  "): var w := maxf(34.0, Des.larg(Des.g(), s, 20) + 20); c.draw_style_box(Visual.caixa(Color("#aab4d6"), 6), Rect2(x, y + 6, w, 32)); c.draw_style_box(Visual.caixa(Color.WHITE, 6), Rect2(x, y + 4, w, 29)); Des.texto(c, Des.g(), Vector2(x + w * .5, y + 26), s, 20, Des.TINTA, {al = 1}); x += w + 8
 			Des.texto(c, Des.g(), Vector2(X[3], y + 29), AJUDA[k][3], 22, Color.WHITE, {ow = 6})
-		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada", "Pise no acelerador no momento em que o 1 aparecer."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Itens", "A sombrinha apara um ataque, o rojão atropela e o clarim afasta quem estiver perto."], ["Mundo aberto", "Siga a seta. Luz azul é entrega, rosa é a passagem para o outro bairro. Preso? Pause e volte para a rua."]]
+		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada", "Pise no acelerador no momento em que o 1 aparecer."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Itens", "A sombrinha apara um ataque, o rojão atropela e o clarim afasta quem estiver perto."], ["Mundo aberto", "Luz azul é entrega, rosa é a passagem. Encoste num conhecido e aperte Item para um racha. O mapa abre com M ou na pausa."]]
 		if DisplayServer.is_touchscreen_available() or Jogo.args.has("toque"): D[1] = ["Na tela de toque", "Em Opções, Controles: vire deslizando, com setas ou inclinando o aparelho, e escolha se o kart acelera sozinho."]
 		for i in 6:
 			var p := Vector2(78 + (i % 3) * (z.x - 140) / 3.0, 536 + (i / 3) * 96); Des.texto(c, Des.t(), p, D[i][0], 25, Des.OURO, {ow = 9, inc = .12}); var L := Des.linhas(Des.g(), D[i][1], 18, (z.x - 220) / 3.0)

@@ -217,14 +217,18 @@ Abre ao vencer o duelo do capítulo 7 da carreira, Coração do Recife. São doi
 - **Sombrinhas:** vinte escondidas em cada bairro. Cada uma vale cinco moedas.
 - **Entregas:** passe por uma luz azul, siga a seta e chegue ao destino antes do tempo acabar. Vale oito moedas.
 - **Lugares famosos:** chegar perto de um marco conta na sua lista.
-- **Moedas** pelas ruas, trânsito que freia para você e alguns karts passeando no circuito.
+- **Rampas:** nove por bairro. Pegue embalo e salte: cada uma conta uma vez.
+- **Rodas de frevo:** dezesseis por bairro. Derrape perto da roda para ela contar.
+- **Rachas:** alguns pilotos conhecidos passeiam pelas ruas. Encoste em um deles e aperte Item: os dois correm até um ponto do bairro, cada um pelo caminho que quiser. Ganhar vale quinze moedas.
+- **Moedas** pelas ruas, gente na calçada e trânsito que freia para você.
+- **Mapa do bairro:** tecla **M**, direcional para baixo no controle, ou pela pausa. Mostra o que falta e a linha até o destino, e leva você de volta aos lugares famosos que já visitou.
 - Caiu no rio? O kart volta para a rua. Ficou preso? Pause e escolha **Voltar para a rua**.
 
-O que você achou fica guardado e aparece na escolha do bairro.
+O que você achou fica guardado, e a escolha do bairro mostra quanto já completou. Os 100% de um bairro valem cinquenta moedas.
 
 ## Conquistas
 
-São 32, em **Conquistas**, na primeira tela. Contam em qualquer aparelho, sem internet e sem conta. Para ligar no Game Center, no Play Games ou na Steam, siga [docs/lojas.md](docs/lojas.md).
+São 36, em **Conquistas**, na primeira tela. Contam em qualquer aparelho, sem internet e sem conta. Para ligar no Game Center, no Play Games ou na Steam, siga [docs/lojas.md](docs/lojas.md).
 
 ## Abertura
 
@@ -327,6 +331,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `02_gerar_pistas.py` | Monta uma pista a partir do mapa. `gerar_tudo.sh` faz todas e a linha de corrida |
 | `retornos.py`, `bairros.py`, `ruas_vivas.py`, `objetos.py` | Usados pelo anterior: a volta fechada da Via Mangue, os marcos dos bairros, a vida das ruas e seus objetos |
 | `livre.py` | Usado pelo gerador no Recife Antigo e no 13 de Maio: o bairro inteiro do mundo aberto e o mapa de colisão. Depois rode `linha.py` com o nome da pista |
+| `livre_vivo.py` | Depois do `livre.py`: calçadas por onde se anda, rodas de frevo, rampas e barracas do mundo aberto |
 | `12_abertura.py` | Trilha, falas e tempos da abertura |
 | `filme_abertura.sh` | Grava a abertura em MP4, quadro a quadro, com o som |
 | `13_palcos.py` | Pedaços curtos de cinco pistas, usados pela abertura |
@@ -404,6 +409,7 @@ godot --headless --fixed-fps 60 res://testes/especiais.tscn
 ```bash
 godot --headless --fixed-fps 60 res://testes/volta.tscn -- --ver=olinda
 godot --headless --fixed-fps 60 res://testes/livre.tscn -- --bairro=treze_maio   # mundo aberto; também recife_antigo
+godot --headless --fixed-fps 60 res://testes/vivo.tscn -- --bairro=treze_maio    # rachas, rotas, rampas, rodas e gente; também recife_antigo
 godot --headless --fixed-fps 60 res://testes/conquistas.tscn                       # lista, contagem e lojas de mentira
 godot --headless res://testes/abertura.tscn                                        # percorre a abertura inteira
 godot --headless --fixed-fps 60 res://testes/sumico.tscn -- --ver=olinda      # alguém some ou pisca?

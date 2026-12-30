@@ -97,4 +97,7 @@ func _pos() -> void:
 	if reflexo_rua:
 		var y := alvo.pista.ponto(alvo.s, alvo.lat).y + .03; reflexo_rua.plano = lerpf(reflexo_rua.plano, y, .25) if absf(reflexo_rua.plano - y) < 3.0 else y
 		for m in [Visual.material("pista"), Pista._mat_poca]: if m: m.set_shader_parameter("plano", reflexo_rua.plano)
-	for r in reflexos: r.atualiza()
+	var mu := alvo.pista.mundo      # no mundo aberto o espelho d'água só é desenhado perto da água
+	for r in reflexos:
+		if mu and r != reflexo_rua: r.liga(mu.agua_perto(global_position.x, global_position.z))
+		if r.ligado: r.atualiza()

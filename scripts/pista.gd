@@ -188,6 +188,7 @@ func _luz_q() -> void:
 	var q := _q(); var mv := not Engine.is_editor_hint() and not Jogo.avancado(); var e := ambiente
 	sol.directional_shadow_mode = (DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q < 3 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS) if mv else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q > 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sol.directional_shadow_max_distance = ([45.0, 60.0, 110.0, 180.0] if mv else [65.0, 95.0, 200.0, 320.0])[q]; sol.directional_shadow_split_1 = .06 if q > 1 and not mv else .22; sol.directional_shadow_split_2 = .18 if not mv else .4; sol.directional_shadow_split_3 = .45 if not mv else .7; sol.directional_shadow_blend_splits = not mv or q > 1
+	if mundo and q == 2 and not mv: sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sol.directional_shadow_max_distance = 150.0; sol.directional_shadow_split_1 = .16      # na cidade aberta tudo é desenhado de novo para cada fatia de sombra
 	sol.light_angular_distance = 0.0 if q < 3 or mv else 1.2; sol.shadow_blur = [.9, 1.2, 1.6, 1.35][q]      # penumbra variável granula e pisca em movimento: só na Ultra
 	e.glow_enabled = q > (1 if mv else 0); if mv: return      # o resto só existe no renderizador do computador
 	e.ssao_enabled = q > 0; RenderingServer.environment_set_ssao_quality([0, 1, 2, 2][q] as RenderingServer.EnvironmentSSAOQuality, q < 3, .5, 2, 50.0, 220.0)
@@ -239,6 +240,7 @@ func liga_reflexos(cam: CameraKart, pai: Node) -> void:
 		var r := Reflexo.new(cam, .5 if q == 2 else .75, get_world_3d(), ambiente); pai.add_child(r); cam.reflexos.append(r); r.name = "reflexo_" + t
 		for m in ([_mat_agua] if t == "agua" else [Visual.material("pista"), _mat_poca]): if m: m.set_shader_parameter("espelho", r.get_texture()); m.set_shader_parameter("tem_espelho", 1.0)
 		if t == "rua": cam.reflexo_rua = r
+		else: r.agua = _mat_agua
 static var _mat_poca: ShaderMaterial
 static func material_poca() -> ShaderMaterial:
 	_mat_poca = ShaderMaterial.new(); _mat_poca.shader = load("res://shaders/poca.gdshader"); _mat_poca.set_shader_parameter("ondas", load("res://texturas/agua_nor.png")); _mat_poca.set_shader_parameter("ruido", load("res://texturas/ruido.png")); return _mat_poca
@@ -262,7 +264,7 @@ func multi(malha: Mesh, T: Array, vis := 0.0, sombra := true, mat: Material = nu
 		var o := Vector3((k.x + .5) * 170.0, 0, (k.y + .5) * 170.0)
 		for i in l.size(): mm.set_instance_transform(i, Transform3D(l[i].basis, l[i].origin - o))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = o
-		if vis > 0.0: mi.visibility_range_end = vis + 120.0; mi.visibility_range_end_margin = 20.0
+		if vis > 0.0: mi.visibility_range_end = vis + 120.0 if mundo == null else minf(vis + 120.0, [200.0, 240.0, 270.0, 380.0][_q()]); mi.visibility_range_end_margin = 20.0
 		if de > 0.0: mi.visibility_range_begin = de
 		if not sombra: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if mat: mi.material_override = mat

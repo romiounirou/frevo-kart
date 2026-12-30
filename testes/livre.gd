@@ -11,6 +11,7 @@ func _vai() -> void:
 	while c == null or c.eu == null or c.cam == null: await arv.process_frame; c = arv.current_scene if arv.current_scene and arv.current_scene.get("eu") != null else null
 	for i in 5: await arv.physics_frame
 	var m: Mundo = c.pista.mundo; var k: Kart = c.eu; ok("bairro montado", m != null and c.estado == "corrida" and c.valendo)
+	if Jogo.args.has("pesa"): await _pesa(c, m, k); arv.quit(); return
 	if Jogo.args.has("em"): await _fotos(c, m, k); arv.quit(); return
 	ok("contenções escondidas", c.pista.find_children("barreira*", "MeshInstance3D", true, false).all(func(n): return not n.visible)); ok("sem caixas nem voltas", c.caixas.is_empty())
 	# dirige às cegas
@@ -87,3 +88,19 @@ func _fotos(c: Node, m: Mundo, k: Kart) -> void:
 		else: m.poe(k, Vector3(q[0], 0, q[1]), deg_to_rad(q[2]))
 		c.cam.ini = true; for j in 6: await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/livre_%s_%d.jpg" % [Jogo.args.get("saida", "."), Jogo.pista, i], .92); print("foto ", i, " prims ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " desenhos ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " rua ", m.rua); i += 1; _solta()
+## Quanto cada parte do cenário custa num ponto: --pesa --em="x:z:giro". Esconde um grupo de cada vez e mede de novo.
+func _pesa(c: Node, m: Mundo, k: Kart) -> void:
+	var q := String(Jogo.args.em).split(",")[0].split_floats(":"); m.poe(k, Vector3(q[0], 0, q[1]), deg_to_rad(q[2])); c.cam.ini = true; for j in 8: await get_tree().process_frame
+	var mede := func() -> Array:
+		for j in 2: await RenderingServer.frame_post_draw
+		return [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
+	get_tree().paused = true; var a0: Array = await mede.call(); print("tudo: ", a0); var g := {}; if Jogo.args.pesa == "so": return
+	for n: GeometryInstance3D in c.find_children("*", "GeometryInstance3D", true, false):
+		if not n.is_visible_in_tree(): continue
+		var no: String = ("mundo/" if m.is_ancestor_of(n) else "vida/" if c.pista.vida.is_ancestor_of(n) else "pista/" if c.pista.is_ancestor_of(n) else "corrida/") + String(n.name).lstrip("@").split("_")[0].split("@")[0]
+		if not g.has(no): g[no] = []
+		g[no].append(n)
+	for no in g:
+		for n in g[no]: n.visible = false
+		var a: Array = await mede.call(); print("%6d desenhos %9d triângulos %5d nós  %s" % [a0[0] - a[0], a0[1] - a[1], g[no].size(), no])
+		for n in g[no]: n.visible = true

@@ -189,6 +189,7 @@ func _input(e: InputEvent) -> void:
 func tecla(a: String, dupla := false) -> String:
 	if controle and not dupla: return {"especial": "L3  ", "item": "LB  ", "acelerar": "RT  "}.get(a, "")
 	return "" if Som.toque.size() else ({"especial": "N  "} if dupla else {"especial": "F  "}).get(a, "")
+func tecla_item() -> String: return "X" if controle else "Item" if Som.toque.size() else "E"
 ## Vibração no controle ou no próprio celular.
 func treme_mao(fraco: float, forte: float, t: float, suf := "") -> void:
 	if not cfg.vibra or args.has("pista"): return

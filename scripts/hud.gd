@@ -61,14 +61,22 @@ func _des_frevo() -> void:
 ## Mundo aberto: seta grande que aponta para a entrega ou, sem entrega, para a sombrinha mais próxima quando ela está perto.
 func _des_seta(z: Vector2) -> void:
 	var mu: Mundo = corrida.pista.mundo; var o := eu.global_position; var al := mu.destino; var cor := Des.OURO; var tx := "Entrega"
+	if mu.vivo.racha.has("alvo") and mu.vivo.racha.fase != "procura": al = mu.vivo.racha.alvo; tx = "Chegada"
+	if mu.vivo.perto_de:      # um conhecido por perto: dá para chamar para um racha
+		var id: String = mu.vivo.perto_de.id; var s := "Racha com %s" % Jogo.PILOTOS[id][0]; var tc := Jogo.tecla_item(); var w := Des.larg(Des.t(), s, 27) + 86.0 + (Des.larg(Des.t(), tc, 27) + 22.0 if tc != "" else 0.0); var r := Rect2(z.x * .5 - w * .5, z.y - 196.0, w, 44); Des.quadro(_pn, r, Color("#3a62d8"), Des.NOITE, Des.OURO, 3.0); Des.rosto(_pn, id, Rect2(r.position + Vector2(8, -6), Vector2(54, 50))); var x0 := r.position.x + 70.0
+		if tc != "": Des.texto(_pn, Des.t(), Vector2(x0, r.position.y + 32), tc, 27, Des.OURO, {ow = 9}); x0 += Des.larg(Des.t(), tc, 27) + 16.0
+		Des.texto(_pn, Des.t(), Vector2(x0, r.position.y + 32), s, 27, Color.WHITE, {ow = 9})
 	if al == Vector3.INF:
 		var md := 60.0 * 60.0; cor = Color("#ff5fa2"); tx = "Sombrinha"
 		for s in mu.sombr: var q: float = s.p.distance_squared_to(o); if q < md: md = q; al = s.p
 	if al == Vector3.INF: return
-	var d := al - o; var a := wrapf(atan2(-d.x, -d.z) - eu.yaw, -PI, PI); var c := Vector2(z.x * .5, 64); var P := PackedVector2Array()
+	var d := al - o; var dd := d; var ra: bool = tx == "Chegada"
+	if al == mu.destino or ra:      # a seta mostra a próxima esquina da rota, não a linha reta por cima dos prédios
+		for v in mu.vivo.resta_gps(): dd = Vector3(v.x - o.x, 0, v.y - o.z); if dd.length() > 24.0: break
+	var a := wrapf(atan2(-dd.x, -dd.z) - eu.yaw, -PI, PI); var c := Vector2(z.x * .5, 64); var P := PackedVector2Array()
 	for q in [Vector2(0, -34), Vector2(26, 8), Vector2(10, 6), Vector2(10, 28), Vector2(-10, 28), Vector2(-10, 6), Vector2(-26, 8)]: P.append(c + q.rotated(-a))
 	var B := P.duplicate(); B.append(P[0]); _pn.draw_polyline(B, Des.TINTA, 13.0, true); _pn.draw_polyline(B, Color.WHITE, 6.0, true); _pn.draw_colored_polygon(P, cor)
-	Des.texto(_pn, Des.g(), c + Vector2(0, 62), "%s a %d m" % [tx, int(Vector2(d.x, d.z).length())], 20, Color.WHITE, {al = 1, ow = 7})
+	Des.texto(_pn, Des.g(), c + Vector2(0, 62), "%s a %d m" % [tx, int(mu.vivo._falta_minha() if ra else Vector2(d.x, d.z).length())], 20, Color.WHITE, {al = 1, ow = 7})
 func _des_volta() -> void:
 	var w := Des.larg(Des.t(), _txt, 27) + 34; var x := 34.0; Des.quadro(_pn, Rect2(x, 158, w, 36), Color("#2b4fae"), Des.NOITE, Color(1, 1, 1, .85), 2.5); Des.texto(_pn, Des.t(), Vector2(x + w * .5, 186), _txt, 27, Color.WHITE, {al = 1, ow = 7, inc = .12})
 	Des.texto(_pn, Des.t(), Vector2(30, 232), _tempo, 29, _cor_t, {ow = 10, inc = .12})
@@ -126,7 +134,9 @@ func _process(_d: float) -> void:
 	_medidor(d)
 	if principal and Input.is_action_just_pressed("pausa") and corrida.estado != "fim":
 		if _opc: _fecha_opcoes()
+		elif _mapao: pass
 		elif _qf != Engine.get_process_frames(): pausa()
+	if principal and corrida.pista.mundo and Input.is_action_just_pressed("mapa") and _qf != Engine.get_process_frames() and not get_tree().paused: _abre_mapa()
 	if not _jogo.visible or eu == null: return
 	var e: Kart = eu; _fv = lerpf(_fv, e.frevo, 1.0 - exp(-9.0 * _d))
 	for q in e.ganhou: q[1] -= _d
@@ -140,6 +150,8 @@ func _process(_d: float) -> void:
 	if corrida.pista.mundo:
 		var mu: Mundo = corrida.pista.mundo; var ns: int = mu.J.sombrinhas.size(); normal = "Sombrinhas: %d de %d" % [ns - mu.sombr.size(), ns]; tempo_txt = "Entregas: %d" % mu.feitas; cor = Color.WHITE
 		if not mu.entrega.is_empty(): normal = "Entrega em %d s" % ceili(mu.restam); var fd: Vector3 = mu.destino - e.global_position; tempo_txt = "Faltam %d m" % int(Vector2(fd.x, fd.z).length()); cor = Color("#ff6a5a") if mu.restam < 8.0 else Des.OURO
+		if mu.vivo.racha.get("fase", "") in ["conta", "vale"]:
+			var ra := mu.vivo._falta_dele() - mu.vivo._falta_minha(); normal = "Racha: faltam %d m" % int(mu.vivo._falta_minha()); tempo_txt = "Lado a lado" if absf(ra) < 4.0 else ("Na frente: %d m" if ra > 0.0 else "Atrás: %d m") % int(absf(ra)); cor = Des.OURO if ra > -4.0 else Color("#ff6a5a")
 	_txt = normal; _tempo = tempo_txt; _cor_t = cor; _vm = lerpf(_vm, absf(e.vel) * 3.6, 1.0 - exp(-12.0 * d))
 	if e.lugar != _lug_ant: _pul_lug = 1.0; _lug_ant = e.lugar
 	if e.moedas != _moe_ant: _pul_moe = 1.0; _moe_ant = e.moedas
@@ -194,7 +206,24 @@ func pausa() -> void:
 	if is_instance_valid(Jogo._tela) and not get_tree().paused: return      # já está trocando de cena
 	if _opc: _fecha_opcoes()
 	if _pausa: _pausa.queue_free(); _pausa = null; get_tree().paused = false; return
-	get_tree().paused = true; var p := _painel(390); _pausa = p[0]; _letreiro(p[1], "Pausa", 62, Des.OURO); var b := _botao("Continuar", pausa); p[1].add_child(b); p[1].add_child(_botao("Recomeçar", func(): Jogo.ir_corrida()) if corrida.pista.mundo == null else _botao("Voltar para a rua", func(): pausa(); corrida.pista.mundo.desvira(eu))); p[1].add_child(_botao("Opções", _abre_opcoes)); p[1].add_child(_botao("Sair para o menu", func(): Jogo.ir_menu())); b.grab_focus()
+	get_tree().paused = true; var p := _painel(390); _pausa = p[0]; _letreiro(p[1], "Pausa", 62, Des.OURO); var b := _botao("Continuar", pausa); p[1].add_child(b); _meio(p[1]); p[1].add_child(_botao("Opções", _abre_opcoes)); p[1].add_child(_botao("Sair para o menu", func(): Jogo.ir_menu())); b.grab_focus()
+## O meio da pausa: na corrida, recomeçar; no mundo aberto, o mapa e a volta para a rua.
+func _meio(v: VBoxContainer) -> void:
+	var mu: Mundo = corrida.pista.mundo
+	if mu == null: v.add_child(_botao("Recomeçar", func(): Jogo.ir_corrida())); return
+	v.add_child(_botao("Mapa do bairro", func(): _abre_mapa(true)))
+	if mu.vivo.racha.is_empty(): v.add_child(_botao("Voltar para a rua", func(): pausa(); mu.desvira(eu)))
+	else: v.add_child(_botao("Desistir do racha", func(): pausa(); mu.vivo.desiste()))
+var _mapao: MapaGrande; var _da_pausa := false
+func _abre_mapa(da_pausa := false) -> void:
+	if _mapao or corrida.mostrou or corrida.pista.mundo == null or corrida.pista.mundo.saindo or (is_instance_valid(Jogo._tela) and not get_tree().paused): return
+	_da_pausa = da_pausa; get_tree().paused = true
+	if _pausa: _pausa.visible = false
+	_mapao = MapaGrande.new(corrida); _geral().add_child(_mapao); _mapao.fechou.connect(_fecha_mapa)
+func _fecha_mapa() -> void:
+	_mapao.queue_free(); _mapao = null; _qf = Engine.get_process_frames()
+	if _pausa: _pausa.queue_free(); _pausa = null
+	get_tree().paused = false
 ## Opções por cima da pausa: tudo vale na hora, sem sair da corrida.
 func _abre_opcoes() -> void:
 	_pausa.visible = false; _opc = TelaOpcoes.new(); _opc.sobre = true; _opc.process_mode = PROCESS_MODE_ALWAYS; _geral().add_child(_opc); _opc.voltar.connect(_fecha_opcoes)

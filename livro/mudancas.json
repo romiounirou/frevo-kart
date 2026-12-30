@@ -265,5 +265,14 @@
   "titulo": "Menos tremor no calor da abertura",
   "texto": "Em tela cheia, o ar quente entortava a coluna do Marco Zero como um saca-rolhas. O efeito caiu para cerca de um terço. A cena também ganhou uma ferramenta que a grava em vídeo, quadro a quadro.",
   "imagens": []
+ },
+ {
+  "quando": "30/12/2026",
+  "titulo": "O bairro ganha gente",
+  "texto": "Na versão 1.7, o mundo aberto tem gente na calçada, rodas de frevo, rampas e rachas contra pilotos conhecidos. Um mapa mostra o que falta achar.",
+  "imagens": [
+   "vivo_recife_antigo_rampa_antes.jpg",
+   "vivo_treze_maio_racha.jpg"
+  ]
  }
 ]

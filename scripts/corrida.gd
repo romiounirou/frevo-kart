@@ -200,7 +200,8 @@ func _physics_process(dt: float) -> void:
 			for k in karts:
 				if k.auto and _rng.randf() < .45: k.impulso(_rng.randf_range(.4, 1.1), 1.22)
 	elif valendo: t += dt
-	for k in karts: k.passo(dt, valendo)
+	var solta: bool = valendo and not (pista.mundo and pista.mundo.vivo.segura)
+	for k in karts: k.passo(dt, solta)
 	if valendo and pista.mundo: _colisoes(dt); _poderes(); _armas(dt); pista.mundo.passo(dt)
 	elif valendo: _colisoes(dt); _objetos(dt); _armas(dt); _regras(dt); _classifica()
 	_bonecos(dt); viva.passo(dt); _telas(dt)
@@ -221,7 +222,7 @@ func _voo(_d: float) -> void:
 	for q in jogs: q.cam.global_position = p.origin; q.cam.look_at(pista.ponto(pista.enrola(s0 - 14.0)) + Vector3.UP * lerpf(5.0, .8, k)); q.cam.fov = 62; q.cam._pos()
 func elastico(k: Kart) -> float:
 	if k.humano or eu == null: return 1.0
-	if pista.mundo: return .62
+	if pista.mundo: return pista.mundo.vivo.ritmo(k)
 	var alvo: float = eu.prog
 	for h in humanos: if not h.fora_jogo: alvo = maxf(alvo, h.prog)
 	if Jogo.modo in ["batalha", "moedas"]: return 1.0 + clampf((alvo - k.prog) / 120.0, -.22, .10) - [.05, .025, .0, -.015][Jogo.classe]

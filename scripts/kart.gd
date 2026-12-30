@@ -142,7 +142,9 @@ func prepara(p: Pista, c: Node, quem: String, h: bool, classe: int) -> void:
 	if not (h and int(Jogo.cfg.qualidade) > 1):
 		for m: GeometryInstance3D in corpo.find_children("*", "GeometryInstance3D", true, false): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var so := MeshInstance3D.new(); so.mesh = Visual.malha("sombra_" + quem); so.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; corpo.add_child(so)
-	corpo.scale = Vector3.ONE * 1.12;
+	if not h:      # o volante tem nove materiais e, a essa distância, ninguém o vê
+		var vo := corpo.find_child("volante", true, false) as GeometryInstance3D; if vo: vo.visibility_range_end = 45.0
+	corpo.scale = Vector3.ONE * 1.12
 	gesto = Gesto.new(corpo, quem)
 	_sombrinha = MeshInstance3D.new(); _sombrinha.mesh = Visual.malha("item_sombrinha"); _sombrinha.position = Vector3(0, 1.35, .1); _sombrinha.scale = Vector3.ONE * 1.7; _sombrinha.visible = false; corpo.add_child(_sombrinha)
 	for x in [-.62, .62]:
@@ -268,12 +270,12 @@ func passo(dt: float, livre: bool) -> void:
 	# --- velocidade ---
 	var alvo := vmax * (1.0 + .008 * mini(moedas, 10)) * (.80 if molhado > 0.0 else 1.0) * (.48 if grudado > 0.0 and rojao <= 0.0 else 1.0) * (.90 if auto and mela > 0.0 else 1.0) * (.58 if danca > 0.0 and rojao <= 0.0 else 1.0) * (1.0 - clampf((motor - 108.0) * .0032, 0.0, .075)) * lerpf(.97, 1.0, clampf((aderencia - .8) * 5.0, 0.0, 1.0))
 	if auto and corrida: alvo *= corrida.elastico(self)
-	var solto := pista.mundo != null and not auto      # mundo aberto: quem manda é o mapa do bairro, não a borda da pista
+	var solto := pista.mundo != null      # mundo aberto: quem manda é o mapa do bairro, não a borda da pista
 	var fora := fora_piso if solto else absf(lat) > pista.meia(s) + .1
 	if fora and galo <= 0.0 and turbo <= 0.0: alvo *= .80
 	if turbo > 0.0: alvo *= forca_turbo
 	if vacuo > 1.0: alvo *= 1.07
-	var d := pista.direcao(s); var ladeira := d.y * signf(frente(mov).dot(d))
+	var d := pista.direcao(s); var ladeira := d.y * signf(frente(mov).dot(d)) if not solto else pista.mundo.vivo.ladeira(self)
 	alvo *= clampf(1.0 - ladeira * .75, .82, 1.16)
 	if rodando > 0.0: vel = move_toward(vel, vel * .2, 26.0 * dt)
 	elif e_fr > .1: vel = move_toward(vel, -6.0, (30.0 if vel > 0 else 9.0) * e_fr * dt)
@@ -410,6 +412,7 @@ func _anima(dt: float, d: Vector3, ladeira: float, fora: bool) -> void:
 
 # ------------------------------------------------------------------ IA
 func _ia(dt: float) -> void:
+	if pista.mundo: pista.mundo.vivo.pilota(self, dt); return
 	_t_desv -= dt
 	if _t_desv <= 0.0: _t_desv = rng.randf_range(1.2, 3.0); desvio = rng.randf_range(-1.5, 1.5) * (1.3 - hab)*3.0
 	var h := pista.meia(s) - .9; var fr := clampf(6.0 + vel * .42, 7, 22); var sa := s + fr
