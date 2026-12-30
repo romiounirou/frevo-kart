@@ -17,15 +17,22 @@ var feito := 0.0      # quanto já foi montado, de 0 a 1; a tela de carga acompa
 func _ready() -> void:
 	D = JSON.parse_string(FileAccess.get_file_as_string("res://dados/abertura.json")); P = D.planos; C = D.compasso; Som.para_tudo(); Jogo.hora = "por"
 	cam = Camera3D.new(); add_child(cam); cam.far = 2600.0; cam.near = .06; cam.current = true; cam.physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF; physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
-	ra = _palco("recife_antigo", ""); lugar[""] = ra
+	var so: PackedStringArray = String(Jogo.args.get("palcos", "recife," + ",".join(PALCOS.keys()))).split(",")      # --palcos=olinda,mangue: o filme é gravado em partes, cada uma só com o que mostra
+	if "recife" in so: ra = _palco("recife_antigo", "")
+	else: ra = _palco(PALCOS[so[0]], so[0]); add_child(ra)
+	lugar[""] = ra
 	# Um pedaço por quadro. Tudo de uma vez enche a fila de materiais do Godot e ele trava, à espera de threads que já estão todas ocupadas.
 	await _respira(ra)
-	for k: String in PALCOS: lugar[k] = _palco(PALCOS[k], k); _vai_para(k); await _respira(lugar[k])
+	for k: String in PALCOS:
+		if not k in so: continue
+		lugar[k] = _palco(PALCOS[k], k); _vai_para(k); await _respira(lugar[k])
 	_vai_para("")
 	for b in ra.find_children("barreira*", "MeshInstance3D", true, false): b.visible = false
 	fx = Efeitos.new(); add_child(fx); fx.prepara(0.0); _coisas()
-	for id: String in Jogo.PILOTOS: _kart(id); await _respira(null)
-	_kart("menino"); for id in ["menino", "amandinha", "passinho", "passista", "mel", "capivara", "governo", "ursa", "sahur", "galo", "boneco"]: _pe(id); await _respira(null)
+	var filme: bool = Jogo.args.has("filme")      # no filme cada um só é carregado quando entra em cena
+	if not filme: for id: String in Jogo.PILOTOS: _kart(id); await _respira(null)
+	_kart("menino")
+	if not filme: for id in ["menino", "amandinha", "passinho", "passista", "mel", "capivara", "governo", "ursa", "sahur", "galo", "boneco"]: _pe(id); await _respira(null)
 	var cl := CanvasLayer.new(); cl.layer = 5; add_child(cl); _trem = ColorRect.new(); _trem.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _trem.mouse_filter = Control.MOUSE_FILTER_IGNORE; var ms := ShaderMaterial.new(); ms.shader = load("res://shaders/tremor.gdshader"); _trem.material = ms; cl.add_child(_trem)
 	_tela = Control.new(); _tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _tela.mouse_filter = Control.MOUSE_FILTER_IGNORE; _tela.draw.connect(_des); cl.add_child(_tela)
 	_som = AudioStreamPlayer.new(); _som.stream = load("res://sons/abertura.ogg"); add_child(_som); var v := maxf(maxf(Jogo.cfg.musica, Jogo.cfg.efeitos), Jogo.cfg.narracao); _som.volume_db = linear_to_db(maxf(v, .0001))
@@ -60,6 +67,7 @@ func _kart(id: String) -> void:
 func _pe(id: String) -> void: var h := Node3D.new(); add_child(h); var d := Dancarino.new(id); d.set_process(false); h.add_child(d); h.visible = false; pes[id] = {"h": h, "d": d, "on": false}
 ## Kart em cena: posição, direção (frente é -z girado de yaw), velocidade para girar as rodas e o que o piloto faz
 func kart(id: String, p: Vector3, yaw: float, vel := 0.0, o := {}) -> Node3D:
+	if not karts.has(id): _kart(id)
 	var k: Dictionary = karts[id]; var n: Node3D = k.n; k.on = true; n.visible = true; n.basis = o.get("base", Basis(Vector3.UP, yaw)).scaled(Vector3.ONE * 1.12 * o.get("esc", 1.0)); n.position = p; k.a -= vel * dt / .30
 	for i in 4: if k.r[i]: (k.r[i] as Node3D).basis = Basis(Vector3.UP, o.get("vol", 0.0) * .5 if i < 2 else 0.0) * Basis(Vector3.RIGHT, k.a)
 	var g: Gesto = k.g; g.quer = o.get("festa", false); g.fixa = o.get("pose", {}); if o.has("pose"): g.quer = true; g.festa = 1.0
@@ -69,6 +77,7 @@ func kart(id: String, p: Vector3, yaw: float, vel := 0.0, o := {}) -> Node3D:
 func rua(id: String, s: float, lat: float, vel := 0.0, o := {}) -> Node3D:
 	var b := aqui().base_em(s, lat); o = o.duplicate(); o["base"] = b.basis * Basis(Vector3.UP, o.get("gira", 0.0)); return kart(id, b.origin + Vector3.UP * .03, 0.0, vel, o)
 func pe(id: String, p: Vector3, yaw: float, o := {}) -> Node3D:
+	if not pes.has(id): _pe(id)
 	var q: Dictionary = pes[id]; var h: Node3D = q.h; var d: Dancarino = q.d; q.on = true; h.visible = true; h.position = p; h.basis = (o.get("base", Basis()) as Basis) * Basis(Vector3.UP, yaw).scaled(Vector3.ONE * 1.12 * o.get("esc", 1.0)); d.anda = o.get("anda", 0.0); d.pulo_ = o.get("pulo", 0.0); d.senta = o.get("senta", 0.0); d.gesto.fixa = o.get("pose", {"me": Vector3(.16, -.86, -.12)}) if d.anda >= 0.0 else {}; d.anima(dt); return h
 static func virado(de: Vector3, para: Vector3) -> float: var v := para - de; return atan2(-v.x, -v.z)
 func uma(quando: float) -> bool: return _ant < quando and t >= quando
@@ -158,7 +167,7 @@ func mostra(tt: float, d: float) -> void:
 	ra.plateia(t > P.boa_vista); if _onde in ["aurora", "jaqueira"]: aqui().plateia(false)
 
 func _p_calor() -> void:
-	_vai_para(""); var u := onda(0.0, 8.0); _trem.visible = Jogo.avancado() or int(Jogo.cfg.qualidade) > 1; (_trem.material as ShaderMaterial).set_shader_parameter("forca", 1.0)
+	_vai_para(""); var u := onda(0.0, 8.0); _trem.visible = Jogo.avancado() or int(Jogo.cfg.qualidade) > 1; (_trem.material as ShaderMaterial).set_shader_parameter("forca", .32)
 	_somb.visible = true; _somb.scale = Vector3.ONE * 1.5; var gi := 2.6 * (1.0 - pow(1.0 - clampf(t / 5.5, 0, 1), 2.2)); _somb.transform = Transform3D(Basis(Vector3.UP, gi) * Basis(Vector3.RIGHT, 1.95) * Basis.from_scale(Vector3.ONE * 1.5), Vector3(72.7, 3.12, 9.3))
 	kart("menino", Vector3(72.0, 2.5, -4.6), 0.0); _so_carro("menino"); _poe_lona(0.0)
 	olha(Vector3(67.2, 2.70 + .30 * u, 5.9), Vector3(140, 6.4 + 1.0 * u, 27.0), 30.0, .35)
@@ -343,4 +352,4 @@ func _des_titulo(a: float, z: Vector2, k: float) -> void:
 			for l in [q, r]: if am > .02 and l[0].distance_to(l[14]) > 1.0: for w in [[26.0, .14], [13.0, .40], [5.0, 1.0]]: _tela.draw_polyline(l, Color(cor.lightened(.25 if w[0] > 3.0 else .75), w[1] * some), w[0] * k, true)
 	if a > 1.45:
 		var e := Des.mola(clampf((a - 1.45) * 1.5, 0, 1)); var es := 1.12 * k * e; Des.logo(_tela, a - 1.45, c - Vector2(318, 160) * es, es)
-	if t > P.fim - 2.0: Des.texto(_tela, Des.t(), Vector2(z.x * .5, z.y - 74.0 * k), "Aperte para começar", int(34 * k), Color(1, 1, 1, .55 + .45 * sin((t - P.fim) * 4.5)), {al = 1, ow = int(10 * k)})
+	if t > P.fim - 2.0 and not Jogo.args.has("filme"): Des.texto(_tela, Des.t(), Vector2(z.x * .5, z.y - 74.0 * k), "Aperte para começar", int(34 * k), Color(1, 1, 1, .55 + .45 * sin((t - P.fim) * 4.5)), {al = 1, ow = int(10 * k)})

@@ -17,7 +17,7 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - **Nada pode ficar no caminho dos karts.** Depois de gerar qualquer pista, `python3 tools/confere_rua.py` tem de dizer LIVRE em todas.
 - **Mundo aberto** (`scripts/mundo.gd`, `tools/livre.py`): regenerou `treze_maio` ou `recife_antigo`? Rode `python3 tools/linha.py treze_maio recife_antigo`, importe (os dois `livre_*.glb` ficam sem níveis de detalhe no `.import`) e passe o teste `livre`.
 - **Conquista nova** entra em `Conquistas.LISTA`, em `dados/conquistas_lojas.json` (três lojas) e precisa de alguém que a conte. Teste: `conquistas`.
-- **Abertura** (`scripts/abertura.gd`): o som manda no tempo. Mudou um tempo? Só em `tools/12_abertura.py`. Fotos por instante: `testes/abertura.tscn -- --em=3,13`.
+- **Abertura** (`scripts/abertura.gd`): o som manda no tempo. Mudou um tempo? Só em `tools/12_abertura.py`. Fotos por instante: `testes/abertura.tscn -- --em=3,13`. Vídeo: `tools/filme_abertura.sh saida.mp4`.
 - **Novo Cais** é o projeto pronto, com uma única torre em obras. No **cemitério**, nada de plateia, ambulante, letreiro ou nome em túmulo.
 
 ## Como trabalhar

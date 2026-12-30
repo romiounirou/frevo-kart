@@ -259,5 +259,11 @@
   "titulo": "O placar que não muda depois da faixa",
   "texto": "Com dois karts cruzando no mesmo instante, a tela dizia primeiro lugar e a tabela mostrava segundo. Agora cada um recebe a hora exata da chegada e um número que não muda mais. Na copa, o empate de pontos vai para quem venceu mais etapas, e recomeçar no fim da corrida não soma a etapa duas vezes.",
   "imagens": []
+ },
+ {
+  "quando": "30/12/2026",
+  "titulo": "Menos tremor no calor da abertura",
+  "texto": "Em tela cheia, o ar quente entortava a coluna do Marco Zero como um saca-rolhas. O efeito caiu para cerca de um terço. A cena também ganhou uma ferramenta que a grava em vídeo, quadro a quadro.",
+  "imagens": []
  }
 ]

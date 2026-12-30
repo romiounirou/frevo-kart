@@ -328,6 +328,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `retornos.py`, `bairros.py`, `ruas_vivas.py`, `objetos.py` | Usados pelo anterior: a volta fechada da Via Mangue, os marcos dos bairros, a vida das ruas e seus objetos |
 | `livre.py` | Usado pelo gerador no Recife Antigo e no 13 de Maio: o bairro inteiro do mundo aberto e o mapa de colisão. Depois rode `linha.py` com o nome da pista |
 | `12_abertura.py` | Trilha, falas e tempos da abertura |
+| `filme_abertura.sh` | Grava a abertura em MP4, quadro a quadro, com o som |
 | `13_palcos.py` | Pedaços curtos de cinco pistas, usados pela abertura |
 | `03_modelos.py` | Karts, pilotos, árvores e mobiliário urbano |
 | `04_texturas.py` | Texturas de 1K. Com `hd`, as de 2K e 4K |

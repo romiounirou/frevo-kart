@@ -1,8 +1,12 @@
 extends Node
+## Filme: tools/filme_abertura.sh (desenha a cena quadro a quadro e junta o som)
 ## Abertura. Fotos: godot res://testes/abertura.tscn -- --abre_teste --em=3,13,15 --saida=pasta     sem tela: percorre a cena inteira e confere que nada quebra
 func _ready() -> void: _vai.call_deferred()
 func _vai() -> void:
-	var a: Node3D = load("res://cenas/abertura.tscn").instantiate(); Jogo.args["abre_teste"] = "1"; get_tree().root.add_child(a); await a.montou; var P: Dictionary = a.P
+	var a: Node3D = load("res://cenas/abertura.tscn").instantiate(); Jogo.args["abre_teste"] = "1"; get_tree().root.add_child(a); var vp := get_viewport(); var esc := vp.scaling_3d_scale; if Jogo.args.has("filme"): vp.scaling_3d_scale = .25      # a montagem não precisa de imagem boa
+	await a.montou; vp.scaling_3d_scale = esc
+	if Jogo.args.has("escala"): vp.scaling_3d_scale = float(Jogo.args.escala); vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+	print("montada ", Time.get_ticks_msec() / 1000.0, "s escala ", esc); var P: Dictionary = a.P
 	if Jogo.args.has("em"):
 		for q: String in String(Jogo.args.em).split(","):
 			var T := q.to_float(); var ini := 0.0
@@ -11,6 +15,17 @@ func _vai() -> void:
 			print("  pronto ", T); a.mostra(T, 1.0 / 30.0); a._tela.queue_redraw(); for i in 5: await get_tree().process_frame
 			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/abre_%05.1f.jpg" % [Jogo.args.get("saida", "."), T], .9); print("foto ", q, " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " desenhos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		get_tree().quit(); return
+	if Jogo.args.has("filme"):      # --filme=30 --de=0 --ate=2490 (quadros) --saida=pasta, sempre com --fixed-fps igual
+		var fps := float(Jogo.args.filme); var n := int(Jogo.args.get("de", "0")); var ate := mini(int(Jogo.args.get("ate", "999999")), int(P.fim * fps)); var d := 1.0 / fps; var t0 := Time.get_ticks_msec(); var ini := 0.0
+		for k in P: if P[k] <= n * d + .0001 and k != "fim": ini = maxf(ini, P[k])
+		var m := maxi(int(ceil(ini * fps)), n - int(4.0 * fps)); RenderingServer.render_loop_enabled = false      # refaz calado o começo do plano; os últimos quadros já valem para a fumaça e o borrão
+		while m < ate:
+			if m >= n - 12: RenderingServer.render_loop_enabled = true
+			a.mostra(m * d, d); a._tela.queue_redraw(); await get_tree().process_frame
+			if m >= n: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/q_%05d.jpg" % [Jogo.args.get("saida", "."), m], .96)
+			if m % 30 == 0: print("quadro ", m, " ", (Time.get_ticks_msec() - t0) / 1000.0, "s")
+			m += 1
+		print("FILME ate ", ate); get_tree().quit(); return
 	var ruim := 0; var x := 0.0; var visto := {}; var baixo := []; var plano := ""
 	while x < P.fim:
 		a.mostra(x, 1.0 / 30.0); if a.plano() != plano: plano = a.plano(); await get_tree().process_frame
