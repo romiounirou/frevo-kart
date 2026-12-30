@@ -274,5 +274,14 @@
    "vivo_recife_antigo_rampa_antes.jpg",
    "vivo_treze_maio_racha.jpg"
   ]
+ },
+ {
+  "quando": "30/12/2026",
+  "titulo": "Jogar em rede",
+  "texto": "Na versão 1.8, até oito celulares e computadores correm juntos no mesmo Wi-Fi ou no roteador de um celular. Uma pessoa abre a sala, as outras tocam nela, e o placar é o mesmo em todas as telas.",
+  "imagens": [
+   "rede_salas.jpg",
+   "rede_placar.jpg"
+  ]
  }
 ]

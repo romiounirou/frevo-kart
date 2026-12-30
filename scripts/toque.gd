@@ -15,7 +15,7 @@ func _bt() -> Array:
 	if _modo() == 1: r.append(["ve", Vector2(330, z.y - 190), 78.0, "‹"]); r.append(["vd", Vector2(520, z.y - 190), 78.0, "›"])
 	return r
 func _input(e: InputEvent) -> void:
-	if get_tree().paused: _solta_tudo(); return
+	if get_tree().paused or _hud.corrida.menu: _solta_tudo(); return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			var perto := ""; var m := 1e9

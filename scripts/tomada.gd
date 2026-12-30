@@ -1,0 +1,160 @@
+class_name Tomada extends MultiplayerPeerExtension
+## O fio entre os aparelhos: ENet (UDP, com entrega garantida quando se pede), atendido por uma linha de execução só dele.
+## O ENetMultiplayerPeer do motor não serviu por dois motivos. Ele só responde entre um quadro e outro, e montar uma pista trava o aparelho por segundos:
+## o outro lado toma o silêncio por queda. E ele desiste da sala inteira na primeira vez que o sistema recusa um envio, o que acontece quando o Wi-Fi pisca
+## ou quando o macOS ainda está perguntando se o jogo pode usar a rede. Aqui a conversa continua durante a carga e uma recusa é só uma tentativa perdida.
+## O relógio comum também mora aqui, porque medido entre quadros ele erraria um quadro inteiro.
+
+const RELOGIO := 8              # canal das perguntas de hora; os outros são dois por canal do jogo: com e sem garantia de entrega
+const CANAIS := 9
+const ADEUS := 77               # vai junto com a despedida: quem recebe sabe que a sala fechou, e não que a rede caiu
+
+var volta := 0.0                # segundos que uma mensagem leva para ir e voltar (só no convidado)
+var dif := 0.0                  # quanto o relógio do dono está adiante do daqui
+var certo := false              # já dá para confiar em dif?
+var falhas := 0                 # envios ou leituras recusados pelo sistema, seguidos
+var passo := 8                  # milissegundos entre uma olhada e outra
+var adeus := false              # o outro lado se despediu antes de sumir
+var _c: ENetConnection; var _t: Thread; var _m := Mutex.new(); var _vai := false; var _dono := false; var _id := 1; var _estado := CONNECTION_DISCONNECTED; var _pac := 20000
+var _pares := {}                # número → ENetPacketPeer
+var _ouvi := {}                 # número → quando deu sinal pela última vez, em ms
+var _vem := []                  # o que a linha de execução recolheu: [de, entrou?] ou [de, canal, modo, bytes]
+var _resto := []; var _fila := []; var _canal := 0; var _modo := TRANSFER_MODE_RELIABLE; var _alvo := 0; var _recusa := false
+var _ip := ""; var _porta := 0; var _dns := -1; var _tping := 0.0; var _amostras := []
+
+static func _hora() -> float: return Time.get_ticks_usec() * 1e-6
+## Abre as portas para quem quiser entrar.
+func serve(porta: int, vagas: int) -> bool:
+	_c = ENetConnection.new()
+	if _c.create_host_bound("*", porta, vagas, CANAIS) != OK: _c = null; return false
+	_dono = true; _id = 1; _estado = CONNECTION_CONNECTED; _liga(); return true
+## Bate na porta de outro aparelho. Aceita nome no lugar do número: a tradução corre por fora, sem travar a tela.
+func bate(ip: String, porta: int) -> bool:
+	_c = ENetConnection.new()
+	if _c.create_host(1, CANAIS) != OK: _c = null; return false
+	_ip = ip; _porta = porta; _id = generate_unique_id(); _estado = CONNECTION_CONNECTING
+	if not ip.is_valid_ip_address(): _dns = IP.resolve_hostname_queue_item(ip)
+	_liga(); return true
+func _liga() -> void: _vai = true; _t = Thread.new(); _t.start(_atende)
+## Quanto silêncio ainda não é queda, em milissegundos.
+func paciencia(ms: int) -> void:
+	_m.lock(); _pac = ms
+	for q in _pares: _ajeita(_pares[q])
+	_m.unlock()
+## O ENet conta as tentativas perdidas e, depois de um apagão de cinco segundos, desistia justo quando a rede voltava. Quem decide é o relógio daqui: _vigia().
+func _ajeita(p: ENetPacketPeer) -> void: p.set_timeout(_pac * 3, _pac * 3, _pac * 3)
+## Há quantos segundos este aparelho não dá sinal.
+func mudo(q: int) -> float: _m.lock(); var r := (Time.get_ticks_msec() - int(_ouvi.get(q, Time.get_ticks_msec()))) * .001; _m.unlock(); return maxf(0.0, r)
+## Demora de ida e volta até um convidado, em segundos.
+func demora(q: int) -> float: _m.lock(); var r: float = _pares[q].get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) * .001 if _pares.has(q) else 0.0; _m.unlock(); return r
+
+# ------------------------------------------------------------------ a linha de execução
+var _olhou := 0
+## Silêncio passado da conta é queda. O tempo em que este aparelho é que dormiu (outro aplicativo na frente, tampa fechada) não conta contra ninguém.
+func _vigia() -> void:
+	var ag := Time.get_ticks_msec()
+	if _olhou > 0 and ag - _olhou > 1000:
+		for q in _ouvi: _ouvi[q] = mini(ag, int(_ouvi[q]) + ag - _olhou)
+	_olhou = ag
+	for q: int in _ouvi.keys():
+		if ag - int(_ouvi[q]) > _pac: _pares[q].peer_disconnect_now(0); _pares.erase(q); _ouvi.erase(q); _vem.append([q, false])
+func _atende() -> void:
+	while true:
+		_m.lock()
+		if not _vai: _m.unlock(); return
+		if _ip != "": _bate_agora()
+		for i in 96:
+			var e: Array = _c.service(0)
+			if e[0] == ENetConnection.EVENT_NONE: falhas = 0; break
+			if e[0] == ENetConnection.EVENT_ERROR: falhas += 1; break      # recusado agora, tenta de novo na próxima olhada
+			_trata(e)
+		_vigia()
+		if not _dono and _pares.has(1) and _hora() >= _tping:
+			_tping = _hora() + (.1 if _amostras.size() < 12 else .5); var b := PackedByteArray(); b.resize(8); b.encode_double(0, _hora()); _pares[1].send(RELOGIO, b, ENetPacketPeer.FLAG_UNSEQUENCED)
+		var d := passo; _m.unlock(); OS.delay_msec(d)
+func _bate_agora() -> void:
+	var ip := _ip
+	if _dns >= 0:
+		var s := IP.get_resolve_item_status(_dns); if s == IP.RESOLVER_STATUS_WAITING: return
+		ip = IP.get_resolve_item_address(_dns) if s == IP.RESOLVER_STATUS_DONE else ""; IP.erase_resolve_item(_dns); _dns = -1
+	_ip = ""; if ip == "" or _c.connect_to_host(ip, _porta, CANAIS, _id) == null: _vem.append([1, false])
+func _trata(e: Array) -> void:
+	var p: ENetPacketPeer = e[1]; var q: int = p.get_meta("q", 0)
+	match e[0]:
+		ENetConnection.EVENT_CONNECT:
+			q = int(e[2]) if _dono else 1
+			if _dono and (_recusa or q < 2 or _pares.has(q)): p.reset(); return
+			_ajeita(p); p.ping_interval(250); p.throttle_configure(5000, 32, 0)      # sem o freio do ENet: numa rede tremida ele jogaria fora justamente as posições
+			p.set_meta("q", q); _pares[q] = p; _ouvi[q] = Time.get_ticks_msec(); _vem.append([q, true])
+		ENetConnection.EVENT_DISCONNECT:
+			if q == 0 and not _dono: _vem.append([1, false])
+			elif _pares.get(q) == p: adeus = int(e[2]) == ADEUS; _pares.erase(q); _ouvi.erase(q); _vem.append([q, false])
+		ENetConnection.EVENT_RECEIVE:
+			var b := p.get_packet(); var c := int(e[3]); if q == 0: return
+			_ouvi[q] = Time.get_ticks_msec()
+			if c == RELOGIO: _relogio(p, b)
+			else: _vem.append([q, c >> 1, TRANSFER_MODE_UNRELIABLE_ORDERED if c & 1 else TRANSFER_MODE_RELIABLE, b])
+## O convidado pergunta a hora; o dono responde na mesma olhada. Vale a volta mais rápida das últimas, que é a que menos erra.
+func _relogio(p: ENetPacketPeer, b: PackedByteArray) -> void:
+	if _dono:
+		if b.size() == 8: b.resize(16); b.encode_double(8, _hora()); p.send(RELOGIO, b, ENetPacketPeer.FLAG_UNSEQUENCED)
+	elif b.size() == 16:
+		var ag := _hora(); var v := ag - b.decode_double(0); var h := b.decode_double(8); if not is_finite(h) or v < 0.0 or v > 4.0: return
+		volta = v if _amostras.is_empty() else lerpf(volta, v, .2); _amostras.append([v, h + v * .5 - ag]); if _amostras.size() > 24: _amostras.pop_front()
+		var m: Array = _amostras[0]
+		for x in _amostras: if x[0] < m[0]: m = x
+		dif = m[1]; certo = _amostras.size() > 4
+
+# ------------------------------------------------------------------ o que o motor pede a um MultiplayerPeer
+func _poll() -> void:
+	_m.lock(); _resto.append_array(_vem); _vem.clear(); _m.unlock()
+	while _resto.size():      # na ordem em que aconteceu: quem sai só sai depois de lidas as últimas palavras
+		if _resto[0].size() > 2: _fila.append(_resto.pop_front()); continue
+		if _fila.size(): return
+		var x: Array = _resto.pop_front()
+		if x[1]: _estado = CONNECTION_CONNECTED; peer_connected.emit(x[0])
+		else:
+			var tava := _estado == CONNECTION_CONNECTED
+			if tava: peer_disconnected.emit(x[0])
+			if not _dono: _estado = CONNECTION_DISCONNECTED; return
+func _get_available_packet_count() -> int: return _fila.size()
+func _get_packet_peer() -> int: return _fila[0][0] if _fila.size() else 0
+func _get_packet_channel() -> int: return _fila[0][1] if _fila.size() else 0
+func _get_packet_mode() -> MultiplayerPeer.TransferMode: return _fila[0][2] if _fila.size() else TRANSFER_MODE_RELIABLE
+func _get_packet_script() -> PackedByteArray: return _fila.pop_front()[3] if _fila.size() else PackedByteArray()
+func _put_packet_script(b: PackedByteArray) -> Error:
+	if _c == null: return ERR_UNCONFIGURED
+	var g := _modo == TRANSFER_MODE_RELIABLE; var c := _canal * 2 + int(not g); var f := ENetPacketPeer.FLAG_RELIABLE if g else ENetPacketPeer.FLAG_UNSEQUENCED if _modo == TRANSFER_MODE_UNRELIABLE else 0
+	_m.lock()
+	for q: int in _pares: if q == _alvo or _alvo == 0 or (_alvo < 0 and q != -_alvo): _pares[q].send(c, b, f)
+	_m.unlock(); return OK
+func _get_max_packet_size() -> int: return 1 << 24
+func _set_transfer_channel(c: int) -> void: _canal = clampi(c, 0, 3)
+func _get_transfer_channel() -> int: return _canal
+func _set_transfer_mode(m: MultiplayerPeer.TransferMode) -> void: _modo = m
+func _get_transfer_mode() -> MultiplayerPeer.TransferMode: return _modo
+func _set_target_peer(q: int) -> void: _alvo = q
+func _is_server() -> bool: return _dono
+func _get_unique_id() -> int: return _id
+func _set_refuse_new_connections(x: bool) -> void: _recusa = x
+func _is_refusing_new_connections() -> bool: return _recusa
+func _is_server_relay_supported() -> bool: return false
+func _get_connection_status() -> MultiplayerPeer.ConnectionStatus: return _estado
+func _disconnect_peer(q: int, ja: bool) -> void:
+	_m.lock(); var p: ENetPacketPeer = _pares.get(q)
+	if p: 
+		if ja: p.peer_disconnect_now(0); _pares.erase(q); _ouvi.erase(q)
+		else: p.peer_disconnect_later(0)
+	_m.unlock()
+## Despede-se de todos, esperando um instante para o recado chegar, e solta a porta.
+func _close() -> void:
+	if _c == null: return
+	_m.lock(); _vai = false; _m.unlock(); _t.wait_to_finish(); _t = null
+	for q in _pares: _pares[q].peer_disconnect_later(ADEUS)
+	var fim := Time.get_ticks_msec() + 180
+	while _pares.size() and Time.get_ticks_msec() < fim:
+		var e: Array = _c.service(12); if e[0] == ENetConnection.EVENT_ERROR: break
+		if e[0] == ENetConnection.EVENT_DISCONNECT: _pares.erase(e[1].get_meta("q", 0))
+	for q in _pares: _pares[q].peer_disconnect_now(ADEUS)
+	if _dns >= 0: IP.erase_resolve_item(_dns); _dns = -1
+	_pares.clear(); _ouvi.clear(); _vem.clear(); _resto.clear(); _fila.clear(); _c.flush(); _c.destroy(); _c = null; _estado = CONNECTION_DISCONNECTED

@@ -4,7 +4,7 @@ config_version=5
 [application]
 config/name="Frevo Kart"
 config/description="Corrida de kart pelas ruas reais de Recife e Olinda."
-config/version="1.7"
+config/version="1.8"
 run/main_scene="res://cenas/menu.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icone.png"
@@ -16,6 +16,7 @@ config/quit_on_go_back=false
 [autoload]
 Jogo="*res://scripts/jogo.gd"
 Som="*res://scripts/som.gd"
+Rede="*res://scripts/rede.gd"
 
 [display]
 window/size/viewport_width=1280

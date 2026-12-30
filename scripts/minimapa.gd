@@ -56,7 +56,8 @@ func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), Color("#1b4a8f"))
 func _marcas(c: Control) -> void:
 	for k: Kart in corrida.karts:
 		if k == eu or k.fora_jogo: continue
-		var o := k.get_global_transform_interpolated().origin; var q := _na_tela(o); c.draw_circle(q, 6.5, Color("#0b1c40")); c.draw_circle(q, 5, cor(k.id))
+		var o := k.get_global_transform_interpolated().origin; var q := _na_tela(o); if k.pessoa: c.draw_circle(q, 10.0, Color("#0b1c40")); c.draw_circle(q, 8.4, Color.WHITE)      # gente ganha um anel branco
+		c.draw_circle(q, 6.5, Color("#0b1c40")); c.draw_circle(q, 5, cor(k.id))
 	if corrida.pista.mundo: _des_livre(c)
 	var m := size * Vector2(.5, .62); c.draw_colored_polygon([m + Vector2(0, -12), m + Vector2(9, 9), m + Vector2(0, 4), m + Vector2(-9, 9)], Visual.VM); c.draw_polyline([m + Vector2(0, -12), m + Vector2(9, 9), m + Vector2(0, 4), m + Vector2(-9, 9), m + Vector2(0, -12)], Color.WHITE, 2, true); c.draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE, false, 5)
 ## entregas em azul, destino em amarelo, passagem em rosa, pontos famosos ainda não vistos em branco; o que está longe fica preso na borda

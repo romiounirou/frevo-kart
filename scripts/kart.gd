@@ -79,6 +79,17 @@ var fora_jogo := false
 var t_fora := 0.0
 var suf := ""                   # sufixo das ações do segundo jogador
 var camada := 0                 # camada de desenho da cabeça, escondida da própria câmera na visão interna
+# em rede (scripts/corrida_rede.gd). `humano` continua sendo só quem joga neste aparelho
+var n := 0                      # lugar na grade: é por ele que os aparelhos se entendem
+var pessoa := false             # dirigido por gente, aqui ou em outro aparelho
+var remoto := false             # mora em outro aparelho: aqui só acompanha o que chega de lá
+var apelido := ""
+var r_err := Vector3.ZERO       # quanto falta corrigir, aos poucos, para ficar onde o dono diz que está
+var r_yaw := 0.0
+var r_mov := 0.0
+var r_t := -INF                 # hora do último retrato aceito
+var r_mudo := 0.0               # há quanto tempo não chega notícia
+var gira := 0.0                 # giro do último passo, em radianos por segundo
 # entrada
 var e_ac := 0.0
 var e_fr := 0.0
@@ -193,6 +204,7 @@ func posiciona(ss: float, l: float) -> void:
 func frente(a: float) -> Vector3: return Vector3(-sin(a), 0, -cos(a))
 
 func le_entrada() -> void:
+	if corrida and corrida.menu: e_ac = 0.0; e_fr = 0.0; e_vi = 0.0; e_de = false; _vira = 0.0; _quer = 0.0; return      # em rede a pausa não para a corrida: o kart segue no embalo
 	e_ac = Input.get_action_strength("acelerar" + suf); e_fr = Input.get_action_strength("frear" + suf); var bruto := Input.get_action_strength("esquerda" + suf) - Input.get_action_strength("direita" + suf); e_de = Input.is_action_pressed("derrapar" + suf)
 	if Som.toque.size() and suf == "": e_ac = maxf(e_ac, Som.toque.get("ac", 0.0)); e_fr = maxf(e_fr, Som.toque.get("fr", 0.0)); bruto = clampf(bruto + Som.toque.get("vi", 0.0), -1, 1); e_de = e_de or Som.toque.get("de", false)
 	if Jogo.cfg.acelera and e_fr < .1: e_ac = 1.0      # acelerador automático: o freio continua mandando
@@ -212,7 +224,7 @@ func _apoio(b: float) -> float:
 func nk(x: String) -> bool: return x.ends_with("arretada")
 func forte() -> bool: return galo > 0.0 or pirueta > 0.0 or rojao > 0.0 or gigante > 0.0
 func ferve(x: float, nome := "") -> void:
-	if fim or fora_jogo or corrida == null or espera > 0.0 or not corrida.valendo or Jogo.modo == "tempo": return
+	if fim or fora_jogo or remoto or corrida == null or espera > 0.0 or not corrida.valendo or Jogo.modo == "tempo": return
 	if t_combo <= 0.0: passos = 0
 	if nome != "": passos += 1
 	combo = combo + 1 if t_combo > 0.0 else 1; t_combo = 4.0; var g := x * (1.0 + minf(combo - 1, 5) * .15); var antes := frevo; frevo = minf(1.0, frevo + g)
@@ -239,18 +251,18 @@ func passo(dt: float, livre: bool) -> void:
 	if turbo > 0.0: turbo -= dt
 	else: forca_turbo = 1.0
 	var guia := auto or fim or (rojao > 0.0 and (pista == null or pista.mundo == null))      # no mundo aberto quem guia o golpe é o jogador: a IA só conhece o circuito
-	if guia: if _vez % 2 == 0: _ia(dt * 2.0)      # a IA decide a cada dois passos
-	if not guia: le_entrada()
+	if guia and not remoto: if _vez % 2 == 0: _ia(dt * 2.0)      # a IA decide a cada dois passos
+	if not guia and not remoto: le_entrada()      # em rede, os comandos dos outros vêm do aparelho de quem dirige
 	if not livre: e_ac = 0.0; e_fr = 0.0; e_vi = 0.0; e_de = false
 	if rodando > 0.0: e_ac = 0.0; e_vi = 0.0; e_de = false
 	if galo > 0.0: impulso(.1, 1.32)
 	if gigante > 0.0: impulso(.1, 1.16)
 	if vacuo > 1.0: frevo = minf(1.0, frevo + dt * .035 * (0.0 if fim or Jogo.modo == "tempo" else 1.0))
 	espera = maxf(0.0, espera - dt)
-	if rajada > 0: t_rajada -= dt; if t_rajada <= 0.0: t_rajada = .17; rajada -= 1; corrida.dispara(self)
+	if rajada > 0 and not remoto: t_rajada -= dt; if t_rajada <= 0.0: t_rajada = .17; rajada -= 1; corrida.dispara(self)
 	if rojao > 0.0: impulso(.1, 1.62); e_ac = 1.0; e_fr = 0.0; e_de = false
-	if auto and mela > 0.0 and _vez % 2 == 0: e_vi = clampf(e_vi + sin(mela * 5.0 + peso * 9.0) * .32, -1, 1)
-	if danca > 0.0: e_vi = clampf(e_vi + sin(danca * 14.0) * .22, -1, 1)
+	if auto and not remoto and mela > 0.0 and _vez % 2 == 0: e_vi = clampf(e_vi + sin(mela * 5.0 + peso * 9.0) * .32, -1, 1)
+	if danca > 0.0 and not remoto: e_vi = clampf(e_vi + sin(danca * 14.0) * .22, -1, 1)
 	# --- derrapagem ---
 	var ap := e_de and not _de_ant; _de_ant = e_de
 	if ap and ar and tar > .06 and not manobra: manobra = true; evento.emit(self, "manobra")
@@ -296,7 +308,7 @@ func passo(dt: float, livre: bool) -> void:
 		var perigo := clampf((absf(fut) - lm * .45) / (lm * .5), 0.0, 1.0)
 		gy *= 1.0 - .75 * perigo if gy * fut < 0.0 else 1.0 + .35 * perigo
 	if ar: gy *= .45
-	yaw += gy * dt
+	yaw += gy * dt; gira = gy
 	mov = lerp_angle(mov, yaw, 1.0 - exp(-((9.0 if der != 0 else 16.0) * aderencia if not ar else 1.5) * dt))
 	emp = emp.lerp(Vector3.ZERO, 1.0 - exp(-5.0 * dt))
 	var p := global_position + (frente(mov) * vel + emp) * dt

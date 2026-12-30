@@ -27,8 +27,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); theme = Visual.tema()
 	RenderingServer.global_shader_parameter_set("noite", 0.0); RenderingServer.global_shader_parameter_set("molhado", 0.0)
 	_cria_vitrine(); Som.musica("menu"); _corte = Control.new(); _corte.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _corte.mouse_filter = MOUSE_FILTER_IGNORE; _corte.z_index = 50; _corte.draw.connect(_des_corte); add_child(_corte)
+	Rede.entrou.connect(sala); Rede.caiu.connect(_rede_caiu)
 	if Jogo.args.has("podio"): Jogo.args.erase("podio"); podio()
 	elif Jogo.args.has("tela"): call(Jogo.args.tela)
+	elif Rede.ativa(): sala()
+	elif Rede.ultimo != "": rede()
 	elif Jogo.carreira.x >= 0 and Jogo.na_carreira: Jogo.na_carreira = false; carreira()
 	else: inicio()
 	if Jogo.args.has("fotomenu"): _foto()
@@ -161,6 +164,7 @@ func inicio() -> void:
 	v.add_child(p); v.add_child(_botao("Dois jogadores", func():
 		Jogo.dois = true
 		modos(), 390, 62))
+	if not OS.has_feature("web"): v.add_child(_botao("Jogar em rede", rede, 390, 62))
 	var h0 := HBoxContainer.new(); h0.add_theme_constant_override("separation", 2); v.add_child(h0); h0.add_child(_botao("Opções", opcoes, 194, 56)); h0.add_child(_botao("Conquistas", conquistas, 194, 56))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 2); v.add_child(h); h.add_child(_botao("Controles", ajuda, 194, 54)); h.add_child(_botao("Créditos", creditos, 194, 54))
 	if not OS.has_feature("web"): v.add_child(_botao("Sair", func(): get_tree().quit(), 194, 50))
@@ -271,16 +275,18 @@ func _des_emblema(c: Control, id: String, p: Vector2) -> void:
 var _p1 := "passista"
 var _quem := 0                  # qual jogador está escolhendo
 func pilotos() -> void:
+	if Rede.ativa(): _piloto_rede(); return
 	var tras: Callable = (carreira if Jogo.carreira.x >= 0 else modos if Jogo.modo == "passeio" else motos) if _quem == 0 else func(): _quem = 0; pilotos()
-	_limpa(tras); _vitrine_visivel(true); (_vp.get_child(0) as Camera3D).v_offset = -.62; var s := TelaPilotos.new(); s.jogador = _quem; s.ocupado = _p1 if Jogo.dois and _quem == 1 else ""; s.mostra.connect(_mostra); s.voltar.connect(tras); s.escolheu.connect(func(id: String):
+	_limpa(tras); _vitrine_visivel(true); (_vp.get_child(0) as Camera3D).v_offset = -.62; var s := TelaPilotos.new(); s.jogador = _quem; s.ocupado = {_p1: "J1"} if Jogo.dois and _quem == 1 else {}; s.mostra.connect(_mostra); s.voltar.connect(tras); s.escolheu.connect(func(id: String):
 		Jogo.piloto = id; garagem())
 	_pag.add_child(s)
 func garagem() -> void:
-	var id := Jogo.piloto; _limpa(pilotos); _vitrine_visivel(true); (_vp.get_child(0) as Camera3D).v_offset = -.30; (_vp.get_child(0) as Camera3D).h_offset = -.25; _poe_kart(id); var s := TelaGaragem.new(); s.jogador = _quem; s.piloto = id; s.conf = Jogo.cfg.kart if _quem == 0 else Jogo.kart2; s.voltar.connect(pilotos)
+	var tras: Callable = sala if Rede.ativa() else pilotos; var id := Jogo.piloto; _limpa(tras); _vitrine_visivel(true); (_vp.get_child(0) as Camera3D).v_offset = -.30; (_vp.get_child(0) as Camera3D).h_offset = -.25; _poe_kart(id); var s := TelaGaragem.new(); s.jogador = _quem; s.piloto = id; s.conf = Jogo.cfg.kart if _quem == 0 else Jogo.kart2; s.voltar.connect(tras)
 	s.mostra.connect(func(c: Dictionary): _conf = c.duplicate(); _veste_kart())
 	s.pronto.connect(func(c: Dictionary):
 		if _quem == 0: Jogo.cfg.kart = c.duplicate(); Jogo.salva()
 		else: Jogo.kart2 = c.duplicate()
+		if Rede.ativa(): Rede.muda_eu({"pecas": Jogo.cfg.kart}); sala(); return
 		if Jogo.dois and _quem == 0: _p1 = id; _quem = 1; Jogo.piloto = "mel" if id != "mel" else "passista"; pilotos(); return
 		if Jogo.dois: Jogo.piloto2 = id; Jogo.piloto = _p1; pistas(); return
 		if Jogo.carreira.x >= 0: Jogo.ir_corrida()
@@ -288,6 +294,18 @@ func garagem() -> void:
 		elif Jogo.modo == "livre": bairros()
 		else: pistas())
 	_pag.add_child(s)
+# ------------------------------------------------------------------ jogo em rede
+func rede() -> void:
+	_quem = 0; Jogo.dois = false; Jogo.carreira = Vector2i(-1, -1); _limpa(); _vitrine_visivel(false); _fundo = "nada"; _titulo_atual = "Jogar em rede"; var s := TelaRede.new(); _voltar = s.volta; s.voltar.connect(inicio); _pag.add_child(s)
+func sala() -> void:
+	if not Rede.ativa(): rede(); return
+	_quem = 0; Jogo.dois = false; Jogo.carreira = Vector2i(-1, -1); _limpa(); _vitrine_visivel(false); _fundo = "nada"; _titulo_atual = "Sala"; var s := TelaSala.new(); _voltar = s.pede_sair; s.voltar.connect(func(): Rede.sai(); rede()); s.quer_piloto.connect(pilotos); s.quer_kart.connect(garagem); s.quer_pista.connect(_pista_rede); _pag.add_child(s)
+func _rede_caiu(_m: String) -> void: rede()      # a tela conta o motivo, que fica em Rede.ultimo
+func _piloto_rede() -> void:
+	Rede.muda_eu({"pronto": false}); _limpa(sala); _vitrine_visivel(true); (_vp.get_child(0) as Camera3D).v_offset = -.62; var s := TelaPilotos.new(); s.mostra.connect(_mostra); s.voltar.connect(sala); s.escolheu.connect(func(id: String): Jogo.piloto = id; Rede.muda_eu({"piloto": id}); sala()); _pag.add_child(s)
+func _pista_rede() -> void:
+	var q := Rede.sala; Jogo.modo = q.modo; Jogo.pista = q.pista; Jogo.hora = q.hora; Jogo.classe = q.classe; Jogo.copa_qual = q.copa; _limpa(sala); _vitrine_visivel(false); _fundo = "nada"; var s := TelaPistas.new(); s.copa = q.modo == "copa"; s.rotulo = "Escolher"; s.voltar.connect(sala)
+	s.correr.connect(func(): Rede.ajusta({"pista": Jogo.pista, "hora": Jogo.hora, "classe": Jogo.classe, "copa": Jogo.copa_qual}); sala()); _pag.add_child(s)
 func carreira() -> void:
 	_quem = 0; Jogo.dois = false; _limpa(modos); _vitrine_visivel(false); _fundo = "nada"; var s := TelaCarreira.new(); s.voltar.connect(modos); s.corre.connect(func(c: int, e: int): Carreira.prepara(c, e); pilotos()); _pag.add_child(s)
 func _mostra(id: String) -> void:
@@ -304,44 +322,46 @@ func opcoes() -> void:
 func ajuda() -> void:
 	_limpa(inicio); _vitrine_visivel(false); _titulo("Controles"); var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; _pag.add_child(c); c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	c.draw.connect(func():
-		var z := c.size; Des.quadro(c, Rect2(76, 102, z.x - 152, 396), Color("#1b3a96"), Color("#101f5c"), Color(1, 1, 1, .85), 3.0, true, .045); var X := [120.0, 420.0, 640.0, 850.0]
+		var z := c.size; Des.quadro(c, Rect2(76, 102, z.x - 152, 374), Color("#1b3a96"), Color("#101f5c"), Color(1, 1, 1, .85), 3.0, true, .045); var X := [120.0, 420.0, 640.0, 850.0]
 		for i in 4: Des.texto(c, Des.t(), Vector2(X[i], 142), ["Ação", "Teclado", "Jogador 2", "Controle"][i], 26, Des.OURO, {ow = 8, inc = .12})
 		for k in AJUDA.size():
-			var y := 152.0 + k * 37.5
-			if k % 2 == 0: Des.placa(c, Rect2(96, y + 1, z.x - 192, 37), Color(1, 1, 1, .07), Color(1, 1, 1, .07), 0.0)
+			var y := 151.0 + k * 35.0
+			if k % 2 == 0: Des.placa(c, Rect2(96, y + 1, z.x - 192, 35), Color(1, 1, 1, .07), Color(1, 1, 1, .07), 0.0)
 			Des.texto(c, Des.g(), Vector2(X[0], y + 29), AJUDA[k][0], 24, Color.WHITE, {ow = 6})
 			for q in [1, 2]:
 				var x: float = X[q]
-				for s: String in String(AJUDA[k][q]).split("  "): var w := maxf(34.0, Des.larg(Des.g(), s, 20) + 20); c.draw_style_box(Visual.caixa(Color("#aab4d6"), 6), Rect2(x, y + 6, w, 32)); c.draw_style_box(Visual.caixa(Color.WHITE, 6), Rect2(x, y + 4, w, 29)); Des.texto(c, Des.g(), Vector2(x + w * .5, y + 26), s, 20, Des.TINTA, {al = 1}); x += w + 8
+				for s: String in String(AJUDA[k][q]).split("  "): var w := maxf(34.0, Des.larg(Des.g(), s, 20) + 20); c.draw_style_box(Visual.caixa(Color("#aab4d6"), 6), Rect2(x, y + 5, w, 30)); c.draw_style_box(Visual.caixa(Color.WHITE, 6), Rect2(x, y + 4, w, 27)); Des.texto(c, Des.g(), Vector2(x + w * .5, y + 26), s, 20, Des.TINTA, {al = 1}); x += w + 8
 			Des.texto(c, Des.g(), Vector2(X[3], y + 29), AJUDA[k][3], 22, Color.WHITE, {ow = 6})
-		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada", "Pise no acelerador no momento em que o 1 aparecer."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Itens", "A sombrinha apara um ataque, o rojão atropela e o clarim afasta quem estiver perto."], ["Mundo aberto", "Luz azul é entrega, rosa é a passagem. Encoste num conhecido e aperte Item para um racha. O mapa abre com M ou na pausa."]]
-		if DisplayServer.is_touchscreen_available() or Jogo.args.has("toque"): D[1] = ["Na tela de toque", "Em Opções, Controles: vire deslizando, com setas ou inclinando o aparelho, e escolha se o kart acelera sozinho."]
-		for i in 6:
-			var p := Vector2(78 + (i % 3) * (z.x - 140) / 3.0, 536 + (i / 3) * 96); Des.texto(c, Des.t(), p, D[i][0], 25, Des.OURO, {ow = 9, inc = .12}); var L := Des.linhas(Des.g(), D[i][1], 18, (z.x - 220) / 3.0)
+		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada", "Pise no acelerador no momento em que o 1 aparecer."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Itens", "A sombrinha apara um ataque, o rojão atropela e o clarim afasta quem estiver perto."], ["Mundo aberto", "Luz azul é entrega, rosa é a passagem. Encoste num conhecido e aperte Item para um racha. O mapa abre com M ou na pausa."], ["Jogar em rede", "Uma pessoa abre a sala, e quem está no mesmo Wi-Fi a vê na lista. Sem Wi-Fi, liguem o roteador de um celular."], ["Dois na mesma tela", "Teclado dividido ou dois controles. Funciona em Corrida, Eliminação, Batalha e Caça às moedas."]]
+		if DisplayServer.is_touchscreen_available() or Jogo.args.has("toque"): D[7] = ["Na tela de toque", "Em Opções, Controles: vire deslizando, com setas ou inclinando o aparelho, e escolha se o kart acelera sozinho."]
+		for i in 8:
+			var p := Vector2(78 + (i % 4) * (z.x - 140) / 4.0, 516 + (i / 4) * 104); Des.texto(c, Des.t(), p, D[i][0], 25, Des.OURO, {ow = 9, inc = .12}); var L := Des.linhas(Des.g(), D[i][1], 18, (z.x - 140) / 4.0 - 22.0)
 			for q in L.size(): Des.texto(c, Des.g(), p + Vector2(0, 23 + q * 20), L[q], 18, Color.WHITE, {ow = 6}))
 	_poe(_botao("Rever a abertura", Jogo.ir_abertura, 280, 54), Rect2(-300, 16, 280, 54), 1); _botao_voltar(inicio).grab_focus()
 func creditos() -> void:
 	_limpa(inicio); _vitrine_visivel(false); _quadro_pag(Rect2(76, 102, 1010, 540)); _titulo("Créditos"); var l := Visual.rotulo(CREDITOS, 22); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _poe(l, Rect2(150, 120, 860, 500)); _botao_voltar(inicio).grab_focus()
 
 func podio() -> void:
-	_limpa(inicio); var o: Array = Jogo.copa_ordem()
+	var gente := {}; for q in Rede.gente: gente[Rede.gente[q].piloto] = q      # em rede: de quem é cada piloto
+	_limpa(sala if Rede.ativa() else inicio); var o: Array = Jogo.copa_ordem()
 	if o.size() and o[0] == Jogo.piloto: Conquistas.coleciona("copas", str(Jogo.copa_qual))
 	if o.is_empty(): o = Jogo.PILOTOS.keys().slice(0, 8); for k in o: Jogo.copa_pontos[k] = 90 - o.find(k) * 9
 	var l: int = o.find(Jogo.piloto) + 1; _vitrine_visivel(true); _vitrine = false
 	var _escond := _prato.get_children(); _gestos = []
 	for i in 3:
 		var n := Node3D.new(); _prato.add_child(n); var x: float = [0.0, -2.1, 2.1][i]; var alt: float = [1.0, .62, .34][i]; n.position = Vector3(x, 0, 0); var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.95, alt, 2.3); b.mesh = bm; b.position.y = alt / 2; var mt := StandardMaterial3D.new(); mt.albedo_color = [Visual.AM, Color("#dfe6ef"), Color("#d8894a")][i]; mt.roughness = .4; b.material_override = mt; n.add_child(b)
-		var k: Node3D = (load("res://modelos/kart_%s.glb" % o[i]) as PackedScene).instantiate(); Visual.veste(k); n.add_child(k); Garagem.monta(k, o[i], Jogo.cfg.kart if o[i] == Jogo.piloto else {}); k.position.y = alt; k.rotation.y = PI + .35; var g := Gesto.new(k, o[i]); g.quer = true; g.t = i * .4; _gestos.append(g)
+		var k: Node3D = (load("res://modelos/kart_%s.glb" % o[i]) as PackedScene).instantiate(); Visual.veste(k); n.add_child(k); Garagem.monta(k, o[i], Jogo.cfg.kart if o[i] == Jogo.piloto else Rede.gente[gente[o[i]]].pecas if gente.has(o[i]) else {}); k.position.y = alt; k.rotation.y = PI + .35; var g := Gesto.new(k, o[i]); g.quer = true; g.t = i * .4; _gestos.append(g)
 	_prato.rotation.y = 0.0
 	for x: Node3D in _escond: x.visible = false
 	_prato = null; var c: Camera3D = _vp.get_child(0); c.position = Vector3(0, 2.9, 10.4); c.look_at_from_position(c.position, Vector3(0, 1.15, 0))
 	Jogo.cfg.copas[str(Jogo.classe)] = mini(l, int(Jogo.cfg.copas.get(str(Jogo.classe), 9))); Jogo.salva(); Som.toca("vitoria" if l <= 3 else "derrota"); if l == 1: Som.narra("copa", 2)
+	var nomes := {}; for p in gente: nomes[p] = Rede.nome_de(gente[p])
 	_titulo("Você venceu a %s!" % Jogo.COPAS[Jogo.copa_qual][0] if l == 1 else "%dº lugar na copa" % l); var pn := Control.new(); pn.mouse_filter = MOUSE_FILTER_IGNORE; _pag.add_child(pn); pn.set_anchors_and_offsets_preset(PRESET_FULL_RECT); var t0 := _t
 	pn.draw.connect(func():
 		for i in o.size():
 			var eu: bool = o[i] == Jogo.piloto; var e := Des.mola((_t - t0) * 1.8 - (o.size() - 1 - i) * .16)
 			if e <= .01: continue
 			var r := Rect2(96 - (1.0 - e) * 480.0 + (7 - i) * 6, 104 + i * 62, 430, 52); Des.quadro(pn, r, Des.OURO if eu else Color("#2b4fae"), Des.BRASA if eu else Color("#16296b"), Color(1, 1, 1, .9 if eu else .45), 3.0 if eu else 1.5); Des.rosto(pn, o[i], Rect2(r.position.x + 62, r.position.y, 58, r.size.y))
-			Des.texto(pn, Des.t(), Vector2(r.position.x + 32, r.position.y + 38), str(i + 1), 34, [Des.OURO, Color("#e6ecf5"), Color("#f0a35c")][i] if i < 3 and not eu else Color.WHITE, {al = 1, ow = 9, inc = .12}); Des.texto(pn, Des.g(), Vector2(r.position.x + 138, r.position.y + 35), Jogo.PILOTOS[o[i]][0], 24, Color.WHITE, {ow = 7}); Des.texto(pn, Des.t(), Vector2(r.end.x - 16, r.position.y + 36), str(Jogo.copa_pontos[o[i]]), 28, Color.WHITE, {al = 2, ow = 8}))
+			Des.texto(pn, Des.t(), Vector2(r.position.x + 32, r.position.y + 38), str(i + 1), 34, [Des.OURO, Color("#e6ecf5"), Color("#f0a35c")][i] if i < 3 and not eu else Color.WHITE, {al = 1, ow = 9, inc = .12}); Des.texto(pn, Des.g(), Vector2(r.position.x + 138, r.position.y + 35), nomes.get(o[i], Jogo.PILOTOS[o[i]][0]), 24, Color.WHITE, {ow = 7}); Des.texto(pn, Des.t(), Vector2(r.end.x - 16, r.position.y + 36), str(Jogo.copa_pontos[o[i]]), 28, Color.WHITE, {al = 2, ow = 8}))
 	var tw := pn.create_tween().set_loops(); tw.tween_callback(pn.queue_redraw); tw.tween_interval(.016)
-	(_poe(_botao("Menu", func(): get_tree().reload_current_scene(), 240, 64), Rect2(60, -96, 240, 64), 0, 1) as Button).grab_focus()
+	(_poe(_botao("Voltar para a sala" if Rede.ativa() else "Menu", func(): get_tree().reload_current_scene(), 240, 64), Rect2(60, -96, 340 if Rede.ativa() else 240, 64), 0, 1) as Button).grab_focus()

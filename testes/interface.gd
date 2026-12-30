@@ -15,7 +15,7 @@ func _ready() -> void:
 	# a corrida substitui o menu: espera ela entrar e volta pelo caminho normal do jogo
 	ok["corrida_abriu"] = await _ate("Corrida"); await _q(30); var cena := get_tree().current_scene; ok["corrida_montada"] = cena != null and cena.get_script() != null and (cena.get_script() as GDScript).can_instantiate() and cena.get("karts") != null and cena.get("karts").size() == 8; Jogo.ir_menu(); ok["voltou_ao_menu"] = await _ate("Menu"); await _espera_cortina()
 	# dois jogadores
-	Jogo.dois = true; _m().pilotos(); await _q(30); await _t(KEY_ENTER); await _q(20); await _t(KEY_ENTER); await _q(20); p = _tela("TelaPilotos"); ok["p1"] = _m()._p1; ok["ocupado"] = p.ocupado if p else "sem tela"; await _t(KEY_ENTER); await _q(20); await _t(KEY_ENTER); await _q(20); ok["p2"] = Jogo.piloto2; ok["p1_ficou"] = Jogo.piloto; ok["dupla_pistas"] = _tela("TelaPistas") != null
+	Jogo.dois = true; _m().pilotos(); await _q(30); await _t(KEY_ENTER); await _q(20); await _t(KEY_ENTER); await _q(20); p = _tela("TelaPilotos"); ok["p1"] = _m()._p1; ok["ocupado"] = p.ocupado.keys()[0] if p and p.ocupado.size() else "sem tela"; await _t(KEY_ENTER); await _q(20); await _t(KEY_ENTER); await _q(20); ok["p2"] = Jogo.piloto2; ok["p1_ficou"] = Jogo.piloto; ok["dupla_pistas"] = _tela("TelaPistas") != null
 	# carreira: abre o mapa, entra na primeira etapa, escolhe piloto e volta
 	Jogo.dois = false; _m().modos(); await _q(20); for i in 10:
 		var f := get_viewport().gui_get_focus_owner()

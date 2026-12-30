@@ -90,7 +90,7 @@ func copa_pistas() -> Array: return COPAS[copa_qual][1]
 var copa_pontos := {}
 var copa_vit := {}              # etapas vencidas por cada um
 var copa_ult := {}              # lugar de cada um na última etapa
-var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "kart": {}, "tudo": false, "viu_abertura": false, "livre": {}, "conquistas": {}}
+var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "apelido": "", "sala_ip": "", "kart": {}, "tudo": false, "viu_abertura": false, "livre": {}, "conquistas": {}}
 var args := {}
 var _tela: CanvasLayer
 const LIVRES := ["recife_antigo", "treze_maio"]      # bairros do mundo aberto
@@ -111,19 +111,17 @@ func _notification(q: int) -> void:
 	elif q == NOTIFICATION_WM_CLOSE_REQUEST: salva()
 	elif q == NOTIFICATION_APPLICATION_PAUSED and is_inside_tree():
 		var c := get_tree().current_scene; salva()
-		if c != null and c.get("hud") != null and not get_tree().paused and c.estado == "corrida": c.hud.pausa()
+		if c != null and c.get("hud") != null and not get_tree().paused and c.estado == "corrida" and c.rd == null: c.hud.pausa()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if OS.has_feature("mobile") or args.has("movel"): Engine.physics_ticks_per_second = 60; Engine.max_physics_steps_per_frame = 4      # metade dos passos da simulação, e sem bola de neve quando um quadro atrasa
 	Input.joy_connection_changed.connect(func(_i: int, on: bool): controle = on and Input.get_connected_joypads().size() > 0; mudou_controle.emit(on))
 	controle = Input.get_connected_joypads().size() > 0 and not OS.has_feature("mobile")
-	var f := FileAccess.open("user://frevo_kart.json", FileAccess.READ)
-	if f:
-		var d = JSON.parse_string(f.get_as_text())
-		if d is Dictionary:
-			for k in d:
-				if cfg.has(k): cfg[k] = d[k]
-			if OS.has_feature("mobile") and not d.has("feito"): _palpite()      # quem vem da versão antiga estava preso na Baixa
+	var d = _le_guardado()
+	if d is Dictionary:
+		for k in d:
+			if cfg.has(k): cfg[k] = d[k]
+		if OS.has_feature("mobile") and not d.has("feito"): _palpite()      # quem vem da versão antiga estava preso na Baixa
 	elif OS.has_feature("mobile"): _palpite()
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
@@ -145,8 +143,17 @@ func _ready() -> void:
 
 func salva() -> void:
 	if args.has("pista"): return
-	var f := FileAccess.open("user://frevo_kart.json", FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(cfg))
+	var t := "%s.%d" % [GUARDADO, OS.get_process_id()]; var f := FileAccess.open(t, FileAccess.WRITE); if f == null: return
+	f.store_string(JSON.stringify(cfg)); f.close()
+	if DirAccess.rename_absolute(t, GUARDADO) == OK: return
+	f = FileAccess.open(GUARDADO, FileAccess.WRITE); if f: f.store_string(JSON.stringify(cfg)); f.close(); DirAccess.remove_absolute(t)      # um antivírus segurando o arquivo: escreve por cima, como antes
+## O progresso é escrito ao lado e só depois troca de nome: faltar luz no meio, ou outra cópia do jogo aberta no mesmo computador, não o deixa pela metade.
+const GUARDADO := "user://frevo_kart.json"
+func _le_guardado():
+	var l := [GUARDADO]; for a in DirAccess.get_files_at("user://"): if a.begins_with("frevo_kart.json."): l.append("user://" + a)
+	for a: String in l:
+		var j := JSON.new(); if FileAccess.file_exists(a) and j.parse(FileAccess.get_file_as_string(a)) == OK and j.data is Dictionary: return j.data
+	return null
 
 ## Primeira abertura no celular: placas recentes começam em Média, as outras em Baixa. Depois disso vale o que a pessoa escolher.
 func _palpite() -> void:
@@ -345,7 +352,9 @@ static func tempo(t: float) -> String:
 	if t <= 0.0 or t > 5999.0: return "--:--.--"
 	return "%d:%05.2f" % [int(t / 60.0), fmod(t, 60.0)]
 
+var indo_correr := false        # a corrida está carregando
 func ir_corrida() -> void:
+	indo_correr = true
 	if modo == "livre" and not pista in LIVRES: pista = LIVRES[0]
 	_troca("res://cenas/corrida.tscn", INFO[pista][0], INFO[pista][1])
 func ir_abertura() -> void:
@@ -357,7 +366,7 @@ func sai_da_abertura(im: Image, som: AudioStreamPlayer) -> void:
 	await get_tree().process_frame; get_tree().change_scene_to_file("res://cenas/menu.tscn"); for i in 6: await get_tree().process_frame
 	var tw := create_tween(); tw.tween_property(r, "modulate:a", 0.0, .6); await tw.finished; get_tree().root.gui_disable_input = false; cl.queue_free()
 func ir_menu() -> void:
-	chegou_a_pe = false; salva(); _troca("res://cenas/menu.tscn", "Frevo Kart", "")
+	indo_correr = false; chegou_a_pe = false; salva(); _troca("res://cenas/menu.tscn", "Frevo Kart", "")
 
 var _vez := 0      # se pedirem outra cena no meio de uma carga, a última vale
 func _troca(cena: String, titulo: String, sub: String) -> void:

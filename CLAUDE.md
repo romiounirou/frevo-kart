@@ -20,6 +20,14 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - **Abertura** (`scripts/abertura.gd`): o som manda no tempo. Mudou um tempo? Só em `tools/12_abertura.py`. Fotos por instante: `testes/abertura.tscn -- --em=3,13`. Vídeo: `tools/filme_abertura.sh saida.mp4`.
 - **Novo Cais** é o projeto pronto, com uma única torre em obras. No **cemitério**, nada de plateia, ambulante, letreiro ou nome em túmulo.
 
+## Jogo em rede
+- `scripts/rede.gd` é a sala, `corrida_rede.gd` a corrida, `tomada.gd` o fio (UDP). Cada aparelho manda só nos seus karts; quem abriu a sala é o juiz da ordem, dos tempos e do placar.
+- `k.humano` é quem joga neste aparelho; `k.pessoa` é gente em qualquer aparelho; `k.remoto` mora em outro.
+- Item, arma ou efeito novo entra **no fim** das listas de `corrida_rede.gd` (`ITENS`, `ARMAS`, `TEMPOS`). O que acontece uma vez só vira um fato (`diz([...])` de um lado, `fato()` do outro). Mudou o formato de alguma mensagem? Some um em `Rede.PROTOCOLO`.
+- Nada do que chega da rede é usado sem conferência: `Rede._confere()` e `CorridaRede.pode()`.
+- Mexeu em corrida, kart, item ou placar? `python3 testes/rede.py --tudo` (uns cinco minutos) e `testes/telas_rede.tscn`. Fotos do painel: `testes/rede.py --fotos pasta --so espera,assiste`.
+- Jogo pela internet: ainda é só o plano em `docs/online.md`.
+
 ## Como trabalhar
 - **Uma pista desenhada por vez.** Sem placa de vídeo, cada uma gasta de 8 a 10 GB de memória. Menus e vitrine são leves, e testes sem tela podem rodar juntos.
 - Script com `class_name` novo, modelo ou textura nova: `godot --headless --import` antes de rodar.

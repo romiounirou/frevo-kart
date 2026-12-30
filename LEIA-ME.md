@@ -1,6 +1,6 @@
 # Frevo Kart
 
-Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São vinte e uma pistas, dezoito pilotos, modo carreira com kart para montar, mais sete modos, catorze itens e tela dividida para dois jogadores.
+Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São vinte e uma pistas, dezoito pilotos, modo carreira com kart para montar, mais sete modos, catorze itens, tela dividida para dois jogadores e corrida em rede para até oito aparelhos.
 
 ## Jogar
 
@@ -16,7 +16,7 @@ Se o jogo engasgar, baixe os Gráficos em Opções.
 
 ### O que ainda não foi testado
 
-O jogo é feito e conferido em um servidor Linux sem placa de vídeo: as imagens saem de desenho por software, e as corridas de teste rodam sem tela. A versão para Mac já foi aberta em um Mac de verdade, onde engasgou e mostrou falhas de luz; as correções foram medidas aqui, não lá. O APK do Android já foi jogado em um celular, que esquentou bastante; a versão 1.3.2 trata disso, mas o ganho ainda não foi medido em aparelho. **Os controles físicos ainda não foram experimentados.** As conquistas foram testadas com lojas de mentira: falar com Game Center, Play Games ou Steam depende de conta de desenvolvedor e dos códigos de cada loja.
+O jogo é feito e conferido em um servidor Linux sem placa de vídeo: as imagens saem de desenho por software, e as corridas de teste rodam sem tela. A versão para Mac já foi aberta em um Mac de verdade, onde engasgou e mostrou falhas de luz; as correções foram medidas aqui, não lá. O APK do Android já foi jogado em um celular, que esquentou bastante; a versão 1.3.2 trata disso, mas o ganho ainda não foi medido em aparelho. **Os controles físicos ainda não foram experimentados.** **O jogo em rede foi testado com várias cópias abertas no mesmo computador**, inclusive com rede ruim simulada, e não entre aparelhos num Wi-Fi de verdade. As conquistas foram testadas com lojas de mentira: falar com Game Center, Play Games ou Steam depende de conta de desenvolvedor e dos códigos de cada loja.
 
 ## Controles
 
@@ -226,6 +226,31 @@ Abre ao vencer o duelo do capítulo 7 da carreira, Coração do Recife. São doi
 
 O que você achou fica guardado, e a escolha do bairro mostra quanto já completou. Os 100% de um bairro valem cinquenta moedas.
 
+## Jogar em rede
+
+Até oito aparelhos na mesma corrida, misturando celular, Mac, Windows e Linux. Todos precisam do jogo instalado, **na mesma versão**.
+
+1. Uma pessoa toca em **Jogar em rede**, **Abrir uma sala**. O aparelho dela vira o dono da sala: escolhe modo, pista, hora, moto e se os lugares vazios ficam com rivais da máquina.
+2. As outras, no mesmo Wi-Fi, entram em **Jogar em rede** e tocam na sala, que aparece sozinha em **Salas por perto**.
+3. Cada uma escolhe o piloto, monta o kart e aperta **Tudo pronto!**. O dono aperta **Começar!**.
+
+| Situação | O que fazer |
+|---|---|
+| Não há Wi-Fi | Ligue o roteador (ponto de acesso) de um celular e entrem todos nele. Não gasta internet |
+| A sala não aparece na lista | **Digitar o endereço** que está na tela do dono, como `192.168.0.12:24810`. Algumas redes de escola, hotel e empresa não deixam um aparelho falar com o outro: use o roteador do celular |
+| O celular avisa que o Wi-Fi está sem internet | Escolha continuar conectado. Se mesmo assim não achar a sala, desligue os dados móveis dele: alguns aparelhos mandam tudo por ali |
+| Windows pergunta sobre o firewall | Permita em redes privadas, no computador do dono. Se recusou, libere o Frevo Kart no Firewall do Windows |
+| Mac pergunta sobre a rede local | Permita. Se recusou: Ajustes do Sistema, Privacidade e Segurança, Rede Local |
+
+- **Modos em rede:** Corrida, as quatro copas, Eliminação, Batalha de balões e Caça às moedas. Dois jogadores não podem usar o mesmo piloto.
+- **Placar:** quem abriu a sala é o juiz. A ordem, os tempos e os pontos são os mesmos em todas as telas.
+- **Na corrida, o menu não para o jogo.** Quem chega primeiro assiste aos outros, que têm 45 segundos para terminar.
+- **Alguém saiu?** A máquina assume o kart e a corrida segue. Se quem abriu a sala sair, ela acaba para todos.
+- **A rede piscou?** Até nove segundos sem sinal, a corrida continua.
+- **Navegador:** não há versão para jogar pelo navegador. O endereço e a porta se digitam dentro do jogo.
+
+A partida usa a porta **UDP 24810**; a procura por salas, a **UDP 24811**. Para jogar pela internet, o que já dá para fazer hoje e o plano de custo mínimo estão em [docs/online.md](docs/online.md).
+
 ## Conquistas
 
 São 36, em **Conquistas**, na primeira tela. Contam em qualquer aparelho, sem internet e sem conta. Para ligar no Game Center, no Play Games ou na Steam, siga [docs/lojas.md](docs/lojas.md).
@@ -312,6 +337,8 @@ Para Android, além do modelo de exportação, são precisos o Java, um SDK com 
 ```bash
 SDK_ANDROID=/pasta/sdk CHAVE=/pasta/chave.keystore CHAVE_SENHA=senha tools/exporta_android.sh
 ```
+
+O jogo em rede pede duas permissões no Android (internet e receber difusão no Wi-Fi) e, no Mac, o texto que explica o uso da rede local. As três estão em `export_presets.cfg`.
 
 No celular o jogo usa o modo Mobile do Godot. A folhagem é própria (`shaders/folha_leve.gdshader`) e, em Baixa e Média, rua, paredes e água usam os shaders `*_leve`, com bem menos leituras por pixel. A resolução do 3D vai de 540 linhas (Baixa) a 1080 (Ultra), e a simulação roda a 60 passos por segundo, metade do computador. Trânsito, pedestres, aves, pipas e barcos são calculados noutro núcleo (`scripts/vida.gd`).
 
@@ -415,6 +442,8 @@ godot --headless res://testes/abertura.tscn                                     
 godot --headless --fixed-fps 60 res://testes/sumico.tscn -- --ver=olinda      # alguém some ou pisca?
 godot --headless res://testes/ceu_mar.tscn -- --ver=novo_cais                 # helicópteros, lanchas e varandas
 python3 tools/confere_rua.py                                                  # nada pode estar no meio da rua
+python3 testes/rede.py --tudo                                                 # corridas em rede com várias cópias do jogo; uns cinco minutos
+godot --headless res://testes/telas_rede.tscn                                 # as telas do jogo em rede, por teclado, toque e controle
 ```
 
 | Teste | O que confere |
@@ -425,6 +454,8 @@ python3 tools/confere_rua.py                                                  # 
 | `controles` | Toque, pausa, opções no meio da corrida, controle externo, inclinação e os quatro níveis de qualidade. Rode com `--rendering-method mobile` e `-- --toque` |
 | `especiais` | Solta o golpe de cada piloto e confere o efeito de cada um. Termina em PASSOU ou FALHOU |
 | `carreira` | Capítulos, estrelas, moedas, cadeados e montagem de cada peça. Termina em PASSOU ou FALHOU |
+| `rede.py` | Abre de duas a quatro cópias numa sala e compara o que cada uma viu: posição dos karts, ordem, placar e pontos. Inclui rede ruim, apagão, aparelho travado, quem cai, quem sai, quem chega atrasado e o caminho inteiro pelos botões |
+| `telas_rede` | Sala, lista, endereço, apelido, escolha de piloto e pista |
 | `volta` | Oito rivais correm uma prova inteira na pista de `--ver` |
 
 `foto`, `vitrine`, `gestos`, `retratos`, `miniaturas` e `itens` não são testes: servem para fotografar pistas, modelos e comemorações. `desempenho` mede o custo de desenho de uma pista (precisa de tela).

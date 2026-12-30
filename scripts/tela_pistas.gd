@@ -2,12 +2,12 @@ class_name TelaPistas extends Control
 ## Seleção de pistas: foto do lugar em tela cheia, nome gigante, mapa real com o circuito aceso e cartões inclinados embaixo.
 signal correr
 signal voltar
-var copa := false
+var copa := false; var rotulo := ""      # rótulo: o que o botão grande diz quando a escolha não larga na hora (sala em rede)
 var sel := 0; var linha := 0                       # linha: 0 pistas, 1 hora, 2 ritmo
 var _t := 0.0; var _ts := 0.0; var _tr := 0.0
 var _ant := ""; var _fade := 1.0; var _x: Array[float] = []; var _w: Array[float] = []; var _h: Array[float] = []
 var _mapa: Dictionary; var _terra: Array = []; var _furos: Array = []; var _circ := {}
-var _pul := 0; var _sorte := 0; var _indo := false
+var fundo_txt := 0.0; var _pul := 0; var _sorte := 0; var _indo := false
 const TEXTOS := {
 	"recife_antigo": "Paralelepípedo, casarões e o mar logo ali. Passa pela Torre Malakoff, pela Rua do Bom Jesus e pelo Cais da Alfândega.",
 	"pontes": "Quatro pontes sobre o Capibaribe na noite de Carnaval, com a Rua da Aurora acesa e o Galo gigante no caminho.",
@@ -25,7 +25,7 @@ const TEXTOS := {
 	"universitaria": "Reta, esquina, reta. O riacho do Cavouco cruza a pista e o Hospital das Clínicas vigia tudo lá de cima.",
 	"apipucos": "Ponte sobre o açude, descida na Avenida Norte e ladeira no Mandacaru, com o sol se pondo na água.",
 	"teimosa": "Começa na orla, com o mar batendo no enrocamento, e se enfia nas ruas coloridas do bairro dos pescadores.",
-	"santo_amaro": "Alamedas retas e estreitas, capelinhas brancas e velas acesas. De noite, sob a lua, passe com respeito e com cuidado nas esquinas.",
+	"santo_amaro": "Alamedas retas e estreitas, capelinhas brancas e velas acesas. De noite, sob a lua, passe com respeito.",
 	"rosa_silva": "Desce a Rosa e Silva entre mangueiras e torres da Zona Norte até o Parque da Jaqueira.",
 	"novo_cais": "O cais como vai ficar: torres de vidro, a praça na beira da água e a última obra ainda com o guindaste girando.",
 	"treze_maio": "Em volta do parque mais antigo do Recife: gradil azul, palmeiras-imperiais e a Faculdade de Direito na esquina.",
@@ -144,24 +144,25 @@ func _des_base() -> void:
 	var e := Des.mola(_ts * 3.0) if not sorte else 1.0; var x := 60.0 - (1.0 - e) * 260.0; var ba: String = "Recife e Olinda" if sorte else ("Etapa %d   " % (sel + 1) if copa else "") + I[1]
 	Des.quadro(_bas, Rect2(-60, 92, Des.larg(Des.g(), ba, 24) + 160, 40), Des.BRASA, Des.VERM, Color.WHITE, 3.0); Des.texto(_bas, Des.g(), Vector2(60, 120), ba, 24, Color.WHITE, {ow = 7})
 	var nome: String = "Sorteio" if sorte else I[0]; var tam := 92; var L := Des.linhas(Des.t(), nome, tam, 690)
-	if L.size() > 1: tam = 74; L = Des.linhas(Des.t(), nome, tam, 640)
+	if L.size() > 1: tam = 66; L = Des.linhas(Des.t(), nome, tam, 640)
 	while Des.larg(Des.t(), L[0], tam) > 700: tam -= 2
 	var y := 146.0
 	for s in L: y += tam * .98; Des.letreiro(_bas, Vector2(x, y), s, tam)
-	y += 34
-	for s in Des.linhas(Des.g(), "Deixe a sorte escolher uma das %d pistas." % Jogo.PISTAS.size() if sorte else TEXTOS[id], 24, 500): y += 30; Des.texto(_bas, Des.g(), Vector2(60, y - 4), s, 24, Color(1, 1, 1, clampf(_ts * 4.0, 0, 1) if not sorte else 1.0), {ow = 8})
+	y += 34 if L.size() == 1 else 26
+	for s in Des.linhas(Des.g(), "Deixe a sorte escolher uma das %d pistas." % Jogo.PISTAS.size() if sorte else TEXTOS[id], 24, 500 if L.size() == 1 else 610): y += 30; Des.texto(_bas, Des.g(), Vector2(60, y - 4), s, 24, Color(1, 1, 1, clampf(_ts * 4.0, 0, 1) if not sorte else 1.0), {ow = 8})
 	if not sorte:
 		var ch := id + ("_t" if Jogo.modo == "tempo" else ""); var ls := ["%d voltas" % I[3] if I[3] > 1 else "Ponta a ponta", str(I[4]).replace(".", ",") + " km"]
 		if Jogo.modo in ["rapida", "tempo"] and Jogo.cfg.recordes.has(ch): ls.append("Recorde " + Jogo.tempo(float(Jogo.cfg.recordes[ch])))
 		var px := 66.0
 		for s: String in ls: var w := Des.larg(Des.g(), s, 20) + 30; Des.placa(_bas, Rect2(px, y + 14, w, 32).grow(3), T); Des.placa(_bas, Rect2(px, y + 14, w, 32), Des.OURO); Des.texto(_bas, Des.g(), Vector2(px + w * .5, y + 37), s, 20, T, {al = 1}); px += w + 14
+	fundo_txt = y + 46.0
 	# quem corre
 	var qs := [Jogo.piloto] + ([Jogo.piloto2] if Jogo.dois else []); var qx := 70.0
 	for i in qs.size():
-		var r := Rect2(qx, 416, 84, 70); var c: Color = [Des.VERM, Des.AZUL][i]; Des.quadro(_bas, r, c.lightened(.2), c.darkened(.4)); Des.rosto(_bas, qs[i], r)
+		var r := Rect2(qx, 424, 84, 70); var c: Color = [Des.VERM, Des.AZUL][i]; Des.quadro(_bas, r, c.lightened(.2), c.darkened(.4)); Des.rosto(_bas, qs[i], r)
 		if Jogo.dois: Des.placa(_bas, Rect2(r.position.x - 12, r.end.y - 18, 40, 24), T); Des.texto(_bas, Des.t(), Vector2(r.position.x + 8, r.end.y), "J%d" % (i + 1), 19, Color.WHITE, {al = 1})
 		qx += 108
-	Des.texto(_bas, Des.g(), Vector2(qx + 2, 440), "Modo", 18, Color(1, 1, 1, .8), {ow = 6}); Des.texto(_bas, Des.t(), Vector2(qx - 6, 473), Jogo.MODOS[Jogo.modo][0], 28, Des.OURO, {ow = 10, inc = .12})
+	Des.texto(_bas, Des.g(), Vector2(qx + 2, 448), "Modo", 18, Color(1, 1, 1, .8), {ow = 6}); Des.texto(_bas, Des.t(), Vector2(qx - 6, 481), Jogo.MODOS[Jogo.modo][0], 28, Des.OURO, {ow = 10, inc = .12})
 	_des_mapa(Rect2(z.x - 266, 24, 221, 288), id, sorte)
 	# hora e ritmo
 	var hh: String = Jogo.hora if Jogo.hora != "" else Pista.HORA_PADRAO[id]; var H: Dictionary = Pista.HORAS[hh]
@@ -175,7 +176,7 @@ func _des_vivo() -> void:
 	if size.x < 100: return
 	var z := size; var id := atual(); var sorte: bool = ids()[sel] == "?"; var qm := _quadro_mapa()
 	# correr
-	var p := .5 + .5 * sin(_t * 4.6); var rc := _r_correr().grow(p * 3.0); Des.quadro(_viv, rc, Des.VERM.lightened(.08), Des.BRASA, Color.WHITE.lerp(Des.OURO, p), 4.0); Des.reticula(_viv, Rect2(rc.position + Vector2(0, rc.size.y * .35), Vector2(rc.size.x, rc.size.y * .65)), Color(Des.OURO, .30)); Des.texto(_viv, Des.t(), rc.get_center() + Vector2(0, 18), "Começar a copa" if copa else "Correr!", 34 if copa else 52, Color.WHITE, {al = 1, ow = 14, inc = .14})
+	var p := .5 + .5 * sin(_t * 4.6); var rc := _r_correr().grow(p * 3.0); Des.quadro(_viv, rc, Des.VERM.lightened(.08), Des.BRASA, Color.WHITE.lerp(Des.OURO, p), 4.0); Des.reticula(_viv, Rect2(rc.position + Vector2(0, rc.size.y * .35), Vector2(rc.size.x, rc.size.y * .65)), Color(Des.OURO, .30)); Des.texto(_viv, Des.t(), rc.get_center() + Vector2(0, 18), rotulo if rotulo != "" else "Começar a copa" if copa else "Correr!", 44 if rotulo != "" else 34 if copa else 52, Color.WHITE, {al = 1, ow = 14, inc = .14})
 	_des_cartao(_viv, sel, p); if not sorte: _des_marca(qm, id)
 func _des_cartao(cv: Control, i: int, p: float) -> void:
 	var T := Des.TINTA; var r := _cartao(i); var c: String = ids()[i]; var on := i == sel
