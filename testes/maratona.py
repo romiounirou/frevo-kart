@@ -22,7 +22,7 @@ for i in range(6000):
     for p in ps: s.sendto(b, ("127.0.0.1", p))
     if i % 40 == 0: time.sleep(.02)
 """
-OUTRAS = [("4g", "cgnat"), ("fibra", "cone"), ("wifi_ruim", "porta"), ("4g_fraco", "cgnat"), ("fibra", "linux")]
+OUTRAS = [("4g", "cgnat"), ("fibra", "cone"), ("wifi_ruim", "porta"), ("4g_fraco", "cgnat"), ("fibra", "linux"), ("adsl", "porta")]
 
 class Pessoa:
     def __init__(s, m, i): s.m = m; s.i = i; s.nome = NOME[i]; s.casa = m.net.casa(*CASAS[i]); s.ap = m.net.aparelho(f"p{i}", s.casa); s.p = None; s.log = None; s.pos = 0; s.v = {}; s.quando = 0; s.vez = 0; s.erros = []; s.calado = False; s.mem = []; s.placares = {}; s.hist = []

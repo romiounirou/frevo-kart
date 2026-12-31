@@ -20,6 +20,8 @@ ACESSOS = {
     "4g":        dict(atraso=32,  treme=10, perde=.4,  rajada=2, banda=12000, engasgo=(25, 250), mtu=1420),
     "4g_fraco":  dict(atraso=60,  treme=35, perde=2.5, rajada=3, banda=1500,  engasgo=(12, 500), mtu=1420),
     "3g":        dict(atraso=110, treme=45, perde=3,   rajada=3, banda=600,   engasgo=(15, 700), mtu=1400),
+    "adsl":      dict(atraso=16,  treme=3,  perde=.1,  banda=5000,  sobe=450, fila=1500),      # a linha antiga: baixa bem, sobe pouco, e o modem guarda um segundo e meio de fila
+    "chuva":     dict(atraso=22,  treme=9,  perde=16,  banda=20000),      # um Wi-Fi no limite do alcance: folga na linha, mas um pacote em cada seis se perde, para lá e para cá
     "longe":     dict(atraso=95,  treme=6,  perde=.3,  banda=30000),      # quem está em outro continente
 }
 # ---------------------------------------------------------------- os roteadores: como dão porta para fora e quem deixam entrar (RFC 4787)
@@ -116,8 +118,8 @@ class Enlace:
 
 class Casa:
     def __init__(self, net, n, acesso, roteador, publico, isolada=False):
-        R = ROTEADORES[roteador] if isinstance(roteador, str) else roteador; A = ACESSOS[acesso] if isinstance(acesso, str) else acesso
-        self.net = net; self.n = n; self.acesso = acesso; self.roteador = roteador; self.udp = R.get("udp", True); self.gente = {}; self.isolada = isolada; self.cortada = 0.0; self.sobe = Enlace(**A); self.desce = Enlace(**A)
+        R = ROTEADORES[roteador] if isinstance(roteador, str) else roteador; A = dict(ACESSOS[acesso] if isinstance(acesso, str) else acesso); B = {**A, "banda": A.get("sobe", A.get("banda"))}; A.pop("sobe", None); B.pop("sobe", None)
+        self.net = net; self.n = n; self.acesso = acesso; self.roteador = roteador; self.udp = R.get("udp", True); self.gente = {}; self.isolada = isolada; self.cortada = 0.0; self.sobe = Enlace(**B); self.desce = Enlace(**A)
         self.rede = f"192.168.{n}" if len(R["nats"]) else publico.rsplit(".", 1)[0]; self.nats = []
         for i, q in enumerate(R["nats"]): self.nats.append(Nat(publico if i == len(R["nats"]) - 1 else f"100.64.{n}.2", **q))      # de dentro para fora
         self.publico = publico

@@ -49,7 +49,7 @@ func _espreita(ag: int, s: float) -> void:
 		return
 	_espia.poll(); var d := {}
 	while _espia.get_available_packet_count() > 0:
-		var b := _espia.get_packet(); var x = Crivo.json(b.slice(maxi(0, b.find(123))).get_string_from_utf8()) if b.size() < 900 else null; if x is Dictionary: d = x
+		var b := _espia.get_packet(); var x = Crivo.le(b.slice(maxi(0, b.find(123)))) if b.size() < 900 else null; if x is Dictionary: d = x
 	if d.is_empty() and ag - _tent < 3000: return
 	Rede.solta(_espia); _espia = null; _tent = ag; if Crivo.txt(d.get("id")) != str(Rede.sala.get("id", "")): return
 	ouviu({"ip": _onde.ip, "porta": _onde.porta, "gente": Crivo.num(d.get("gente"), 1, 1, 8), "era": Crivo.num(d.get("era"), 0, 0, 99999), "quem": Crivo.txt(d.get("quem"), 16), "de_fora": true})

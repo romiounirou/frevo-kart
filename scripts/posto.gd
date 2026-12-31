@@ -36,7 +36,7 @@ func manda(d: Dictionary) -> void:
 func carga(para: int, b: PackedByteArray) -> void:
 	if estado != "dentro" or _lote.size() > 60000: return
 	var i := _lote.size(); _lote.resize(i + 4); _lote.encode_u16(i, para); _lote.encode_u16(i + 2, b.size()); _lote.append_array(b)
-const JUNTA := 45               # ms: o que sai neste intervalo vai numa mensagem só. Cada mensagem conta na cota grátis do serviço, e a carona já é o caminho lento: uns 12 ms a mais quase dobram as horas de jogo que cabem num dia
+const JUNTA := 62               # ms: o que sai neste intervalo vai numa mensagem só. Cada mensagem conta na cota grátis do serviço, e a carona já é o caminho lento. Os retratos dos karts saem no mesmo passo (`_ve_carona`, em corrida_rede.gd)
 func despacha(ag: int) -> void:
 	if _lote.is_empty() or ag - _foi_lote < JUNTA and _lote.size() < 4000: return
 	if estado == "dentro" and _s and _s.get_current_outbound_buffered_amount() < 40000: _s.send(_lote); lotes += 1      # fio entupido: perder um retrato antigo é melhor do que atrasar os novos
@@ -48,7 +48,7 @@ func gira(ag: int) -> void:
 	_s.poll(); var r := _s.get_ready_state()
 	while _s and _s.get_available_packet_count() > 0:
 		var b := _s.get_packet(); _ouvi = ag
-		if _s.was_string_packet(): _recado(b.get_string_from_utf8(), ag)
+		if _s.was_string_packet(): _recado(Crivo.texto(b), ag)
 		else: _desfaz(b)
 	if _s == null: return
 	if r == WebSocketPeer.STATE_CLOSED:

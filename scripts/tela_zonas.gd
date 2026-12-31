@@ -78,6 +78,8 @@ func _pinta_aviso() -> void:
 func topo(titulo: String, volta := "‹ Voltar") -> void:
 	var rv := _r_voltar(); var on := foco == "voltar"; Des.quadro(self, rv, Des.VERM.lightened(.1) if on else Color("#33429c"), Des.BRASA if on else Des.NOITE, Des.OURO if on else Color(1, 1, 1, 0), 3.0 if on else 0.0); Des.texto(self, Des.t(), rv.get_center() + Vector2(0, 9), volta, 26, Color.WHITE, {al = 1, ow = 8, inc = .12})
 	Des.texto(self, Des.t(), Vector2(204, 54), titulo, 38, Color.WHITE, {ow = 13, inc = .14})
+## Quanto o miolo da tela desce num tablet quadrado, para não sobrar tudo embaixo.
+func desce() -> float: return maxf(0.0, (size.y - 720.0) * .42)
 func botao(r: Rect2, s: String, on: bool, tam := 28, forte := false) -> void:
 	var p := .5 + .5 * sin(_t * 4.6); var q := r.grow(2.0 + p * 2.0 if on else 0.0); var a := Des.VERM.lightened(.10) if on or forte else Color("#2b4fae"); var b := Des.BRASA if on or forte else Color("#16296b")
 	Des.quadro(self, q, a, b, Color.WHITE.lerp(Des.OURO, p) if on else Color(1, 1, 1, .75), 4.0 if on else 2.5)

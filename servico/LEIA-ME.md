@@ -70,7 +70,7 @@ O endereço muda a cada vez e vale enquanto a janela estiver aberta. A Cloudflar
 
 Neste jeito, com endereço que não muda, a máquina pode até reiniciar no meio da noite: as salas abertas ficam anotadas em `servico/.salas-8787.json`, e os códigos continuam valendo por quinze minutos.
 
-**Quanto ele pesa.** Medido: 25 salas cheias ao mesmo tempo, com as 200 pessoas de carona, ocuparam 15% de um núcleo e 84 MB de memória. O limite é a internet de quem hospeda: cada sala cheia de carona pede 1,2 Mbps de subida. Sem ninguém de carona, quase nada passa por ele.
+**Quanto ele pesa.** Medido: 25 salas cheias ao mesmo tempo, com as 200 pessoas de carona, ocuparam 15% de um núcleo e 84 MB de memória. O limite é a internet de quem hospeda: cada sala cheia de carona pede até 1,2 Mbps de subida. Sem ninguém de carona, quase nada passa por ele.
 
 Quem tiver um coturn pode usá-lo como desvio: `TURN_URLS=turn:endereco:3478?transport=udp TURN_SEGREDO=... node servico/em_casa.mjs`.
 
@@ -82,7 +82,7 @@ São 100 mil pedidos por dia. A conta recomeça às 21h do Recife. Vinte recados
 |---|---|---|
 | Abrir a sala e entrar nela | Um pedido por pessoa | Milhares de salas por dia |
 | Sala cheia, conversa direta ou pelo desvio | Uns 75 pedidos por hora | Mais de mil horas de sala por dia |
-| Carona no serviço | Uns 4 mil pedidos por hora de corrida para cada aparelho na carona, e outros 4 mil para quem cuida da sala | Umas 12 horas de corrida por dia com uma pessoa na carona, ou 8 com duas |
+| Carona no serviço | Uns 3 mil pedidos por hora de corrida para cada aparelho na carona, e outros 3 mil para quem cuida da sala | Umas 16 horas de corrida por dia com uma pessoa na carona, ou 11 com duas |
 
 Passou da cota, o serviço para de dar códigos até a conta recomeçar. **Não há cobrança**, e as corridas que já vão direto não param.
 

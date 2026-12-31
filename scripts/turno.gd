@@ -142,6 +142,6 @@ func _chega(b: PackedByteArray) -> void:
 	var tid: String = (m.tid as PackedByteArray).hex_encode(); var q: Dictionary = _pedidos.get(tid, {}); if q.is_empty(): return
 	_pedidos.erase(tid); var e := Stun.erro(m)
 	if (e == 401 and _reino == "") or e == 438:      # diz quem é, ou a senha da vez venceu: faz o mesmo pedido de novo
-		if m.campos.has(Stun.REINO): _reino = (m.campos[Stun.REINO] as PackedByteArray).get_string_from_utf8()
+		if m.campos.has(Stun.REINO): _reino = Crivo.texto(m.campos[Stun.REINO])
 		_vez = m.campos.get(Stun.VEZ, PackedByteArray()); _chave = Stun.chave(_nome, _reino, _senha); _pede(q.monta, q.faz); return
 	q.faz.call(m)

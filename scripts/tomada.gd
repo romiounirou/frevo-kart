@@ -108,7 +108,18 @@ func _vigia() -> void:
 		for q in _ouvi: _ouvi[q] = mini(ag, int(_ouvi[q]) + dormi) if not dormiu else ag - maxi(0, _pac - (3000 if _dono else 2000))
 	_olhou = ag
 	for q: int in _ouvi.keys():
-		if ag - int(_ouvi[q]) > _pac: _corta(_pares[q]); _pares.erase(q); _ouvi.erase(q); _vem.append([q, false])
+		if ag - int(_ouvi[q]) > _pac or q == 1 and not _dono and _morreu(ag, ag - int(_ouvi[q])): _corta(_pares[q]); _pares.erase(q); _ouvi.erase(q); _vem.append([q, false])
+## O jogo de quem cuida da sala morreu? O que está parado atrás de outro aplicativo só se cala, e merece paciência; o que fechou devolve a porta, e o sistema de lá responde que não há ninguém nela. Pela internet, quem conta é o serviço, que viu a ligação dele se fechar.
+var _sonda: PacketPeerUDP; var _tsonda := 0; var _vazia := 0      # _vazia: quantas vezes responderam que a porta está vazia
+func _morreu(ag: int, calado: int) -> bool:
+	if calado < 4000: _sonda = null; _vazia = 0; return false
+	if tunel: return calado > 6000 and tunel.dono_foi
+	if ag < _tsonda: return false
+	_tsonda = ag + 500
+	if _sonda == null:
+		_sonda = PacketPeerUDP.new(); if _sonda.connect_to_host(_onde(1), _pares[1].get_remote_port()) != OK: return false
+	elif _sonda.get_available_packet_count() < 0: _vazia += 1
+	_sonda.put_packet(PackedByteArray([0])); return _vazia > 2
 func _atende() -> void:
 	while true:
 		_m.lock()

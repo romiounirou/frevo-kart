@@ -42,6 +42,14 @@ func _corre() -> void:
 	# ---- carona e recados em texto
 	var po := Posto.new("http://127.0.0.1:9", true, "", {"p": 2}); for i in n / 2: po._desfaz(M.bytes(randi() % 300)); po._recado(JSON.stringify(M.estraga(rec[1])) if i % 2 else M.texto(), ag); po.vem.clear(); po._guarda.clear()
 	certo(true, "SERVIÇO: %d recados tortos lidos" % (n / 2)); po.fecha()
+	# ---- textos: o que é UTF-8 passa igual, o que não é vira "", e o motor não escreve nada
+	var bons := 0
+	for i in n:
+		var x := ""; for k in randi() % 12: x += char(M.um([randi_range(1, 0x7F), randi_range(0x80, 0x7FF), randi_range(0x800, 0xD7FF), randi_range(0xE000, 0xFFFF), randi_range(0x10000, 0x10FFFF)]))
+		bons += int(Crivo.texto(x.to_utf8_buffer()) == x)
+	certo(bons == n, "TEXTO: %d de %d textos bons passam iguais" % [bons, n])
+	for i in n: Crivo.texto(M.bytes(randi() % 24)); Crivo.texto(_b("São João, coração: 100% ção ✓ 𝄞".to_utf8_buffer())); Crivo.le(M.bytes(randi() % 40))
+	certo(not [[0xC0, 0x80], [0xED, 0xA0, 0x80], [0xF4, 0x90, 0x80, 0x80], [0xE2, 0x82], [0xFF], [65, 0], [0xF0, 0x80, 0x80, 0x80]].any(func(b): return Crivo.texto(PackedByteArray(b)) != ""), "TEXTO: o que não é UTF-8 vira nada")
 	OS.remove_logger(_ouve); certo(_ouve.erros.is_empty(), "o motor não reclamou de nada%s" % ("" if _ouve.erros.is_empty() else ": %d vezes, como em %s" % [_ouve.erros.size(), "; ".join(_ouve.erros.slice(0, 5))]))
 	print("LIXO: %s" % ("PASSOU" if ruim == 0 else "FALHOU (%d)" % ruim)); quit(int(ruim > 0))
 func _b(x: PackedByteArray) -> PackedByteArray:

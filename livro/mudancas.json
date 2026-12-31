@@ -300,5 +300,13 @@
    "mudanca_36_jogar_agora_1.png",
    "mudanca_36_jogar_agora_2.png"
   ]
+ },
+ {
+  "quando": "31/12/2026",
+  "titulo": "A linha fraca hospeda",
+  "texto": "Se a internet de quem abriu a sala não dá conta, o jogo manda menos notícias por segundo. Numa linha antiga com oito pessoas, a demora caiu de 1,6 s para 0,17 s. O botão Mandar o diário copia um relato da ligação, sem nomes.",
+  "imagens": [
+   "mudanca_37_a_linha_fraca_tambem_hospeda_1.png"
+  ]
  }
 ]

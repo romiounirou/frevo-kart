@@ -98,7 +98,7 @@ export class Sala {
     // daqui até "sala" não se espera por nada: ninguém se mete no meio, e ela é sempre a primeira mensagem
     for (const w of this.ctx.getWebSockets(`${id}`)) if (this.de(w) === id) this.fecha(w, FIM.outra, "Entrou de novo por outra ligação.");
     const [fora, dentro] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(dentro, [`${id}`]); dentro.serializeAttachment({ id, t: Date.now() });
-    dentro.send(JSON.stringify({ t: "sala", c: s.c, id, s: seg, ...(id === 1 ? { h: s.h } : {}), stun: this.stun(), turn: desvio(this.env), carona: this.env.CARONA !== "nao", ve: (req.headers.get("cf-connecting-ip") || "").slice(0, 45) }));
+    dentro.send(JSON.stringify({ t: "sala", c: s.c, id, s: seg, ...(id === 1 ? { h: s.h } : this.quem(1) ? {} : { so: true }), stun: this.stun(), turn: desvio(this.env), carona: this.env.CARONA !== "nao", ve: (req.headers.get("cf-connecting-ip") || "").slice(0, 45) }));
     if (id === 1) { this.outros((w) => w.send('{"t":"dono"}')); await this.ctx.storage.setAlarm(Date.now() + 6 * 3600e3); }      // só o dono adia o despertador: sala sem ele acaba, mesmo que entre gente
     return new Response(null, { status: 101, webSocket: fora });
   }
@@ -154,7 +154,7 @@ export class Sala {
   }
   avisa(id) { for (const w of this.ctx.getWebSockets("1")) if (this.de(w) === 1 && id > 1) try { w.send(JSON.stringify({ t: "sai", id })); } catch { /* caiu agora */ } }
   /** Alguém saiu, por vontade própria ou não. Se era o dono, a sala passa a esperar por quem a assuma. */
-  async despede(w, n = 1000, m = "") { const id = this.de(w); if (!id) return; this.fecha(w, n, m); this.avisa(id); if (id === 1) await this.ctx.storage.setAlarm(Date.now() + SEM_DONO); }
+  async despede(w, n = 1000, m = "") { const id = this.de(w); if (!id) return; this.fecha(w, n, m); this.avisa(id); if (id === 1) { this.outros((x) => x.send('{"t":"foi"}')); await this.ctx.storage.setAlarm(Date.now() + SEM_DONO); } }
   async webSocketClose(w) { await this.despede(w); }
   async webSocketError(w) { await this.despede(w); }
   async acaba(m) {

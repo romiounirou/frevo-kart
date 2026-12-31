@@ -28,10 +28,10 @@ static func apronta(de_dono: bool) -> int:
 			3, 4: if r and is_instance_valid(r.c): Rede._fatos.rpc_id(q, Rede.numero, [fato(r), fato(r)] if randf() < .8 else _lis(X.estraga([fato(r)])))
 			5, 6: if r and is_instance_valid(r.c) and r._p.data_array.size(): Rede._estados.rpc_id(q, Rede.numero, X.estraga(r._p.data_array.duplicate()) if randf() < .8 else X.bytes(randi() % 1290))
 			7: Rede.multiplayer.send_bytes(X.bytes(1 + randi() % 60), q, X.um([0, 1, 2]), randi() % 3)
-			8: Rede._sala.rpc_id(q, _dic(X.estraga(Rede.sala)), _dic(X.estraga(Rede.gente)))
-			9: if Rede._c.size(): Rede._comeca.rpc_id(q, _dic(_corrida_torta()))
+			8: Rede._sala.rpc_id(q, Crivo.espreme([_dic(X.estraga(Rede.sala)), _dic(X.estraga(Rede.gente))] if randf() < .8 else X.qualquer()) if randf() < .8 else X.bytes(randi() % 900))
+			9: if Rede._c.size(): Rede._comeca.rpc_id(q, Crivo.espreme(_corrida_torta()))
 			10: Rede._falta.rpc_id(q, Rede.numero, _lis(X.qualquer()))
-			11: if r and is_instance_valid(r.c): Rede._retoma.rpc_id(q, Rede.numero, _dic(X.estraga({"quem": Rede.grade.map(func(g): return [g.dono, g.pessoa]), "t0": Rede.t0}.merged(r.resumo(randi() % r.c.karts.size())))))
+			11: if r and is_instance_valid(r.c): Rede._retoma.rpc_id(q, Rede.numero, Crivo.espreme(X.estraga({"quem": Rede.grade.map(func(g): return [g.dono, g.pessoa]), "t0": Rede.t0}.merged(r.resumo(randi() % r.c.karts.size())))))
 			12: Rede._larga.rpc_id(q, X.numero(), X.fracao())
 	return n
 ## O modo fica errado de propósito: se fosse aceita, o aparelho montaria outra rua a cada mensagem, e isso não provaria nada.

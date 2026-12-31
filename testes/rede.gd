@@ -9,7 +9,7 @@ var a := {}; var d := {"ruas": [], "fotos": [], "avisos": [], "placares": [], "e
 func _ready() -> void:
 	if Jogo.args.has("cena"): get_tree().change_scene_to_file.call_deferred("res://testes/%s.tscn" % Jogo.args.cena); return      # o jogo empacotado só abre por aqui (tools/pacote_teste.sh); --cena=placar leva a outro teste
 	process_mode = PROCESS_MODE_ALWAYS; a = Jogo.args.duplicate(); Jogo.args.clear(); Jogo.args["auto"] = "conta"; if a.has("movel"): Jogo.args["movel"] = "1"; Engine.physics_ticks_per_second = 60; Engine.max_physics_steps_per_frame = 8
-	get_tree().current_scene = null; Engine.max_fps = 60; t_ini = Time.get_ticks_msec(); etapas = int(a.get("etapas", "1")); _guarda = Jogo.cfg.duplicate(true); Jogo.cfg.tudo = true; Jogo.cfg.viu_abertura = true; Jogo.args["endereco_em"] = "http://127.0.0.1:9/nada"; Jogo.cfg.servico_visto = ""
+	get_tree().current_scene = null; Engine.max_fps = 60; t_ini = Time.get_ticks_msec(); d.hora = Time.get_unix_time_from_system(); etapas = int(a.get("etapas", "1")); _guarda = Jogo.cfg.duplicate(true); Jogo.cfg.tudo = true; Jogo.cfg.viu_abertura = true; Jogo.args["endereco_em"] = "http://127.0.0.1:9/nada"; Jogo.cfg.servico_visto = ""
 	Jogo.cfg.servico = a.get("servico", ""); Jogo.cfg.sala_acesso = a.get("acesso", "codigo"); Jogo.cfg.sala_porta = a.has("porta_aberta"); Jogo.cfg.sala_reserva = 1 if a.has("porta_aberta") else 2      # com --servico, a sala fica também na internet, e quem vem de fora entra pelo código que o dono deixa em --codigo_em; com --porta_aberta, sem serviço nenhum, pela porta que o roteador abrir
 	if a.has("convite") and a.papel != "dono": Jogo.cfg.servico = ""
 	if a.has("versao"): ProjectSettings.set_setting("application/config/version", a.versao)
@@ -34,6 +34,7 @@ func _dono() -> void:
 	if a.has("congela_sala"): await get_tree().create_timer(.5).timeout; _congela(float(a.congela_sala))      # foi mandar o convite
 	while Rede.gente.size() < int(a.get("quantos", "2")) or not Rede.todos_prontos(): await get_tree().process_frame; if seg() > 60.0: evento("ninguém veio"); fim(); return
 	if a.has("tira"): Rede.tira(Rede._aqui().filter(func(q): return Rede.gente[q].nome == a.tira)[0]); evento("tirou " + a.tira); await get_tree().create_timer(9.0).timeout      # dá tempo de a pessoa insistir
+	if a.has("sala_morre"): evento("o jogo fechou na sala de espera"); grava(); OS.kill(OS.get_process_id())
 	if a.has("sala_larga"): evento("saiu da sala antes da largada"); await get_tree().create_timer(1.0).timeout; Rede.sai(); await get_tree().create_timer(1.0).timeout; fim(); return
 	evento("todos prontos: " + ", ".join(Rede.gente.values().map(func(g): return "%s de %s" % [g.nome, g.piloto]))); for q in Rede.gente: d.eu_era[Rede.gente[q].nome] = Rede.gente[q].piloto
 	Rede.comeca()
@@ -82,6 +83,7 @@ func _espera_largada() -> void:
 		u = ag; if Rede.ativa() and Rede.sala.get("fase", "") == "sala" and Rede.gente.size() >= int(a.get("quantos", "2")) and Rede.gente.has(Rede.eu()) and not Rede.gente[Rede.eu()].pronto: Rede.muda_eu({"pronto": true}); evento("pronto, com %d na sala" % Rede.gente.size())
 		if a.has("pede") and not pedi and Rede.ativa() and Rede.sorteia() and Rede.sala.get("fase", "") == "sala" and Rede.gente.size() > 1: pedi = true; var l := String(a.pede).split(";"); var p := l[hash(Rede.selo()) % l.size()]; Rede.muda_eu({"pede": p}); evento("pediu " + p)
 		if seg() > ate: evento("a largada não veio"); fim(); return
+func _tom_calado() -> bool: return seg() > _tdiz and Rede.ativa() and Rede._tom and (Rede.fase_atual() == "entrando" or Rede.dono() and multiplayer.get_authenticating_peers().size() > 0)
 ## O jogo fechou no meio da corrida e foi aberto de novo. --volta=zero: a pessoa ignora a sala guardada, escolhe outro piloto e bate na porta como se nunca tivesse entrado.
 func _de_volta() -> void:
 	await get_tree().create_timer(.5).timeout
@@ -90,7 +92,9 @@ func _de_volta() -> void:
 	while Rede.fase_atual() == "entrando": await get_tree().process_frame
 	if Rede.ativa(): evento("de volta à sala como %s" % Rede.gente[Rede.eu()].piloto)
 	else: evento("ficou de fora: " + Rede.ultimo); fim()
+var _tdiz := 8.0
 func _process(_d: float) -> void:
+	if _tom_calado(): _tdiz = seg() + 5.0; evento("entrando há muito: fio %d, internet %s, por apresentar %s" % [Rede._tom.get_connection_status(), Rede._tom.na_internet(), multiplayer.get_authenticating_peers()])
 	if a.has("malcriado") and Rede.ativa() and seg() > 4.0: MAL.apronta(Rede.dono())      # manda o que o jogo nunca mandaria, o tempo todo
 	if a.has("menu") and Jogo._tela and fmod(seg(), .3) < .03:      # quem martela as teclas enquanto a rua carrega não pode mudar nada
 		for k in [KEY_ENTER, KEY_ESCAPE, KEY_DOWN]: for on in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = on; Input.parse_input_event(e)
@@ -112,6 +116,12 @@ func _process(_d: float) -> void:
 	if a.has("conversa") and r.tj > 3.0 and fmod(r.tj + a.nome.length() * .3, 4.0) < .03: Rede.fala(randi() % Rede.FALAS.size())
 	if r.tj > 3.0 and not visto.has("med"): visto["med"] = r.tj; Rede.medida(1.0)      # a linha da rede no medidor da corrida
 	elif r.tj > 8.0 and visto.get("med", 0.0) > 0.0: var m := Rede.medida(r.tj - float(visto.med)); visto.med = 0.0; if fechou == 0 and m != "": d.medida = m
+	if Rede.dono() and r.tj > float(visto.get("mar", 0.0)):      # a cada segundo, a fila e a marcha de cada um
+		visto["mar"] = r.tj + 1.0; if not d.has("filas"): d.filas = {}; d.voltas = []
+		if Rede.na_rua().size(): d.voltas.append([snappedf(r.tj, .1), roundi(Rede.na_rua().map(Rede._tom.demora).max() * 1000.0)])
+		for q in Rede.na_rua():
+			var w := Rede.nome_de(q); if not d.filas.has(w): d.filas[w] = [[], []]
+			d.filas[w][0].append(roundi(r.fila(q) * 1000.0)); d.filas[w][1].append(roundi(30.0 / r.MARCHAS[r._marcha(q)]))
 	if a.has("ocioso") and r.guiando and not visto.has("guia"): visto["guia"] = 1; evento("a máquina guia aos %.0f s" % r.tj)
 	if r.tj > 0.0 and r.T.is_empty():
 		_tl -= _d

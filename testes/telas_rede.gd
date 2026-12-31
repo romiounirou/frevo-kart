@@ -39,6 +39,11 @@ func _ready() -> void:
 	await _c(r._r_testa().get_center()); await _q(10); var ti := _tela("TelaInternet") as TelaInternet; certo(ti != null, "abriu Conferir a internet"); if ti == null: _fim(); return
 	for z in ti.zonas(): certo(_cabe(z[1]), "em Conferir a internet, %s cabe na tela" % z[0])
 	await foto("internet_testando"); var ate := Time.get_ticks_msec() + 9000
+	Diario.limpa(); await _c(ti._r_b(2).get_center()); certo(not ti._tem and ti._t - ti._tdiario < 1.0, "diário vazio avisa que está vazio")
+	Diario.anota("entrei numa sala"); Diario.anota("fiquei de fora: " + Rede._sem_rastro("Não achei a sala K7RWX em 192.168.0.12:24810. A sala 93D74 fechou.")); ti._tdiario = -9.0; await _c(ti._r_b(2).get_center()); await foto("internet_diario")
+	var dito := Diario.texto(); certo(ti._tem and "entrei numa sala" in dito and "versão " + Rede.versao() in dito, "o diário conta o que houve"); certo(not ("K7RWX" in dito or "192.168" in dito or "93D74" in dito or "24810" in dito), "o diário não leva código nem endereço (%s)" % dito.right(120).c_escape())
+	for i in 400: Diario.anota("linha %d" % i)
+	certo(Diario.texto().split("\n").size() <= Diario.CABEM + 1 and "linha 399" in Diario.texto() and not "linha 3\n" in Diario.texto(), "o diário guarda só o fim"); ti._tdiario = -9.0
 	while ti._nota.is_empty() and Time.get_ticks_msec() < ate: await get_tree().process_frame
 	certo(ti._nota.size() == 3 and ti._s.servico == "nada", "sem serviço e sem internet, o teste termina e diz isso (%s)" % str(ti._nota)); await _q(40); await foto("internet_sem_servico")
 	for x in [["ok", "abre", "ok", "nada", 3, "otima"], ["ok", "muda", "nada", "abriu", 3, ""], ["ok", "talvez", "nada", "nada", 2, "talvez"], ["ok", "muda", "ok", "nada", 2, ""], ["ok", "muda", "nada", "partilhado", 1, "depende"], ["ok", "barra", "nada", "nada", 1, ""], ["falhou", "abre", "nada", "nada", 0, ""], ["nada", "abre", "nada", "abriu", 2, "porta"], ["nada", "muda", "nada", "partilhado", 1, "partilhado"], ["nada", "barra", "nada", "nada", 0, ""]]:

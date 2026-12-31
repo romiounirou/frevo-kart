@@ -6,6 +6,8 @@ class_name CorridaRede extends RefCounted
 ## Quem perde a ligação não para: segue correndo com o que tem, e a máquina de cada aparelho imagina o caminho dos outros até a notícia voltar. Se o dono some, o juiz passa a ser outro.
 
 const RITMO := 1.0 / 30.0
+const PERTO := 100.0            # metros: de quem está mais longe do que isso bastam dez notícias por segundo, porque só aparece no mapa e na classificação
+const MARCHAS := [1.0, 1.5, 2.0, 3.0, 5.0]      # quanto se espaçam as notícias quando a rede de alguém não dá conta: de trinta a seis por segundo
 const FITA := .30               # o dono espera isto antes de cravar uma chegada: dá tempo de saber de quem cruzou junto em outro aparelho
 const TOLERA := 45.0            # depois da primeira pessoa, os outros têm este tempo para chegar
 const MENOR := 48               # tamanho, em bytes, do retrato de um kart sem nenhum efeito em curso
@@ -24,7 +26,7 @@ var tj := -INF                  # segundos de corrida, no relógio do dono: nega
 var T := []                     # placar final
 var saltos := 0                 # quantas vezes foi preciso pôr um kart no lugar de uma vez
 var vendo: Kart                 # quem a câmera acompanha depois que a pessoa daqui terminou
-var _saem := []; var _te := 0.0; var _nid := 0; var _pend := []; var _brutos := {}; var _ult_tempo := 0.0; var _quadros := 0; var _avisou := false; var _tv := 0.0
+var _saem := []; var _te := 0.0; var _nid := 0; var _pend := []; var _novo := {}; var _ns := 0; var _foi := {}; var _vez := {}; var _num := {}; var _fil := {}; var _tmar := 0.0; var _demora := 0xFFFF; var _perde := 0.0; var _seq := -1; var _ult_tempo := 0.0; var _quadros := 0; var _avisou := false; var _tv := 0.0
 var _p := StreamPeerBuffer.new(); var _etq := {}; var _acordou := -INF; var _usos := {}; var _tT := 0; var _ate := {}      # _tT: quando o placar saiu; _ate: até quando a etiqueta de um kart mostra o que ele falou
 var guiando := false            # a pessoa daqui largou os comandos, e a máquina guia devagar por ela
 var guiado := false             # aconteceu nesta corrida: o tempo dela não conta como recorde
@@ -93,9 +95,16 @@ func depois(dt: float) -> void:
 	if _saem.size(): Rede.fatos(_saem); _saem = []
 	if Rede.t0 == INF: return
 	_te -= dt
-	if _te <= 0.0: _te = maxf(_te + RITMO, 0.0); _manda()
+	if _te <= 0.0: _te = maxf(_te + RITMO * (2.0 if _carona.has(1) else 1.0), 0.0); _manda()
+	_tmar -= dt
+	if _tmar <= 0.0:
+		_tmar = .2; _ve_carona(); if Rede.dono(): _regula_todos()
 	if Rede.dono(): _juiz()
-	_plateia(dt)
+	_plateia(dt); _tdi -= dt; if _tdi <= 0.0 and tj > 0.0 and T.is_empty() and _volta() > 0.0: _tdi = 1.0; _di.olha(_volta(), _pior(fila), ritmo() if Rede.dono() else 30, _pior(perda) if Rede.dono() else _perde)
+## Para o diário: a volta mais demorada e a pior fila ou perda da sala.
+var _di := Diario.Corrida.new(); var _tdi := 0.0
+func _volta() -> float: return 0.0 if Rede._tom == null else _pior(Rede._tom.demora) if Rede.dono() else Rede._tom.volta
+func _pior(f: Callable) -> float: return Rede.na_rua().map(f).reduce(func(a, x): return maxf(a, x), 0.0) if Rede.dono() else 0.0
 func diz(f: Array) -> void: _saem.append(f)
 ## Quem cuida da sala está passando para a próxima corrida: o que ainda não saiu (o placar, quase sempre) vai já, em nome desta.
 func despacha() -> void: if _saem.size() and n == Rede.numero: Rede.fatos(_saem); _saem = []
@@ -143,7 +152,7 @@ func fecha() -> void:
 	var f := ["tabela", 0, r]; diz(f); fato(f, 1)
 func _placar(r: Array) -> void:
 	if T.size(): return
-	_tT = Time.get_ticks_msec(); if not corre(): c.encerrada = true; c.valendo = false
+	_tT = Time.get_ticks_msec(); Diario.anota("fim da corrida: " + _di.linha(saltos, Rede.dono())); if not corre(): c.encerrada = true; c.valendo = false
 	c.estado = "fim"
 	for i in r.size():
 		var k: Kart = c.karts[r[i][0]]; var chegou := k.chegada > 0; k.lugar = i + 1; k.tempo_final = r[i][1]; k.fim = true; k.item = ""; k.alegre = i < 3 and not k.fora_jogo; T.append([k.id, k.tempo_final, k.humano, Jogo.PONTOS[i], r[i][2], c.nome(k), k.n, r[i][3]])      # quem é gente também é o dono quem diz: quem volta depois do fim não muda o placar dos outros
@@ -153,16 +162,90 @@ func _placar(r: Array) -> void:
 	assiste(c.eu); c._terminou()
 
 # ------------------------------------------------------------------ retratos dos karts
+## O convidado conta onde está, e o dono junta o que sabe de todos e conta a cada um. Três bytes vão na frente: do dono, a hora e o número do pacote; do convidado, quanto demorou o último pacote dele e quantos se perdem no caminho.
+## _novo: kart → [a última notícia dele, quando chegou, o número dela]. _foi: aparelho → kart → [o número da última que lhe foi contada, quando]. _vez: aparelho → quando lhe mandar o próximo pacote.
 func _manda() -> void:
-	_p.clear()
-	for k: Kart in c.karts: if not k.remoto and not k.fora_jogo: _escreve(k)
-	var meus := _p.data_array
-	if not Rede.dono(): if meus.size(): Rede.estados(1, meus)
-	if not Rede.dono(): return
-	for q in Rede.na_rua():
-		var b := meus.duplicate(); for i in _brutos: if Rede.grade[i].dono != q: b.append_array(_brutos[i])
-		if b.size(): Rede.estados(q, b)
-	_brutos.clear()
+	var d := Rede.dono(); _p.clear()
+	if not d: _p.put_u16(_demora); _p.put_u8(roundi(_perde * 255.0))
+	for k: Kart in c.karts:
+		if k.remoto or k.fora_jogo: continue
+		if d: _p.clear()
+		_escreve(k); if d: _chega(k.n, _p.data_array)
+	if d:
+		for q in Rede.na_rua(): _conta(q)
+	elif _p.get_size() > 3 or _demora < 0xFFFF: Rede.estados(1, _p.data_array); _demora = 0xFFFF
+func _chega(i: int, b: PackedByteArray) -> void: _ns += 1; _novo[i] = [b, tj, _ns]
+func _conta(q: int) -> void:
+	var m: float = RITMO * MARCHAS[_marcha(q)]; var vez: float = _vez.get(q, -INF); if tj < vez - RITMO * .5: return
+	_vez[q] = maxf(vez + m, tj); var e: Kart = null; for i in Rede.grade.size(): if Rede.grade[i].dono == q: e = c.karts[i]
+	if e and (e.fim or e.fora_jogo): e = null      # quem já chegou assiste aos outros: todos ficam perto
+	if not _foi.has(q): _foi[q] = {}
+	var f: Dictionary = _foi[q]; var b := PackedByteArray([0, 0, 0])
+	for i: int in _novo:
+		var x: Array = _novo[i]; var u: Array = f.get(i, [0, -INF]); if Rede.grade[i].dono == q or x[2] == u[0] or tj - x[1] > .25: continue
+		if e and tj - u[1] < minf(m * 3.0, .2) - m * .5 and e.global_position.distance_squared_to(c.karts[i].global_position) > PERTO * PERTO: continue
+		b.append_array(x[0]); f[i] = [x[2], tj]
+	if b.size() > 3: _num[q] = (_num.get(q, 0) + 1) & 255; b.encode_u16(0, _mil()); b[2] = _num[q]; Rede.estados(q, b)
+## A hora da corrida em milésimos, em dois bytes: dá a volta a cada minuto.
+func _mil() -> int: return int((Rede.agora() - Rede.t0) * 1000.0) & 0xFFFF
+## No convidado: chegou o pacote s do dono, que saiu de lá na hora h.
+func _anota(h: int, s: int) -> void:
+	var d := (_mil() - h) & 0xFFFF; _demora = 0 if d > 50000 else mini(d, 9999); var g := (s - _seq) & 255 if _seq >= 0 else 1; _seq = s
+	if g > 0 and g < 30: _perde = (1.0 - (1.0 - _perde) * pow(.97, g - 1)) * .97
+## No dono: o que o convidado contou. _fil: aparelho → [quanto a notícia demora até ele, o menos que já demorou, quando ele disse, quanto se perde]
+func _ouve(q: int, at: int, pe: float) -> void:
+	if at > 9999: return
+	var v := at * .001; if not _fil.has(q): _fil[q] = [v, v, tj, pe]
+	var f: Array = _fil[q]; var dt := clampf(tj - f[2], 0.0, .1); f[0] += clampf(v - f[0], -.15, .15) * (1.0 - exp(-dt / .15)); f[1] = minf(lerpf(f[1], f[0], dt * .02), f[0]); f[2] = tj; f[3] = pe
+## Quantos segundos a notícia demora a mais do que com a rede vazia: é a fila que se formou no caminho.
+func fila(q: int) -> float: return _fil[q][0] - _fil[q][1] if _fil.has(q) else 0.0
+func perda(q: int) -> float: return _fil[q][3] if _fil.has(q) else 0.0
+## Internet estreita vira fila, e fila vira demora. Antes que ela cresça, as notícias se espaçam; quando a demora volta ao normal, apertam de novo, um passo por vez.
+## A fila que a maioria tem é na casa de quem cuida da sala, e vale para todos (o número 1); o que só um tem a mais é na casa dele.
+func _regula_todos() -> void:
+	var g := Rede.na_rua().filter(func(q): return _fil.has(q) and tj - _fil[q][2] < 1.0); if g.is_empty(): return      # de quem está calado não se sabe nada
+	var f := g.map(fila); var w := g.map(perda); var fo := f.duplicate(); var wo := w.duplicate(); fo.sort(); wo.sort(); var m := (g.size() - 1) / 2; var todos := _regula(1, fo[m], wo[m])
+	for i in g.size(): var x: float = f[i] - fo[m]; _fil[g[i]][1] += (fo[m] if todos else 0.0) + (x if _regula(g[i], x, w[i] - wo[m]) else 0.0)
+## Quem conversa de carona no serviço de salas gasta a cota grátis dele a cada mensagem: com esses, quinze por segundo.
+var _carona := {}
+func _ve_carona() -> void:
+	_carona = {}; if Rede._tom == null: return
+	for q in (Rede.na_rua() if Rede.dono() else [1]): if Rede._tom.por_onde(q) == "posto": _carona[q] = true
+## O passo das notícias para um aparelho. Marcha é a posição em MARCHAS: 0 é a mais rápida.
+class Passo:
+	var marcha := 2             # começa devagar, na contagem da largada, e aperta enquanto a rede aguentar
+	var alvo := 2               # a que a rede aguenta; enquanto a fila não anda, a marcha fica na mais lenta
+	var quando := 0.0           # a última mudança
+	var espera := 1.5           # quanto esperar antes de tentar uma mais rápida
+	var tentou := false         # a última mudança foi essa tentativa?
+	var fila := -1.0            # a fila que ainda havia pouco depois de quase calar
+	var prova := 0.0            # a perda que fez baixar um passo, até se saber se adiantou
+	var surda := 0.0            # a perda que não muda com menos conversa: é da rede, e o jogo convive com ela
+var _mar := {}                  # aparelho → Passo; o número 1 é a linha de quem cuida da sala
+## x: segundos de fila; p: quanto se perde. Verdade quando a demora não cai nem com quase silêncio: não é fila, é um caminho mais longo, e passa a ser o normal.
+func _regula(q: int, x: float, p: float) -> bool:
+	if not _mar.has(q): _mar[q] = Passo.new(); _mar[q].quando = tj
+	var m: Passo = _mar[q]; var ha := tj - m.quando; var ult := MARCHAS.size() - 1; m.surda = clampf(p, 0.0, m.surda); p -= m.surda
+	if m.marcha > m.alvo or m.marcha == ult and x > .06:
+		if x < .06: _passa(m, m.alvo); return false
+		if ha > 1.5 and m.fila < 0.0: m.fila = x
+		if ha < 3.5: return false
+		if absf(x - m.fila) < .04 and p < .2: _passa(m, maxi(0, m.alvo - 1)); return true
+		m.fila = x; m.quando = tj - 1.5; return false      # a fila ainda anda, ou a linha é fraca até para isto
+	if x > .1 and ha > .5: _baixa(m, ha); m.marcha = ult; m.prova = 0.0
+	elif m.prova > 0.0:
+		if ha > 4.0:
+			if p > m.prova * .6: m.surda += p; _passa(m, maxi(0, m.alvo - 1))      # falar menos não adiantou
+			m.prova = 0.0
+	elif p > .2 and ha > 3.0 and m.alvo < ult: _baixa(m, ha); m.prova = p
+	elif x < .06 and p < .2 and m.alvo > 0 and ha > m.espera: _passa(m, m.alvo - 1); m.tentou = true
+	return false
+## Um passo mais devagar. Se foi logo depois de tentar um mais rápido, a próxima tentativa demora o dobro.
+func _baixa(m: Passo, ha: float) -> void: m.espera = maxf(8.0, minf(m.espera * 2.0, 80.0) if m.tentou and ha < 8.0 else m.espera if m.tentou and ha < 20.0 else 8.0); _passa(m, mini(m.alvo + 1, MARCHAS.size() - 1))
+func _passa(m: Passo, para: int) -> void: m.alvo = para; m.marcha = para; m.quando = tj; m.tentou = false; m.fila = -1.0
+func _marcha(q: int) -> int: return maxi(maxi(_mar[1].marcha, _mar[q].marcha), 2 if _carona.has(q) else 0) if _mar.has(q) else 2
+## Notícias por segundo que o mais lento da sala está recebendo de quem está perto dele.
+func ritmo() -> int: var l := Rede.na_rua().map(_marcha); return roundi(1.0 / (RITMO * MARCHAS[l.max()])) if l.size() else 30
 func _escreve(k: Kart) -> void:
 	var o := k.global_position; _p.put_u8(k.n); _p.put_float(tj); _p.put_float(o.x); _p.put_float(o.z); _p.put_float(k.prog)
 	for v: float in [k.vel, wrapf(k.yaw, -PI, PI), wrapf(k.mov, -PI, PI), k.gira, k.emp.x, k.emp.z, k.carga, o.y - k._chao_ant, k.vy, k.forca_turbo]: _p.put_half(v)
@@ -174,11 +257,15 @@ func _escreve(k: Kart) -> void:
 	_p.put_u16(m)
 	for i in TEMPOS.size(): if m & (1 << i): _p.put_half(k.get(TEMPOS[i]))
 func recebe(b: PackedByteArray, de: int) -> void:
-	if not is_instance_valid(c): return
+	if not is_instance_valid(c) or b.size() < 3: return
+	if Rede.dono(): _ouve(de, b.decode_u16(0), b[2] / 255.0)
+	else: _anota(b.decode_u16(0), b[2])
+	_retratos(b.slice(3), de)
+func _retratos(b: PackedByteArray, de: int) -> void:
 	var p := StreamPeerBuffer.new(); p.data_array = b
 	while p.get_available_bytes() >= MENOR:
 		var i0 := p.get_position(); var i := _le(p, de); if i < 0: return
-		if Rede.dono(): _brutos[i] = b.slice(i0, p.get_position())
+		if Rede.dono(): _chega(i, b.slice(i0, p.get_position()))
 func _le(p: StreamPeerBuffer, de: int) -> int:
 	var i := p.get_u8(); var tp := p.get_float(); var x := p.get_float(); var z := p.get_float(); var prog := p.get_float(); var h := PackedFloat32Array(); var ok := is_finite(tp) and absf(x) < 5e4 and absf(z) < 5e4 and absf(prog) < 1e6
 	for j in 10: h.append(p.get_half()); ok = ok and is_finite(h[j])
@@ -285,7 +372,7 @@ func _reparte() -> void:
 		if not k.remoto and not k.humano: k.auto = true; k.hab = .94; k.sorteio = 0.0
 ## Este aparelho virou o juiz: retoma a conta de onde a de quem saiu parou.
 func virou() -> void:
-	_reparte(); _brutos.clear(); _pend.clear(); _n_cheg()
+	_reparte(); _novo.clear(); _foi.clear(); _vez.clear(); _num.clear(); _fil.clear(); _mar.clear(); _seq = -1; _perde = 0.0; _demora = 0xFFFF; _pend.clear(); _n_cheg()
 	for k: Kart in c.karts: if k.fim and k.chegada == 0 and not k.fora_jogo: _pend.append([k, k.tempo_final])
 	if vendo and vendo != c.eu: assiste()
 func _n_cheg() -> void:
@@ -316,7 +403,7 @@ func retoma(r: Dictionary) -> void:
 	for a in c.armas:
 		if a.tipo in ["bolo", "tapioca"] and a.has("nid") and not no_chao.erase(a.nid) and not a.dono.humano: a.t = 999.0; a.vivo = false
 	for f in no_chao.values(): fato(f, 1)
-	var eu: Kart = c.eu; var b = r.get("b"); if b is PackedByteArray and b.size() >= MENOR: eu.remoto = true; eu.r_t = -INF; recebe(b, 1); eu.remoto = false; eu.auto = Jogo.args.has("auto") or eu.fim
+	var eu: Kart = c.eu; var b = r.get("b"); if b is PackedByteArray and b.size() >= MENOR: eu.remoto = true; eu.r_t = -INF; _retratos(b, 1); eu.remoto = false; eu.auto = Jogo.args.has("auto") or eu.fim
 	if eu.fim and eu.chegada == 0 and not eu.fora_jogo and eu.tempo_final > 0.0: diz(["cruzou", eu.n, eu.tempo_final])      # cruzou a faixa enquanto estava sem ligação: a hora é a daqui
 	var t = ["tabela", 0, r.get("T")]; if t[2] is Array and t[2].size() and vale(t, c.karts.size()): fato(t, 1)
 

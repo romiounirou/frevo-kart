@@ -18,12 +18,13 @@ class Via:
 	func nota() -> float: return rtt + CUSTO[modo]      # modo: por onde passa de verdade; falar direto com o lugar que o outro lado alugou no repassador também é "turno"
 class Ligacao:
 	var id := 0; var ke: PackedByteArray; var km: PackedByteArray; var n := 0; var maior := 0; var vistos := 0
-	var lo: PacketPeerUDP; var lo_porta := 0; var vias := {}; var via: Via = null; var ini := 0; var pressa := 0; var ouvi := 0; var usa := 0; var meio := PackedByteArray(); var meio_n := -1; var conhece := []; var alugados := {}; var falou := false; var cota := 30.0; var disse := -99999; var deve := false      # falou: já provou que existe; cota: batidas que ainda pode levar; disse, deve: quando se respondeu ao recado dele, e se falta responder
+	var lo: PacketPeerUDP; var lo_porta := 0; var vias := {}; var via: Via = null; var ini := 0; var pressa := 0; var ouvi := 0; var usa := 0; var meio := PackedByteArray(); var meio_n := -1; var conhece := []; var alugados := {}; var falou := false; var cota := 30.0; var disse := -99999; var deve := false; var outra: Via = null; var outra_n := 0; var outra_ok := 0      # outra: o caminho que parece melhor do que este, quantas respostas seguidas dele confirmaram isso e quando veio a última; falou: já provou que existe; cota: batidas que ainda pode levar; disse, deve: quando se respondeu ao recado dele, e se falta responder
 
 var dono := false
 var posto: Posto
 var erro := ""                  # por que não deu
 var caminhos := 0               # quantas vezes alguém trocou de caminho
+var dono_foi := false           # o serviço viu fechar a ligação de quem cuida da sala, e ninguém veio no lugar
 var saindo := false             # este aparelho está indo embora: já não responde por si
 var heranca := ""               # o segredo com que outra pessoa da sala pode assumi-la se o dono sumir
 var _lig := {}                  # número no serviço → Ligacao
@@ -161,7 +162,7 @@ func _cuida(l: Ligacao, ag: int) -> void:
 	var correndo := ag < l.pressa and not dorme; var direta := l.via != null and l.via.modo == "direta" and not l.via.doente(ag); var vez := []
 	for k in l.vias:
 		var v: Via = l.vias[k]; if v.tipo == "turno" and (_tn == null or _tn.estado != "pronto"): continue
-		var espera := 500 if v == l.via else 4000
+		var espera := 500 if v == l.via else 300 if v == l.outra else 4000
 		if v.ok < 0 or ag - v.ok > 5000: espera = 90 if correndo or ag - v.ouvi < 2000 else 1000 if not l.falou else 700 if dorme else 3000 if not direta else 30000      # ainda não respondeu
 		elif v.n > 0 and (correndo or v == l.via): espera = v.prazo()      # a última batida ficou sem resposta: repete logo
 		elif correndo and ag - v.ok > 600: espera = 90
@@ -175,7 +176,8 @@ func _cuida(l: Ligacao, ag: int) -> void:
 	if _carona and posto.estado == "dentro" and l.conhece.size() and not l.vias.has("posto||0") and ag - l.ini > (2600 if _tem_turno else 1300): _via(l, "posto", "", 0)
 	var m: Via = null
 	for k in l.vias: var v: Via = l.vias[k]; if ag - v.ok < 6000 and not v.doente(ag) and (m == null or v.nota() < m.nota()): m = v
-	if m != null and m != l.via and (l.via == null or l.via.doente(ag) or ag - l.via.ok > 6000 or m.nota() < l.via.nota() * .85 - 8.0): caminhos += int(l.via != null); l.via = m
+	if m != null and m != l.via and (l.via == null or l.via.doente(ag) or ag - l.via.ok > 6000 or _compensa(l, m, ag)): caminhos += int(l.via != null); l.via = m; l.outra = null
+	elif m == l.via: l.outra = null
 	if l.via and l.via.tipo == "turno" and _tn: _tn.firma(l.via.ip, l.via.porta)
 	# sem caminho direto: pede um lugar no repassador. Se nenhum STUN respondeu, esta rede barra o UDP: vai logo pelo TCP
 	if not _tem_turno or _tn or direta or l.conhece.is_empty() or ag < _quero_turno: return
@@ -185,6 +187,12 @@ func _cuida(l: Ligacao, ag: int) -> void:
 		return
 	if falta > 0: return
 	var ts := _turnos.filter(func(x): return not cego or "tcp" in x[0] or x[0].begins_with("turns:")); if ts.size(): var t: Array = ts[_qual_turno % ts.size()]; _tn = Turno.new(t[0], t[1], t[2], _carta)
+## Trocar um caminho que funciona por um mais rápido só depois de medir os dois agora: a demora guardada de um caminho parado é de quando a rede estava vazia.
+func _compensa(l: Ligacao, m: Via, ag: int) -> bool:
+	if m.nota() >= l.via.nota() * .85 - 8.0: l.outra = null; return false
+	if l.outra != m: l.outra = m; l.outra_n = 0; l.outra_ok = ag
+	elif m.ok > l.outra_ok: l.outra_ok = m.ok; l.outra_n += 1
+	return l.outra_n >= (1 if m.modo == "direta" and l.via.modo != "direta" else 4)
 ## O outro lado contou onde pode ser achado.
 func _conhece(l: Ligacao, c, ag: int) -> void:
 	if not c is Array: return
@@ -209,7 +217,8 @@ func _recado(m: Dictionary, ag: int) -> void:
 	match m.get("t"):
 		"sala": _arruma(m, ag)
 		"turn": _turnos = _os_turnos(m.get("l")); _turnos_em = ag; _qual_turno = 0; if _turnos.is_empty(): _quero_turno = ag + 20000
-		"dono": _conta(true)      # quem abriu a sala chegou, ou voltou, depois de mim
+		"dono": dono_foi = false; _conta(true)      # quem abriu a sala chegou, ou voltou, depois de mim
+		"foi": dono_foi = true
 		"vivo?": if not saindo: posto.manda({"t": "vivo"})      # alguém quer assumir a sala, e o serviço pergunta se o dono ainda está aqui
 		"sai": pass      # a ligação com o serviço caiu; a corrida pode seguir pelo caminho direto
 		"vem":
@@ -230,7 +239,7 @@ func _recado(m: Dictionary, ag: int) -> void:
 			if not dono: _soube = ag
 			if _lig.has(de): _conhece(_lig[de], d.get("c"), ag)
 func _arruma(m: Dictionary, ag: int) -> void:
-	heranca = Crivo.txt(m.get("h"), 80); _carona = Crivo.sim(m.get("carona", true))
+	heranca = Crivo.txt(m.get("h"), 80); _carona = Crivo.sim(m.get("carona", true)); dono_foi = Crivo.sim(m.get("so"))
 	_tem_turno = Crivo.sim(m.get("turn")) or m.get("turn") is Array and m.turn.size() > 0
 	if _stun.is_empty() and m.get("stun") is Array:
 		for s in m.stun.slice(0, 4):

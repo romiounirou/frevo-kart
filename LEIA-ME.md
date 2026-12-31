@@ -254,7 +254,7 @@ Na sala, ponha **Entra** em **Quem tiver o código** e mande o convite. Quem rec
 | **Código de cinco letras** | O [serviço de salas](servico/LEIA-ME.md) publicado: grátis na Cloudflare, ou com um comando no seu computador. Atravessa quase todas as redes sem mexer no roteador |
 | **Jogar agora** | O mesmo serviço. Um toque leva a uma sala aberta a qualquer pessoa; se não houver nenhuma, o jogo abre uma e a corrida começa sozinha quando chegar gente |
 
-**Conferir a internet**, em **Jogar em rede**, testa a sua conexão e diz qual destes caminhos funciona aí. Quanto gasta e o que acontece por dentro está em [docs/online.md](docs/online.md).
+**Conferir a internet**, em **Jogar em rede**, testa a sua conexão e diz qual destes caminhos funciona aí. Se uma corrida for mal, **Mandar o diário**, na mesma tela, copia um relato curto da ligação para enviar a quem faz o jogo, sem nomes, códigos nem endereços. Quanto gasta e o que acontece por dentro está em [docs/online.md](docs/online.md).
 
 ### Durante o jogo
 

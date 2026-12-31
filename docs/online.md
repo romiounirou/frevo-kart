@@ -17,7 +17,7 @@ Situação em 31/12/2026, na versão 1.9.
 | Serviço na sua máquina | `node servico/em_casa.mjs --tunel`, enquanto durar a noite | Nada: o convite leva tudo | Sim, para quem estiver nesse serviço |
 | Sem serviço | O roteador de quem abre a sala aceitar abrir uma porta | Dez letras | Não |
 
-O jogo escolhe sozinho. **Jogar em rede › Conferir a internet** testa a conexão e diz, em português, o que funciona naquela casa.
+O jogo escolhe sozinho. **Jogar em rede › Conferir a internet** testa a conexão e diz, em português, o que funciona naquela casa. O botão **Mandar o diário**, na mesma tela, copia um relato das últimas corridas em rede: demora, perdas, quedas e caminhos, sem nomes, códigos nem endereços.
 
 ## O que acontece por dentro
 
@@ -37,12 +37,13 @@ Os tempos foram medidos no laboratório descrito adiante.
 | O aparelho troca o Wi-Fi pelo 4G | Acha outro caminho sem sair da corrida. O maior vazio foi de 0,9 s |
 | A rede some e volta | O lugar fica guardado. A máquina guia o kart e o devolve uns 3 s depois que a rede volta |
 | Quem cuida da sala sai pelo menu | Outra pessoa assume, e a corrida segue |
-| O jogo de quem cuida da sala fecha de repente | Os outros percebem em uns 6 s, alguém assume 4 s depois e todos se juntam em até 13 s. Enquanto isso cada um continua guiando o seu kart |
+| O jogo de quem cuida da sala fecha de repente | Os outros percebem em uns 6 s, alguém assume 4 s depois e todos se juntam em até 13 s. Enquanto isso cada um continua guiando o seu kart. Na sala de espera, alguém assume em 8 a 10 s |
 | O jogo de alguém fecha | Ao abrir de novo, **Jogar em rede** mostra a sala, e dá para voltar para a mesma corrida. Quem digita o código em vez disso também recebe o lugar, o kart e os pontos de volta: a sala reconhece o aparelho |
 | Alguém cai e não volta | O lugar espera até o fim daquela corrida e um pouco depois dela. Depois fica livre para outra pessoa |
 | O serviço sai do ar | Quem já está na sala não percebe. Gente nova só entra quando ele volta, com o mesmo código |
 | O serviço reinicia no instante em que o jogo de quem cuida da sala fecha | Outra pessoa assume quando ele volta, e a sala continua uma só |
 | Alguém abre outro aplicativo no celular | A máquina guia por essa pessoa, e quem volta ao jogo volta ao kart. Se era quem cuidava da sala, outra pessoa assume. Na sala de espera, ir mandar o código a alguém não derruba ninguém: quem bater nesse meio-tempo espera na porta |
+| A internet de quem cuida da sala é fraca para tanta gente | O jogo percebe a fila em meio segundo e manda menos notícias por segundo, de trinta até seis. Quando a rede folga, volta aos poucos |
 | Alguém larga o controle | Depois de uns segundos a máquina guia devagar por essa pessoa, para a corrida acabar |
 | Alguém manda mensagens tortas de propósito | São descartadas uma a uma. Quem cuida da sala pode tirar a pessoa, e ela não entra de novo |
 
@@ -53,8 +54,17 @@ Medido com oito karts na rua.
 | Quem | Por segundo | Numa corrida de três minutos |
 |---|---|---|
 | Convidado | 18 a 21 KB | 3 a 4 MB |
-| Quem cuida da sala | Uns 20 KB por convidado, 16 deles subindo | 6 MB com dois convidados, 25 MB com sete |
+| Quem cuida da sala | Uns 18 KB por convidado, 13 deles subindo | 6 MB com dois convidados, 22 MB com sete |
 | Convidado, sem serviço (código de dez letras) | 16 KB | Uns 3 MB |
+
+Com oito pessoas, quem cuida da sala precisa de uns 750 kbit/s de subida para o melhor resultado. Com menos, o jogo se ajusta. No laboratório, uma linha ADSL de 450 kbit/s hospedou oito pessoas:
+
+| | Antes do ajuste | Agora |
+|---|---|---|
+| Demora de ida e volta | 1,6 s | 0,17 s, com picos de 0,3 s |
+| Distância entre onde o kart aparece e onde está, metade do tempo | 4,7 m | 0,15 m |
+| A mesma distância, em 95% do tempo | 23 m | 1 m |
+| Ordem dos karts igual em todos os aparelhos | 59% do tempo | 98% |
 
 ## Quanto custa
 
@@ -67,7 +77,7 @@ O repassador é a única peça que pode vir a custar. O da Cloudflare dá 1.000 
 | 1.300 | 1.000 | US$ 0, no limite |
 | 5.000 | 3.780 | US$ 139 |
 
-O serviço de salas cabe no plano grátis (100 mil pedidos por dia) com folga até uns poucos milhares de pessoas por dia. Sem repassador, a carona conta nessa cota: uma pessoa de carona gasta o dia em umas 12 horas de corrida. Se o jogo for vendido, vale confirmar com a Cloudflare se o plano grátis serve.
+O serviço de salas cabe no plano grátis (100 mil pedidos por dia) com folga até uns poucos milhares de pessoas por dia. Sem repassador, a carona conta nessa cota: por isso quem corre de carona troca quinze notícias por segundo, em vez de trinta, e mesmo assim uma pessoa gasta a cota do dia em umas 16 horas de corrida (conta minha). Se o jogo for vendido, vale confirmar com a Cloudflare se o plano grátis serve.
 
 ## Por que não alugar um servidor de corrida
 
@@ -109,7 +119,7 @@ Como serviço aberto ao público, não recomendo: ninguém acha sala quando falt
 
 ## O que foi testado e o que falta
 
-**Testado, em simulação.** Uma internet de mentira dentro de um computador, com uma casa para cada jogo, oito tipos de roteador e nenhum, fibra, cabo, 4G, 3G e Wi-Fi ruim: atraso, tremida, perda, fila cheia, troca de rede, serviço fora do ar e jogos fechando. Os 81 pares se ligaram. São 37 situações na rede local e 40 pela internet, além de horas de azar sorteado. Cem pessoas de mentira também tocaram em **Jogar agora** dentro de dez segundos: metade teve companhia em 2 s e a última, em 8 s. Como rodar: [LEIA-ME.md](../LEIA-ME.md).
+**Testado, em simulação.** Uma internet de mentira dentro de um computador, com uma casa para cada jogo, oito tipos de roteador e nenhum, fibra, cabo, 4G, 3G e Wi-Fi ruim: atraso, tremida, até um pacote perdido em cada seis, fila cheia, troca de rede no meio da corrida, serviço fora do ar e jogos fechando. Os 81 pares se ligaram. São 38 situações na rede local e 45 pela internet, além de horas de azar sorteado. Cem pessoas de mentira também tocaram em **Jogar agora** dentro de dez segundos: metade teve companhia em 2 s e a última, em 8 s. Como rodar: [LEIA-ME.md](../LEIA-ME.md).
 
 **Ainda não testado:**
 

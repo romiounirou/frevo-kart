@@ -18,15 +18,15 @@ func _process(d: float) -> void:
 # ------------------------------------------------------------------ áreas
 func _meio() -> float: return 70.0 + (size.x - 140.0) * .40
 func _tem() -> bool: return Rede.servico() != ""      # com o serviço de salas há mais um caminho: correr com quem aparecer
-func _r_agora() -> Rect2: return Rect2(80, 106, _meio() - 102, 136)
-func _r_abre() -> Rect2: return Rect2(72, 262, _meio() - 102, 122) if _tem() else Rect2(80, 106, _meio() - 102, 212)
-func _r_codigo() -> Rect2: return Rect2(64, 404, _meio() - 102, 118) if _tem() else Rect2(68, 344, _meio() - 102, 166)
-func _r_nome() -> Rect2: return Rect2(56, 542, _meio() - 102, 58)
-func _r_lista() -> Rect2: return Rect2(_meio() + 32, 106, size.x - _meio() - 114, 404)
+func _r_agora() -> Rect2: return Rect2(80, 106 + desce(), _meio() - 102, 136)
+func _r_abre() -> Rect2: return Rect2(72, 262 + desce(), _meio() - 102, 122) if _tem() else Rect2(80, 106 + desce(), _meio() - 102, 212)
+func _r_codigo() -> Rect2: return Rect2(64, 404 + desce(), _meio() - 102, 118) if _tem() else Rect2(68, 344 + desce(), _meio() - 102, 166)
+func _r_nome() -> Rect2: return Rect2(56, 542 + desce(), _meio() - 102, 58)
+func _r_lista() -> Rect2: return Rect2(_meio() + 32, 106 + desce(), size.x - _meio() - 114, 404)
 func _r_sala(i: int) -> Rect2: var r := _r_lista(); return Rect2(r.position.x + 30 - i * 4, r.position.y + 62 + i * 82, r.size.x - 60, 70)
 func _larg_baixo() -> float: return (size.x - _meio() - 140.0) * .5
-func _r_digita() -> Rect2: return Rect2(_meio() + 10, 542, _larg_baixo(), 58)
-func _r_testa() -> Rect2: return Rect2(_meio() + 34 + _larg_baixo(), 542, _larg_baixo(), 58)
+func _r_digita() -> Rect2: return Rect2(_meio() + 10, 542 + desce(), _larg_baixo(), 58)
+func _r_testa() -> Rect2: return Rect2(_meio() + 34 + _larg_baixo(), 542 + desce(), _larg_baixo(), 58)
 func _todas() -> Array: return ([{"volta": true, "nome": str(_volta.get("nome", ""))}] if _volta.size() else []) + Rede.salas.values()
 func _vejo() -> Array: return _todas().slice(_rol, _rol + POR)
 func zonas() -> Array:
@@ -117,12 +117,12 @@ func pinta() -> void:
 	if v.is_empty(): _pinta_vazio(r, T)
 	# embaixo
 	var ap: String = str(Jogo.cfg.apelido); botao(_r_nome(), "Seu nome: " + ap if ap != "" else "Escrever seu nome", quer.call("nome")); botao(_r_digita(), "Digitar o endereço", quer.call("digita"), 26); botao(_r_testa(), "Conferir a internet", quer.call("testa"), 26)
-	Des.texto(self, Des.g(), Vector2(size.x * .5, 646), "Sem Wi-Fi? Ligue o roteador (ponto de acesso) de um celular e entrem todos nele. Não gasta internet.", 21, Color.WHITE, {al = 1, ow = 7})
-	Des.texto(self, Des.g(), Vector2(size.x * .5, 680), "Todos precisam do jogo na versão %s.%s" % [Rede.versao(), "   Este aparelho: " + _ips[0] if _ips.size() else ""], 19, Color(1, 1, 1, .8), {al = 1, ow = 6})
+	Des.texto(self, Des.g(), Vector2(size.x * .5, 646 + desce()), "Sem Wi-Fi? Ligue o roteador (ponto de acesso) de um celular e entrem todos nele. Não gasta internet.", 21, Color.WHITE, {al = 1, ow = 7})
+	Des.texto(self, Des.g(), Vector2(size.x * .5, 680 + desce()), "Todos precisam do jogo na versão %s.%s" % [Rede.versao(), "   Este aparelho: " + _ips[0] if _ips.size() else ""], 19, Color(1, 1, 1, .8), {al = 1, ow = 6})
 	if _indo: _pinta_indo()
 func _pinta_vazio(r: Rect2, T: Color) -> void:
 	var m := r.get_center() + Vector2(0, -8); ondas(m, 92.0, Color("#7fd0ff"), false); draw_circle(m, 13, T); draw_circle(m, 9, Des.OURO)
-	var l1 := "Procurando salas" + ".".repeat(int(_t * 2.0) % 4) if _ips.size() else "Este aparelho está sem rede"; var l2 := "Aparecem aqui sozinhas: as do mesmo Wi-Fi e as abertas a qualquer pessoa." if _ips.size() and _tem() else "Quando alguém abrir uma sala no mesmo Wi-Fi, ela aparece aqui sozinha." if _ips.size() else "Ligue o Wi-Fi, ou o roteador do celular, e volte aqui."
+	var l1 := "Procurando salas" + ".".repeat(int(_t * 2.0) % 4) if _ips.size() else "Este aparelho está sem rede"; var l2 := "As do mesmo Wi-Fi e as abertas a todos aparecem sozinhas." if _ips.size() and _tem() else "Quando alguém abrir uma sala no mesmo Wi-Fi, ela aparece aqui sozinha." if _ips.size() else "Ligue o Wi-Fi, ou o roteador do celular, e volte aqui."
 	if Rede.barrado and _ips.size(): l1 = "O sistema não deixou o jogo olhar a rede"; l2 = "Abra Ajustes, Privacidade e Segurança, Rede Local, e ligue o Frevo Kart." if OS.has_feature("macos") else "Libere o Frevo Kart no firewall, ou digite o endereço da sala."
 	elif _t > 9.0 and _ips.size(): l2 = "Wi-Fi sem internet? Desligue os dados móveis deste celular e tente de novo." if Jogo.movel() and fmod(_t, 14.0) < 7.0 else "Nada ainda. Confira se os dois estão no mesmo Wi-Fi ou digite o endereço."      # sem internet no Wi-Fi, o Android manda tudo pelos dados móveis
 	Des.texto(self, Des.t(), Vector2(m.x, r.end.y - 62), l1, 26, Color.WHITE, {al = 1, ow = 9}); Des.texto(self, Des.g(), Vector2(m.x, r.end.y - 30), cabe(Des.g(), l2, 20, r.size.x - 50.0), 20, Color(1, 1, 1, .85), {al = 1, ow = 6})
