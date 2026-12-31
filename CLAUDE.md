@@ -43,6 +43,7 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - Os nós dos karts têm nome fixo (`piloto`, `cabeca`, `braco_e/d`, `ante_e/d`, `mao_e/d`, `volante`): `scripts/kart.gd` e `scripts/gesto.gd` animam por eles. O taco do Sahur faz parte de `mao_d`.
 - Mudou um `tools/*.py`? Gere de novo e faça commit dos dois.
 - Calor no celular: `Jogo.teto()` decide os quadros, `Jogo.ajusta_calor()` os degraus e `corrida.esfria()` a imagem. Efeito novo no celular tem de passar por eles. Teste: `controles.tscn -- --toque --so_calor`; custo: `desempenho.tscn -- --movel --compara`.
+- **Ícone:** `testes/icone.tscn` fotografa o kart e o pneu, e `tools/icone.py` monta tudo e escreve `icone.png` e `icones/` (Android em três camadas, Mac, lojas). Nunca edite esses arquivos à mão. Trocar o ícone não muda `config/version`: aparelhos com versões diferentes não entram na mesma sala.
 - Android usa o renderizador Mobile: shader ou luz nova tem de ser vista também com `--rendering-method mobile`. A chave de assinatura (`*.keystore`, `*.senha`) nunca entra no repositório.
 - Arquivos do repositório com menos de 100 MB. Pacotes prontos ficam fora dele, em `../entrega/`.
 

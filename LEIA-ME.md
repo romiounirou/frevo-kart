@@ -433,6 +433,20 @@ Mudou a aparência de um piloto? Refaça também os retratos da interface (este 
 godot res://testes/retratos.tscn -- --saida="$PWD/texturas/retratos"
 ```
 
+**Ícone.** O primeiro comando fotografa a Passista na derrapada, o segundo fotografa o pneu, e o terceiro monta e grava o ícone de cada sistema (os dois primeiros precisam de tela). Para usar a proposta com o nome do jogo e o pneu, acrescente `--qual pneu` ao terceiro.
+
+```bash
+mkdir -p /tmp/icone && godot res://testes/icone.tscn -- --cena=derrapa --saida=/tmp/icone
+```
+
+```bash
+godot res://testes/icone.tscn -- --cena=pneu --saida=/tmp/icone
+```
+
+```bash
+python3 tools/icone.py /tmp/icone --grava
+```
+
 ## Testes
 
 Todos rodam sem tela, dentro da pasta do projeto:
