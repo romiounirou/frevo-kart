@@ -15,6 +15,8 @@ var certo := false              # já dá para confiar em dif?
 var falhas := 0                 # envios ou leituras recusados pelo sistema, seguidos
 var passo := 8                  # milissegundos entre uma olhada e outra
 var adeus := false              # o outro lado se despediu antes de sumir
+var tunel: Tunel                # a sala também pela internet: scripts/tunel.gd
+var base := 0.0                 # o relógio da sala no dono: 0, ou a hora de quem a deixou para este aparelho
 var _c: ENetConnection; var _t: Thread; var _m := Mutex.new(); var _vai := false; var _dono := false; var _id := 1; var _estado := CONNECTION_DISCONNECTED; var _pac := 20000
 var _pares := {}                # número → ENetPacketPeer
 var _ouvi := {}                 # número → quando deu sinal pela última vez, em ms
@@ -35,6 +37,13 @@ func bate(ip: String, porta: int) -> bool:
 	_ip = ip; _porta = porta; _id = generate_unique_id(); _estado = CONNECTION_CONNECTING
 	if not ip.is_valid_ip_address(): _dns = IP.resolve_hostname_queue_item(ip)
 	_liga(); return true
+## Bate numa sala pela internet: o túnel acha o caminho e o ENet conversa com ele, neste mesmo aparelho.
+func bate_tunel(t: Tunel) -> bool:
+	_c = ENetConnection.new()
+	if _c.create_host_bound("127.0.0.1", 0, 1, CANAIS) != OK: _c = null; return false
+	tunel = t; _porta = t.porta_local(); _id = generate_unique_id(); _estado = CONNECTION_CONNECTING; _liga(); return true
+## A sala que já está aberta passa a atender também pela internet. Chamado com null, deixa de atender.
+func poe_tunel(t: Tunel) -> void: _m.lock(); var a := tunel; tunel = t; _m.unlock(); if a and a != t: a.fecha()
 func _liga() -> void: _vai = true; _t = Thread.new(); _t.start(_atende)
 ## Quanto silêncio ainda não é queda, em milissegundos.
 func paciencia(ms: int) -> void:
@@ -48,6 +57,15 @@ func _ajeita(p: ENetPacketPeer) -> void: p.set_timeout(_pac * 3, _pac * 3, _pac 
 func _corta(p: ENetPacketPeer) -> void: p.set_timeout(1, 300, 600); p.peer_disconnect(0)
 ## Há quantos segundos este aparelho não dá sinal.
 func mudo(q: int) -> float: _m.lock(); var r := (Time.get_ticks_msec() - int(_ouvi.get(q, Time.get_ticks_msec()))) * .001; _m.unlock(); return maxf(0.0, r)
+## Como vai a parte da internet: {estado, codigo, heranca, erro, por}. por é o caminho até o dono: "direta", "turno", "posto" ou "" se ainda não há.
+func na_internet() -> Dictionary:
+	_m.lock(); var r := {} if tunel == null else {"estado": tunel.posto.estado, "codigo": tunel.posto.codigo, "heranca": tunel.heranca, "erro": tunel.erro if tunel.erro != "" else tunel.posto.porque, "por": "" if _dono else tunel.caminho(), "onde": "" if _dono else tunel.onde()}; _m.unlock(); return r
+## Por onde vai a conversa com um convidado: "casa" (rede local), "direta", "turno" ou "posto".
+func por_onde(q: int) -> String:
+	_m.lock(); var r := "casa"
+	if tunel and not _dono: r = tunel.caminho()
+	elif tunel and _pares.has(q) and _pares[q].get_remote_address() == "127.0.0.1": var c := tunel.caminho(_pares[q].get_remote_port()); r = c if c != "" else r
+	_m.unlock(); return r
 ## Demora de ida e volta até um convidado, em segundos.
 func demora(q: int) -> float: _m.lock(); var r: float = _pares[q].get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) * .001 if _pares.has(q) else 0.0; _m.unlock(); return r
 
@@ -66,6 +84,11 @@ func _atende() -> void:
 		_m.lock()
 		if not _vai: _m.unlock(); return
 		if _ip != "": _bate_agora()
+		if tunel:
+			tunel.entra(Time.get_ticks_msec())
+			if _estado == CONNECTION_CONNECTING and _porta > 0 and not _dono:
+				if tunel.pode(): _c.connect_to_host("127.0.0.1", _porta, CANAIS, _id); _porta = 0
+				elif tunel.erro != "": _porta = 0; _vem.append([1, false])
 		for i in 96:
 			var e: Array = _c.service(0)
 			if e[0] == ENetConnection.EVENT_NONE: falhas = 0; break
@@ -74,6 +97,7 @@ func _atende() -> void:
 		_vigia()
 		if not _dono and _pares.has(1) and _hora() >= _tping:
 			_tping = _hora() + (.1 if _amostras.size() < 12 else .5); var b := PackedByteArray(); b.resize(8); b.encode_double(0, _hora()); _pares[1].send(RELOGIO, b, ENetPacketPeer.FLAG_UNSEQUENCED)
+		if tunel: _c.flush(); tunel.sai(Time.get_ticks_msec())
 		var d := passo; _m.unlock(); OS.delay_msec(d)
 func _bate_agora() -> void:
 	var ip := _ip
@@ -100,7 +124,7 @@ func _trata(e: Array) -> void:
 ## O convidado pergunta a hora; o dono responde na mesma olhada. Vale a volta mais rápida das últimas, que é a que menos erra.
 func _relogio(p: ENetPacketPeer, b: PackedByteArray) -> void:
 	if _dono:
-		if b.size() == 8: b.resize(16); b.encode_double(8, _hora()); p.send(RELOGIO, b, ENetPacketPeer.FLAG_UNSEQUENCED)
+		if b.size() == 8: b.resize(16); b.encode_double(8, _hora() + base); p.send(RELOGIO, b, ENetPacketPeer.FLAG_UNSEQUENCED)
 	elif b.size() == 16:
 		var ag := _hora(); var v := ag - b.decode_double(0); var h := b.decode_double(8); if not is_finite(h) or v < 0.0 or v > 4.0: return
 		volta = v if _amostras.is_empty() else lerpf(volta, v, .2); _amostras.append([v, h + v * .5 - ag]); if _amostras.size() > 24: _amostras.pop_front()
@@ -153,10 +177,12 @@ func _close() -> void:
 	if _c == null: return
 	_m.lock(); _vai = false; _m.unlock(); _t.wait_to_finish(); _t = null
 	for q in _pares: _pares[q].peer_disconnect_later(ADEUS)
-	var fim := Time.get_ticks_msec() + 180
+	var fim := Time.get_ticks_msec() + (400 if tunel else 180)      # pela internet o recado demora mais a chegar
 	while _pares.size() and Time.get_ticks_msec() < fim:
-		var e: Array = _c.service(12); if e[0] == ENetConnection.EVENT_ERROR: break
+		var e: Array = _c.service(4 if tunel else 12); if e[0] == ENetConnection.EVENT_ERROR: break
+		if tunel: _c.flush(); tunel.sai(Time.get_ticks_msec()); tunel.entra(Time.get_ticks_msec())
 		if e[0] == ENetConnection.EVENT_DISCONNECT: _pares.erase(e[1].get_meta("q", 0))
 	for q in _pares: _pares[q].peer_disconnect_now(ADEUS)      # aqui pode: não há mais service() depois
 	if _dns >= 0: IP.erase_resolve_item(_dns); _dns = -1
+	if tunel: _c.flush(); tunel.sai(Time.get_ticks_msec()); tunel.fecha(); tunel = null
 	_pares.clear(); _ouvi.clear(); _vem.clear(); _resto.clear(); _fila.clear(); _c.flush(); _c.destroy(); _c = null; _estado = CONNECTION_DISCONNECTED

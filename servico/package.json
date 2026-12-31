@@ -1,0 +1,16 @@
+{
+  "name": "frevo-kart-servico",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Serviço de códigos do Frevo Kart: apresenta os aparelhos uns aos outros",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "casa": "node em_casa.mjs",
+    "teste": "node teste.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

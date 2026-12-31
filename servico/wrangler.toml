@@ -1,0 +1,26 @@
+# O serviço de códigos na Cloudflare, no plano grátis. Passo a passo: LEIA-ME.md
+name = "frevo-kart"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+[[durable_objects.bindings]]
+name = "SALA"
+class_name = "Sala"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sala"]
+
+# cada endereço abre no máximo 12 salas por minuto
+[[ratelimits]]
+name = "LIMITE"
+namespace_id = "24810"
+simple = { limit = 12, period = 60 }
+
+[vars]
+STUN = "stun.cloudflare.com:3478,stun.l.google.com:19302"
+PAGINA_DO_JOGO = "https://github.com/romiounirou/frevo-kart"
+
+# O repassador (TURN) entra com dois segredos, que não ficam neste arquivo:
+#   npx wrangler secret put TURN_CHAVE_ID
+#   npx wrangler secret put TURN_CHAVE
