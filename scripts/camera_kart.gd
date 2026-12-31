@@ -22,7 +22,7 @@ func _ready() -> void:
 func muda_qualidade() -> void:
 	compositor = null; borrao = null
 	if Jogo.avancado() and int(Jogo.cfg.qualidade) > 0 and DisplayServer.get_name() != "headless" and not Jogo.args.has("sem_pos"):
-		borrao = EfeitoDesfoque.new(); borrao.amostras = [0, 7, 10, 16][int(Jogo.cfg.qualidade)]; var co := Compositor.new(); co.compositor_effects = [borrao]; compositor = co
+		borrao = EfeitoDesfoque.new(); borrao.amostras = [0, 6, 8, 12][int(Jogo.cfg.qualidade)]; borrao.fecho = [0, 3, 4, 4][int(Jogo.cfg.qualidade)]; var co := Compositor.new(); co.compositor_effects = [borrao]; compositor = co
 var _tk := 0.0
 ## Tomadas da comemoração: rente ao chão pela lateral, o rosto de perto, a câmera parada na calçada e a volta por cima.
 func _tomada(n: int) -> void:
@@ -91,7 +91,7 @@ func _process(d: float) -> void:
 	_pos()
 func _pos() -> void:
 	if borrao:
-		borrao.forca = .10 if Jogo.args.has("cine") else .42 if Jogo.cfg.get("desfoque", true) else 0.0; var p := alvo.pista; var ds := p.sol.global_basis.z; var al := global_position + ds * 900.0; borrao.raios = 0.0; borrao.clarao = 0.0; borrao.perto = near / 2.2 if alvo._dentro else 9.0
+		borrao.forca = .10 if Jogo.args.has("cine") else .30 if Jogo.cfg.get("desfoque", true) else 0.0; var p := alvo.pista; var ds := p.sol.global_basis.z; var al := global_position + ds * 900.0; borrao.raios = 0.0; borrao.clarao = 0.0; borrao.perto = near / 2.2 if alvo._dentro else 9.0
 		if not is_position_behind(al):
 			var v := get_viewport().get_visible_rect().size; var u := unproject_position(al) / v; borrao.sol_uv = u; borrao.cor_sol = p.sol.light_color; var fora := maxf(absf(u.x - .5), absf(u.y - .5)); borrao.raios = p.raios * (1.0 - smoothstep(.55, .95, fora)) * (.22 if p.hora in ["por", "tarde"] else 1.0); borrao.clarao = (.03 + .06 * p.dourado) * (1.0 - p.noite) * (1.0 - smoothstep(.5, .75, fora)) * (1.0 if p.hora in ["por", "tarde"] else .35)
 	if reflexo_rua:

@@ -31,7 +31,7 @@ func _draw() -> void:
 		var q := PackedVector2Array(); var es2: float = minf(z.x * .20 / r.size.x, z.y * .34 / r.size.y); var c := Vector2(z.x * .86, z.y * .25)
 		for p in _pts: q.append((p - r.get_center()) * es2 + c)
 		draw_polyline(q, Des.TINTA, 17 * k, true); draw_polyline(q, Color(1, 1, 1, .55), 8 * k, true); var n := int(clampf(_p, .01, 1.0) * q.size())
-		if n > 1: draw_polyline(q.slice(0, n), Des.OURO, 9 * k, true); draw_circle(q[n - 1], 11 * k, Des.TINTA); draw_circle(q[n - 1], 7 * k, Des.VERM)
+		if n > 1: draw_polyline(q.slice(0, n), Des.OURO, 9 * k, true); Des.disco(self, q[n - 1], 11 * k, Des.TINTA); Des.disco(self, q[n - 1], 7 * k, Des.VERM)
 	Des.texto(self, Des.t(), Vector2(60 * k, z.y * .845), "Dica", int(26 * k), Des.OURO, {ow = int(8 * k), inc = .12}); Des.texto(self, Des.g(), Vector2(60 * k, z.y * .89), _dica, int(24 * k), Color.WHITE, {ow = int(7 * k)})
 	var b := Rect2(60 * k, z.y * .925, z.x - 120 * k, 20 * k); Des.placa(self, b.grow(6 * k), Des.TINTA); Des.placa(self, b, Color(1, 1, 1, .22)); var bw := b.size.x * clampf(_p, .01, 1.0); Des.placa(self, Rect2(b.position, Vector2(bw, b.size.y)), Des.OURO, Des.BRASA)
 	Des.rosto(self, Jogo.piloto, Rect2(b.position.x + bw - 26 * k, b.position.y - 34 * k, 52 * k, 52 * k), Color.WHITE, 0.0)

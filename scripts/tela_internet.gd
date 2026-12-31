@@ -37,7 +37,7 @@ func pinta() -> void:
 		var y := r.position.y + 50.0 + i * 48.0; var e: String = L[i][2]; var c := Vector2(x + 14 - i * 3, y - 9); _bola(c, "…" if e == "…" else "sim" if e in ["ok", "abre", "abriu"] else "quase" if e in ["muda", "talvez", "nada", "partilhado"] else "nao")
 		Des.texto(self, Des.t(), Vector2(x + 48 - i * 3, y), L[i][0], 27, Color.WHITE, {ow = 9, inc = .12}); Des.texto(self, Des.g(), Vector2(r.end.x - 56 - i * 3, y), L[i][1][e], 22, Color(1, 1, 1, .8) if e == "…" else Color.WHITE, {al = 2, ow = 7})
 	var m := Vector2(size.x * .5, r.position.y + 218); draw_line(Vector2(r.position.x + 50, m.y), Vector2(r.end.x - 50, m.y), Color(1, 1, 1, .25), 2.0)
-	if _nota.is_empty(): ondas(m + Vector2(0, 104), 78.0, Des.OURO, false); draw_circle(m + Vector2(0, 104), 12, Des.TINTA); draw_circle(m + Vector2(0, 104), 8, Des.OURO)
+	if _nota.is_empty(): ondas(m + Vector2(0, 104), 78.0, Des.OURO, false); Des.disco(self, m + Vector2(0, 104), 12, Des.TINTA); Des.disco(self, m + Vector2(0, 104), 8, Des.OURO)
 	else:
 		var e := Des.mola(clampf((_t - _fim) * 2.6, 0.0, 1.0)); for i in 3: _barra(Vector2(m.x - 54 + i * 40, m.y + 66), 14.0 + i * 13.0, i < _nota[0], e)
 		var tam := 44; while tam > 26 and Des.larg(Des.t(), _nota[1], tam) > r.size.x - 90.0: tam -= 1
@@ -47,9 +47,9 @@ func pinta() -> void:
 	if _t - _tdiario < 6.0: Des.texto(self, Des.g(), Vector2(size.x * .5, 676 + desce()), "Diário copiado. Cole numa mensagem para quem faz o jogo: ele conta como foi a ligação, sem nomes nem endereços." if _tem else "O diário está vazio. Jogue em rede uma vez, e ele conta como foi a ligação.", 19, Des.OURO, {al = 1, ow = 6}); return
 	Des.texto(self, Des.g(), Vector2(size.x * .5, 676 + desce()), "Serviço: " + cabe(Des.g(), s, 19, size.x - 400.0) + ("  (escolhido por você)" if Jogo.cfg.servico != "" else "") if s != "" else "Como ligar o serviço de salas, de graça: pasta servico do repositório do jogo.", 19, Color(1, 1, 1, .85), {al = 1, ow = 6})
 func _bola(c: Vector2, q: String) -> void:
-	draw_circle(c, 18, Des.TINTA)
+	Des.disco(self, c, 18, Des.TINTA)
 	match q:
-		"…": draw_circle(c, 15, Color("#2b4fae")); draw_arc(c, 10, _t * 6.0, _t * 6.0 + 4.2, 20, Color.WHITE, 3.5, true)
-		"sim": draw_circle(c, 15, Des.VERDE); draw_polyline(PackedVector2Array([c + Vector2(-7, 0), c + Vector2(-2, 6), c + Vector2(8, -6)]), Color.WHITE, 4.0, true)
-		_: draw_circle(c, 15, Des.BRASA if q == "quase" else Des.VERM); Des.texto(self, Des.t(), c + Vector2(0, 9), "!", 26, Color.WHITE, {al = 1})
+		"…": Des.disco(self, c, 15, Color("#2b4fae")); draw_arc(c, 10, _t * 6.0, _t * 6.0 + 4.2, 20, Color.WHITE, 3.5, true)
+		"sim": Des.disco(self, c, 15, Des.VERDE); draw_polyline(PackedVector2Array([c + Vector2(-7, 0), c + Vector2(-2, 6), c + Vector2(8, -6)]), Color.WHITE, 4.0, true)
+		_: Des.disco(self, c, 15, Des.BRASA if q == "quase" else Des.VERM); Des.texto(self, Des.t(), c + Vector2(0, 9), "!", 26, Color.WHITE, {al = 1})
 func _barra(p: Vector2, h: float, on: bool, e: float) -> void: var r := Rect2(p.x, p.y - h * e, 28, h * e); Des.quadro(self, r, Des.OURO if on else Color("#24398a"), Des.BRASA if on else Color("#1a2a6a"), Color.WHITE if on else Color(1, 1, 1, .4), 2.0, false, .12)

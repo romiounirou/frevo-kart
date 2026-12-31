@@ -1,0 +1,44 @@
+[gd_resource type="ParticleProcessMaterial" format=3]
+
+[sub_resource type="Gradient" id="Gradient_27tlt"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.16666667, 0.33333334, 0.5, 0.6666667, 0.8333333)
+colors = PackedColorArray(0.89411765, 0.14901961, 0.17254902, 1, 1, 0.8235294, 0.101960786, 1, 0.12156863, 0.39215687, 0.8392157, 1, 0.12156863, 0.6392157, 0.2901961, 1, 1, 1, 1, 1, 1, 0.37254903, 0.63529414, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_80ush"]
+gradient = SubResource("Gradient_27tlt")
+
+[sub_resource type="Gradient" id="Gradient_rqaae"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.8, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_40bqc"]
+gradient = SubResource("Gradient_rqaae")
+
+[sub_resource type="Curve" id="Curve_ntd04"]
+_limits = [0.0, 3.0, 0.0, 1.0]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.15), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_uoeor"]
+curve = SubResource("Curve_ntd04")
+
+[resource]
+emission_shape = 3
+emission_box_extents = Vector3(4, 0.2, 0.6)
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 1, 0)
+spread = 38.0
+initial_velocity_min = 4.725
+initial_velocity_max = 10.5
+angular_velocity_min = -420.0
+angular_velocity_max = 420.0
+gravity = Vector3(0, -4.2, 0)
+damping_min = 1.08
+damping_max = 2.34
+scale_min = 0.55
+scale_max = 1.35
+scale_curve = SubResource("CurveTexture_uoeor")
+color_ramp = SubResource("GradientTexture1D_40bqc")
+color_initial_ramp = SubResource("GradientTexture1D_80ush")

@@ -1,6 +1,6 @@
 """Som da abertura "A rua é da gente": música que ganha um instrumento por personagem, falas e ruídos, tudo numa faixa só, para nada sair do tempo.
 Uso: python3 tools/12_abertura.py /pasta/do/kokoro      grava sons/abertura.ogg e dados/abertura.json (planos e legendas, que o jogo lê).
-Precisa do mesmo que 05_sons.py e 09_narracao.py."""
+Precisa do mesmo que 05_sons.py e 09_narracao.py. Com uma voz anotada em dados/voz.json, o narrador fala com ela; os personagens continuam no Kokoro."""
 import importlib.util,json,os,subprocess,sys,numpy as np
 A=os.path.dirname(os.path.abspath(__file__)); R=os.path.dirname(A)
 def mod(n): s=importlib.util.spec_from_file_location('m_'+n[:2],f'{A}/{n}.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
@@ -93,8 +93,10 @@ poe(som('largou'),P['largada'],.4); poe(som('turbo'),P['largada']+.15,.5); poe(s
 # ------------------------------------------------ falas
 from kokoro_onnx import Kokoro
 K=Kokoro(f'{sys.argv[1]}/kokoro-v1.0.onnx',f'{sys.argv[1]}/voices-v1.0.bin'); LEG=[]
+NARRA=['Tem dia que o Recife para.','Quarenta graus. Nem o vento quer trabalhar.','Só que no Recife, ninguém fica parado por muito tempo.','Frevo Kart!']
+NA=dict(zip(NARRA,N.narrador()(NARRA,1.))) if os.path.exists(f'{R}/dados/voz.json') else {}
 def fala(quem,txt,t,voz='pm_alex',vel=1.0,k=1.0,v=.85,eco=.10,pan=0.,leg=None):
-    x,sr=K.create(txt,voice=voz,speed=vel/k,lang='pt-br'); y=N.trata(x,sr,eco); y=np.interp(np.arange(0,len(y)-1,k*sr/SR),np.arange(len(y)),y); a,b=int(t*SR),min(n,int(t*SR)+len(y))
+    x,sr=NA[txt] if not quem and txt in NA else K.create(txt,voice=voz,speed=vel/k,lang='pt-br'); y=N.trata(x,sr,eco); y=np.interp(np.arange(0,len(y)-1,k*sr/SR),np.arange(len(y)),y); a,b=int(t*SR),min(n,int(t*SR)+len(y))
     X[a:b]*=(1-.45*np.minimum(1,np.minimum(np.arange(b-a),np.arange(b-a)[::-1])/(.12*SR)))[:,None]; poe(y,t,v,pan); LEG.append([round(t,2),round(t+max(1.5,len(y)/SR-.35),2),quem,leg or txt]); return len(y)/SR
 fala('','Tem dia que o Recife para.',1.3,vel=.92,leg='Tem dia que o Recife para.'); fala('','Quarenta graus. Nem o vento quer trabalhar.',3.7,vel=.95)
 fala('Menino','Só um pouquinho...',12.95,'pf_dora',.92,1.30,.62,.05)

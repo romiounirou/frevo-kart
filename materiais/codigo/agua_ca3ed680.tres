@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/agua.gdshader" id="1_oito0"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_oito0")
+shader_parameter/tem_espelho = null
+shader_parameter/raso = null
+shader_parameter/fundo = null
+shader_parameter/clareza = null
+shader_parameter/onda = null
+shader_parameter/espuma = null
+shader_parameter/passos = null

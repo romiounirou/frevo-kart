@@ -54,9 +54,9 @@ static func icone(c: CanvasItem, id: String, r: Rect2, m := Color.WHITE) -> void
 		if not _tex.has(id): _tex[id] = load("res://texturas/pecas/%s.png" % id)
 		c.draw_texture_rect(_tex[id], Rect2(r.get_center() - Vector2(r.size.y, r.size.y) * .5, Vector2(r.size.y, r.size.y)), false, m)
 static func cadeado(c: CanvasItem, p: Vector2, e := 1.0) -> void:
-	c.draw_arc(p + Vector2(0, -6) * e, 9.5 * e, PI, TAU, 16, Des.TINTA, 9.0 * e, true); c.draw_arc(p + Vector2(0, -6) * e, 9.5 * e, PI, TAU, 16, Color.WHITE, 4.5 * e, true); c.draw_rect(Rect2(p + Vector2(-16, -7) * e, Vector2(32, 27) * e), Des.TINTA); c.draw_rect(Rect2(p + Vector2(-13, -4) * e, Vector2(26, 21) * e), Des.OURO); c.draw_circle(p + Vector2(0, 5) * e, 3.6 * e, Des.TINTA); c.draw_line(p + Vector2(0, 5) * e, p + Vector2(0, 12) * e, Des.TINTA, 3.0 * e)
+	c.draw_arc(p + Vector2(0, -6) * e, 9.5 * e, PI, TAU, 16, Des.TINTA, 9.0 * e, true); c.draw_arc(p + Vector2(0, -6) * e, 9.5 * e, PI, TAU, 16, Color.WHITE, 4.5 * e, true); c.draw_rect(Rect2(p + Vector2(-16, -7) * e, Vector2(32, 27) * e), Des.TINTA); c.draw_rect(Rect2(p + Vector2(-13, -4) * e, Vector2(26, 21) * e), Des.OURO); Des.disco(c, p + Vector2(0, 5) * e, 3.6 * e, Des.TINTA); c.draw_line(p + Vector2(0, 5) * e, p + Vector2(0, 12) * e, Des.TINTA, 3.0 * e)
 static func moeda(c: CanvasItem, p: Vector2, r := 15.0) -> void:
-	c.draw_circle(p, r + 3, Des.TINTA); c.draw_circle(p, r, Des.OURO); c.draw_circle(p, r * .70, Color("#f2a900")); Des.texto(c, Des.t(), p + Vector2(0, r * .46), "F", int(r * 1.2), Color.WHITE, {al = 1})
+	Des.disco(c, p, r + 3, Des.TINTA); Des.disco(c, p, r, Des.OURO); Des.disco(c, p, r * .70, Color("#f2a900")); Des.texto(c, Des.t(), p + Vector2(0, r * .46), "F", int(r * 1.2), Color.WHITE, {al = 1})
 static func cofre(c: CanvasItem, dir: Vector2) -> void:      # moedas juntadas e quanto falta para a próxima peça
 	var m := Carreira.moedas(); var n := int(m / float(Carreira.PRECO)); var fim := n >= Carreira.FILA.size(); var r := Rect2(dir.x - 260, dir.y, 250, 42); Des.quadro(c, r, Color("#33429c"), Des.NOITE, Color(1, 1, 1, .5), 1.5); moeda(c, r.position + Vector2(24, 21)); Des.texto(c, Des.t(), r.position + Vector2(50, 30), str(m), 26, Color.WHITE, {ow = 8})
 	if fim: Des.texto(c, Des.g(), r.position + Vector2(236, 28), "Garagem completa", 17, Des.OURO, {al = 2, ow = 6}); return

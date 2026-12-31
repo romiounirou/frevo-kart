@@ -40,7 +40,7 @@ static func _rampa(P: Array) -> GradientTexture1D:
 ## Rastros presos ao kart: pneu, vapor, gotas, torrões, faíscas, labareda e brasas. `n` já é a quantidade.
 static func jato(t: String, n: int) -> GPUParticles3D:
 	var g := GPUParticles3D.new(); g.amount = maxi(n, 3); g.emitting = false; g.local_coords = false; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.visibility_aabb = AABB(Vector3(-9, -3, -9), Vector3(18, 9, 30)); g.randomness = .35; g.fixed_fps = 60 if Jogo.avancado() else 30
-	var m := ParticleProcessMaterial.new(); g.process_material = m; m.angle_min = -180; m.angle_max = 180; m.anim_offset_max = 1.0; var W := Color.WHITE
+	var m := ParticleProcessMaterial.new(); m.angle_min = -180; m.angle_max = 180; m.anim_offset_max = 1.0; var W := Color.WHITE
 	match t:
 		"pneu":      # nasce fina no contato, engrossa e fica para trás subindo devagar
 			g.lifetime = 1.5; m.direction = Vector3(0, .55, 1); m.spread = 32; m.initial_velocity_min = .5; m.initial_velocity_max = 2.2; m.inherit_velocity_ratio = .22; m.gravity = Vector3(0, .55, 0); m.damping_min = 1.4; m.damping_max = 2.6; m.scale_min = .7; m.scale_max = 1.35; m.angular_velocity_min = -28; m.angular_velocity_max = 28; m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; m.emission_sphere_radius = .09
@@ -59,7 +59,7 @@ static func jato(t: String, n: int) -> GPUParticles3D:
 		"fogo":      # presa ao escapamento: labareda contínua que afina e avermelha
 			g.local_coords = true; g.lifetime = .26; g.randomness = .2; m.direction = Vector3(0, .10, 1); m.spread = 5; m.initial_velocity_min = 3.4; m.initial_velocity_max = 5.6; m.gravity = Vector3(0, 1.6, 0); m.scale_min = .75; m.scale_max = 1.25; m.angular_velocity_min = -160; m.angular_velocity_max = 160; m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; m.emission_sphere_radius = .03
 			m.scale_curve = _curva([[0, .55], [.3, 1.1], [1, .85]]); m.color_ramp = _rampa([[0, Color(1, 1, 1, .95)], [.6, Color(1, .92, .85, .85)], [1, Color(1, .7, .55, 0)]]); var q := QuadMesh.new(); q.size = Vector2.ONE * .46; var mf := ShaderMaterial.new(); mf.shader = load("res://shaders/fogo.gdshader"); mf.set_shader_parameter("folha", tex("fogo")); q.material = mf; g.draw_pass_1 = q
-	return g
+	g.process_material = m; return g      # só depois de pronto: entregue vazio, o motor monta na hora um shader que ninguém usa
 static func _risco(g: GPUParticles3D, larg: float, comp: float) -> void:      # estica a figura na direção do voo
 	var q := g.draw_pass_1 as QuadMesh; q.size = Vector2(larg, comp); var m := q.material as StandardMaterial3D; m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; g.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 static var _rec := {}

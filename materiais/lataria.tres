@@ -27,3 +27,4 @@ clearcoat_roughness = 0.04
 rim_enabled = true
 rim = 0.2
 rim_tint = 0.7
+metadata/rug = 0.246

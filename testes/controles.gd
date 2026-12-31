@@ -53,7 +53,9 @@ func _fim() -> void:
 func _calor() -> void:
 	# celular frio: ritmo conforme a tela e a temperatura
 	Jogo.args["movel"] = "1"; Jogo.aplica_tela(); Jogo.cfg.quadros = 1; Jogo.folga = -1.0; var tt := []; for hz in [60.0, 90.0, 120.0, 144.0]: tt.append(Jogo.teto(hz))
-	_ok(tt == [30, 45, 40, 48], "Equilibrado usa uma fração exata da tela %s" % [tt]); Jogo.folga = .4; _ok(Jogo.teto(60.0) == 60, "tela de 60 Hz com sensor e frio corre a 60")
+	_ok(tt == [30, 45, 40, 48], "sem termômetro, o Equilibrado usa uma fração exata da tela %s" % [tt]); Jogo.folga = .4; tt = []; for hz in [60.0, 90.0, 120.0, 144.0]: tt.append(Jogo.teto(hz))
+	_ok(tt == [60, 60, 60, 60], "com termômetro e frio, corre a 60 %s" % [tt]); for i in 2: Jogo.ajusta_calor(.90)
+	_ok(Jogo.frio == 2 and Jogo.teto(120.0) == 40 and Jogo.teto(60.0) == 30, "amornou: volta para a fração da tela"); for i in 12: Jogo.ajusta_calor(.5)
 	var e0: float = get_tree().root.scaling_3d_scale; for i in 3: Jogo.ajusta_calor(1.02)
 	_ok(Jogo.frio == 3 and Jogo.teto(120.0) == 30 and Jogo.teto(60.0) == 30 and c.pista.sol.directional_shadow_max_distance < 25.0, "aparelho quente: 30 quadros e sombra curta"); _ok(get_tree().root.scaling_3d_scale < e0 or DisplayServer.get_name() == "headless", "aparelho quente: menos linhas")
 	c.muda_qualidade(); _ok(c.pista.sol.directional_shadow_max_distance < 25.0, "trocar a qualidade não esquece que está quente")

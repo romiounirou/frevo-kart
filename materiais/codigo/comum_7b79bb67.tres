@@ -1,0 +1,18 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+normal_enabled = true
+normal_scale = 0.9
+rim_enabled = true
+rim = 0.5
+rim_tint = 0.7
+ao_enabled = true
+ao_light_affect = 0.45
+ao_texture_channel = 1
+backlight_enabled = true
+backlight = Color(0.12, 0.1, 0.08, 1)
+uv1_scale = Vector3(3.3333, 3.3333, 1)
+texture_filter = 5
+metadata/rug = 0.85

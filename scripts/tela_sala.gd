@@ -164,17 +164,17 @@ func _pinta_vaga(i: int, q: int) -> void:
 	var x := r.end.x - 20.0; var foi: bool = f.longe or mudo > 2.5; var s: String = "Voltando" + ".".repeat(int(_t * 2.0) % 4) if f.longe else "Sem sinal" if mudo > 2.5 else "Já volta" if f.ausente else "Cuida da sala" if q == 1 else "Pronto" if f.pronto else "Escolhendo"
 	if foco == "vaga%d" % i: Des.placa(self, r, Color(1, 1, 1, .16)); Des.texto(self, Des.t(), Vector2(r.position.x + 98 + w, r.position.y + 31), "Tirar", 20, Color("#ffb0a0"), {al = 2, ow = 7})
 	if q == 1: _coroa(Vector2(x - 6, r.get_center().y), 1.0)
-	elif foi: draw_circle(Vector2(x - 8, r.get_center().y), 15, Des.TINTA); draw_circle(Vector2(x - 8, r.get_center().y), 12, Des.VERM); Des.texto(self, Des.t(), Vector2(x - 8, r.get_center().y + 8), "!", 22, Color.WHITE, {al = 1})
-	elif f.ausente: draw_circle(Vector2(x - 8, r.get_center().y), 15, Des.TINTA); draw_circle(Vector2(x - 8, r.get_center().y), 12.5, Des.OURO); Des.texto(self, Des.t(), Vector2(x - 8, r.get_center().y + 7), "z", 22, Color.WHITE, {al = 1, ow = 6})
+	elif foi: Des.disco(self, Vector2(x - 8, r.get_center().y), 15, Des.TINTA); Des.disco(self, Vector2(x - 8, r.get_center().y), 12, Des.VERM); Des.texto(self, Des.t(), Vector2(x - 8, r.get_center().y + 8), "!", 22, Color.WHITE, {al = 1})
+	elif f.ausente: Des.disco(self, Vector2(x - 8, r.get_center().y), 15, Des.TINTA); Des.disco(self, Vector2(x - 8, r.get_center().y), 12.5, Des.OURO); Des.texto(self, Des.t(), Vector2(x - 8, r.get_center().y + 7), "z", 22, Color.WHITE, {al = 1, ow = 6})
 	elif f.pronto: _visto(Vector2(x - 8, r.get_center().y))
-	else: for k in 3: draw_circle(Vector2(x - 20 + k * 12, r.get_center().y + sin(_t * 5.0 - k * .8) * 3.0), 5.5, Des.TINTA); draw_circle(Vector2(x - 20 + k * 12, r.get_center().y + sin(_t * 5.0 - k * .8) * 3.0), 3.6, Color.WHITE)
+	else: for k in 3: Des.disco(self, Vector2(x - 20 + k * 12, r.get_center().y + sin(_t * 5.0 - k * .8) * 3.0), 5.5, Des.TINTA); Des.disco(self, Vector2(x - 20 + k * 12, r.get_center().y + sin(_t * 5.0 - k * .8) * 3.0), 3.6, Color.WHITE)
 	Des.texto(self, Des.g(), Vector2(x - 34, r.position.y + (24 if q != 1 else 31)), s, 18, Color.WHITE, {al = 2, ow = 6})
 	if q != 1 and not foi: var ms := int(float(f.rtt) * 1000.0); Des.texto(self, Des.g(), Vector2(x - 34, r.position.y + 42), ("%d ms" % ms if ms > 0 else "…") + {"casa": "", "direta": ", internet", "turno": ", desvio", "posto": ", carona"}[f.via], 15, Color("#b8ffc8") if ms < 60 else Des.OURO if ms < 140 else Color("#ffb0a0"), {al = 2, ow = 5})
-func _visto(c: Vector2) -> void: draw_circle(c, 15, Des.TINTA); draw_circle(c, 12.5, Des.VERDE); draw_polyline(PackedVector2Array([c + Vector2(-6, 0), c + Vector2(-1.5, 5), c + Vector2(7, -5)]), Color.WHITE, 3.6, true)
+func _visto(c: Vector2) -> void: Des.disco(self, c, 15, Des.TINTA); Des.disco(self, c, 12.5, Des.VERDE); draw_polyline(PackedVector2Array([c + Vector2(-6, 0), c + Vector2(-1.5, 5), c + Vector2(7, -5)]), Color.WHITE, 3.6, true)
 ## Quantas corridas a pessoa já ganhou nesta sala.
 func _taca(c: Vector2) -> void:
 	for k in [[2.4, Des.TINTA], [0.0, Des.OURO]]:
-		var g: float = k[0]; var cor: Color = k[1]; draw_arc(c + Vector2(-7, -5), 3.6, 0.0, TAU, 14, cor, 2.0 + g * 2.0, true); draw_arc(c + Vector2(7, -5), 3.6, 0.0, TAU, 14, cor, 2.0 + g * 2.0, true)
+		var g: float = k[0]; var cor: Color = k[1]; Des.anel(self, c + Vector2(-7, -5), 3.6, 2.0 + g * 2.0, cor); Des.anel(self, c + Vector2(7, -5), 3.6, 2.0 + g * 2.0, cor)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-8 - g, -10 - g), c + Vector2(8 + g, -10 - g), c + Vector2(4 + g, 2 + g), c + Vector2(-4 - g, 2 + g)]), cor); draw_rect(Rect2(c + Vector2(-1.5 - g, 1), Vector2(3 + g * 2, 5)), cor); draw_rect(Rect2(c + Vector2(-6 - g, 5 - g), Vector2(12 + g * 2, 3.4 + g * 2)), cor)
 func _coroa(c: Vector2, e: float) -> void:
 	for k in [[3.0, Des.TINTA], [0.0, Des.OURO]]: var g: float = k[0]; draw_colored_polygon(PackedVector2Array([c + Vector2(-13 - g, -9 - g) * e, c + Vector2(-6, -1 - g) * e, c + Vector2(0, -12 - g * 1.6) * e, c + Vector2(6, -1 - g) * e, c + Vector2(13 + g, -9 - g) * e, c + Vector2(11 + g, 10 + g) * e, c + Vector2(-11 - g, 10 + g) * e]), k[1])

@@ -20,7 +20,7 @@ static func material(n: String) -> Material:
 		var c := "res://materiais/%s.tres" % n
 		_mat[n] = load(c) if ResourceLoader.exists(c) else null
 		if n.begins_with("folha_") and _mat[n] and not Engine.is_editor_hint() and not Jogo.avancado(): _mat[n].shader = load("res://shaders/folha_leve.gdshader")
-		ajusta_shader(_mat[n])
+		ajusta_shader(_mat[n]); _alivia(_mat[n], n)
 		_alta_definicao(_mat[n])
 	return _mat[n]
 ## No celular, Baixa e Média usam shaders próprios, bem mais leves; Alta e Ultra usam os mesmos do computador.
@@ -29,7 +29,33 @@ static func leve() -> bool: return not Engine.is_editor_hint() and not Jogo.avan
 static func ajusta_shader(m: Material) -> void:
 	if not (m is ShaderMaterial) or m.shader == null or Engine.is_editor_hint(): return
 	var b: String = m.shader.resource_path.get_file().get_basename().trim_suffix("_leve")
-	if b in LEVES: var c := "res://shaders/%s%s.gdshader" % [b, "_leve" if leve() else ""]; if m.shader.resource_path != c: m.shader = load(c)
+	if b in LEVES: var c := "res://shaders/%s%s.gdshader" % [b, "_leve" if leve() else ""]; if m.shader.resource_path != c: _solta(m, load(c))
+## Troca o shader e larga as imagens que o novo não lê: sem isso elas ficariam na memória do aparelho sem uso.
+static var _largou := {}
+static func _solta(m: ShaderMaterial, sh: Shader) -> void:
+	var tem := {}; for u in sh.get_shader_uniform_list(): tem[u.name] = true
+	var g: Dictionary = _largou.get(m, {}); _largou[m] = g
+	for u in m.shader.get_shader_uniform_list(): var v = m.get_shader_parameter(u.name); if v is Texture2D and v.resource_path != "" and not tem.has(u.name): g[u.name] = _orig.get(v, v.resource_path); m.set_shader_parameter(u.name, null)
+	m.shader = sh
+	for k in g.keys(): if tem.has(k): m.set_shader_parameter(k, load(g[k])); g.erase(k)
+## No celular, Baixa e Média tiram dos materiais prontos o que pouco aparece numa tela pequena: verniz, contorno, luz por dentro e sombra de sulco. A Baixa tira também o relevo.
+## São menos leituras de imagem por ponto, menos memória e menos shaders para montar na primeira corrida. O que saiu fica anotado e volta quando a qualidade sobe. O Quackbo não muda.
+const EXTRAS := ["ao_enabled", "clearcoat_enabled", "rim_enabled", "subsurf_scatter_enabled", "backlight_enabled"]
+static var _cheio := {}
+static func _alivia(m: Material, n: String) -> void:
+	if m == null or Engine.is_editor_hint() or Jogo.avancado() or n == "quackbo": return
+	if not _cheio.has(n):
+		var g := {}; _cheio[n] = g
+		if m is StandardMaterial3D:
+			for p in EXTRAS + ["normal_enabled", "roughness", "texture_filter"]: g[p] = m.get(p)
+			for p in ["normal_texture", "roughness_texture", "ao_texture"]: g[p] = m.get(p).resource_path if m.get(p) else ""
+	var g: Dictionary = _cheio[n]; var l := leve()
+	if m is StandardMaterial3D:
+		var relevo: bool = g.normal_enabled and (not l or int(Jogo.cfg.qualidade) > 0)
+		for p: String in EXTRAS: m.set(p, g[p] and not l)
+		m.normal_enabled = relevo; m.normal_texture = _de(g.normal_texture) if relevo else null; m.roughness_texture = null if l else _de(g.roughness_texture); m.ao_texture = null if l else _de(g.ao_texture)
+		m.roughness = g.roughness * (float(m.get_meta("rug", 1.0)) if l and g.roughness_texture != "" else 1.0); m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if l and g.texture_filter == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC else g.texture_filter
+static func _de(c: String) -> Texture2D: return load(c) if c != "" else null
 ## Troca as texturas de 1K pelo conjunto HD (2K/4K) nas qualidades Alta e Ultra.
 static var _orig := {}
 static func hd() -> bool: return Engine.is_editor_hint() or int(Jogo.cfg.qualidade) >= 2
@@ -49,7 +75,7 @@ static func _alta_definicao(m: Material) -> void:
 			if v is Texture2D: m.set_shader_parameter(u.name, _versao(v))
 static func troca_qualidade() -> void:
 	for k in _mat:
-		if _mat[k]: ajusta_shader(_mat[k]); _alta_definicao(_mat[k])
+		if _mat[k]: ajusta_shader(_mat[k]); _alivia(_mat[k], k); _alta_definicao(_mat[k])
 	_orig = _orig.duplicate()
 static func veste(no: Node, trocas := {}) -> void:
 	if no is MeshInstance3D and no.mesh:

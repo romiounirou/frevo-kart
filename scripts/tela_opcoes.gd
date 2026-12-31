@@ -12,6 +12,7 @@ func _abre(a: int) -> void:
 			L = [["Gráficos", "lista", "qualidade", Jogo.QUALIDADES, "Cada nível soma sombra, público, reflexo e nitidez. Se o jogo engasgar, baixe um nível."], ["Quadros", "lista", "quadros", ["30", "Equilibrado", "60", "Livre"], "Menos quadros esquentam menos. O Equilibrado acompanha a tela e a temperatura; o Livre não tem limite."] if Jogo.movel() else ["Quadros", "lista", "quadros", ["30", "60", "Livre"], "Imagens por segundo. Em computadores simples, prefira 30 firmes. O Livre não tem limite e esquenta mais."], ["Fluidez", "chave", "fluidez", ["Fixa", "Automática"], "Automática ajusta a nitidez sozinha para segurar os quadros e, no celular, para esfriar o aparelho."]]
 			if Jogo.avancado(): L.append(["Desfoque", "chave", "desfoque", ["Não", "Sim"], "Borrão de movimento e linhas de velocidade."])
 			if not OS.has_feature("web") and not OS.has_feature("mobile"): L.append(["Tela cheia", "chave", "tela_cheia", ["Não", "Sim"], "Ocupa o monitor inteiro."])
+			if not sobre: L.append(["Aparelho", "acao", "testa", ["Testar agora"], "Corre um minuto sozinho, mede os quadros em cada nível e fica com o maior que este aparelho segura."])
 			L.append(["Medidor", "chave", "medidor", ["Não", "Sim"], "Mostra na corrida os quadros por segundo e o tempo que a imagem e o jogo gastam. Em rede, também a demora e o tráfego."])
 		1: L = [["Música", "nivel", "musica", [], "Volume da orquestra de frevo."], ["Efeitos", "nivel", "efeitos", [], "Motores, itens, torcida e batidas."], ["Narração", "nivel", "narracao", [], "A voz que conta a corrida. No zero, ela se cala."]]
 		2:
@@ -94,7 +95,9 @@ func _gui_input(e: InputEvent) -> void:
 		if _arr >= 0: var c := _campo(_arr); _poe(_arr, (e.position.x - c.position.x) / c.size.x)
 func _clica(i: int, f: float) -> void:
 	if L[i][1] == "nivel": _arr = i; _poe(i, f)
-	elif L[i][1] == "acao": _centra(); _e[i] = 1.0; Som.toca("clique", 1.4, -8.0)
+	elif L[i][1] == "acao":
+		if L[i][2] == "testa": Som.toca("clique"); Jogo.testa_aparelho(); return
+		_centra(); _e[i] = 1.0; Som.toca("clique", 1.4, -8.0)
 	else: _poe(i, float(clampi(int(f * L[i][3].size()), 0, L[i][3].size() - 1)))
 var _ass := []
 func _process(d: float) -> void:

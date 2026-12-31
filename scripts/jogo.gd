@@ -108,12 +108,12 @@ func _notification(q: int) -> void:
 	if q == NOTIFICATION_WM_GO_BACK_REQUEST:
 		for a in ["pausa", "ui_cancel"]:
 			var e := InputEventAction.new(); e.action = a; e.pressed = true; Input.parse_input_event(e); var s := e.duplicate(); s.pressed = false; Input.parse_input_event.call_deferred(s)
-	elif q == NOTIFICATION_WM_CLOSE_REQUEST: salva()
+	elif q == NOTIFICATION_WM_CLOSE_REQUEST: salva(); sai()
 	elif q == NOTIFICATION_APPLICATION_PAUSED and is_inside_tree():
 		var c := get_tree().current_scene; salva()
 		if c != null and c.get("hud") != null and not get_tree().paused and c.estado == "corrida" and c.rd == null: c.hud.pausa()
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_mode = Node.PROCESS_MODE_ALWAYS; get_tree().auto_accept_quit = false
 	if OS.has_feature("mobile") or args.has("movel"): Engine.physics_ticks_per_second = 60; Engine.max_physics_steps_per_frame = 4      # metade dos passos da simulação, e sem bola de neve quando um quadro atrasa
 	Input.joy_connection_changed.connect(func(_i: int, on: bool): controle = on and Input.get_connected_joypads().size() > 0; mudou_controle.emit(on))
 	controle = Input.get_connected_joypads().size() > 0 and not OS.has_feature("mobile")
@@ -135,14 +135,64 @@ func _ready() -> void:
 	if args.has("dois"): dois = true; piloto2 = args.get("piloto2", "quackbo")
 	if args.has("classe"): classe = int(args.classe)
 	_controle_menu()
-	aplica_tela()
+	aplica_tela(); _acorda_motor()
 	Conquistas.ouvinte = _avisa_conquista; Lojas.inicia()
 	if args.has("pista"):
 		pista = args.pista
+		if falta_montar(): await monta_shaders(false)      # só nos testes, com --monta
 		ir_corrida.call_deferred()
 
+## Fechar no meio de uma carga podia deixar o programa preso na memória, sem janela: para sair, o motor espera as linhas de trabalho ficarem vazias, e a que dormiu
+## com a fila de tarefas lentas ainda cheia nunca mais é acordada. Aqui a fila anda até o fim antes de sair: a tarefa que não faz nada entra por último e só termina
+## depois das outras; na terceira volta não sobrou nada. Prova: testes/saida.tscn (com --direto, sai como antes).
+var _saindo := false
+func sai(codigo := 0) -> void:
+	if _saindo: return
+	_saindo = true; get_tree().paused = true; RenderingServer.render_loop_enabled = false; var t0 := Time.get_ticks_msec()
+	for i in 3:
+		var t := WorkerThreadPool.add_task(func() -> void: pass)
+		while not WorkerThreadPool.is_task_completed(t):
+			if Time.get_ticks_msec() - t0 > 8000: OS.kill(OS.get_process_id())
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(t)
+	get_tree().quit(codigo)
+
+## O borrão de movimento e os efeitos da Ultra usam um segundo grupo de shaders do motor. Se ele só é pedido no primeiro quadro da corrida, com centenas de peças na fila,
+## o jogo pode congelar para sempre: a linha principal espera uma compilação que ninguém pega, porque as outras estão paradas na trava que ela segura.
+## Um quadradinho fora da tela pede o grupo já na abertura, com a fila vazia. Prova: testes/granulado.tscn com a pasta de dados vazia (--sem_acorda mostra o congelamento).
+var _acordado := true
+func _acorda_motor() -> void:
+	if not avancado() or DisplayServer.get_name() == "headless" or args.has("sem_acorda"): return
+	_acordado = false
+	var v := SubViewport.new(); v.size = Vector2i(16, 16); v.own_world_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; var c := Camera3D.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.ssr_enabled = true; c.environment = e
+	var co := Compositor.new(); co.compositor_effects = [EfeitoDesfoque.new()]; c.compositor = co; v.add_child(c); c.current = true; var m := MeshInstance3D.new(); m.mesh = BoxMesh.new(); m.position.z = -2.0; v.add_child(m); add_child(v)
+	for i in 4: await get_tree().process_frame
+	v.queue_free(); _acordado = true
+
+## Android, Windows e Linux levam os shaders prontos no pacote. No Mac, que não aceita os feitos aqui, e com o projeto aberto no editor, o aparelho monta tudo na primeira vez, e se isso
+## acontece com a rua carregando o motor pode travar para sempre: quem pede um shader segura a trava dos materiais e espera as linhas de trabalho, e elas estão paradas na mesma trava,
+## cada uma com uma peça da rua na mão. Montados antes de tudo, um por quadro e sem peça nenhuma na fila, não há quem pare; depois eles vêm do disco, até a próxima versão.
+const MONTADOS := "user://shaders_montados.txt"
+func _marca_shaders() -> String: return "%s %s %s" % [Engine.get_version_info().hash, ProjectSettings.get_setting("application/config/version"), RenderingServer.get_current_rendering_method()]
+func falta_montar() -> bool:
+	if not args.is_empty() and not args.has("monta") or DisplayServer.get_name() == "headless" or RenderingServer.get_rendering_device() == null: return false
+	if RenderingServer.get_current_rendering_driver_name() == "vulkan" and DirAccess.dir_exists_absolute("res://.godot/shader_cache"): return false
+	return not FileAccess.file_exists(MONTADOS) or FileAccess.get_file_as_string(MONTADOS) != _marca_shaders()
+func monta_shaders(volta := true) -> void:
+	var t0 := Time.get_ticks_msec()
+	var cl := CanvasLayer.new(); cl.layer = 60; add_child(cl); var c: Control = preload("res://scripts/tela_carga.gd").new(); c.titulo = "Frevo Kart"; c.sub = "Pintando a rua: só na primeira vez"; cl.add_child(c)
+	while not _acordado: await get_tree().process_frame
+	var l := DirAccess.get_files_at("res://materiais/codigo"); var g := []
+	for i in l.size():
+		g.append(load("res://materiais/codigo/" + l[i].trim_suffix(".remap"))); c.progresso = float(i + 1) / l.size()
+		for k in 2: await get_tree().process_frame
+	var f := FileAccess.open(MONTADOS, FileAccess.WRITE); if f: f.store_string(_marca_shaders()); f.close()
+	if args.has("monta"): print("shaders montados: %d em %.1f s" % [l.size(), (Time.get_ticks_msec() - t0) / 1000.0]); args.erase("monta")
+	if volta: get_tree().reload_current_scene(); await get_tree().process_frame; await get_tree().process_frame
+	cl.queue_free()
+
 func salva() -> void:
-	if args.has("pista"): return
+	if args.has("pista") or medindo: return
 	var t := "%s.%d" % [GUARDADO, OS.get_process_id()]; var f := FileAccess.open(t, FileAccess.WRITE); if f == null: return
 	f.store_string(JSON.stringify(cfg)); f.close()
 	if DirAccess.rename_absolute(t, GUARDADO) == OK: return
@@ -165,7 +215,8 @@ func aplica_tela() -> void:
 	if not OS.has_feature("mobile"): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.tela_cheia else DisplayServer.WINDOW_MODE_WINDOWED)
 	var v := get_tree().root
 	var q := int(cfg.qualidade)
-	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X][q] if avancado() else Viewport.MSAA_2X
+	v.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_4X if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU else Viewport.MSAA_2X][q] if avancado() else Viewport.MSAA_2X
+	v.anisotropic_filtering_level = ([Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X, Viewport.ANISOTROPY_16X] if avancado() else [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X])[q]
 	v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if avancado() else Viewport.SCREEN_SPACE_AA_DISABLED      # nos celulares o MSAA sai quase de graça
 	_vistas = _vistas.filter(func(x): return is_instance_valid(x) and x != v); _vistas.append(v); _fluido = 1.0; _inutil = 0; _alivio = 0; _teste = 0.0; _poe_escala()
 	RenderingServer.global_shader_parameter_set("detalhe", float(q)); RenderingServer.sub_surface_scattering_set_quality([0, 0, 1, 2][q] as RenderingServer.SubSurfaceScatteringQuality)
@@ -173,7 +224,13 @@ func aplica_tela() -> void:
 	if not v.size_changed.is_connected(_mudou_janela): v.size_changed.connect(_mudou_janela)
 	v.mesh_lod_threshold = ([4.0, 2.2, 1.2, 0.7] if avancado() else [5.0, 3.0, 1.8, 1.0])[q]
 	RenderingServer.directional_shadow_atlas_set_size(([1536, 2048, 4096, 8192] if avancado() else [1024, 1536, 2048, 4096])[q], true)
-	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
+	RenderingServer.directional_soft_shadow_filter_set_quality(sombra()[0])
+
+## Filtro e borrão da sombra do sol em cada qualidade. O motor amacia a beira da sombra lendo pontos sorteados, outros a cada pixel: com poucos pontos ou borrão largo a beira vira granulado.
+## Um ponto só (o "muito baixo" do motor) é o pior de todos e custa mais que a sombra seca, que a própria placa já alisa. Por isso: ou seca, ou bastante ponto num borrão curto.
+const SOMBRA := [[RenderingServer.SHADOW_QUALITY_HARD, 1.0], [RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, .6], [RenderingServer.SHADOW_QUALITY_SOFT_HIGH, .6], [RenderingServer.SHADOW_QUALITY_SOFT_ULTRA, .9]]
+const SOMBRA_CEL := [[RenderingServer.SHADOW_QUALITY_HARD, 1.0], [RenderingServer.SHADOW_QUALITY_HARD, 1.0], [RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, .6], [RenderingServer.SHADOW_QUALITY_SOFT_HIGH, .5]]
+func sombra() -> Array: return (SOMBRA if avancado() else SOMBRA_CEL)[int(cfg.qualidade)]
 
 ## Resolução do 3D. Em telas muito densas (Retina, 4K) ele é desenhado em menos linhas e ampliado com nitidez; a interface continua na resolução cheia.
 ## Com a fluidez automática ligada, a resolução desce um pouco quando o jogo não segura os 60 quadros e volta a subir quando sobra folga.
@@ -215,7 +272,8 @@ func _poe_escala() -> void:
 		var e: float = ([.7, .85, 1.0, 1.0] if v == get_tree().root else [.6, .75, .95, 1.0])[q] * _folga(altura) * _fluido
 		v.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if e > .99 or rd == null or not avancado() else Viewport.SCALING_3D_MODE_METALFX_SPATIAL if rd.has_feature(RenderingDevice.SUPPORTS_METALFX_SPATIAL) else Viewport.SCALING_3D_MODE_FSR; v.fsr_sharpness = .6; v.texture_mipmap_bias = .25
 		v.scaling_3d_scale = clampf(e, .3, 1.0)
-## Celular frio. O que mais esquenta é a quantidade de quadros: no Equilibrado o jogo usa uma fração exata da tela (120 Hz vira 40, 90 vira 45) e, parado na pausa ou no menu, cai para 30.
+## Celular frio. O que mais esquenta é a quantidade de quadros: no Equilibrado o jogo corre a 60 enquanto o aparelho está frio, passa a uma fração exata da tela quando ele amorna (120 Hz vira 40,
+## 90 vira 45, 60 vira 30) e, parado na pausa ou no menu, cai para 30. Sem termômetro (Android 9 ou mais velho), fica na fração desde o começo.
 ## Enquanto corre, consulta a folga de temperatura do Android e alivia antes de o sistema frear o aparelho. frio: 0 normal, 1 menos nitidez e efeitos, 2 menos quadros, 3 o mínimo.
 var frio := 0; var folga := -1.0; var _tc := 0.0; var _morno := 0; var _parado := 0.0; var _energia: Object = null; var _olhou := false; var _tr := 0.0
 var _avisa := 0      # o aviso de calor aparece no máximo a cada cinco minutos
@@ -223,17 +281,20 @@ var _avisa := 0      # o aviso de calor aparece no máximo a cada cinco minutos
 func livre() -> bool: return int(cfg.quadros) >= (3 if movel() else 2)
 func movel() -> bool: return OS.has_feature("mobile") or args.has("movel")
 ## Quadros por segundo da corrida. hz: a frequência da tela.
+var medindo := false; var medida := {}      # teste do aparelho correndo, e o último resultado
+func testa_aparelho() -> void: if not medindo: add_child(TesteAparelho.new())
 func teto(hz: float) -> int:
-	var q := clampi(int(cfg.quadros), 0, 3)
+	var q := clampi(int(cfg.quadros), 0, 3); if medindo: return 0
 	if not movel(): return [30, 60, 0, 0][q]
 	if q == 3: return 0      # Livre: a pessoa foi avisada; o calor só mexe na imagem, nunca nos quadros
 	if hz < 20.0: hz = 60.0
-	var calmo := roundi(hz / ceilf((hz - 1.0) / 48.0)); var n: int = [30, calmo, 60][q]
-	if q == 1 and hz < 75.0: n = 60 if folga >= 0.0 else 30      # tela de 60 Hz: só arrisca 60 se der para vigiar a temperatura
+	var calmo := roundi(hz / ceilf((hz - 1.0) / 48.0)); var n: int = [30, 60 if folga >= 0.0 else calmo, 60][q]      # só arrisca 60 se der para vigiar a temperatura
 	if frio >= 2: n = mini(n, calmo)
 	return mini(n, 30) if frio >= 3 else n
+var _hz := 0.0      # a maior frequência que a tela já mostrou: o Android baixa a dela para acompanhar o jogo, e a conta não pode seguir essa descida
 func _ritmo() -> void:
-	var n := teto(DisplayServer.screen_get_refresh_rate())
+	var h := DisplayServer.screen_get_refresh_rate(); if is_finite(h): _hz = maxf(_hz, h)
+	var n := teto(_hz)
 	if movel() and is_inside_tree():
 		var c := get_tree().current_scene; var corre: bool = c != null and c.has_method("alivia")
 		if get_tree().paused or (not corre and _parado > 4.0): n = 30

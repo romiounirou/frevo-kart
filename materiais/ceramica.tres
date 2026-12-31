@@ -24,3 +24,4 @@ roughness = 0.45
 clearcoat_enabled = true
 clearcoat = 0.5
 clearcoat_roughness = 0.25
+metadata/rug = 0.854

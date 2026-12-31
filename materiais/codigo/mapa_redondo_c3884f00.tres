@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/mapa_redondo.gdshader" id="1_u5y6c"]
+
+[resource]
+shader = ExtResource("1_u5y6c")
+shader_parameter/centro = null
+shader_parameter/giro = null
+shader_parameter/passo = null

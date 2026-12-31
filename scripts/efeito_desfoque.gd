@@ -1,7 +1,8 @@
 class_name EfeitoDesfoque extends CompositorEffect
 ## Desfoque de movimento por vetores de velocidade e raios de luz do sol, em compute shader (só no renderizador Forward+).
 var forca := .5            # fração do quadro em que o "obturador" fica aberto
-var amostras := 10
+var amostras := 10             # cópias da primeira passada; a segunda fecha o vão entre elas com mais "fecho" leituras
+var fecho := 4
 var raios := 0.0
 var clarao := 0.0             # reflexos de lente do sol
 var perto := 9.0               # profundidade acima da qual nada borra (kart e volante na visão de dentro)
@@ -44,5 +45,5 @@ func _render_callback(_t: int, dados: RenderData) -> void:
 func _passa(de: RID, p: RID, m: RID, para: RID, t: Vector2i, rep: Projection, copia: float) -> void:
 	var A := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; var us := UniformSetCacheRD.get_cache(_sh, 0, [_uni(0, A, [_am, de]), _uni(1, A, [_am, p]), _uni(2, A, [_am, m]), _uni(3, RenderingDevice.UNIFORM_TYPE_IMAGE, [para])])
 	var d := PackedFloat32Array(); for i in 4: d.append_array([rep[i].x, rep[i].y, rep[i].z, rep[i].w])
-	d.append_array([t.x, t.y, sol_uv.x, sol_uv.y, cor_sol.r, cor_sol.g, cor_sol.b, perto, forca, raios, copia, amostras, clarao if copia < .5 else 0.0, 0.0, 0.0, 0.0]); var by := d.to_byte_array()
+	d.append_array([t.x, t.y, sol_uv.x, sol_uv.y, cor_sol.r, cor_sol.g, cor_sol.b, perto, forca, raios, copia, amostras, clarao, fecho, 0.0, 0.0]); var by := d.to_byte_array()
 	var l := _rd.compute_list_begin(); _rd.compute_list_bind_compute_pipeline(l, _pl); _rd.compute_list_bind_uniform_set(l, us, 0); _rd.compute_list_set_push_constant(l, by, by.size()); _rd.compute_list_dispatch(l, ceili(t.x / 8.0), ceili(t.y / 8.0), 1); _rd.compute_list_end()

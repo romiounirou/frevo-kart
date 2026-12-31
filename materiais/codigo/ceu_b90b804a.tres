@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/ceu.gdshader" id="1_mod18"]
+
+[resource]
+shader = ExtResource("1_mod18")
+shader_parameter/chao = null
+shader_parameter/cor_sol = null
+shader_parameter/estrelas = null
+shader_parameter/brilho = null
+shader_parameter/satur = null
+shader_parameter/giro = null
+shader_parameter/vento = null

@@ -252,17 +252,22 @@ func desvia(k: Kart, sa: float, l: float) -> float:
 			if d > 4.0 and d < 26.0 and d + absf(c.lat - k.lat) * 2.0 < melhor: melhor = d + absf(c.lat - k.lat) * 2.0; ml = c.lat
 		if melhor < 1e8: return ml
 	if k.item == "" and Jogo.modo != "tempo":
-		for c in perto(_tcx, sa - 8.0, sa + 8.0):
+		var i := floori(sa / TRECHO); if i != k._cx_i or _nob != moedas.size() + caixas.size(): k._cx_i = i; k._cx = perto(_tcx, sa - 8.0, sa + 8.0)
+		for c in k._cx:
 			if c.t <= 0.0 and absf(dist_s(c.s, sa)) < 8.0 and absf(c.lat - l) < 1.6: return c.lat
 	return l
 func _colisoes(dt: float) -> void:
+	var P: Array[Vector3] = []; for k in karts: P.append(k.global_position)
 	for i in karts.size():
-		var a := karts[i]; var va := false
+		var a := karts[i]; var va := false; var pa := P[i]
 		if a.fora_jogo: continue
 		for j in karts.size():
-			if i == j or karts[j].fora_jogo: continue
-			var b := karts[j]; var o := b.global_position - a.global_position; var d := Vector2(o.x, o.z).length(); var g := b.prog - a.prog
-			if j > i and d < (1.75 if a.gigante <= 0.0 and b.gigante <= 0.0 else 2.5) and absf(o.y) < 1.2 and d > .01:
+			var b := karts[j]; if i == j or b.fora_jogo: continue
+			var g := b.prog - a.prog; if g > 2.0 and g < 13.0 and absf(b.lat - a.lat) < 1.3 and a.vel > a.vmax * .7: va = true
+			if j < i: continue
+			var o := P[j] - pa; if absf(o.x) > 2.5 or absf(o.z) > 2.5 or absf(o.y) >= 1.2: continue
+			var d := Vector2(o.x, o.z).length()
+			if d < (1.75 if a.gigante <= 0.0 and b.gigante <= 0.0 else 2.5) and d > .01:
 				var u := Vector3(o.x, 0, o.z) / d; var tot := a.peso + b.peso; var f := maxf(.2, 1.75 - d) * 9.0
 				if not a.remoto: a.emp -= u * f * b.peso / tot
 				if not b.remoto: b.emp += u * f * a.peso / tot
@@ -272,7 +277,6 @@ func _colisoes(dt: float) -> void:
 				elif a.item == "manga" and a.sorteio <= 0.0 and b.imune <= 0.0 and not fb: _manga(a, b)
 				elif b.item == "manga" and b.sorteio <= 0.0 and a.imune <= 0.0 and not fa: _manga(b, a)
 				elif d < 1.45 and (a.humano or b.humano): _raspa(a, b); Som.toca("choque", _rng.randf_range(.9, 1.1), -9.0)
-			if g > 2.0 and g < 13.0 and absf(b.lat - a.lat) < 1.3 and a.vel > a.vmax * .7: va = true
 		a.vacuo = minf(a.vacuo + dt, 2.5) if va else maxf(0.0, a.vacuo - dt * 2.5)
 ## Manga girando em volta de um kart: encostou, uma se gasta e o outro roda.
 func _manga(dela: Kart, em: Kart) -> void:
@@ -352,6 +356,11 @@ func perto(g: Dictionary, a: float, b: float) -> Array:
 	for i in range(floori(a / TRECHO), floori(b / TRECHO) + 1): var q = g.get(posmod(i, _ntr) if pista.fechado else i); if q != null: r.append_array(q)
 	if pista.fechado and (b >= pista.L - TRECHO or a < TRECHO): var q = g.get(0 if b >= pista.L - TRECHO else _ntr - 1); if q != null: for c in q: if not c in r: r.append(c)
 	return r
+## O mesmo para um trecho curto: quase sempre cabe numa casa só, e aí nenhuma lista é criada.
+const VAZIO := []
+func perto1(g: Dictionary, s: float, r: float) -> Array:
+	var i := floori((s - r) / TRECHO)
+	return g.get(i, VAZIO) if i == floori((s + r) / TRECHO) and i > 0 and i < _ntr - 1 and _nob == moedas.size() + caixas.size() else perto(g, s - r, s + r)
 func _some(c: Dictionary, x: float) -> void:
 	if c.t <= 0.0: _dorme.append(c)
 	c.t = x; c.no.visible = false
@@ -360,19 +369,19 @@ func pega_moeda(c: Dictionary) -> void: _some(c, 14.0 if Jogo.modo != "moedas" e
 func _objetos(dt: float) -> void:
 	var tt := Time.get_ticks_msec() * .001
 	for c in _dorme: c.t -= dt; c.no.visible = c.t <= 0.0
-	_dorme = _dorme.filter(func(c): return c.t > 0.0)
+	if _dorme.size(): _dorme = _dorme.filter(func(c): return c.t > 0.0)
 	for h in humanos:
 		for c in perto(_tcx, h.s - 14.0, h.s + 90.0): if c.t <= 0.0: c.no.rotation = Vector3(.25, tt * 1.3 + c.lat, 0); c.no.position.y = pista.pts[pista.ind(c.s)].y + .85 + sin(tt * 2.4 + c.lat) * .1
 		for c in perto(_tmo, h.s - 14.0, h.s + 80.0): if c.t <= 0.0: c.no.rotation.y = tt * 3.0 + c.s
 	for k in karts:
 		if k.remoto: continue
-		for c in perto(_tcx, k.s - 1.3, k.s + 1.3):
+		for c in perto1(_tcx, k.s, 1.3):
 			if c.t <= 0.0 and not k.fora_jogo and absf(dist_s(k.s, c.s)) < 1.25 and absf(k.lat - c.lat) < 1.15 and k.tar < .7:
 				pega_caixa(c); if k.humano: Som.toca("caixa")
 				if rd: rd.diz(["caixa", k.n, c.i])
 				if k.item == "" and not k.fim: k.item = _sorteia(k); k.qtd = 3 if k.item == "manga" or (k.item == "caldo" and k.lugar > 5) else 1; k.sorteio = 1.5; k._t_item = _rng.randf_range(.8, 5.0)
 				break
-		for c in perto(_tmo, k.s - 1.0, k.s + 1.0):
+		for c in perto1(_tmo, k.s, 1.0):
 			if c.t <= 0.0 and absf(dist_s(k.s, c.s)) < .95 and absf(k.lat - c.lat) < .95 and not k.fora_jogo and not k.fim:
 				pega_moeda(c); k.moedas = mini(10 if Jogo.modo != "moedas" else 999, k.moedas + 1); k.ferve(.018); if k.humano: Som.toca("moeda", 1.0 + k.moedas * .03, -5.0)
 				if rd: rd.diz(["moeda", k.n, c.i])
@@ -624,7 +633,7 @@ func _armas(dt: float) -> void:
 				_acerta(a.dono, k, 1.0 if tp != "tubarao" else 1.35); a.vivo = tp == "tubarao" and k.lugar > 1; if k.humano or a.dono.humano: Som.toca("batida")
 				if rd and not a.vivo and a.has("nid"): rd.diz(["some", k.n, a.nid])
 		if not a.vivo: a.no.queue_free()
-	armas = armas.filter(func(x): return x.vivo)
+	if armas.size(): armas = armas.filter(func(x): return x.vivo)
 
 # ------------------------------------------------------------------ classificação
 func _antes(a: Kart, b: Kart) -> bool:
@@ -646,11 +655,16 @@ func _cruza(dt: float) -> void:
 		return
 	L.sort_custom(func(a, b): return a.tempo_final < b.tempo_final if a.tempo_final != b.tempo_final else a.prog > b.prog)
 	for k: Kart in L: _n_cheg += 1; k.chegada = _n_cheg
+## Quase sempre ninguém passou ninguém desde o último passo: basta comparar cada um com o vizinho, em vez de ordenar todos.
+var _ordem := []; var _t_marco := 0.0
+func _ordena() -> void:
+	if _ordem.size() != karts.size(): _ordem = karts.duplicate(); _ordem.sort_custom(_antes); return
+	for i in range(1, _ordem.size()): if _antes(_ordem[i], _ordem[i - 1]): _ordem.sort_custom(_antes); return
 func _classifica() -> void:
 	if rd and rd.T.size(): return      # o placar já saiu: nada mais muda
 	var corre: bool = Jogo.modo in ["rapida", "copa", "tempo"]
 	if corre or (Jogo.modo == "passeio" and not pista.fechado): _cruza(get_physics_process_delta_time())
-	var o := karts.duplicate(); o.sort_custom(_antes)
+	_ordena(); var o := _ordem
 	for i in o.size():
 		var k: Kart = o[i]; k.lugar = i + 1
 		if k.fim: continue
@@ -666,6 +680,8 @@ func _classifica() -> void:
 		if k.chegada > 0: _chega(k); if k.humano and humanos.all(func(h): return h.fim): _terminou()
 	_passagens()
 	if rd == null and humanos.all(func(h): return h.fim) and estado == "corrida": estado = "fim"
+	_t_marco -= get_physics_process_delta_time(); if _t_marco > 0.0: return
+	_t_marco = .1
 	for m in pista.J.marcos:
 		if absf(dist_s(float(m.s), eu.s + 22.0)) < 4.0 and not _marco.has([m.nome, eu.volta]) and not _marco.has([m.nome, eu.volta - 1]): _marco[[m.nome, eu.volta]] = 1; vistos[m.nome] = 1; hud.marco(m.nome, m.texto)
 func _chega(k: Kart) -> void:
@@ -683,7 +699,7 @@ func _passagens() -> void:
 	if t < 4.0: return
 	if Jogo.modo in ["rapida", "copa"] and not eu.fim:
 		if eu.prog > total - 170.0 and eu.lugar <= 3 and not _pos.has("reta"): _pos["reta"] = 1; Som.narra("reta_final", 1)
-		_rente = _rente + get_physics_process_delta_time() if karts.any(func(o): return o != eu and absf(o.prog - eu.prog) < 3.0) else 0.0; if _rente > 5.0: _rente = -12.0; Som.narra("grudados")
+		_rente = _rente + get_physics_process_delta_time() if (eu.lugar > 1 and absf(_ordem[eu.lugar - 2].prog - eu.prog) < 3.0) or (eu.lugar < _ordem.size() and absf(_ordem[eu.lugar].prog - eu.prog) < 3.0) else 0.0; if _rente > 5.0: _rente = -12.0; Som.narra("grudados")
 	if eu.motor > 109.0: Som.narra("esquentou")
 	if eu.motor > 118.0: Conquistas.soma("fervura")
 	if pista.dourado > .6 and not _pos.has("sol"): _pos["sol"] = 1; Som.narra("por_do_sol", 1)
@@ -773,7 +789,15 @@ func _grava_fantasma() -> void:
 
 func _process(_d: float) -> void:
 	if rd: rd.quadro()
+	_anima_karts()
 	if not _fotos.is_empty(): _tira_foto()
+## Anima cada kart uma vez por quadro, conforme a câmera mais próxima e se ele está à frente dela.
+func _anima_karts() -> void:
+	for k in karts:
+		k.no_quadro = true; var d2 := INF; var visto := false; var o := k.global_position
+		for q in jogs:
+			var c: Camera3D = q.cam; var r := o - c.global_position; d2 = minf(d2, r.length_squared()); visto = visto or r.dot(-c.global_basis.z) > -3.0
+		k.anima_quadro(d2, visto or d2 < 36.0)
 var _nf := 0
 var _posto := false
 var _ft := 0
@@ -786,7 +810,7 @@ func _tira_vitoria() -> void:      # --vitoria=.8,3,5: um retrato em cada instan
 		for k in karts: k.reset_physics_interpolation()
 	_nv += 1
 	if _nv < 4: return
-	_nv = 0; get_viewport().get_texture().get_image().save_jpg("%s/vitoria_%s.jpg" % [Jogo.args.saida, str(_vit[0])], .9); _vit.pop_front(); if _vit.is_empty(): get_tree().quit()
+	_nv = 0; get_viewport().get_texture().get_image().save_jpg("%s/vitoria_%s.jpg" % [Jogo.args.saida, str(_vit[0])], .9); _vit.pop_front(); if _vit.is_empty(): Jogo.sai()
 func _tira_foto() -> void:   # modo de teste: --foto=5,20,40 --saida=/pasta (adianta a simulação sem desenhar)
 	if Jogo.args.has("pos") and not _posto and t > _fotos[0] - 1.0:      # junta o pelotão num ponto da pista para o retrato
 		_posto = true; var ps := String(Jogo.args.pos).split(";"); var s0 := float(ps[mini(_ft, ps.size() - 1)])
@@ -816,7 +840,7 @@ func _tira_foto() -> void:   # modo de teste: --foto=5,20,40 --saida=/pasta (adi
 	_nf += 1
 	if _nf < int(Jogo.args.get("golpe", Jogo.args.get("chegada", 26 if Jogo.args.has("painel") else 9))): return
 	_nf = 0; get_viewport().get_texture().get_image().save_jpg("%s/corrida_%s_%d.jpg" % [Jogo.args.saida, Jogo.pista, int(_fotos[0])], .9); _fotos.pop_front(); _ft += 1; _posto = false
-	if _fotos.is_empty(): get_tree().quit()
+	if _fotos.is_empty(): Jogo.sai()
 func _exit_tree() -> void:
 	espera_danca(); if rd and Rede.corrida == rd: Rede.corrida = null
 	if rd and Jogo.movel(): Engine.max_physics_steps_per_frame = 4

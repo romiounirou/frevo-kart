@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+metallic_specular = 0.28
+roughness_texture_channel = 1
+normal_enabled = true
+rim_enabled = true
+rim = 0.08
+rim_tint = 1.0
+ao_enabled = true
+ao_light_affect = 0.3
+subsurf_scatter_enabled = true
+subsurf_scatter_strength = 0.04

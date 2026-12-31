@@ -126,9 +126,13 @@ func _pousa(o: Dictionary) -> void:
 func _revoa(o: Dictionary, de: Vector3, fr: Vector3) -> void:
 	o.voa = true; o.t = 0.0; _ouve("revoada", o.c, -5.0); eventos["revoada"] = eventos.get("revoada", 0) + 1
 	for a in o.a: var d: Vector3 = a.p - de; d.y = 0.0; a.v = (d.normalized() * .6 + fr * .75 + Vector3(_r.randf_range(-.6, .6), 0, _r.randf_range(-.6, .6))).normalized() * _r.randf_range(6.0, 10.0) + Vector3.UP * _r.randf_range(3.2, 6.0)
+var _vez_a := 0; var _vez_b := 0
 func _aves(dt: float) -> void:
+	_vez_a = (_vez_a + 1) % 4; var n := -1
 	for o: Dictionary in _bandos:
+		n += 1
 		if not o.voa:
+			if n % 4 != _vez_a: continue      # pousado: conferido a cada quatro passos
 			for k: Kart in c.karts:
 				if k.fora_jogo or absf(k.vel) < 3.0: continue
 				var d: float = c.dist_s(o.s, k.s)
@@ -160,12 +164,14 @@ func _poe_bicho(o: Dictionary, olhar: float) -> void:
 	var b := p.base_em(o.s); var gi: float = (-o.lado * PI * .5 + o.g if o.capi else o.g) if o.m < .5 or not o.capi else PI + o.g * .2; var m: MultiMesh = _mm.bicho
 	m.set_instance_transform(o.i, Transform3D(Basis(Vector3.UP, atan2(b.basis.z.x, b.basis.z.z) + gi) * Basis.from_scale(Vector3.ONE * o.e), _chao(o.s, o.lat) + Vector3.UP * (o.y + .02))); m.set_instance_custom_data(o.i, Color(o.m, o.f, olhar, 1.0))
 func _anda_bichos(dt: float) -> void:
+	_vez_b = (_vez_b + 1) % 6; var n := -1
 	for o: Dictionary in _bichos:
+		n += 1; if o.get("dorme", false) and n % 6 != _vez_b: continue      # longe de todos: conferido a cada seis passos
 		var d := 1e9; var kk: Kart = null
 		for k: Kart in c.karts:
 			var x: float = c.dist_s(o.s, k.s); if x > -6.0 and x < d and absf(k.vel) > 3.0 and not k.fora_jogo: d = x; kk = k
 		var dorme: bool = d > 40.0 and absf(o.lat - o.lat0) < .05 and o.m == 0.0
-		if dorme: continue
+		o["dorme"] = dorme; if dorme: continue
 		if o.capi:      # a família para, olha e corre um pouco pela calçada
 			var foge := d < 13.0; o.m = move_toward(o.m, 1.0 if foge else 0.0, dt * 4.0); if o.m > .3: o.s = p.enrola(o.s + 4.6 * o.m * dt)
 			var ol := 0.0; if kk and o.m < .5: var dl: Vector3 = kk.global_position - _chao(o.s, o.lat); var b := p.base_em(o.s).basis * Basis(Vector3.UP, -o.lado * PI * .5 + o.g); ol = clampf(atan2(-dl.dot(b.x), dl.dot(-b.z)), -1.2, 1.2)

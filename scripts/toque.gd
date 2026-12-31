@@ -1,7 +1,7 @@
 extends Control
 ## Controles de toque. Três jeitos de virar: deslizar o polegar, dois botões ou inclinar o aparelho. À direita ficam derrapar, item, freio, golpe e, sem o acelerador automático, o pedal.
 ## Com um controle na mão os botões somem; voltam no primeiro toque na tela.
-var _v := -1; var _x0 := 0.0; var _xv := 0.0; var _d := {}; var _hud: Node; var _ang := 0.0; var _feito := ""
+var _v := -1; var _x0 := 0.0; var _xv := 0.0; var _d := {}; var _hud: Node; var _ang := 0.0; var _feito := []
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; Som.toque = {"ac": 0.0}
 func _exit_tree() -> void:
@@ -62,21 +62,21 @@ func _process(x: float) -> void:
 	if _modo() == 2 and not Jogo.controle and not get_tree().paused: _ang = lerpf(_ang, inclinacao() - float(Jogo.cfg.incl_zero), 1.0 - exp(-18.0 * x)); Som.toque["vi"] = volante(_ang)
 	elif Jogo.controle: Som.toque["vi"] = 0.0
 	# só redesenha quando algo mudou
-	var f := "%s%s%d%s%s%d" % [_d.values(), _cheio(), _v, Jogo.cfg.acelera, _modo(), int(_xv * .5) if _v >= 0 else int(_ang * 2.0) if _modo() == 2 else 0]
-	if f != _feito or _cheio(): _feito = f; queue_redraw()
+	var f := [_d.values(), Time.get_ticks_msec() / 66 if _cheio() else 0, _v, Jogo.cfg.acelera, _modo(), int(_xv * .5) if _v >= 0 else int(_ang * 2.0) if _modo() == 2 else 0]
+	if f != _feito: _feito = f; queue_redraw()
 func _balao(c: Vector2, on: bool) -> void:
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 6), c + Vector2(5, 6), c + Vector2(-13, 22)]), Color.WHITE); draw_style_box(Visual.caixa(Color.WHITE, 9), Rect2(c - Vector2(21, 17), Vector2(42, 28))); for k in 3: draw_circle(c + Vector2(-11 + k * 11, -3), 3.4, Des.VERM if on else Des.NOITE)
+	Des.tri(self, PackedVector2Array([c + Vector2(-9, 6), c + Vector2(5, 6), c + Vector2(-13, 22)]), Color.WHITE); draw_style_box(Visual.caixa(Color.WHITE, 9), Rect2(c - Vector2(21, 17), Vector2(42, 28))); for k in 3: Des.disco(self, c + Vector2(-11 + k * 11, -3), 3.4, Des.VERM if on else Des.NOITE)
 func _draw() -> void:
 	for b in _bt():
 		var on: bool = b[0] in _d.values(); var pode: bool = b[0] != "es" or _cheio(); var c: Vector2 = b[1]; var r: float = b[2] * (1.08 if on else 1.0)
 		if b[0] == "ac":
-			draw_arc(c, r + 6, 0, TAU, 60, Color(Des.OURO, 1.0 if on else .75), 9.0 if on else 5.0, true); Des.texto(self, Des.t(), c + Vector2(0, 74), "Acelerar", 22, Des.OURO if on else Color.WHITE, {al = 1, ow = 8}); continue
+			Des.anel(self, c, r + 6, 9.0 if on else 5.0, Color(Des.OURO, 1.0 if on else .75)); Des.texto(self, Des.t(), c + Vector2(0, 74), "Acelerar", 22, Des.OURO if on else Color.WHITE, {al = 1, ow = 8}); continue
 		if b[0] == "es" and pode: r *= 1.0 + .05 * sin(Time.get_ticks_msec() * .012)
-		draw_circle(c, r, Color(Des.OURO if on or (b[0] == "es" and pode) else Des.NOITE, .85 if on or (b[0] == "es" and pode) else .42 if pode else .2)); draw_arc(c, r, 0, TAU, 40, Color(1, 1, 1, .9 if pode else .3), 3.0, true)
+		Des.disco(self, c, r, Color(Des.OURO if on or (b[0] == "es" and pode) else Des.NOITE, .85 if on or (b[0] == "es" and pode) else .42 if pode else .2)); Des.anel(self, c, r, 3.0, Color(1, 1, 1, .9 if pode else .3))
 		if b[0] == "fa": _balao(c, on); continue
 		var seta: bool = b[0] in ["ve", "vd"]; Des.texto(self, Des.t(), c + Vector2(0, 26 if seta else 8), b[3], 84 if seta else 24 if b[2] > 50.0 else 26, Color(1, 1, 1, 1.0 if pode else .45), {al = 1, ow = 8})
 	if _modo() == 0:
-		if _v >= 0: draw_arc(Vector2(_x0, size.y - 130), 74, 0, TAU, 40, Color(1, 1, 1, .45), 3.0, true); draw_circle(Vector2(clampf(_xv, _x0 - 74, _x0 + 74), size.y - 130), 30, Color(1, 1, 1, .6))
+		if _v >= 0: Des.anel(self, Vector2(_x0, size.y - 130), 74, 3.0, Color(1, 1, 1, .45)); Des.disco(self, Vector2(clampf(_xv, _x0 - 74, _x0 + 74), size.y - 130), 30, Color(1, 1, 1, .6))
 		else: Des.texto(self, Des.g(), Vector2(size.x * .27, size.y - 60), "‹  deslize para virar  ›", 22, Color(1, 1, 1, .55), {al = 1, ow = 6})
 	elif _modo() == 2:      # nível de bolha: mostra quanto o aparelho está virado
-		var c := Vector2(size.x * .5, size.y - 40); draw_line(c + Vector2(-90, 0), c + Vector2(90, 0), Color(1, 1, 1, .35), 6.0, true); draw_line(c + Vector2(0, -9), c + Vector2(0, 9), Color(1, 1, 1, .6), 3.0); draw_circle(c + Vector2(-float(Som.toque.get("vi", 0.0)) * 90.0, 0), 11, Des.OURO)
+		var c := Vector2(size.x * .5, size.y - 40); draw_line(c + Vector2(-90, 0), c + Vector2(90, 0), Color(1, 1, 1, .35), 6.0, true); draw_line(c + Vector2(0, -9), c + Vector2(0, 9), Color(1, 1, 1, .6), 3.0); Des.disco(self, c + Vector2(-float(Som.toque.get("vi", 0.0)) * 90.0, 0), 11, Des.OURO)

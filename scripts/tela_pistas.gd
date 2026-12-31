@@ -172,7 +172,7 @@ func _des_base() -> void:
 	# cartões
 	for i in ids().size(): if i != sel and _cartao(i).end.x > -40.0 and _cartao(i).position.x < z.x + 40.0: _des_cartao(_bas, i, 0.0)
 	for k in 2:      # ainda há pistas para este lado
-		if (_rol > 4.0 if k == 0 else _rol < _rol_max() - 4.0): var c := Vector2(26.0 if k == 0 else z.x - 26.0, 596.0); var dd := -1.0 if k == 0 else 1.0; _bas.draw_circle(c, 23, T); _bas.draw_circle(c, 20, Des.AZUL); _bas.draw_colored_polygon(PackedVector2Array([c + Vector2(dd * 10, 0), c + Vector2(-dd * 6, -11), c + Vector2(-dd * 6, 11)]), Des.OURO)
+		if (_rol > 4.0 if k == 0 else _rol < _rol_max() - 4.0): var c := Vector2(26.0 if k == 0 else z.x - 26.0, 596.0); var dd := -1.0 if k == 0 else 1.0; Des.disco(_bas, c, 23, T); Des.disco(_bas, c, 20, Des.AZUL); _bas.draw_colored_polygon(PackedVector2Array([c + Vector2(dd * 10, 0), c + Vector2(-dd * 6, -11), c + Vector2(-dd * 6, 11)]), Des.OURO)
 	Des.texto(_bas, Des.g(), Vector2(z.x * .5, 686), "Setas ou toque escolhem, arraste a faixa para ver todas. Para cima, mude a hora e a moto." if not copa and not so_pista else "Cada pessoa da sala pede uma pista, e o jogo sorteia entre os pedidos." if so_pista else "As pistas em sequência, somando pontos. Passe do último cartão para ver a outra copa.", 20, Color(1, 1, 1, .88), {al = 1, ow = 7}); Des.texto(_bas, Des.g(), Vector2(z.x * .5, 709), "Mapa: © colaboradores do OpenStreetMap, Overture Maps Foundation", 14, Color(1, 1, 1, .55), {al = 1, ow = 4})
 func _des_vivo() -> void:
 	if size.x < 100: return
@@ -209,8 +209,8 @@ func _des_mapa(r: Rect2, id: String, sorte: bool) -> void:
 func _quadro_mapa() -> Array: var r := Rect2(size.x - 266, 24, 221, 288); var B := Rect2(-7900, -8600, 14000, 16700); var k := minf(r.size.x / B.size.x, r.size.y / B.size.y); return [k, r.get_center() - B.get_center() * k]
 func _des_marca(q: Array, id: String) -> void:
 	var k: float = q[0]; var o: Vector2 = q[1]; var ci: PackedVector2Array = _circ[id]; var v := func(i: int) -> Vector2: return ci[i] * k + o
-	var a := v.call(0) as Vector2; var on := fmod(_t * .7, 1.0); _viv.draw_arc(a, 5.0 + on * 18.0, 0, TAU, 28, Color(Des.OURO, 1.0 - on), 3.0, true)
-	var m := v.call(int(fmod(_t * .16, 1.0) * (ci.size() - 1))) as Vector2; _viv.draw_circle(m, 5.0, Des.TINTA); _viv.draw_circle(m, 3.4, Des.VERM)
+	var a := v.call(0) as Vector2; var on := fmod(_t * .7, 1.0); Des.anel(_viv, a, 5.0 + on * 18.0, 3.0, Color(Des.OURO, 1.0 - on))
+	var m := v.call(int(fmod(_t * .16, 1.0) * (ci.size() - 1))) as Vector2; Des.disco(_viv, m, 5.0, Des.TINTA); Des.disco(_viv, m, 3.4, Des.VERM)
 	var pp := a + Vector2(0, -3.0 - absf(sin(_t * 3.0)) * 4.0)
-	for w in [[3.0, Des.TINTA], [0.0, Des.VERM]]: var g: float = w[0]; _viv.draw_colored_polygon(PackedVector2Array([pp + Vector2(0, g * 1.6), pp + Vector2(-7.5 - g, -13), pp + Vector2(7.5 + g, -13)]), w[1]); _viv.draw_circle(pp + Vector2(0, -16), 9.0 + g, w[1])
-	_viv.draw_circle(pp + Vector2(0, -16), 3.8, Color.WHITE)
+	for w in [[3.0, Des.TINTA], [0.0, Des.VERM]]: var g: float = w[0]; _viv.draw_colored_polygon(PackedVector2Array([pp + Vector2(0, g * 1.6), pp + Vector2(-7.5 - g, -13), pp + Vector2(7.5 + g, -13)]), w[1]); Des.disco(_viv, pp + Vector2(0, -16), 9.0 + g, w[1])
+	Des.disco(_viv, pp + Vector2(0, -16), 3.8, Color.WHITE)

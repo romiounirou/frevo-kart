@@ -22,3 +22,4 @@ vertex_color_is_srgb = true
 albedo_color = Color(1, 1, 1, 1)
 metallic = 0.95
 roughness = 0.8
+metadata/rug = 0.396

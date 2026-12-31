@@ -98,7 +98,7 @@ func pinta() -> void:
 	# jogar agora
 	if _tem():
 		var g := _cartao(_r_agora(), quer.call("agora")); var m := Vector2(g.position.x + 96, g.get_center().y)
-		for i in 3: var id: String = Jogo.PILOTOS.keys()[(int(_t * .5) + i * 5) % Jogo.PILOTOS.size()]; var q := Vector2([-46.0, 46.0, 0.0][i], [-10.0, -10.0, 12.0][i] + sin(_t * 3.0 + i * 2.1) * 3.0); draw_circle(m + q, 39, T); draw_circle(m + q, 35, [Des.AZUL, Color("#12a08f"), Des.OURO][i]); Des.rosto(self, id, Rect2(m + q - Vector2(31, 33), Vector2(62, 62)), Color.WHITE, 0.0)
+		for i in 3: var id: String = Jogo.PILOTOS.keys()[(int(_t * .5) + i * 5) % Jogo.PILOTOS.size()]; var q := Vector2([-46.0, 46.0, 0.0][i], [-10.0, -10.0, 12.0][i] + sin(_t * 3.0 + i * 2.1) * 3.0); Des.disco(self, m + q, 39, T); Des.disco(self, m + q, 35, [Des.AZUL, Color("#12a08f"), Des.OURO][i]); Des.rosto(self, id, Rect2(m + q - Vector2(31, 33), Vector2(62, 62)), Color.WHITE, 0.0)
 		_cartaz(g, g.position.x + 190, "Jogar agora", "Um toque, e você corre com quem estiver procurando corrida.", quer.call("agora"))
 	# abrir
 	var pq := .66 if _tem() else .92; var a := _cartao(_r_abre(), quer.call("abre")); var c := Vector2(a.position.x + 92, a.get_center().y); ondas(c, 104.0 * pq, Des.OURO); _aparelho(c, pq)
@@ -121,7 +121,7 @@ func pinta() -> void:
 	Des.texto(self, Des.g(), Vector2(size.x * .5, 680 + desce()), "Todos precisam do jogo na versão %s.%s" % [Rede.versao(), "   Este aparelho: " + _ips[0] if _ips.size() else ""], 19, Color(1, 1, 1, .8), {al = 1, ow = 6})
 	if _indo: _pinta_indo()
 func _pinta_vazio(r: Rect2, T: Color) -> void:
-	var m := r.get_center() + Vector2(0, -8); ondas(m, 92.0, Color("#7fd0ff"), false); draw_circle(m, 13, T); draw_circle(m, 9, Des.OURO)
+	var m := r.get_center() + Vector2(0, -8); ondas(m, 92.0, Color("#7fd0ff"), false); Des.disco(self, m, 13, T); Des.disco(self, m, 9, Des.OURO)
 	var l1 := "Procurando salas" + ".".repeat(int(_t * 2.0) % 4) if _ips.size() else "Este aparelho está sem rede"; var l2 := "As do mesmo Wi-Fi e as abertas a todos aparecem sozinhas." if _ips.size() and _tem() else "Quando alguém abrir uma sala no mesmo Wi-Fi, ela aparece aqui sozinha." if _ips.size() else "Ligue o Wi-Fi, ou o roteador do celular, e volte aqui."
 	if Rede.barrado and _ips.size(): l1 = "O sistema não deixou o jogo olhar a rede"; l2 = "Abra Ajustes, Privacidade e Segurança, Rede Local, e ligue o Frevo Kart." if OS.has_feature("macos") else "Libere o Frevo Kart no firewall, ou digite o endereço da sala."
 	elif _t > 9.0 and _ips.size(): l2 = "Wi-Fi sem internet? Desligue os dados móveis deste celular e tente de novo." if Jogo.movel() and fmod(_t, 14.0) < 7.0 else "Nada ainda. Confira se os dois estão no mesmo Wi-Fi ou digite o endereço."      # sem internet no Wi-Fi, o Android manda tudo pelos dados móveis

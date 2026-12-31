@@ -27,10 +27,16 @@ func _vai() -> void:
 			m += 1
 		print("FILME ate ", ate); get_tree().quit(); return
 	var ruim := 0; var x := 0.0; var visto := {}; var baixo := []; var plano := ""
+	var pano := PackedVector3Array(); var folga := [9.0, -9.0]      # a sombrinha do primeiro plano encosta no piso, sem entrar nele nem flutuar
+	for i in a._somb.mesh.get_surface_count(): pano.append_array(a._somb.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX])
 	while x < P.fim:
 		a.mostra(x, 1.0 / 30.0); if a.plano() != plano: plano = a.plano(); await get_tree().process_frame
 		for id in a.karts: if a.karts[id].on: visto[id] = 1
 		for id in a.pes: if a.pes[id].on: visto[id] = 1
 		if not a.cam.global_transform.is_finite(): ruim += 1
+		if x < P.chave and int(roundf(x * 30.0)) % 8 == 0:
+			var y := 99.0
+			for p in a._somb.global_transform * pano: y = minf(y, p.y)
+			folga = [minf(folga[0], y - a.PISO), maxf(folga[1], y - a.PISO)]
 		x += 1.0 / 30.0
-	print("todo mundo aparece: ", visto.size(), " de ", Jogo.PILOTOS.size() + 1); print("câmera ruim: ", ruim); var bom: bool = visto.size() == Jogo.PILOTOS.size() + 1 and ruim == 0; print("ABERTURA: ", "PASSOU" if bom else "FALHOU"); a.queue_free(); await get_tree().process_frame; get_tree().quit(0 if bom else 1)
+	print("todo mundo aparece: ", visto.size(), " de ", Jogo.PILOTOS.size() + 1); print("câmera ruim: ", ruim, " | sombrinha e piso, em cm: de %.1f a %.1f" % [folga[0] * 100.0, folga[1] * 100.0]); var bom: bool = visto.size() == Jogo.PILOTOS.size() + 1 and ruim == 0 and folga[0] > -.012 and folga[1] < .02; print("ABERTURA: ", "PASSOU" if bom else "FALHOU"); a.queue_free(); await get_tree().process_frame; get_tree().quit(0 if bom else 1)

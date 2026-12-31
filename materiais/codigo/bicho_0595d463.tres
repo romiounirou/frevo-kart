@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/bicho.gdshader" id="1_6wdkv"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_6wdkv")
+shader_parameter/quadril = null
+shader_parameter/pescoco = null
+shader_parameter/tipo = null

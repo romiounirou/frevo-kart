@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/tremor.gdshader" id="1_pxsa2"]
+
+[resource]
+shader = ExtResource("1_pxsa2")
+shader_parameter/forca = null
+shader_parameter/linha = null

@@ -305,6 +305,8 @@ Quem está atrás recebe os itens mais fortes. Tubarão, Galo, Toró e Rojão n�
 
 Gráficos (Baixa, Média, Alta, Ultra), volume da música, dos efeitos e da narração, resposta do volante (Suave, Normal, Rápida), desfoque de movimento, fluidez e tela cheia. Com a fluidez em Automática, o jogo baixa um pouco a resolução do cenário quando a cena pesa e volta a subir quando sobra folga; o painel continua nítido. Escolhas e recordes ficam guardados no computador.
 
+**Teste do aparelho.** Em Vídeo, "Testar agora" põe a máquina para correr sozinha por um minuto, mede os quadros em cada nível, sempre no mesmo trecho, e deixa o jogo no maior que o aparelho segura. No fim dá para mandar um relatório para quem faz o jogo: ele leva o modelo do aparelho e os números, sem nome, conta ou lugar. O teste não mexe na carreira nem nos recordes.
+
 ## Ruas vivas
 
 Cadeiras de bar, cones, cocos, caixas e bolas ficam soltos na rua e voam quando um kart bate neles. Pombos levantam voo, o vira-lata caramelo corre atrás de quem passa, tainhas saltam perto da ponte e capivaras e guaiamuns olham da beira. No meio da prova podem vir uma bola na rua, fogos, papel picado, cocos caindo e uma rajada de vento, sempre em ordem diferente. Nada disso muda o resultado.
@@ -320,6 +322,8 @@ As árvores são de oito tipos: oitizeiro, mangueira, fícus, castanhola, flambo
 **Céu da noite:** as estrelas estão onde aparecem no Recife às 20h30 de uma terça de Carnaval (17/02/2026), mais brilhantes do que a cidade deixa ver. A Lua foi posta onde o jogo precisa de luz, não na posição do dia.
 
 **É estimativa:** a altura dos demais prédios, as fachadas, as cores do casario e o desenho dos monumentos. Nas cinco pistas da Copa Coração do Recife, cores e formas dos prédios mais visíveis foram conferidas em fotos de rua abertas.
+
+**Torre de Cristal, de Francisco Brennand:** a forma, as cores, os azulejos e as aberturas seguem duas fotos de licença livre, uma do lado norte e outra do lado oeste, e a altura de 32 metros é a [publicada](https://pt.wikipedia.org/wiki/Parque_das_Esculturas_Francisco_Brennand). São estimativa o lado que dá para o mar aberto, as portas do sul e do leste, a beirada da coroa, o tamanho e o lugar das esculturas em volta e as pedras do molhe, uma a uma.
 
 **Novo Cais:** o projeto ainda não existe na rua. As duas avenidas, a praça cívica no eixo da Dantas Barreto, o Parque da Orla e o térreo aberto seguem o que foi publicado; o número de torres, as alturas, as posições e as cores são estimativa. Uma torre aparece em obras por escolha do jogo.
 
@@ -359,11 +363,23 @@ Para Android, além do modelo de exportação, são precisos o Java, um SDK com 
 SDK_ANDROID=/pasta/sdk CHAVE=/pasta/chave.keystore CHAVE_SENHA=senha tools/exporta_android.sh
 ```
 
+Windows, Linux e Android levam os shaders já montados no pacote (o "shader baker" do Godot): sem isso, a primeira corrida parava para montar um por um, e num celular a carga podia congelar. Por isso a exportação precisa de uma placa de vídeo com Vulkan, ou do `xvfb-run` com a de mentira do Mesa, que os roteiros já chamam. Três cuidados:
+
+- O motor só leva prontos os shaders dos materiais que encontra em arquivo. Material novo, ainda mais se nasce em código? Rode os dois comandos de `materiais` da seção Testes e faça commit de `materiais/codigo/`.
+- O nome de cada shader depende de ajustes que no celular têm outro valor. `tools/ajustes_celular.py` põe esses valores na cópia que vira APK; sem ele, o aparelho procura outros nomes e monta tudo de novo.
+- Confira com `tools/simula_celular.sh pasta`, que faz um pacote de Linux que pensa ser um celular, e `python3 testes/shaders_prontos.py pasta`: nenhum shader pode ser montado na hora.
+
+O Mac não aceita shaders montados fora de um Mac. Lá, na primeira abertura de cada versão, o jogo monta todos de uma vez, com uma barra, antes do menu (`Jogo.monta_shaders()`).
+
 O jogo em rede pede duas permissões no Android (internet e receber difusão no Wi-Fi) e, no Mac, o texto que explica o uso da rede local. As três estão em `export_presets.cfg`.
 
 No celular o jogo usa o modo Mobile do Godot. A folhagem é própria (`shaders/folha_leve.gdshader`) e, em Baixa e Média, rua, paredes e água usam os shaders `*_leve`, com bem menos leituras por pixel. A resolução do 3D vai de 540 linhas (Baixa) a 1080 (Ultra), e a simulação roda a 60 passos por segundo, metade do computador. Trânsito, pedestres, aves, pipas e barcos são calculados noutro núcleo (`scripts/vida.gd`).
 
-**Calor.** Em Quadros, o Equilibrado (padrão) usa uma fração exata da tela: 40 quadros em telas de 120 Hz, 45 nas de 90 Hz e 60 nas de 60 Hz, ou 30 se o Android não informar a temperatura. O Livre não tem limite: pede confirmação antes de ligar, e o calor só mexe na imagem, nunca nos quadros; se o aparelho esquentar, a corrida mostra um aviso. Na pausa e no menu parado o jogo cai para 30. Com a Fluidez em Automática ele lê a folga de temperatura do Android a cada 10 segundos e alivia em três degraus: menos nitidez e sombra mais curta, menos quadros e, por fim, o mínimo. A imagem volta inteira quando o aparelho esfria. O Medidor mostra essa folga: 100% é quando o Android começa a frear.
+**Peso.** Na importação de cada pista, `tools/importa_pista.gd` separa dos prédios o que de longe não se vê: frisos, grades e caixilhos, aparelhos e guarda-corpos, letreiros. Eram mais da metade dos triângulos no Recife Antigo, desenhados até meio quilômetro à frente e outra vez na sombra. Agora cada grupo some na distância em que teria um ponto na tela (`Pista._alcances()`).
+
+**Calor.** Em Quadros, o Equilibrado (padrão) corre a 60 enquanto o aparelho está frio e passa a uma fração exata da tela quando ele amorna: 40 quadros em telas de 120 Hz, 45 nas de 90 Hz e 30 nas de 60 Hz. Se o Android não informar a temperatura, fica na fração desde o começo. O Livre não tem limite: pede confirmação antes de ligar, e o calor só mexe na imagem, nunca nos quadros; se o aparelho esquentar, a corrida mostra um aviso. Na pausa e no menu parado o jogo cai para 30. Com a Fluidez em Automática ele lê a folga de temperatura do Android a cada 10 segundos e alivia em três degraus: menos nitidez e sombra mais curta, menos quadros e, por fim, o mínimo. A imagem volta inteira quando o aparelho esfria. O Medidor mostra essa folga: 100% é quando o Android começa a frear.
+
+**Sombra e granulado.** O motor amacia a beira da sombra lendo pontos sorteados, outros a cada pixel. Com poucos pontos ou borrão largo, a beira vira granulado; com um ponto só, que era a Baixa, é granulado puro e custa mais que a sombra seca. A tabela `Jogo.SOMBRA` só usa os dois extremos: sombra seca, ou bastante ponto num borrão curto. Pelo mesmo motivo a penumbra variável do sol (`light_angular_distance`) fica desligada.
 
 O desenho em núcleo separado do Godot (`--render-thread separate`) foi testado e deixado de fora: o jogo trava ao fechar. Em Opções, Vídeo, o Medidor mostra quadros por segundo e onde o tempo é gasto; em rede, também a demora, o caminho e o tráfego.
 
@@ -477,10 +493,32 @@ godot --headless res://testes/abertura.tscn                                     
 godot --headless --fixed-fps 60 res://testes/sumico.tscn -- --ver=olinda      # alguém some ou pisca?
 godot --headless res://testes/ceu_mar.tscn -- --ver=novo_cais                 # helicópteros, lanchas e varandas
 python3 tools/confere_rua.py                                                  # nada pode estar no meio da rua
+godot --headless res://testes/aparelho.tscn                                   # o teste do aparelho mede, escolhe e devolve tudo como estava
+godot --headless res://testes/projeta.tscn                                    # a conta rápida do lugar do kart na rua dá o mesmo que a completa, em todas as pistas
+python3 testes/saida.py                                                       # fechar o jogo em qualquer momento, também no meio de uma carga, encerra o programa
+python3 tools/confere_texturas.py                                             # toda textura do mundo com compressão da placa e versões menores
 python3 testes/linhas.py                                                      # armadilhas do GDScript numa linha só; um segundo
 godot --headless res://testes/compila.tscn                                    # todo script abre? dois segundos
 python3 testes/rede.py --tudo                                                 # corridas em rede com várias cópias do jogo; uns onze minutos
 godot --headless res://testes/telas_rede.tscn                                 # as telas do jogo em rede, por teclado, toque e controle
+```
+
+Estes precisam de tela, mesmo que seja a do `xvfb-run`:
+
+```bash
+godot --headless --rendering-method forward_plus res://testes/materiais.tscn -- --do_zero              # refaz materiais/codigo; rode sempre os dois, nesta ordem
+godot --headless --rendering-method mobile res://testes/materiais.tscn -- --movel --toque
+```
+
+```bash
+xvfb-run godot --rendering-driver vulkan --rendering-method mobile res://testes/engasgos.tscn -- --movel --ver=olinda    # shaders e peças que o jogo ainda monta durante a corrida
+xvfb-run godot --rendering-driver vulkan --rendering-method mobile res://testes/painel.tscn -- --toque --saida=pasta     # fotos do painel da corrida, sem o 3D
+xvfb-run godot --rendering-driver vulkan res://testes/granulado.tscn -- --ver=olinda --q=3 --saida=pasta                 # um quadro congelado, com um efeito desligado por vez; testes/granulado.py mede o ruído
+xvfb-run godot --rendering-driver vulkan --rendering-method mobile res://testes/desempenho.tscn -- --movel --q=0 --grupos --ver=recife_antigo   # triângulos e desenhos por família de peças
+```
+
+```bash
+godot --headless res://testes/desempenho.tscn -- --passo --movel --toque --q=0 --ver=olinda      # custo do código por segundo de jogo; não precisa de tela
 ```
 
 Para a internet há um laboratório: casas, roteadores, operadoras e quedas de mentira, montados com os espaços de rede do Linux. Precisa ser root e ter o `coturn` instalado.
@@ -539,6 +577,7 @@ Dá para acrescentar imagens no fim do comando.
 
 - **Mapa:** © OpenStreetMap contributors (licença ODbL), via Overture Maps Foundation.
 - **Fotos de rua usadas como referência (nenhuma está no jogo):** colaboradores do Mapillary (CC BY-SA 4.0) e do Wikimedia Commons, nas páginas do Parque 13 de Maio, da Faculdade de Direito, da Avenida Rosa e Silva e do Cemitério de Santo Amaro.
+- **Torre de Cristal:** fotos usadas como referência, nenhuma está no jogo: "Torre de Cristal - Parque de Esculturas Francisco Brennand", de A. Júnior (CC BY 2.0), e "Crystal column sculture in Recife, Brazil" (CC0), as duas do Wikimedia Commons.
 - **Relevo:** AWS Terrain Tiles (Mapzen/Tilezen).
 - **Céu da noite:** posições das estrelas do catálogo do d3-celestial (© Olaf Frohn, licença BSD de 3 cláusulas); Via Láctea a partir do panorama de ESO/S. Brunier (CC BY 4.0, recortado, projetado e recolorido); Lua da NASA/GSFC/Arizona State University (domínio público).
 - **Letras:** Lilita One e Barlow Semi Condensed, licença SIL OFL, em `fontes/OFL.txt`.

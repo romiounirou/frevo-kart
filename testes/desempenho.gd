@@ -1,6 +1,6 @@
 extends Node
 ## Mede o peso de uma pista em cada qualidade: chamadas de desenho, triângulos, tempo de quadro e o custo de cada efeito.
-## godot res://testes/desempenho.tscn -- --ver=olinda [--q=1] [--onde=1200] [--partes]
+## godot res://testes/desempenho.tscn -- --ver=olinda [--q=1] [--onde=1200] [--partes] [--grupos]
 func _espera(n: int) -> void:
 	for i in n: await RenderingServer.frame_post_draw
 func _mede(nome: String) -> Dictionary:
@@ -10,6 +10,23 @@ func _mede(nome: String) -> Dictionary:
 	var q := (Time.get_ticks_usec() - t0) / 1000.0 / n; var I := func(t, k): return v.get_render_info(t, k)
 	var r := {"quadro": q, "vis_ch": I.call(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), "vis_tri": I.call(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), "som_ch": I.call(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), "som_tri": I.call(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)}
 	print("%-26s quadro %7.0f ms | desenho %4d chamadas %7.2f M tri | sombra %4d chamadas %7.2f M tri | cpu %.2f ms" % [nome, q, r.vis_ch, r.vis_tri / 1e6, r.som_ch, r.som_tri / 1e6, c / n]); return r
+## --passo: meio minuto de corrida de verdade, com cada parte do passo no relógio. O número que vale é o último: milésimos de script para cada segundo de jogo.
+## Como no celular: --movel usa 60 passos por segundo e 30 quadros. Roda sem tela: godot --headless res://testes/desempenho.tscn -- --passo --movel --toque --q=0 --ver=olinda
+func _passo(c, seg := 30) -> void:
+	var hz := Engine.physics_ticks_per_second; var dt := 1.0 / hz; var fps := 30 if Jogo.movel() else 60; var T := {}; var U := func(n: String, f: Callable): var a := Time.get_ticks_usec(); f.call(); T[n] = T.get(n, 0) + Time.get_ticks_usec() - a
+	var vd: Node = c.pista.get_node_or_null("Povo/Vida"); var na := 0; c.set_process(true)      # tudo aqui roda dentro de um quadro só: nada se mistura com o laço do motor
+	if vd: vd._espera()
+	for k in c.karts: k.set("no_quadro", true)
+	for i in seg * hz:
+		if c.valendo: c.t += dt
+		for k in c.karts: U.call("karts", k.passo.bind(dt, true))
+		U.call("colisões", c._colisoes.bind(dt)); U.call("objetos", c._objetos.bind(dt)); U.call("armas", c._armas.bind(dt)); U.call("regras", c._regras.bind(dt)); U.call("classificação", c._classifica); U.call("bonecos", c._bonecos.bind(dt)); U.call("cenário vivo", c.viva.passo.bind(dt)); U.call("telas", c._telas.bind(dt)); na += c.armas.size()
+		if i % (hz / fps) == 0:
+			var q := 1.0 / fps; U.call("quadro: corrida", c._process.bind(q)); U.call("quadro: câmera", c.cam._process.bind(q)); U.call("quadro: painel", c.hud._process.bind(q)); U.call("quadro: pista", c.pista._process.bind(q))
+			if vd: U.call("quadro: rua", vd._process.bind(q)); vd._espera()
+	var ks := T.keys(); ks.sort_custom(func(x, y): return T[x] > T[y]); var tot := 0
+	for k in ks: tot += T[k]; print("  %-18s %7.2f ms por segundo de jogo" % [k, T[k] / 1000.0 / seg])
+	print("TOTAL %.1f ms de script por segundo de jogo (%d passos e %d quadros), %.1f armas na rua em média" % [tot / 1000.0 / seg, hz, fps, float(na) / (seg * hz)])
 ## Tempo de script por segundo de jogo: passo da corrida, painel e câmera (roda sem tela).
 func _cpu(c) -> void:
 	for i in 600: await get_tree().physics_frame
@@ -46,6 +63,7 @@ func _cpu(c) -> void:
 	print("motor: process %.2f ms, physics %.2f ms (pior quadro)" % [P[Performance.TIME_PROCESS] * 1000.0, P[Performance.TIME_PHYSICS_PROCESS] * 1000.0]); print("nós na cena: ", c.find_children("*", "", true, false).size())
 func _ready() -> void:
 	await get_tree().process_frame; get_tree().current_scene = null; var A: Dictionary = Jogo.args.duplicate(); Jogo.pista = A.get("ver", "olinda"); Jogo.args = {"auto": "1", "pista": Jogo.pista}; if A.has("toque"): Jogo.args["toque"] = "1"
+	if A.has("movel"): Jogo.args["movel"] = "1"; Engine.physics_ticks_per_second = 60; seed(3)
 	get_tree().change_scene_to_file("res://cenas/corrida.tscn"); var c = null
 	while c == null or c.get("karts") == null or c.karts.size() < 8: await get_tree().process_frame; c = get_tree().current_scene
 	c.set_process(false); while c.t < 4.0: c._physics_process(1.0 / 120.0); c.cam._process(1.0 / 120.0)
@@ -54,6 +72,7 @@ func _ready() -> void:
 	c.cam.ini = true
 	for i in 60: c._physics_process(1.0 / 120.0); c.cam._process(1.0 / 120.0)
 	if Jogo._tela: Jogo._tela.visible = false
+	if A.has("passo"): _passo(c); get_tree().quit(); return
 	if A.has("cpu"): await _cpu(c); get_tree().quit(); return
 	for i in 60: c.pista._process(1.0 / 30.0)      # os postes acendem aos poucos
 	await _espera(4); c.process_mode = Node.PROCESS_MODE_DISABLED; await _mede("como está")
@@ -78,20 +97,23 @@ func _ready() -> void:
 		for i in 5:
 			if i > 1: c.cam.global_position -= c.cam.global_basis.z * .03
 			await _espera(1 if i == 1 else 2); get_viewport().get_texture().get_image().save_png("%s/t_%s_%d.png" % [A.treme, Jogo.pista, i])
-	if A.has("grupos"):      # quantas chamadas de desenho cada família de peças custa
+	if A.has("grupos"):      # quanto cada família de peças custa: esconde uma por vez e vê o que sumiu da conta (já com o corte de longe e os níveis de detalhe)
 		var G := {}
 		for m: GeometryInstance3D in c.find_children("*", "GeometryInstance3D", true, false):
 			if not m.is_visible_in_tree(): continue
-			var k := String(m.name).rstrip("0123456789_@-"); if String(m.name).begins_with("@"): k = m.get_parent().name + "/" + m.get_class()
+			var k := "kart" if c.karts.any(func(x): return x.is_ancestor_of(m)) else String(m.name).rstrip("0123456789_@-"); if String(m.name).begins_with("@"): k = m.get_parent().name + "/" + m.get_class()
 			if not G.has(k): G[k] = []
 			G[k].append(m)
-		var v := get_tree().root; await _espera(2); var tot := v.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME); var res := []
+		var v := get_tree().root; var conta := func() -> Array:
+			var l := []; for t in [Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_TYPE_SHADOW]: for q in [Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME]: l.append(v.get_render_info(t, q))
+			return l
+		await _espera(2); var tot: Array = conta.call(); var res := []
 		for k in G:
-			if G[k].size() < 3: continue
 			for m in G[k]: m.visible = false
-			await _espera(2); res.append([tot - v.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), k, G[k].size()])
+			await _espera(2); var a: Array = conta.call(); res.append([tot[1] - a[1], tot[0] - a[0], tot[3] - a[3], tot[2] - a[2], G[k].size(), k])
 			for m in G[k]: m.visible = true
-		res.sort_custom(func(a, b): return a[0] > b[0]); print("total ", tot, " grupos ", res.slice(0, 16))
+		res.sort_custom(func(a, b): return a[0] + a[2] > b[0] + b[2]); print("total: %d mil triângulos em %d chamadas; sombra: %d mil em %d" % [tot[1] / 1000, tot[0], tot[3] / 1000, tot[2]]); print("  mil tri  chamadas | sombra: mil tri  chamadas | nós")
+		for r: Array in res.slice(0, 34): print("  %7.1f  %8d | %15.1f  %8d | %4d %s" % [r[0] / 1000.0, r[1], r[2] / 1000.0, r[3], r[4], r[5]])
 	if A.has("partes"):
 		var e: Environment = c.pista.ambiente; var sol: DirectionalLight3D = c.pista.sol; var v := get_tree().root
 		sol.shadow_enabled = false; await _mede("sem sombra do sol"); sol.shadow_enabled = true

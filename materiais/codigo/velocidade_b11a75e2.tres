@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/velocidade.gdshader" id="1_c06kk"]
+
+[resource]
+shader = ExtResource("1_c06kk")
+shader_parameter/vel = null
+shader_parameter/turbo = null
+shader_parameter/mela = null
+shader_parameter/chuva = null
+shader_parameter/dano = null
+shader_parameter/centro = null
+shader_parameter/razao = null
+shader_parameter/semente = null
+shader_parameter/efeitos = null
+shader_parameter/calor = null
+shader_parameter/horizonte = null

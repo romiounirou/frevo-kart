@@ -166,11 +166,20 @@ func mostra(tt: float, d: float) -> void:
 	if ra.vida: ra.vida.visible = t > P.boa_vista
 	ra.plateia(t > P.boa_vista); if _onde in ["aurora", "jaqueira"]: aqui().plateia(false)
 
+## Sombrinha aberta no chão: apoia o punho e as ponteiras, como uma de verdade, e rola em volta do punho sem escorregar até parar em duas ponteiras.
+## Medidas do modelo, ao longo da haste: do meio ao punho, do meio à roda das ponteiras e o raio dela; bolas do punho e da ponteira.
+const PISO := 2.424; const PUNHO := .46; const RODA := .11; const ABA := .7236; const BOLA_P := .034; const BOLA_A := .020
+func pousa(p: Vector3, inst: float, esc := 1.5) -> Transform3D:
+	var x := clampf(inst / 5.6, 0.0, 1.0); var az := deg_to_rad(212.0) + 2.0 * pow(1.0 - x, 2.3) + .035 * sin(inst * 2.1) * exp(-inst * .5)
+	var h := Vector3(cos(az), 0, -sin(az)); var gira := PI / 8.0 - 1.237 * (az - deg_to_rad(212.0)); var r := ABA * cos(wrapf(gira, -PI / 8.0, PI / 8.0)); var d := PUNHO + RODA
+	var g := acos((BOLA_P - BOLA_A) / sqrt(r * r + d * d)) - atan2(d, r); var a := h * cos(g) + Vector3.UP * sin(g); var u := h * sin(g) - Vector3.UP * cos(g)
+	var reta := Transform3D(Basis(Vector3.BACK, -.2), Basis(Vector3.BACK, -.2) * Vector3(0, -.45, 0))      # o modelo nasce inclinado: põe a haste em pé
+	return Transform3D(Basis(u, a, u.cross(a)) * Basis(Vector3.UP, gira) * Basis.from_scale(Vector3.ONE * esc), p + (Vector3.UP * BOLA_P + a * PUNHO) * esc) * reta
 func _p_calor() -> void:
 	_vai_para(""); var u := onda(0.0, 8.0); _trem.visible = Jogo.avancado() or int(Jogo.cfg.qualidade) > 1; (_trem.material as ShaderMaterial).set_shader_parameter("forca", .32)
-	_somb.visible = true; _somb.scale = Vector3.ONE * 1.5; var gi := 2.6 * (1.0 - pow(1.0 - clampf(t / 5.5, 0, 1), 2.2)); _somb.transform = Transform3D(Basis(Vector3.UP, gi) * Basis(Vector3.RIGHT, 1.95) * Basis.from_scale(Vector3.ONE * 1.5), Vector3(72.7, 3.12, 9.3))
+	_somb.visible = true; _somb.transform = pousa(Vector3(74.0, PISO, 7.2), t)
 	kart("menino", Vector3(72.0, 2.5, -4.6), 0.0); _so_carro("menino"); _poe_lona(0.0)
-	olha(Vector3(67.2, 2.70 + .30 * u, 5.9), Vector3(140, 6.4 + 1.0 * u, 27.0), 30.0, .35)
+	olha(Vector3(62.4, 2.86 + .40 * u, 2.0), Vector3(138.7, 7.1 + .7 * u, 26.2), 18.0, .22)      # a Torre de Cristal à esquerda e a sombrinha no terço da direita
 func _so_carro(id: String) -> void: for q in ["piloto", "cabeca", "braco_e", "braco_d", "ante_e", "ante_d", "mao_e", "mao_d"]: var n: Node3D = karts[id].n.find_child(q, true, false); if n: n.visible = false
 func _poe_lona(p: float) -> void: _lona.visible = p < 1.0; _lona.position = Vector3(72.0, 2.5, -4.6); (_lona.material_override as ShaderMaterial).set_shader_parameter("puxa", p)
 func _p_chave() -> void:
@@ -340,7 +349,7 @@ func _des() -> void:
 		Des.texto(_tela, g, Vector2(z.x * .5, y), tx, tm, Color(1, 1, 1, al), {al = 1, ow = int(8 * k)})
 	if a > 0.0: _des_titulo(a, z, k)
 	if _aviso > 0.0 and a < 2.0 and _pronto:
-		var al := minf(1.0, _aviso); var c := Vector2(z.x - 44.0 * k, z.y - maxf(fx_, 30.0 * k) - 34.0 * k); _tela.draw_circle(c, 17.0 * k, Color(0, 0, 0, .45 * al)); _tela.draw_arc(c, 13.0 * k, -PI / 2, -PI / 2 + TAU * clampf(_segura / .5, 0.02, 1), 32, Color(Des.OURO, al), 5.0 * k, true); Des.texto(_tela, Des.g(), c + Vector2(-28.0 * k, 7.0 * k), "Segure para pular", int(20 * k), Color(1, 1, 1, al), {al = 2, ow = int(6 * k)})
+		var al := minf(1.0, _aviso); var c := Vector2(z.x - 44.0 * k, z.y - maxf(fx_, 30.0 * k) - 34.0 * k); Des.disco(_tela, c, 17.0 * k, Color(0, 0, 0, .45 * al)); _tela.draw_arc(c, 13.0 * k, -PI / 2, -PI / 2 + TAU * clampf(_segura / .5, 0.02, 1), 32, Color(Des.OURO, al), 5.0 * k, true); Des.texto(_tela, Des.g(), c + Vector2(-28.0 * k, 7.0 * k), "Segure para pular", int(20 * k), Color(1, 1, 1, al), {al = 2, ow = int(6 * k)})
 func _des_titulo(a: float, z: Vector2, k: float) -> void:
 	# o rastro dos karts risca uma sombrinha aberta, que gira e vira o logotipo
 	var c := z * .5 + Vector2(0, -20.0 * k); var R := 215.0 * k; var tr := clampf(a / 1.35, 0, 1); var some := 1.0 - smoothstep(1.5, 2.0, a); var gi := -.9 + a * .9

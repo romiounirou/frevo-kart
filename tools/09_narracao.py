@@ -1,8 +1,9 @@
-"""Narração do Frevo Kart com o Kokoro (modelo aberto, licença Apache 2.0), voz em português do Brasil.
-Uso: python3 tools/09_narracao.py /pasta/do/kokoro [saida] [nomes…]
-A pasta precisa de kokoro-v1.0.onnx e voices-v1.0.bin, de github.com/thewh1teagle/kokoro-onnx (model-files-v1.0).
-Precisa de: pip install kokoro-onnx soundfile scipy. Cada fala vira sons/narra/<nome>.ogg; variações terminam em _1, _2…
-Com --rapidas saem as frases prontas que os pilotos dizem uns aos outros em rede: sons/falas/<voz>_<número>.ogg, na ordem de Rede.FALAS."""
+"""Narração do Frevo Kart: na voz da ElevenLabs anotada em dados/voz.json (tools/voz.py) ou, sem ela, com o Kokoro (modelo aberto, licença Apache 2.0).
+Uso: python3 tools/09_narracao.py [nomes…]                            com a voz da ElevenLabs
+     python3 tools/09_narracao.py /pasta/do/kokoro [saida] [nomes…]   com o Kokoro
+A pasta do Kokoro precisa de kokoro-v1.0.onnx e voices-v1.0.bin, de github.com/thewh1teagle/kokoro-onnx (model-files-v1.0).
+Precisa de: pip install kokoro-onnx soundfile scipy (ou elevenlabs). Cada fala vira sons/narra/<nome>.ogg; variações terminam em _1, _2…
+Com --rapidas saem as frases prontas que os pilotos dizem uns aos outros em rede: sons/falas/<voz>_<número>.ogg, na ordem de Rede.FALAS (sempre com o Kokoro)."""
 import sys,os,numpy as np,soundfile as sf
 from scipy.signal import fftconvolve,butter,sosfilt
 FALAS={
@@ -59,18 +60,22 @@ def trata(x,sr,eco=.13):
     e=np.sqrt(np.maximum(fftconvolve(x**2,np.ones(int(.012*sr))/int(.012*sr),'same'),1e-9)); x=x*np.minimum(1,(.10/e))**.55*1.9                  # compressor
     rg=np.random.default_rng(3); n=int(.55*sr); r=rg.standard_normal(n)*np.exp(-np.arange(n)/sr*9); r[:int(.02*sr)]=0; r=sosfilt(butter(1,[350,3800],'bp',fs=sr,output='sos'),r); r/=np.sqrt((r**2).sum())
     x=np.r_[x,np.zeros(int(.4*sr))]; y=np.tanh((x+eco*fftconvolve(x,r)[:len(x)])*1.15); return (y/np.abs(y).max()*.89).astype('f4')
+def narrador(pasta=''):
+    """função (frases, ritmo) -> [(som, taxa)] na voz do narrador: Kokoro se houver a pasta dele; senão, a voz anotada da ElevenLabs"""
+    if pasta:
+        from kokoro_onnx import Kokoro
+        k=Kokoro(f'{pasta}/kokoro-v1.0.onnx',f'{pasta}/voices-v1.0.bin'); return lambda L,vel:[k.create(t,voice=os.environ.get('VOZ','pm_alex'),speed=vel,lang='pt-br') for t in L]
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import voz
+    if not voz.anotada(): sys.exit('Nenhuma voz anotada: escolha uma com tools/voz.py ou passe a pasta do Kokoro.')
+    n=voz.Narrador(); return lambda L,vel:n.falas(L)
 if __name__=='__main__':
-    from kokoro_onnx import Kokoro
     if '--rapidas' in sys.argv:
+        from kokoro_onnx import Kokoro
         sys.argv.remove('--rapidas'); pa=sys.argv[1]; sai=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sons','falas'); os.makedirs(sai,exist_ok=True); k=Kokoro(f'{pa}/kokoro-v1.0.onnx',f'{pa}/voices-v1.0.bin')
         for v,nome in VOZES.items():
             for i,t in enumerate(RAPIDAS): x,sr=k.create(t,voice=nome,speed=1.0,lang='pt-br'); y=trata(x,sr,.05); sf.write(f'{sai}/{v}_{i}.ogg',y,sr,format='OGG',subtype='VORBIS'); print(v,t,'%.2f s'%(len(y)/sr))
         sys.exit()
-    pa=sys.argv[1]; sai=sys.argv[2] if len(sys.argv)>2 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sons','narra'); os.makedirs(sai,exist_ok=True); so=sys.argv[3:]
-    k=Kokoro(f'{pa}/kokoro-v1.0.onnx',f'{pa}/voices-v1.0.bin'); T=0
-    for n,l in FALAS.items():
-        if so and n not in so: continue
-        for i,t in enumerate(l):
-            x,sr=k.create(t,voice=os.environ.get('VOZ','pm_alex'),speed=float(os.environ.get('VEL','1.12')),lang='pt-br'); y=trata(x,sr); T+=len(y)/sr
-            sf.write(f"{sai}/{n}{'_%d'%(i+1) if len(l)>1 else ''}.ogg",y,sr,format='OGG',subtype='VORBIS')
-    print('falas prontas:',sum(map(len,FALAS.values())),'segundos:',round(T))
+    pa=sys.argv[1] if len(sys.argv)>1 and os.path.isdir(sys.argv[1]) else ''; resto=sys.argv[2:] if pa else sys.argv[1:]; sai=resto.pop(0) if pa and resto else os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sons','narra'); os.makedirs(sai,exist_ok=True)
+    F=[(f"{n}{'_%d'%(i+1) if len(l)>1 else ''}",t) for n,l in FALAS.items() if not resto or n in resto for i,t in enumerate(l)]; T=0
+    for (n,_),(x,sr) in zip(F,narrador(pa)([t for _,t in F],float(os.environ.get('VEL','1.12')))): y=trata(x,sr); T+=len(y)/sr; sf.write(f'{sai}/{n}.ogg',y,sr,format='OGG',subtype='VORBIS')
+    print('falas prontas:',len(F),'segundos:',round(T))

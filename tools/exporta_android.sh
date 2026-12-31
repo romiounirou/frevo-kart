@@ -12,6 +12,9 @@ sed -i '/^export\/android\/\(java_sdk_path\|android_sdk_path\)/d' "$E"; printf '
 python3 "$RAIZ/tools/reduz_ceus.py" "$COPIA/texturas/ceus" 2048      # céus na metade do tamanho; o size_limit do Godot deixa RGBE preto
 godot --headless --path "$COPIA" --import > "$COPIA/../frevo-kart-android-import.txt" 2>&1
 python3 "$RAIZ/tools/comprime_cenas.py" "$COPIA"
-GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$CHAVE" GODOT_ANDROID_KEYSTORE_RELEASE_USER=frevokart GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$CHAVE_SENHA" godot --headless --path "$COPIA" --export-release Android "$SAIDA"
+python3 -B "$RAIZ/tools/ajustes_celular.py" "$COPIA"      # sem isto o aparelho não reconhece os shaders prontos e compila tudo de novo
+rm -rf "$COPIA/.godot/exported"      # o que ficou de outra exportação faz o Godot pular materiais já vistos, e os shaders deles não entram
+# O Godot só leva os shaders prontos no pacote (shader_baker) quando exporta com um desenhista de verdade ligado, o mesmo do aparelho: por isso não é --headless
+GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$CHAVE" GODOT_ANDROID_KEYSTORE_RELEASE_USER=frevokart GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$CHAVE_SENHA" xvfb-run -a -s "-screen 0 640x360x24" godot --rendering-driver vulkan --rendering-method mobile --audio-driver Dummy --path "$COPIA" --export-release Android "$SAIDA"
 python3 "$RAIZ/tools/confere_pacote.py" "$SAIDA"
 ls -la "$SAIDA"

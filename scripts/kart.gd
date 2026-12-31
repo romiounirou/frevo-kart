@@ -155,7 +155,7 @@ func prepara(p: Pista, c: Node, quem: String, h: bool, classe: int) -> void:
 		var so := MeshInstance3D.new(); so.mesh = Visual.malha("sombra_" + quem); so.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; corpo.add_child(so)
 	if not h:      # o volante tem nove materiais e, a essa distância, ninguém o vê
 		var vo := corpo.find_child("volante", true, false) as GeometryInstance3D; if vo: vo.visibility_range_end = 45.0
-	corpo.scale = Vector3.ONE * 1.12
+	corpo.scale = Vector3.ONE * 1.12; corpo.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # já é animado a cada quadro; a posição do kart é que segue interpolada
 	gesto = Gesto.new(corpo, quem)
 	_sombrinha = MeshInstance3D.new(); _sombrinha.mesh = Visual.malha("item_sombrinha"); _sombrinha.position = Vector3(0, 1.35, .1); _sombrinha.scale = Vector3.ONE * 1.7; _sombrinha.visible = false; corpo.add_child(_sombrinha)
 	for x in [-.62, .62]:
@@ -178,8 +178,8 @@ func _anima_volante(dt: float) -> void:
 	_vol = lerpf(_vol, alvo, 1.0 - exp(-13.0 * dt)); vibra = maxf(0.0, vibra - dt)
 	var tremor := sin(_rg * 3.1) * clampf(vel / vmax, 0, 1.3) * .006 if not ar else 0.0
 	gesto.moda = "passinho" if danca > 0.0 else ""; gesto.quer = manobra or vibra > 0.0 or danca > 0.0 or (fim and not fora_jogo and alegre); gesto.chora = fim and not alegre
+	if not bracos and gesto.festa <= 0.0 and not gesto.quer and gesto.golpe < 0.0: return
 	gesto.anima(dt, _vol + tremor, Vector3(-.05 * e_ac, 0, e_vi * .10 + der * .07), Vector3(0, e_vi * .38, e_vi * .10), sin(_rg * .5) * .008)
-	if _tacadas > 0 and gesto.golpe < 0.0: _tacadas -= 1; gesto.golpe = 0.0; if corrida: corrida.tacada(self)
 
 ## Na visão de dentro do kart a própria cabeça some só para a câmera do jogador.
 var _dentro := false
@@ -278,7 +278,7 @@ func passo(dt: float, livre: bool) -> void:
 			if nv == 3 and not e_de and humano: Conquistas.soma("derrapagens")
 			der = 0; carga = 0.0
 	_pulo = maxf(0.0, _pulo - dt)
-	_esquenta(dt)
+	_t_calor += dt; if _t_calor >= .05: _esquenta(_t_calor); _t_calor = 0.0      # a temperatura muda devagar
 	# --- velocidade ---
 	var alvo := vmax * (1.0 + .008 * mini(moedas, 10)) * (.80 if molhado > 0.0 else 1.0) * (.48 if grudado > 0.0 and rojao <= 0.0 else 1.0) * (.90 if auto and mela > 0.0 else 1.0) * (.58 if danca > 0.0 and rojao <= 0.0 else 1.0) * (1.0 - clampf((motor - 108.0) * .0032, 0.0, .075)) * lerpf(.97, 1.0, clampf((aderencia - .8) * 5.0, 0.0, 1.0))
 	if auto and corrida: alvo *= corrida.elastico(self)
@@ -313,7 +313,7 @@ func passo(dt: float, livre: bool) -> void:
 	emp = emp.lerp(Vector3.ZERO, 1.0 - exp(-5.0 * dt))
 	var p := global_position + (frente(mov) * vel + emp) * dt
 	# --- posição na rua ---
-	var q := pista.mundo.anda(self, p, dt) if solto else pista.projeta(p, idx); var ds := q.x - s
+	var q := pista.mundo.anda(self, p, dt) if solto else pista.projeta_perto(p, idx); var ds := q.x - s
 	if solto: p.x = q.x; p.z = q.z
 	elif pista.fechado: ds = fposmod(ds + pista.L * .5, pista.L) - pista.L * .5
 	if not solto: prog += ds; andou = ds; s = q.x; lat = q.y; idx = pista.ind(s)
@@ -342,11 +342,20 @@ func passo(dt: float, livre: bool) -> void:
 		else: p.y = chao
 	_gv = lerpf(_gv, gv, clampf(14 * dt, 0, 1))
 	global_position = p
-	# quem está longe da câmera é animado uma vez a cada quatro passos
-	var ca: Camera3D = null if humano or corrida == null else corrida.cam
-	if ca == null or ca.global_position.distance_squared_to(p) < 3600.0: _anima(dt, d, ladeira, fora)
-	elif _vez % 4 == 0: _anima(dt * 4.0, d, ladeira, fora)
-	else: rotation = Vector3(0, yaw, 0)
+	rotation = Vector3(0, yaw, 0); _da += dt; _dir_a = d; _lad_a = ladeira; _fora_a = fora
+	# tacadas do Sahur: quem conta o tempo é a corrida, não o braço (que pode estar fora da tela)
+	_t_golpe = maxf(0.0, _t_golpe - dt)
+	if _tacadas > 0 and _t_golpe <= 0.0: _tacadas -= 1; _t_golpe = .62; gesto.golpe = 0.0; if corrida: corrida.tacada(self)
+	if not no_quadro or corrida == null or not corrida.is_processing(): bracos = true; _anima(_da, d, ladeira, fora); _da = 0.0
+
+## Braços, rodas, fumaça e som acompanham o desenho, não a simulação: uma vez por quadro mostrado, e só para quem aparece.
+## d2: distância até a câmera, ao quadrado. visto: está à frente dela. A corrida chama daqui (_process); num teste que anda sozinho, no_quadro fica falso e tudo é feito no passo.
+var no_quadro := false; var _da := 0.0; var _dir_a := Vector3.FORWARD; var _lad_a := 0.0; var _fora_a := false; var _t_golpe := 0.0
+func anima_quadro(d2: float, visto: bool) -> void:
+	if _da <= 0.0 or fora_jogo: return
+	if _da < (.0 if visto and d2 < 900.0 else .03 if visto and d2 < 3600.0 else .06 if visto else .2): return
+	bracos = d2 < (900.0 if Jogo.movel() else 3600.0) and visto; _anima(_da, _dir_a, _lad_a, _fora_a); _da = 0.0
+var bracos := true              # perto o bastante para se ver mãos e volante
 
 func salta(v: float) -> void:
 	if ar: return
@@ -372,10 +381,6 @@ func silencia() -> void:
 func nivel() -> int: return 0 if carga < .75 else 1 if carga < 1.75 else 2 if carga < 3.0 else 3
 
 func _anima(dt: float, d: Vector3, ladeira: float, fora: bool) -> void:
-	if auto and corrida and Jogo.movel() and rodando <= 0.0 and pirueta <= 0.0 and absf(corrida.eu.prog - prog) > 30.0:      # no celular, rival longe mexe braços e rodas em metade dos passos
-		if _vez % 2: rotation.y = yaw; return
-		dt *= 2.0
-	rotation = Vector3(0, yaw, 0)
 	var k := 1.0 - exp(-9.0 * dt); _esq = lerpf(_esq, der * .36, 1.0 - exp(-8.0 * dt)); _incl.x = lerpf(_incl.x, asin(clampf(ladeira, -.6, .6)) + (.10 if turbo > 0 else 0.0) - (.08 if e_fr > .1 and vel > 4 else 0.0) + (clampf(vy * .025, -.25, .25) if ar else 0.0), k); _incl.y = lerpf(_incl.y, clampf(e_vi * vel / vmax, -1, 1) * (-.07 if der == 0 else .08), k); _dy = lerpf(_dy, 0.0, k)
 	var g := 0.0; if rodando > 0.0: g = rodando / 1.05 * TAU * 2.0
 	elif pirueta > 0.0: g = -smoothstep(0.0, 1.0, 1.0 - pirueta / 2.6) * TAU * 5.0
@@ -423,6 +428,8 @@ func _anima(dt: float, d: Vector3, ladeira: float, fora: bool) -> void:
 	if _chiado: _chiado.volume_db = lerpf(_chiado.volume_db, -10.0 if (der != 0 and not ar) or rodando > 0 else -60.0, 1.0 - exp(-12.0 * dt)); _chiado.pitch_scale = .9 + carga * .06
 
 # ------------------------------------------------------------------ IA
+const OLHA: Array[float] = [4.0, 10.0, 18.0, 28.0]      # metros à frente em que a IA mede a curva
+var _t_vs := 0.0; var _vs := 99.0; var _t_calor := 0.0; var _cx_i := -1; var _cx := []
 func _ia(dt: float) -> void:
 	if pista.mundo: pista.mundo.vivo.pilota(self, dt); return
 	_t_desv -= dt
@@ -440,9 +447,11 @@ func _ia(dt: float) -> void:
 	var alvo := pista.ponto(pista.enrola(sa), alvo_lat); var o2 := alvo - global_position; var ay := atan2(-o2.x, -o2.z); var er := wrapf(ay - yaw, -PI, PI)
 	e_vi = clampf(er * 3.4, -1, 1)
 	# velocidade segura nas curvas à frente
-	var vs := 99.0
-	for q in [4.0, 10.0, 18.0, 28.0]:
-		var rr := pista.raio_em(pista.enrola(s + q)); var vc := sqrt(rr * 40.0) * lerpf(.88, 1.04, (hab - .9) / .09); vs = minf(vs, sqrt(vc * vc + 2.0 * 16.0 * q))
+	_t_vs -= dt
+	if _t_vs <= 0.0:
+		_t_vs = .05; _vs = 99.0; var ha := lerpf(.88, 1.04, (hab - .9) / .09); ha *= ha * 40.0
+		for q: float in OLHA: _vs = minf(_vs, sqrt(pista.raio_em(pista.enrola(s + q)) * ha + 32.0 * q))
+	var vs := _vs
 	e_ac = 1.0; e_fr = 0.0
 	if vel > vs + 1.0: e_ac = 0.0; e_fr = clampf((vel - vs) * .18, 0, 1)
 	if fim: e_ac = .5 if vel < vmax * (.38 if humano else .55) else 0.0

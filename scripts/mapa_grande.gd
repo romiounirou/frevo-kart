@@ -47,9 +47,9 @@ func _gui_input(e: InputEvent) -> void:
 	for i in _lug.size(): if _em(Vector2(_lug[i].x, _lug[i].z)).distance_to(e.position) < 26.0: sel = i; Som.toca("clique", 1.1, -10.0)
 func _bx(i: int) -> Rect2: return Rect2(size.x - 330, size.y - 78 - i * 66, 290, 54)
 func _ponto(o: Vector2, r: float, cor: Color, cheio := true) -> void:
-	draw_circle(o + Vector2(1, 2), r + 2.5, Color(Des.TINTA, .5)); draw_circle(o, r + 2.0, Des.TINTA)
-	if cheio: draw_circle(o, r, cor)
-	else: draw_arc(o, r - 1.0, 0, TAU, 20, cor, 2.5, true)
+	Des.disco(self, o + Vector2(1, 2), r + 2.5, Color(Des.TINTA, .5)); Des.disco(self, o, r + 2.0, Des.TINTA)
+	if cheio: Des.disco(self, o, r, cor)
+	else: Des.anel(self, o, r - 1.0, 2.5, cor)
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#101f5c")); Des.reticula(self, Rect2(Vector2.ZERO, size), Color(1, 1, 1, .03)); var g := Mundo.guardado(m.p.id)
 	var livre := Rect2(28, 84, size.x - 400, size.y - 108); _e = minf(livre.size.x / (m.L * m.res), livre.size.y / (m.A * m.res)); var z := Vector2(m.L, m.A) * m.res * _e; _r = Rect2(livre.position + (livre.size - z) * .5, z)
@@ -76,7 +76,7 @@ func _draw() -> void:
 		if on or not ja: Des.texto(self, Des.g(), o + Vector2(0, -16), q.nome if ja else "?", 19 if on else 17, Des.OURO if on else Color.WHITE, {al = 1, ow = 8})
 	_ponto(_em(Vector2(m.passagem.x, m.passagem.z)), 8.0, Color("#ff2f8f")); Des.texto(self, Des.g(), _em(Vector2(m.passagem.x, m.passagem.z)) + Vector2(0, 26), "Passagem: %s" % m.J.vizinho_nome, 16, Color.WHITE, {al = 1, ow = 7})
 	for n in m.vivo.gente: var o3: Vector3 = n.k.global_position; var o := _em(Vector2(o3.x, o3.z)); Des.rosto(self, n.k.id, Rect2(o - Vector2(15, 13), Vector2(30, 26)))
-	var e: Kart = c.eu; var me := _em(Vector2(e.global_position.x, e.global_position.z)); var S := PackedVector2Array(); draw_circle(me, 18.0 + sin(_t * 5.0) * 3.0, Color(1, 1, 1, .28))
+	var e: Kart = c.eu; var me := _em(Vector2(e.global_position.x, e.global_position.z)); var S := PackedVector2Array(); Des.disco(self, me, 18.0 + sin(_t * 5.0) * 3.0, Color(1, 1, 1, .28))
 	for q in [Vector2(0, -15), Vector2(11, 11), Vector2(0, 5), Vector2(-11, 11)]: S.append(me + q.rotated(-e.yaw))
 	var S2 := S.duplicate(); S2.append(S[0]); draw_polyline(S2, Color.WHITE, 7.0, true); draw_colored_polygon(S, Des.VERM)
 	# título, placar do bairro e legenda

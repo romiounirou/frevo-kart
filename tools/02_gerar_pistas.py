@@ -1,5 +1,5 @@
 """Gera modelos/pista_*.glb e dados/pista_*.json a partir do mapa real. Uso: RAW=... python3 02_gerar_pistas.py <pista>"""
-import sys, os, json, math, itertools, random, time
+import sys, os, json, math, itertools, random, time, copy
 import numpy as np, shapely, shapely.ops, shapely.affinity
 from shapely.geometry import Polygon, box, Point, LineString
 from shapely import STRtree
@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter1d, gaussian_filter, map_coordinates
 from PIL import Image
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from malha import *; from marcos import *; import rotas, marcos as MARCOS, bairros as BA, ruas_vivas, retornos, novas14, livre as MUNDO
+from malha import *; from marcos import *; from torre import torre_cristal, molhe, escultura; import rotas, marcos as MARCOS, bairros as BA, ruas_vivas, retornos, novas14, livre as MUNDO
 k=sys.argv[1]; DEST=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); T0=time.time()
 P=rotas.PISTAS[k]; R=rotas.rota(k); f=R['f']; C=R['C']; n=len(C); hw=R['w']/2; fechado=P['fechado']; L=R['L']; nomes=R['nome']; ponte=R['ponte']
 NB=k in BA.NOVAS; OL=k=='olinda'; BV=k in('boa_viagem','bairro_novo','teimosa'); TR=k=='travessia'; RE=k in('recife_antigo','ilha','pontes','derby','caxanga','universitaria','agamenon'); RV=k=='apipucos'; N3=k in BA.CORRIDA or k in('rosa_silva','ilha'); VM=k=='via_mangue'; PRAIA=k=='boa_viagem'; MARCOS.NOMES=BA.LOJAS; mu=R['mu']
@@ -796,10 +796,12 @@ def letreiro(txt,s0,tam=2.0,recuo=3.0):
     print('letreiro sem lugar',txt)
 if RE and not NB or TR:
     y=BASE; tc=loc(-34.86945,-8.06458) if False else loc(-34.86985,-8.06330)
-    mole=shapely.ops.nearest_points(terra.union(longe).difference(box(-1e5,-1e5,loc(-34.8703,0)[0],1e5)),Point(tc))[0]; tc=np.array(mole.coords[0])+np.array([6,0]); m.no='marco_cristal'; torre_cristal(m,tc,BASE)
-    for q in range(16): 
-        p=tc+np.array([rng.uniform(-3,5),(q-8)*6.5+rng.uniform(-2,2)]); 
-        if abs(p[1]-tc[1])>5 and longe.union(terra).contains(Point(p)): escultura(m,p,BASE,rng)
+    mole=shapely.ops.nearest_points(terra.union(longe).difference(box(-1e5,-1e5,loc(-34.8703,0)[0],1e5)),Point(tc))[0]; tc=np.array(mole.coords[0])+np.array([6,0]); rg2=copy.deepcopy(rng)
+    for lv_,rg_ in((False,rng),(True,rg2)):      # a versão leve (celular) usa os mesmos sorteios
+        m.no='marco_cristal'+'_leve'*lv_; torre_cristal(m,tc,BASE,lv_); molhe(m,longe.union(terra),terra,BASE,lv_)
+        for q in range(16):
+            p=tc+np.array([rg_.uniform(-3,5),(q-8)*6.5+rg_.uniform(-2,2)])
+            if abs(p[1]-tc[1])>5 and longe.union(terra).contains(Point(p)): escultura(m,p,BASE,rg_,lv_)
     mz=loc(-34.87095,-8.06325); i=tr.query(mz)[1]; marca('Marco Zero','Praça Rio Branco: daqui se medem as distâncias de Pernambuco.',C[i]); marca('Parque das Esculturas','Obras de Francisco Brennand sobre os arrecifes.',C[(i+22)%n])
     s=np.sign((mz-C[i])@NR[i]); cz_=C[i]+NR[i]*s*(hw[i]+CALC+13); m.no='marco_zero'   # rosa dos ventos no piso
     for q,(r_,c_) in enumerate(((11,'#e9dfc8'),(10.6,'#23507f'),(9.8,'#f3ecd9'),(4.2,'#c43a2d'),(3.7,'#f3ecd9'))): m.chapa('piso_marco',Point(cz_).buffer(r_,quad_segs=20),BASE+.2+q*.012,c_)

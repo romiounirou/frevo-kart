@@ -97,4 +97,4 @@ func ondas(c: Vector2, r: float, cor: Color, meia := true) -> void:
 		var f := fposmod(_t * .55 + i * .25, 1.0); var k := Color(cor, sin(f * PI)); var g := r * (.22 + .78 * f)
 		if meia:
 			for l in [0.0, PI]: draw_arc(c, g, l - .75, l + .75, 22, Color(Des.TINTA, k.a * .8), r * .13, true); draw_arc(c, g, l - .75, l + .75, 22, k, r * .07, true)
-		else: draw_arc(c, g, 0, TAU, 48, Color(Des.TINTA, k.a * .6), r * .06, true); draw_arc(c, g, 0, TAU, 48, k, r * .035, true)
+		else: Des.anel(self, c, g, r * .06, Color(Des.TINTA, k.a * .6)); Des.anel(self, c, g, r * .035, k)

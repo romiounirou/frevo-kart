@@ -13,9 +13,9 @@ func _draw() -> void:
 	Des.texto(self, Des.g(), r.position + Vector2(104, 24), "Conquista", 17, Des.OURO, {ow = 5}); Des.texto(self, Des.t(), r.position + Vector2(104, 53), q[0], 32, Color.WHITE, {ow = 9, inc = .12}); Des.texto(self, Des.g(), r.position + Vector2(98, 77), q[1], 19, Color(1, 1, 1, .92), {ow = 5})
 ## Medalha em forma de sombrinha de frevo: colorida quando conquistada, apagada quando falta.
 static func medalha(c: CanvasItem, p: Vector2, r: float, feita: bool, t := 0.0) -> void:
-	c.draw_circle(p + Vector2(2, 4), r + 4, Color(Des.TINTA, .4)); c.draw_circle(p, r + 4, Des.TINTA); c.draw_circle(p, r + 1.5, Des.OURO if feita else Color("#5a6a9c"))
+	Des.disco(c, p + Vector2(2, 4), r + 4, Color(Des.TINTA, .4)); Des.disco(c, p, r + 4, Des.TINTA); Des.disco(c, p, r + 1.5, Des.OURO if feita else Color("#5a6a9c"))
 	for i in 8:
 		var a := i * TAU / 8.0 + t * .6; var P := PackedVector2Array([p])
 		for k in 5: P.append(p + Vector2.from_angle(a + k * TAU / 32.0) * (r - 2.0))
 		var cor: Color = Des.FREVO[i % 4] if feita else [Color("#2c3a6e"), Color("#36457d")][i % 2]; c.draw_colored_polygon(P, cor)
-	c.draw_circle(p, r * .17, Des.TINTA); c.draw_circle(p, r * .10, Color.WHITE if feita else Color("#8492c4"))
+	Des.disco(c, p, r * .17, Des.TINTA); Des.disco(c, p, r * .10, Color.WHITE if feita else Color("#8492c4"))

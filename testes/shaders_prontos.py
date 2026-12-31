@@ -1,0 +1,24 @@
+"""Shaders prontos: abre o jogo empacotado com a pasta de dados vazia, como na primeira vez num aparelho, e diz quais shaders ainda foram montados na hora.
+Uso: python3 testes/shaders_prontos.py /pasta/do/pacote [caso…]      (a pasta tem FrevoKart.x86_64 e FrevoKart.pck; para imitar o celular: tools/simula_celular.sh)
+Cada um que falta para a tela na primeira corrida, e montar um deles com o motor ocupado pode travar o jogo para sempre. Faltou algum? Rode testes/materiais.tscn e exporte de novo."""
+import collections,json,os,re,shutil,subprocess,sys,tempfile,time
+from concurrent.futures import ThreadPoolExecutor
+CASOS={
+'olinda':'--pista=olinda --auto --q=0 --foto=25','via_mangue':'--pista=via_mangue --auto --q=1 --hora=noite --foto=25','santo_amaro':'--pista=santo_amaro --auto --q=0 --hora=noite --foto=20',
+'novo_cais':'--pista=novo_cais --auto --q=3 --hora=noite --foto=15','boa_viagem':'--pista=boa_viagem --auto --q=2 --foto=15','ilha':'--pista=ilha --auto --q=0 --foto=20','batalha':'--pista=recife_antigo --auto --modo=batalha --q=0 --foto=30',
+'livre':'--pista=recife_antigo --auto --modo=livre --q=0 --foto=15','livre_parque':'--pista=treze_maio --auto --modo=livre --q=1 --foto=15','dupla':'--pista=olinda --auto --dois --q=0 --foto=15',
+'menu':'--tela=pilotos --fotomenu=@/menu.png','garagem':'--tela=garagem --fotomenu=@/garagem.png'}
+def roda(pasta,nome,arg):
+    d=tempfile.mkdtemp(prefix='shaders_'); u=f'{d}/godot/app_userdata/Frevo Kart'; os.makedirs(u); json.dump(dict(viu_abertura=True,qualidade=0,musica=0,efeitos=0,narracao=0),open(u+'/frevo_kart.json','w')); t0=time.time()
+    cmd=['xvfb-run','-a','-s','-screen 0 640x360x24',os.path.join(os.path.abspath(pasta),'FrevoKart.x86_64'),'--audio-driver','Dummy','--resolution','160x90','--verbose','--','--toque']+[a.replace('@',d) for a in arg.split()]+([f'--saida={d}'] if '--foto=' in arg else [])
+    try: r=subprocess.run(cmd,cwd=pasta,env=dict(os.environ,XDG_DATA_HOME=d),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=240); s=r.stdout.decode('utf8','replace'); fim=''
+    except subprocess.TimeoutExpired as e: s=(e.stdout or b'').decode('utf8','replace'); fim=' NÃO TERMINOU'
+    foto=any(f.endswith(('.jpg','.png')) for f in os.listdir(d)); shutil.rmtree(d,ignore_errors=True); f=sorted(set(re.findall(r'Shader cache miss for (\w+)/[0-9a-f]{64}/([0-9a-f]{40})',s))); k=len(re.findall('Loading cache for shader',s)); m=re.search(r'montada ms=(\d+)',s)
+    return nome,f,k,(fim or ('' if foto else ' SEM FOTO')),time.time()-t0,(int(m[1])/1000 if m else 0)
+if __name__=='__main__':
+    pasta=sys.argv[1]; so=sys.argv[2:] or list(CASOS); ruim=collections.Counter(); mal=0
+    with ThreadPoolExecutor(3) as ex:
+        for nome,f,k,fim,t,m in ex.map(lambda n:roda(pasta,n,CASOS[n]),so):
+            print(f'  {nome:13s} {k:4d} variantes lidas prontas, {len(f)} shaders montados na hora{fim}   ({t:.0f} s{", rua pronta em %.1f s"%m if m else ""})',flush=True); mal+=bool(fim)
+            for x in f: ruim[x]+=1; print('      falta',x[0],x[1][:10])
+    print('SHADERS PRONTOS: '+('PASSOU' if not ruim and not mal else f'FALHOU: {len(ruim)} fora do pacote, {mal} casos sem fim'))

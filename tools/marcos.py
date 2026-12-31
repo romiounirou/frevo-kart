@@ -236,15 +236,7 @@ def caixa_dagua(m,c,y):
     for q,(w,z) in enumerate(((W,D/2),(D,W/2),(W,D/2),(D,W/2))):
         with m.com(rotY(q*math.pi/2),(c[0],y+4.2,c[1])): m.quad('cobogo',(-w/2,0,z),(w/2,0,z),(w/2,H-.4,z),(-w/2,H-.4,z),'#f4f2ec')
     m.caixa('vidro_simples',(c[0]+W/2+1.8,y+H/2+3,c[1]),(3,H+4,3),'#9fd0dd'); 
-def torre_cristal(m,c,y):
-    """Coluna de Cristal, de Francisco Brennand, no Parque das Esculturas"""
-    m.torno('ceramica',[(4.4,-1),(4.4,1),(3.6,1.4),(2.6,2),(2.1,4),(1.9,14),(1.8,22),(2.3,22.6),(2.3,23.2),(1.5,23.8)],(c[0],y,c[1]),'#7a5a3a',28,duro=40)
-    for i in range(9): m.torno('ceramica',[(2.15-i*.02,0),(2.4-i*.02,.12),(2.15-i*.02,.24)],(c[0],y+4+i*2,c[1]),'#a5763f',24)
-    m.torno('bronze',[(1.4,0),(2.4,.5),(2.7,1.4),(2.3,2.6),(1.5,3.6),(1.7,4.4),(1.1,5.6),(.5,6.6),(.2,7.8),(0,8.6)],(c[0],y+23.8,c[1]),'#3f8f78',22,duro=60)
-    for i in range(12): a=i*math.pi/6; m.esfera('bronze',(c[0]+2.5*math.cos(a),y+24.7,c[1]+2.5*math.sin(a)),(.4,.8,.4),'#4aa58b',8,6)
-def escultura(m,c,y,rng):
-    h=rng.uniform(2.5,5); r=rng.uniform(.5,.9); col=rng.choice(['#7d4f2c','#5b6b52','#8c6a45','#355e59'])
-    m.torno('ceramica',[(r*1.4,0),(r*1.4,.6),(r*.8,.8),(r,h*.4),(r*1.2,h*.6),(r*.6,h*.75)],(c[0],y,c[1]),col,14); m.esfera('ceramica',(c[0],y+h*.88,c[1]),(r*.9,h*.16,r*.9),col)
+# a Torre de Cristal e as esculturas de Brennand ficam em torre.py
 def farol(m,c,y):
     n=8
     for i in range(n): m.torno('reboco',[(3.2-i*.2,0),(3.0-i*.2,4.4)],(c[0],y+i*4.4,c[1]),'#fbfaf5' if i%2 else '#1c1d20',24)

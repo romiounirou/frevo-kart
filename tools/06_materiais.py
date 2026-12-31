@@ -1,6 +1,12 @@
 """Escreve materiais/*.tres (um por nome de material usado nos .glb)."""
 import os,re; D=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'materiais'); os.makedirs(D,exist_ok=True)
 T='res://texturas/'
+from functools import lru_cache
+@lru_cache(None)
+def media(tex,fim='_rug'):
+    """Média da rugosidade da imagem: é o valor único que o celular usa no lugar dela nas qualidades Baixa e Média."""
+    from PIL import Image, ImageStat
+    return round(ImageStat.Stat(Image.open(os.path.join(os.path.dirname(D),'texturas',f'{tex}{fim}.png')).convert('RGB').getchannel(0)).mean[0]/255,3)
 def std(n,tex=None,esc=(1,1),nor=1.0,cor='1, 1, 1, 1',**k):
     num=lambda v:re.sub(r'(?<![\d.])\.(\d)',r'0.\1',str(v))
     L=[];P=[]
@@ -8,6 +14,7 @@ def std(n,tex=None,esc=(1,1),nor=1.0,cor='1, 1, 1, 1',**k):
         for i,s in enumerate(('cor','nor','rug')): L.append(f'[ext_resource type="Texture2D" path="{T}{tex}_{s}.png" id="{i+1}"]')
         P+=['albedo_texture = ExtResource("1")','roughness_texture = ExtResource("3")','roughness_texture_channel = 0','normal_enabled = true',f'normal_scale = {nor}','normal_texture = ExtResource("2")',f'uv1_scale = Vector3({esc[0]:.4f}, {esc[1]:.4f}, 1)','texture_filter = 5','ao_enabled = true','ao_texture = ExtResource("3")','ao_texture_channel = 1','ao_light_affect = 0.45']
     P+=['vertex_color_use_as_albedo = true','vertex_color_is_srgb = true',f'albedo_color = Color({cor})']+[f'{a} = {str(b).lower() if isinstance(b,bool) else b}' for a,b in k.items()]
+    if tex: P.append(f'metadata/rug = {media(tex)}')
     P=[num(x) for x in P]; open(f'{D}/{n}.tres','w').write(f'[gd_resource type="StandardMaterial3D" load_steps={len(L)+1} format=3]\n\n'+'\n'.join(L)+'\n\n[resource]\n'+'\n'.join(P)+'\n')
 def sh(n,arq,tx={},**k):
     L=[f'[ext_resource type="Shader" path="res://shaders/{arq}.gdshader" id="s"]']+[f'[ext_resource type="Texture2D" path="{T}{f}.png" id="{a}"]' for a,f in tx.items()]
@@ -29,6 +36,23 @@ sh('pista','pista',dict(asf_cor='asfalto_cor',asf_nor='asfalto_nor',asf_rug='asf
 sh('folha_palma','folha',dict(tex='folha_palma'),forca=.3,corte=.4,enche=.08,rente=0.0); sh('folha_tufo','folha',dict(tex='folha_tufo'),forca=.1,corte=.4); sh('folha_larga','folha',dict(tex='folha_larga'),forca=.1,corte=.4); sh('folha_miuda','folha',dict(tex='folha_miuda'),forca=.14,corte=.36); sh('folha_flor','folha',dict(tex='folha_flor'),forca=.1,corte=.4,flor='Vector3(0, 0, 0)'); sh('folha_flama','folha',dict(tex='folha_flor'),forca=.12,corte=.4,flor='Vector3(0.95, 0.09, 0.02)'); sh('bandeirinha','bandeirinha',{}); sh('agua','agua',dict(ondas='agua_nor',ruido='ruido')); sh('ceu','ceu',dict(ruido='ruido'))
 
 sh('bicho','bicho',{}); sh('chao_vivo','chao_vivo',{})      # cena viva: bichos, capim e folhas soltas
+# Torre de Cristal e esculturas de Brennand (tools/torre.py): metade azulejo, metade tijolo, em cinza; a cor vem dos vértices
+open(f'{D}/azulejo_torre.tres','w').write(f'''[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="{T}azulejo_torre.png" id="1"]
+
+[resource]
+albedo_color = Color(1.816, 1.816, 1.816, 1)
+albedo_texture = ExtResource("1")
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+roughness = 0.95
+roughness_texture = ExtResource("1")
+roughness_texture_channel = 0
+metallic_specular = 0.35
+texture_filter = 5
+metadata/rug = {media('azulejo_torre','')}
+''')
 # material do Quackbo original: cor, normal e ORM do modelo original do autor do jogo
 open(f'{D}/quackbo.tres','w').write(f'''[gd_resource type="StandardMaterial3D" load_steps=4 format=3]
 

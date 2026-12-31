@@ -1,0 +1,15 @@
+[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://texturas/azulejo_torre.png" id="1"]
+
+[resource]
+albedo_color = Color(1.816, 1.816, 1.816, 1)
+albedo_texture = ExtResource("1")
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+roughness = 0.95
+roughness_texture = ExtResource("1")
+roughness_texture_channel = 0
+metallic_specular = 0.35
+texture_filter = 5
+metadata/rug = 0.51

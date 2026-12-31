@@ -26,3 +26,4 @@ subsurf_scatter_skin_mode = true
 rim_enabled = true
 rim = 0.25
 rim_tint = 0.8
+metadata/rug = 0.583

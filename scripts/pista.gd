@@ -135,6 +135,23 @@ func projeta(p: Vector3, i0: int, jan := 7) -> Vector3:
 	for k in range(-jan, jan + 1):
 		var i := viz(i0 + k); var dx := p.x - pts[i].x; var dz := p.z - pts[i].z; var d := dx * dx + dz * dz
 		if d < md: md = d; mi = i
+	return _projeta_em(p, mi)
+## O mesmo para quem anda de passo em passo e nunca se afasta do índice: desce até o ponto mais próximo, dois ou três testes em vez de quinze.
+func projeta_perto(p: Vector3, i0: int) -> Vector3:
+	var mi := viz(i0); var q := pts[mi]; var x := p.x; var z := p.z; var md := (x - q.x) * (x - q.x) + (z - q.z) * (z - q.z); var andou := false
+	for k in 7:
+		var i := viz(mi + 1); if i == mi: break
+		q = pts[i]; var d := (x - q.x) * (x - q.x) + (z - q.z) * (z - q.z)
+		if d >= md: break
+		md = d; mi = i; andou = true
+	if not andou:
+		for k in 7:
+			var i := viz(mi - 1); if i == mi: break
+			q = pts[i]; var d := (x - q.x) * (x - q.x) + (z - q.z) * (z - q.z)
+			if d >= md: break
+			md = d; mi = i
+	return _projeta_em(p, mi)
+func _projeta_em(p: Vector3, mi: int) -> Vector3:
 	var o := Vector3(p.x - pts[mi].x, 0, p.z - pts[mi].z); var t := dir[mi]; var h := Vector2(t.x, t.z).length()
 	var av := (o.x * t.x + o.z * t.z) / maxf(h * h, .01) ; var s := mi * passo + clampf(av * h, -passo, passo)
 	if not fechado: s = clampf(s, 0.0, L)
@@ -174,7 +191,15 @@ func _povoa() -> void:
 	_chao_vivo(); vida = null; if not Engine.is_editor_hint() and palco == "": vida = Vida.new(self); _pai.add_child(vida)
 ## No celular, miudezas e quadras distantes deixam de ser desenhadas: os prédios de longe têm malha própria.
 func _alcances() -> void:
-	if Engine.is_editor_hint() or Jogo.avancado(): return
+	var tl := not Engine.is_editor_hint() and not Jogo.avancado() and _q() < 2      # a torre de Brennand vem em dois detalhes no mesmo modelo
+	for t: Node3D in find_children("marco_cristal*", "Node3D", true, false): t.visible = String(t.name).ends_with("_leve") == tl
+	if Engine.is_editor_hint(): return
+	var cel := not Jogo.avancado(); var perto := {"miudo": [100.0, 160.0, 320.0, 600.0] if cel else [160.0, 280.0, 450.0, 600.0], "medio": [160.0, 260.0, 500.0, 900.0] if cel else [260.0, 420.0, 700.0, 900.0], "letra": [120.0, 180.0, 340.0, 600.0] if cel else [180.0, 300.0, 450.0, 600.0]}      # frisos, grades e letreiros dos prédios, separados por tools/importa_pista.gd: daí em diante têm menos de um ponto na tela
+	for g: String in perto:
+		for m: GeometryInstance3D in find_children(g + "_*", "GeometryInstance3D", true, false):
+			m.visibility_range_end = perto[g][_q()]; m.visibility_range_end_margin = 8.0
+			if cel: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _q() > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not cel: return
 	var A := {"predio": [520.0, 800.0, 0.0, 0.0], "muro": [170.0, 280.0, 450.0, 0.0], "enfeite": [130.0, 220.0, 380.0, 0.0], "fios": [90.0, 170.0, 300.0, 0.0], "abrigo": [200.0, 320.0, 0.0, 0.0], "barreira": [300.0, 450.0, 0.0, 0.0], "meiofio": [220.0, 350.0, 0.0, 0.0], "corrimao": [220.0, 350.0, 600.0, 0.0], "mureta": [320.0, 480.0, 0.0, 0.0], "deck": [260.0, 420.0, 700.0, 0.0], "leste": [450.0, 700.0, 0.0, 0.0], "alca": [450.0, 700.0, 0.0, 0.0], "dossel": [600.0, 900.0, 0.0, 0.0], "chao": [900.0, 1400.0, 0.0, 0.0], "pista": [900.0, 1400.0, 0.0, 0.0]}
 	for m: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		var k := String(m.name).split("_")[0].rstrip("0123456789L"); if k.begins_with("alca"): k = "alca"
@@ -189,7 +214,7 @@ func _luz_q() -> void:
 	sol.directional_shadow_mode = (DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q < 3 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS) if mv else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q > 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sol.directional_shadow_max_distance = ([45.0, 60.0, 110.0, 180.0] if mv else [65.0, 95.0, 200.0, 320.0])[q]; sol.directional_shadow_split_1 = .06 if q > 1 and not mv else .22; sol.directional_shadow_split_2 = .18 if not mv else .4; sol.directional_shadow_split_3 = .45 if not mv else .7; sol.directional_shadow_blend_splits = not mv or q > 1
 	if mundo and q == 2 and not mv: sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sol.directional_shadow_max_distance = 150.0; sol.directional_shadow_split_1 = .16      # na cidade aberta tudo é desenhado de novo para cada fatia de sombra
-	sol.light_angular_distance = 0.0 if q < 3 or mv else 1.2; sol.shadow_blur = [.9, 1.2, 1.6, 1.35][q]      # penumbra variável granula e pisca em movimento: só na Ultra
+	sol.light_angular_distance = 0.0; sol.shadow_blur = .6 if Engine.is_editor_hint() else Jogo.sombra()[1]      # a penumbra variável do motor sorteia por pixel e salpica todo o chão ensolarado: a daqui é fixa e curta
 	e.glow_enabled = q > (1 if mv else 0); if mv: return      # o resto só existe no renderizador do computador
 	e.ssao_enabled = q > 0; RenderingServer.environment_set_ssao_quality([0, 1, 2, 2][q] as RenderingServer.EnvironmentSSAOQuality, q < 3, .5, 2, 50.0, 220.0)
 	e.ssil_enabled = q > 2; e.ssr_enabled = q > 2; e.sdfgi_enabled = q > 2; e.volumetric_fog_enabled = q > 1

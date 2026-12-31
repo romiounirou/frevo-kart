@@ -324,5 +324,22 @@
   "imagens": [
    "mudanca_39_icone_na_derrapada_1.jpg"
   ]
+ },
+ {
+  "quando": "31/12/2026",
+  "titulo": "A torre de Brennand",
+  "texto": "A sombrinha da abertura agora pousa no chão do Marco Zero, sem atravessar as pedras. Atrás dela está a Torre de Cristal, refeita a partir de fotos: 32 metros, azulejo, malha de concreto e a flor no alto.",
+  "imagens": [
+   "mudanca_40_a_torre_de_brennand_1.jpg",
+   "mudanca_40_a_torre_de_brennand_2.png"
+  ]
+ },
+ {
+  "quando": "31/12/2026",
+  "titulo": "Imagem sem granulado",
+  "texto": "O grão de filme e os borrões sorteados enchiam a imagem de pontinhos, até no Ultra. Saíram, e as texturas finas ganharam versões próprias para longe. No celular, a sombra deixou de ser feita de pontos ao acaso.",
+  "imagens": [
+   "mudanca_41_imagem_sem_granulado_1.png"
+  ]
  }
 ]

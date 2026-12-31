@@ -20,3 +20,4 @@ ao_light_affect = 0.45
 vertex_color_use_as_albedo = true
 vertex_color_is_srgb = true
 albedo_color = Color(1, 1, 1, 1)
+metadata/rug = 0.891

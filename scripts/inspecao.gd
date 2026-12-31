@@ -175,7 +175,7 @@ func _desenha() -> void:
 	var cx := S.x * .5; _seta(Vector2(cx - 300, S.y - 114), 296, GESTOS[verbo][0], "verbo"); _seta(Vector2(cx + 4, S.y - 114), 296, lugares[lugar][0], "lugar")
 	for i in 4: _b(Rect2(cx - 300 + i * 122, S.y - 56, 112, 38), RITMO[i][0], "ritmo", i, ritmo == i)
 	_b(Rect2(cx + 188, S.y - 56, 112, 38), "+1 quadro", "quadro")
-	var c := _centro(); tela.draw_circle(c, 92, Color(Des.TINTA, .45)); tela.draw_arc(c, 92, 0, TAU, 48, Color(1, 1, 1, .5), 3.0, true); tela.draw_circle(c + manche * 58.0, 34, Color(1, 1, 1, .55)); _b(Rect2(c.x + 108, c.y - 76, 60, 58), "+", "sobe", 0, sobe > 0, 30); _b(Rect2(c.x + 108, c.y + 8, 60, 58), "–", "desce", 0, sobe < 0, 30)
+	var c := _centro(); Des.disco(tela, c, 92, Color(Des.TINTA, .45)); Des.anel(tela, c, 92, 3.0, Color(1, 1, 1, .5)); Des.disco(tela, c + manche * 58.0, 34, Color(1, 1, 1, .55)); _b(Rect2(c.x + 108, c.y - 76, 60, 58), "+", "sobe", 0, sobe > 0, 30); _b(Rect2(c.x + 108, c.y + 8, 60, 58), "–", "desce", 0, sobe < 0, 30)
 	if dados: _d_dados(m)
 	if not Jogo.movel():
 		for i in 2: Des.texto(tela, Des.g(), Vector2(cx, S.y - 146 + i * 21), ["WASD voa  ·  Q e E descem e sobem  ·  Shift acelera  ·  arraste para olhar", "roda aproxima  ·  espaço congela  ·  ponto anda 1 quadro  ·  setas trocam"][i], 17, Color.WHITE, {al = 1, ow = 5})

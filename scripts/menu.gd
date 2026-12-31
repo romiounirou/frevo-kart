@@ -23,6 +23,7 @@ var _fundo := "frevo"            # frevo (fitas) ou foto (cartões-postais passa
 var _corte: Control; var _tc := 1.0
 
 func _ready() -> void:
+	if Jogo.falta_montar(): Jogo.monta_shaders.call_deferred(); return
 	if not Jogo.cfg.viu_abertura and Jogo.args.is_empty() and DisplayServer.get_name() != "headless": Jogo.cfg.viu_abertura = true; Jogo.salva(); Jogo.ir_abertura.call_deferred(); return      # primeira vez: a abertura vem antes do menu. Marca antes de tocar: se o aparelho não aguentar, na próxima abre direto no menu
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); theme = Visual.tema()
 	RenderingServer.global_shader_parameter_set("noite", 0.0); RenderingServer.global_shader_parameter_set("molhado", 0.0)
@@ -32,13 +33,14 @@ func _ready() -> void:
 	elif Jogo.args.has("tela"): call(Jogo.args.tela)
 	elif Rede.ativa(): sala()
 	elif Rede.ultimo != "": rede()
+	elif Jogo.medida.get("novo", false): aparelho()
 	elif Jogo.carreira.x >= 0 and Jogo.na_carreira: Jogo.na_carreira = false; carreira()
 	else: inicio()
 	if Jogo.args.has("fotomenu"): _foto()
 func _foto() -> void:
 	for i in 40: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(Jogo.args.fotomenu); get_tree().quit()
+	get_viewport().get_texture().get_image().save_png(Jogo.args.fotomenu); Jogo.sai()
 func _process(d: float) -> void:
 	_t += d; queue_redraw(); if _vitrine and _vp.get_parent().visible: _traz_karts()
 	if _tc < 1.0: _tc = minf(1.0, _tc + d * 2.6); _corte.queue_redraw()
@@ -167,7 +169,7 @@ func inicio() -> void:
 	if not OS.has_feature("web"): v.add_child(_botao("Jogar em rede", rede, 390, 62))
 	var h0 := HBoxContainer.new(); h0.add_theme_constant_override("separation", 2); v.add_child(h0); h0.add_child(_botao("Opções", opcoes, 194, 56)); h0.add_child(_botao("Conquistas", conquistas, 194, 56))
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 2); v.add_child(h); h.add_child(_botao("Controles", ajuda, 194, 54)); h.add_child(_botao("Créditos", creditos, 194, 54))
-	if not OS.has_feature("web"): v.add_child(_botao("Sair", func(): get_tree().quit(), 194, 50))
+	if not OS.has_feature("web"): v.add_child(_botao("Sair", Jogo.sai, 194, 50))
 	_desliza(v.get_children()); p.grab_focus()
 	var ro := Control.new(); ro.mouse_filter = MOUSE_FILTER_IGNORE; _poe(ro, Rect2(0, 0, 10, 10), 1, 1); ro.draw.connect(func():
 		var c: float = 6.5; var id: String = Jogo.PISTAS[int(_t / c) % Jogo.PISTAS.size()]; Des.texto(ro, Des.t(), Vector2(-36, -44), Jogo.INFO[id][0], 26, Color.WHITE, {al = 2, ow = 9, inc = .12}); Des.texto(ro, Des.g(), Vector2(-36, -20), Jogo.INFO[id][1], 18, Des.OURO, {al = 2, ow = 6})); var t2 := ro.create_tween().set_loops(); t2.tween_callback(ro.queue_redraw); t2.tween_interval(.25)
@@ -211,7 +213,7 @@ func modos() -> void:
 	var tw := pn.create_tween().set_loops(); tw.tween_callback(pn.queue_redraw); tw.tween_interval(.016)
 	_botao_voltar(inicio); _desliza(bs); (foco if foco else bs[0]).grab_focus()
 func _des_cadeado(c: Control, p: Vector2) -> void:
-	c.draw_circle(p, 62, Color(Des.TINTA, .8)); c.draw_arc(p + Vector2(0, -12), 20, PI, TAU, 24, Des.OURO, 9.0, true); c.draw_rect(Rect2(p + Vector2(-30, -10), Vector2(60, 42)), Des.OURO); c.draw_circle(p + Vector2(0, 7), 6.5, Des.TINTA); c.draw_rect(Rect2(p + Vector2(-2.5, 8), Vector2(5, 14)), Des.TINTA)
+	Des.disco(c, p, 62, Color(Des.TINTA, .8)); c.draw_arc(p + Vector2(0, -12), 20, PI, TAU, 24, Des.OURO, 9.0, true); c.draw_rect(Rect2(p + Vector2(-30, -10), Vector2(60, 42)), Des.OURO); Des.disco(c, p + Vector2(0, 7), 6.5, Des.TINTA); c.draw_rect(Rect2(p + Vector2(-2.5, 8), Vector2(5, 14)), Des.TINTA)
 ## Mundo aberto: escolhe por qual bairro começar e mostra o que já se achou em cada um.
 func bairros() -> void:
 	_quem = 0; _limpa(garagem); _vitrine_visivel(false); _titulo("Por onde começar?"); var bs := []
@@ -245,7 +247,7 @@ func motos() -> void:
 	pn.draw.connect(func():
 		var z := pn.size; var i: int = Jogo.classe; var e := Des.mola((_t - est.t) * 3.0)
 		for k in 4:
-			var r: Rect2 = bs[k].get_rect(); var p := Vector2(r.end.x + 46, r.get_center().y); var eu: bool = k == i; pn.draw_circle(p + Vector2(3, 5), 41, Color(Des.TINTA, .4)); pn.draw_circle(p, 40, Des.TINTA); pn.draw_circle(p, 36, [Color("#12b5a6"), Des.VERM, Des.AZUL, Color("#f07a1a")][k] if eu else Color("#2b4fae")); var cc: PackedStringArray = Jogo.CLASSES_CC[k].split(" "); Des.texto(pn, Des.t(), p + Vector2(0, 9), cc[0], 34 if eu else 30, Color.WHITE, {al = 1, ow = 9}); Des.texto(pn, Des.g(), p + Vector2(0, 27), cc[1], 17, Color.WHITE, {al = 1, ow = 6})
+			var r: Rect2 = bs[k].get_rect(); var p := Vector2(r.end.x + 46, r.get_center().y); var eu: bool = k == i; Des.disco(pn, p + Vector2(3, 5), 41, Color(Des.TINTA, .4)); Des.disco(pn, p, 40, Des.TINTA); Des.disco(pn, p, 36, [Color("#12b5a6"), Des.VERM, Des.AZUL, Color("#f07a1a")][k] if eu else Color("#2b4fae")); var cc: PackedStringArray = Jogo.CLASSES_CC[k].split(" "); Des.texto(pn, Des.t(), p + Vector2(0, 9), cc[0], 34 if eu else 30, Color.WHITE, {al = 1, ow = 9}); Des.texto(pn, Des.g(), p + Vector2(0, 27), cc[1], 17, Color.WHITE, {al = 1, ow = 6})
 		var q := Rect2(z.x - 600 + (1.0 - e) * 60.0, z.y - 172, 560, 128); Des.quadro(pn, q, Des.AZUL, Des.NOITE, Color.WHITE, 4.0); var y := q.position.y + 34
 		for s in Des.linhas(Des.g(), Jogo.CLASSES_TX[i], 22, 500): Des.texto(pn, Des.g(), Vector2(q.position.x + 30, y), s, 22, Color.WHITE, {ow = 7}); y += 28
 		for j in 2:
@@ -255,23 +257,23 @@ func motos() -> void:
 	_botao_voltar(modos); _desliza(bs); bs[Jogo.classe].grab_focus()
 ## Emblema redondo de cada modo, desenhado na hora.
 func _des_emblema(c: Control, id: String, p: Vector2) -> void:
-	var T := Des.TINTA; c.draw_circle(p + Vector2(4, 6), 66, Color(T, .4)); c.draw_circle(p, 64, T); c.draw_circle(p, 58, Color.WHITE); c.draw_circle(p, 51, {"carreira": Color("#c2185b"), "rapida": Des.VERM, "copa": Des.AZUL, "tempo": Des.VERDE, "eliminacao": Color("#7a1fa3"), "batalha": Des.BRASA, "moedas": Color("#0c8f8f"), "passeio": Color("#2f86d6"), "livre": Color("#ff4fa0")}[id])
+	var T := Des.TINTA; Des.disco(c, p + Vector2(4, 6), 66, Color(T, .4)); Des.disco(c, p, 64, T); Des.disco(c, p, 58, Color.WHITE); Des.disco(c, p, 51, {"carreira": Color("#c2185b"), "rapida": Des.VERM, "copa": Des.AZUL, "tempo": Des.VERDE, "eliminacao": Color("#7a1fa3"), "batalha": Des.BRASA, "moedas": Color("#0c8f8f"), "passeio": Color("#2f86d6"), "livre": Color("#ff4fa0")}[id])
 	match id:
 		"carreira": TelaCarreira.estrela(c, p, 38, true)
 		"rapida":
 			c.draw_line(p + Vector2(-22, -30), p + Vector2(-22, 34), Color.WHITE, 6)
 			for i in 12: c.draw_rect(Rect2(p + Vector2(-18 + (i % 4) * 12, -30 + (i / 4) * 12), Vector2(12, 12)), T if (i % 4 + i / 4) % 2 == 0 else Color.WHITE)
 		"copa": c.draw_colored_polygon(PackedVector2Array([p + Vector2(-22, -28), p + Vector2(22, -28), p + Vector2(16, 4), p + Vector2(5, 12), p + Vector2(5, 22), p + Vector2(16, 30), p + Vector2(-16, 30), p + Vector2(-5, 22), p + Vector2(-5, 12), p + Vector2(-16, 4)]), Des.OURO); c.draw_arc(p + Vector2(-22, -14), 10, PI * .5, PI * 1.5, 12, Des.OURO, 5, true); c.draw_arc(p + Vector2(22, -14), 10, -PI * .5, PI * .5, 12, Des.OURO, 5, true)
-		"tempo": c.draw_circle(p + Vector2(0, 3), 31, Color.WHITE); c.draw_rect(Rect2(p + Vector2(-5, -40), Vector2(10, 10)), Color.WHITE); c.draw_line(p + Vector2(0, 3), p + Vector2(0, 3) + Vector2.from_angle(_t * 2.0) * 24, Des.VERM, 5, true); c.draw_circle(p + Vector2(0, 3), 4.5, T)
+		"tempo": Des.disco(c, p + Vector2(0, 3), 31, Color.WHITE); c.draw_rect(Rect2(p + Vector2(-5, -40), Vector2(10, 10)), Color.WHITE); c.draw_line(p + Vector2(0, 3), p + Vector2(0, 3) + Vector2.from_angle(_t * 2.0) * 24, Des.VERM, 5, true); Des.disco(c, p + Vector2(0, 3), 4.5, T)
 		"eliminacao": Des.texto(c, Des.t(), p + Vector2(0, 21), str(20 - int(_t * 2.0) % 20), 58, Color.WHITE, {al = 1, ow = 12})
 		"batalha":
-			for q in [[Vector2(-20, -6), Des.OURO], [Vector2(20, -6), Des.AZUL], [Vector2(0, -16), Des.VERM]]: var b: Vector2 = p + q[0] + Vector2(0, sin(_t * 2.0 + q[0].x) * 2.0); c.draw_line(b, p + Vector2(0, 38), Color.WHITE, 2, true); c.draw_circle(b, 18, T); c.draw_circle(b, 15.5, q[1]); c.draw_circle(b + Vector2(-5, -6), 3.6, Color(1, 1, 1, .7))
+			for q in [[Vector2(-20, -6), Des.OURO], [Vector2(20, -6), Des.AZUL], [Vector2(0, -16), Des.VERM]]: var b: Vector2 = p + q[0] + Vector2(0, sin(_t * 2.0 + q[0].x) * 2.0); c.draw_line(b, p + Vector2(0, 38), Color.WHITE, 2, true); Des.disco(c, b, 18, T); Des.disco(c, b, 15.5, q[1]); Des.disco(c, b + Vector2(-5, -6), 3.6, Color(1, 1, 1, .7))
 		"moedas":
-			for i in 3: var b := p + Vector2(-14 + i * 14, 14 - i * 13); c.draw_circle(b, 23, T); c.draw_circle(b, 20, Des.OURO); c.draw_circle(b, 14, Color("#f2a900")); Des.texto(c, Des.t(), b + Vector2(0, 9), "F", 24, Color.WHITE, {al = 1})
+			for i in 3: var b := p + Vector2(-14 + i * 14, 14 - i * 13); Des.disco(c, b, 23, T); Des.disco(c, b, 20, Des.OURO); Des.disco(c, b, 14, Color("#f2a900")); Des.texto(c, Des.t(), b + Vector2(0, 9), "F", 24, Color.WHITE, {al = 1})
 		"livre":      # rosa dos ventos
 			for i in 8: var a := i * PI / 4.0 + sin(_t * .8) * .12; var g := 38.0 if i % 2 == 0 else 22.0; var w := Vector2.from_angle(a + PI * .5) * 8.0; var o := Vector2.from_angle(a) * g; c.draw_colored_polygon(PackedVector2Array([p, p + w, p + o]), Color.WHITE); c.draw_colored_polygon(PackedVector2Array([p, p + o, p - w]), T)
-			c.draw_circle(p, 7, Des.OURO)
-		"passeio": c.draw_rect(Rect2(p + Vector2(-30, -16), Vector2(60, 42)), Color.WHITE); c.draw_rect(Rect2(p + Vector2(-13, -26), Vector2(26, 12)), Color.WHITE); c.draw_circle(p + Vector2(0, 5), 16, T); c.draw_circle(p + Vector2(0, 5), 11, Color("#7fd0ff"))
+			Des.disco(c, p, 7, Des.OURO)
+		"passeio": c.draw_rect(Rect2(p + Vector2(-30, -16), Vector2(60, 42)), Color.WHITE); c.draw_rect(Rect2(p + Vector2(-13, -26), Vector2(26, 12)), Color.WHITE); Des.disco(c, p + Vector2(0, 5), 16, T); Des.disco(c, p + Vector2(0, 5), 11, Color("#7fd0ff"))
 var _p1 := "passista"
 var _quem := 0                  # qual jogador está escolhendo
 func pilotos() -> void:
@@ -326,6 +328,8 @@ func pistas() -> void: _tela_pistas(false, func(): Jogo.ir_corrida())
 
 func opcoes() -> void:
 	_limpa(inicio); _vitrine_visivel(true, true); _titulo_atual = "Opções"; var o := TelaOpcoes.new(); o.voltar.connect(inicio); _pag.add_child(o)
+func aparelho() -> void:
+	Jogo.medida.novo = false; _limpa(opcoes); _vitrine_visivel(false); _fundo = "nada"; _titulo_atual = "Teste do aparelho"; var s := TelaAparelho.new(); _voltar = s.volta; s.voltar.connect(opcoes); s.testa.connect(Jogo.testa_aparelho); _pag.add_child(s)
 func ajuda() -> void:
 	_limpa(inicio); _vitrine_visivel(false); _titulo("Controles"); var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; _pag.add_child(c); c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	c.draw.connect(func():

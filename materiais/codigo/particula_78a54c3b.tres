@@ -1,0 +1,20 @@
+[gd_resource type="ParticleProcessMaterial" format=3]
+
+[sub_resource type="Gradient" id="Gradient_phepe"]
+offsets = PackedFloat32Array(0, 0.7, 1)
+colors = PackedColorArray(0.9, 0.95, 1, 0.55, 0.9, 0.95, 1, 0.4, 0.9, 0.95, 1, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_rnla8"]
+gradient = SubResource("Gradient_phepe")
+
+[resource]
+inherit_velocity_ratio = 0.3
+direction = Vector3(0, 0.75, 1)
+spread = 24.0
+initial_velocity_min = 2.0
+initial_velocity_max = 5.4
+gravity = Vector3(0, -11, 0)
+scale_min = 0.4
+scale_max = 1.2
+color_ramp = SubResource("GradientTexture1D_rnla8")
+anim_offset_max = 1.0

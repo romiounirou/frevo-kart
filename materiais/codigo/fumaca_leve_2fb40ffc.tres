@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/fumaca_leve.gdshader" id="1_mwdb3"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_mwdb3")
+shader_parameter/cor = null
+shader_parameter/macio = null
+shader_parameter/brilho = null

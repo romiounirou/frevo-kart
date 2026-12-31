@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/faisca.gdshader" id="1_4gysx"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_4gysx")
+shader_parameter/cor = null
