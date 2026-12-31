@@ -341,5 +341,21 @@
   "imagens": [
    "mudanca_41_imagem_sem_granulado_1.png"
   ]
+ },
+ {
+  "quando": "31/12/2026",
+  "titulo": "Mais leve no celular",
+  "texto": "No celular, frisos, grades e letreiros somem na distância em que teriam um ponto na tela, e os prédios vão em pedaços. O Recife Antigo caiu de 893 para 604 mil triângulos por quadro, e a Orla, de 476 para 207 mil.",
+  "imagens": [
+   "mudanca_42_mais_leve_no_celular_1.png"
+  ]
+ },
+ {
+  "quando": "31/12/2026",
+  "titulo": "Sotaque do Recife",
+  "texto": "O narrador passou a falar como se fala na cidade: S chiado em festa, T seco em noite, R soprado em motor. O sotaque foi escrito som a som, e um reconhecedor de fala ajudou a escolher o ritmo mais claro de cada frase.",
+  "imagens": [
+   "mudanca_43_sotaque_do_recife_1.png"
+  ]
  }
 ]

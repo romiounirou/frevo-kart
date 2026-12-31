@@ -45,7 +45,7 @@ func no3d(pai: Node, n: String, db: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new(); p.stream = _som(n, true); p.volume_db = db; p.bus = "Efeitos"; p.unit_size = 7.0; p.max_distance = 75.0; p.max_db = 0.0; p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 	pai.add_child(p); p.play.call_deferred(randf()); return p
 
-## Narração (Kokoro, tools/09_narracao.py). peso 0: comentário, só quando há silêncio; 1: momento importante; 2: corta o que estiver sendo dito.
+## Narração (Kokoro com sotaque do Recife, tools/09_narracao.py). peso 0: comentário, só quando há silêncio; 1: momento importante; 2: corta o que estiver sendo dito.
 var _loc: AudioStreamPlayer
 var _falas := {}; var _dita := {}; var _livre := 0.0; var _peso := 0
 func narra(n: String, peso := 0) -> bool:

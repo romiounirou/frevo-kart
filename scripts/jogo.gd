@@ -144,15 +144,18 @@ func _ready() -> void:
 
 ## Fechar no meio de uma carga podia deixar o programa preso na memória, sem janela: para sair, o motor espera as linhas de trabalho ficarem vazias, e a que dormiu
 ## com a fila de tarefas lentas ainda cheia nunca mais é acordada. Aqui a fila anda até o fim antes de sair: a tarefa que não faz nada entra por último e só termina
-## depois das outras; na terceira volta não sobrou nada. Prova: testes/saida.tscn (com --direto, sai como antes).
+## depois das outras; na terceira volta não sobrou nada. Se a placa ainda está preparando os desenhos da rua, a fila leva uns segundos: a janela some logo e o resto acaba
+## escondido. No celular não há janela para esconder, e quem fechou quer sair já: passados três segundos, fecha de vez (tudo já foi salvo). Prova: testes/saida.tscn (com --direto, sai como antes).
 var _saindo := false
 func sai(codigo := 0) -> void:
 	if _saindo: return
-	_saindo = true; get_tree().paused = true; RenderingServer.render_loop_enabled = false; var t0 := Time.get_ticks_msec()
+	_saindo = true; get_tree().paused = true; RenderingServer.render_loop_enabled = false; AudioServer.set_bus_mute(0, true); var t0 := Time.get_ticks_msec(); var celular := OS.get_name() in ["Android", "iOS"]; var some := not celular
 	for i in 3:
 		var t := WorkerThreadPool.add_task(func() -> void: pass)
 		while not WorkerThreadPool.is_task_completed(t):
-			if Time.get_ticks_msec() - t0 > 8000: OS.kill(OS.get_process_id())
+			var d := Time.get_ticks_msec() - t0
+			if some and d > 250: some = false; DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+			if d > (3000 if celular else 25000): OS.kill(OS.get_process_id())
 			await get_tree().process_frame
 		WorkerThreadPool.wait_for_task_completion(t)
 	get_tree().quit(codigo)
@@ -182,10 +185,17 @@ func monta_shaders(volta := true) -> void:
 	var t0 := Time.get_ticks_msec()
 	var cl := CanvasLayer.new(); cl.layer = 60; add_child(cl); var c: Control = preload("res://scripts/tela_carga.gd").new(); c.titulo = "Frevo Kart"; c.sub = "Pintando a rua: só na primeira vez"; cl.add_child(c)
 	while not _acordado: await get_tree().process_frame
-	var l := DirAccess.get_files_at("res://materiais/codigo"); var g := []
-	for i in l.size():
-		g.append(load("res://materiais/codigo/" + l[i].trim_suffix(".remap"))); c.progresso = float(i + 1) / l.size()
-		for k in 2: await get_tree().process_frame
+	var l := DirAccess.get_files_at("res://materiais/codigo"); var g := []; var v := SubViewport.new(); v.size = Vector2i(16, 16); v.own_world_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var ca := Camera3D.new(); var am := Environment.new(); am.background_mode = Environment.BG_SKY; am.sky = Sky.new(); ca.environment = am; v.add_child(ca); ca.current = true; var cubo := MeshInstance3D.new(); cubo.mesh = BoxMesh.new(); cubo.position.z = -2.0; v.add_child(cubo)
+	var po := GPUParticles3D.new(); po.amount = 1; po.draw_pass_1 = QuadMesh.new(); po.position.z = -2.0; v.add_child(po); var pano := ColorRect.new(); pano.size = Vector2(16, 16); v.add_child(pano); add_child(v)
+	for i in l.size():      # um por vez, e cada um desenhado num cantinho: é o desenho que espera o shader ficar pronto. Todos juntos na fila poderiam travar o motor
+		var m: Material = load("res://materiais/codigo/" + l[i].trim_suffix(".remap")); g.append(m); var modo: int = m.shader.get_mode() if m is ShaderMaterial else -1
+		if m is ParticleProcessMaterial or modo == Shader.MODE_PARTICLES: po.process_material = m
+		elif modo == Shader.MODE_SKY: am.sky.sky_material = m
+		elif modo == Shader.MODE_CANVAS_ITEM or m is CanvasItemMaterial: pano.material = m
+		else: cubo.material_override = m
+		c.progresso = float(i + 1) / l.size(); for k in 2: await get_tree().process_frame
+	v.queue_free()
 	var f := FileAccess.open(MONTADOS, FileAccess.WRITE); if f: f.store_string(_marca_shaders()); f.close()
 	if args.has("monta"): print("shaders montados: %d em %.1f s" % [l.size(), (Time.get_ticks_msec() - t0) / 1000.0]); args.erase("monta")
 	if volta: get_tree().reload_current_scene(); await get_tree().process_frame; await get_tree().process_frame

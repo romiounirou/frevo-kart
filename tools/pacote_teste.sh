@@ -6,7 +6,7 @@
 set -e
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"; D="$(realpath -m "${1:?diga a pasta de saída}")"; COPIA="${COPIA_MAC:-/tmp/frevo-kart-mac}"      # a mesma cópia dos outros pacotes: não importa tudo de novo
 mkdir -p "$COPIA" "$D"; (cd "$COPIA" && for x in *; do [ "$x" = "*" ] || rm -rf -- "./$x"; done)
-(cd "$RAIZ" && tar cf - --exclude=./.git --exclude=./.godot --exclude=./livro --exclude=./previas --exclude=./docs --exclude=./texturas/hd .) | tar xf - -C "$COPIA"
+(cd "$RAIZ" && tar cf - --exclude=./.git --exclude=./.env --exclude=./.godot --exclude=./livro --exclude=./previas --exclude=./docs --exclude=./texturas/hd .) | tar xf - -C "$COPIA"
 # flush_stdout: o jogo pronto só solta o que escreve em blocos, e o laboratório lê a saída dele para saber a hora de derrubar a rede
 sed -i 's|^run/main_scene=.*|run/main_scene="res://testes/rede.tscn"\nrun/flush_stdout_on_print=true|; s|^textures/vram_compression/import_s3tc_bptc=true|&\ntextures/vram_compression/import_etc2_astc=true|' "$COPIA/project.godot"
 sed -i 's|testes/\*,||' "$COPIA/export_presets.cfg"

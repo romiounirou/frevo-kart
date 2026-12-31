@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "pele"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+roughness = 0.583
+normal_enabled = true
+normal_scale = 0.45
+rim = 0.25
+rim_tint = 0.8
+ao_light_affect = 0.45
+ao_texture_channel = 1
+subsurf_scatter_strength = 0.32
+subsurf_scatter_skin_mode = true
+uv1_scale = Vector3(2.8571, 2.8571, 1)
+metadata/rug = 0.583

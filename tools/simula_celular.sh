@@ -6,7 +6,7 @@ set -e
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"; SAIDA="$(realpath -m "${1:-/tmp/frevo-kart-celular}")"; COPIA="${COPIA_MAC:-/tmp/frevo-kart-mac}"; mkdir -p "$COPIA" "$SAIDA"
 if [ -z "$PRONTA" ]; then
 	(cd "$COPIA" && for x in *; do [ "$x" = "*" ] || rm -rf -- "./$x"; done)
-	(cd "$RAIZ" && tar cf - --exclude=./.git --exclude=./.godot --exclude=./livro --exclude=./previas --exclude=./docs --exclude=./texturas/hd .) | tar xf - -C "$COPIA"
+	(cd "$RAIZ" && tar cf - --exclude=./.git --exclude=./.env --exclude=./.godot --exclude=./livro --exclude=./previas --exclude=./docs --exclude=./texturas/hd .) | tar xf - -C "$COPIA"
 	sed -i 's|^textures/vram_compression/import_s3tc_bptc=true|&\ntextures/vram_compression/import_etc2_astc=true|' "$COPIA/project.godot"
 	python3 "$RAIZ/tools/reduz_ceus.py" "$COPIA/texturas/ceus" 2048
 	godot --headless --path "$COPIA" --import > "$COPIA/../frevo-kart-celular-import.txt" 2>&1

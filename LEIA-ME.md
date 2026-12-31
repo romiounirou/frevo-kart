@@ -375,7 +375,7 @@ O jogo em rede pede duas permissões no Android (internet e receber difusão no 
 
 No celular o jogo usa o modo Mobile do Godot. A folhagem é própria (`shaders/folha_leve.gdshader`) e, em Baixa e Média, rua, paredes e água usam os shaders `*_leve`, com bem menos leituras por pixel. A resolução do 3D vai de 540 linhas (Baixa) a 1080 (Ultra), e a simulação roda a 60 passos por segundo, metade do computador. Trânsito, pedestres, aves, pipas e barcos são calculados noutro núcleo (`scripts/vida.gd`).
 
-**Peso.** Na importação de cada pista, `tools/importa_pista.gd` separa dos prédios o que de longe não se vê: frisos, grades e caixilhos, aparelhos e guarda-corpos, letreiros. Eram mais da metade dos triângulos no Recife Antigo, desenhados até meio quilômetro à frente e outra vez na sombra. Agora cada grupo some na distância em que teria um ponto na tela (`Pista._alcances()`).
+**Peso.** Na importação de cada pista, `tools/importa_pista.gd` separa dos prédios o que de longe não se vê: frisos, grades e caixilhos, aparelhos e guarda-corpos, letreiros. Eram de 41% a 71% dos triângulos dos prédios, desenhados até meio quilômetro à frente e outra vez na sombra. Agora cada grupo some na distância em que teria um ponto na tela (`Pista._alcances()`). O que sobra, paredes e telhados, vai em pedaços de 85 m, e a placa só recebe os que a câmera vê. Na Baixa do celular, contando a sombra, o Recife Antigo caiu de 893 para 604 mil triângulos por quadro, e a Orla de Boa Viagem, de 476 para 207 mil.
 
 **Calor.** Em Quadros, o Equilibrado (padrão) corre a 60 enquanto o aparelho está frio e passa a uma fração exata da tela quando ele amorna: 40 quadros em telas de 120 Hz, 45 nas de 90 Hz e 30 nas de 60 Hz. Se o Android não informar a temperatura, fica na fração desde o começo. O Livre não tem limite: pede confirmação antes de ligar, e o calor só mexe na imagem, nunca nos quadros; se o aparelho esquentar, a corrida mostra um aviso. Na pausa e no menu parado o jogo cai para 30. Com a Fluidez em Automática ele lê a folga de temperatura do Android a cada 10 segundos e alivia em três degraus: menos nitidez e sombra mais curta, menos quadros e, por fim, o mínimo. A imagem volta inteira quando o aparelho esfria. O Medidor mostra essa folga: 100% é quando o Android começa a frear.
 
@@ -408,10 +408,18 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `itens.py` | Os itens da corrida |
 | `pecas.py` | Carrocerias, rodas e enfeites da garagem |
 | `soltos.py` | Objetos que os karts derrubam e bichos das ruas |
+| `torre.py` | A Torre de Cristal, as esculturas e o molhe de pedra. Usado pelo gerador de pistas |
+| `formas.py` | Folha de discos e anéis dos painéis (`texturas/formas.png`). A de itens vem de `testes/icones_itens.tscn` |
 | `08_mapa_geral.py` | Mapa das duas cidades na seleção de pistas |
-| `09_narracao.py` | Falas do narrador, com o Kokoro |
+| `09_narracao.py` | Falas do narrador: Kokoro com sotaque do Recife ou, se houver uma escolhida, a voz da ElevenLabs |
+| `sotaque.py` | O sotaque do Recife para o Kokoro: S chiado, T e D secos em "noite" e "dia", R soprado, "ou" e "ei" curtos |
 | `10_sombras.py` | Modelos leves dos karts, usados só para a sombra |
 | `comprime_cenas.py` | Encolhe as pistas na exportação, sem perda. Precisa de `pip install zstandard` |
+| `importa_pista.gd` | Roda sozinho ao importar uma pista: separa frisos, grades e letreiros dos prédios em pedaços, que somem de longe |
+| `ajustes_celular.py` | Roda na exportação para Android: grava no pacote os ajustes de imagem do celular, para os shaders prontos servirem |
+| `simula_celular.sh` | Pacote do Linux com os ajustes do celular, para medir aqui o que o APK faz |
+| `confere_texturas.py` | Diz se alguma textura ficou sem versões menores ou sem compressão |
+| `voz.py` | Procura, cria e prova vozes da ElevenLabs para a narração |
 | `pacote_hd.gd` | Junta as texturas em alta em `hd.pck` |
 | `rotas.py`, `marcos.py`, `linha.py` | Percursos, monumentos e linha de corrida dos rivais |
 | `esculpe.py`, `pilotos.py` | Escultura dos pilotos (todos, menos o Quackbo) |
@@ -584,5 +592,5 @@ Dá para acrescentar imagens no fim do comando.
 - **Quackbo:** personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D.
 - **Tung Tung Tung Sahur:** personagem de um meme da internet, criado por terceiros. **Verifique os direitos antes de vender ou publicar o jogo comercialmente**, ou retire o personagem.
 - **Demais modelos, texturas, sons e músicas:** criados para este jogo.
-- **Narração:** voz sintética Kokoro (modelo aberto, licença Apache 2.0), gerada por `tools/09_narracao.py`.
+- **Narração:** voz sintética Kokoro (modelo aberto, licença Apache 2.0), gerada por `tools/09_narracao.py`, com o sotaque do Recife escrito som a som em `tools/sotaque.py`.
 - **Motor:** Godot Engine, licença MIT.

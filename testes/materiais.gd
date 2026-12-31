@@ -25,7 +25,7 @@ func _pega(m: Material) -> void:
 	if m.next_pass: _pega(m.next_pass)
 	var aliviado: bool = m is BaseMaterial3D and Visual.leve() and Visual._mat.values().has(m)      # no celular, a versão leve só existe em código
 	if m.resource_path != "" and not m.resource_path.begins_with("local://") and not aliviado: return      # já está num arquivo do jogo
-	var c := chave(m); if not _achei.has(c): _achei[c] = m
+	var c := chave(m); if not _achei.has(c): _achei[c] = _limpa(m)      # cópia na hora: o material do jogo muda com a qualidade, e o guardado mudava junto
 func _malha(x: Mesh) -> void: if x: for i in x.get_surface_count(): _pega(x.surface_get_material(i))
 ## O texto no meio da rua (placas, nomes sobre os karts) usa um material que o motor cria por dentro: este é igual, para o shader sair pronto também.
 func _letra(l: Label3D) -> void:
@@ -49,7 +49,7 @@ func _modelos() -> void:
 		if not a.ends_with(".glb"): continue
 		var v: Node = (load("res://modelos/" + a) as PackedScene).instantiate()
 		for g in v.find_children("*", "MeshInstance3D", true, false):
-			if g.mesh: for i in g.mesh.get_surface_count(): var m: Material = g.mesh.surface_get_material(i); if m and "::" in m.resource_path and not _achei.has(chave(m)): _achei[chave(m)] = m
+			if g.mesh: for i in g.mesh.get_surface_count(): var m: Material = g.mesh.surface_get_material(i); if m and "::" in m.resource_path and not _achei.has(chave(m)): _achei[chave(m)] = _limpa(m)
 		v.free()
 ## Uma cópia só com o que muda o shader: nada de imagem gerada na hora, que encheria o arquivo.
 func _limpa(m: Material) -> Material:
@@ -61,7 +61,8 @@ func _ready() -> void:
 	await get_tree().process_frame; get_tree().current_scene = null; var A: Dictionary = Jogo.args.duplicate(); var q0 := int(Jogo.cfg.qualidade)
 	_modelos(); print("  modelos: %d materiais provisórios" % _achei.size())
 	for q in ([0, 1, 3] if not Jogo.avancado() else [0, 3] if not A.has("q") else [int(A.q)]):
-		Jogo.cfg.qualidade = q
+		Jogo.cfg.qualidade = q; Visual.troca_qualidade()      # sem isto, os materiais guardados ficavam no jeito da qualidade anterior, e a Média saía do pacote com dois faltando
+		for f in DirAccess.get_files_at("res://materiais"): if f.ends_with(".tres"): _pega(Visual.material(f.get_basename()))
 		for x: Array in CENAS:
 			Jogo.args = {"auto": "1", "muda": "1"}; for k in ["movel", "toque"]: if A.has(k): Jogo.args[k] = "1"
 			Jogo.modo = x[0] if x[0] != "menu" else "rapida"
@@ -75,16 +76,22 @@ func _ready() -> void:
 	for a in DirAccess.get_files_at("res://shaders"):
 		if a.ends_with(".gdshader"): var m := ShaderMaterial.new(); m.shader = load("res://shaders/" + a); _pega(m)
 	for a in DirAccess.get_files_at("res://materiais"):
-		if a.ends_with(".tres"): var m: Material = ResourceLoader.load("res://materiais/" + a, "", ResourceLoader.CACHE_MODE_IGNORE); if not _achei.has(chave(m)): _achei[chave(m)] = m
+		if a.ends_with(".tres"): var m: Material = ResourceLoader.load("res://materiais/" + a, "", ResourceLoader.CACHE_MODE_IGNORE); if not _achei.has(chave(m)): _achei[chave(m)] = _limpa(m)
 	var tem := {}
 	for a in DirAccess.get_files_at(PASTA): if a.ends_with(".tres"): tem[chave(load(PASTA + a))] = a
 	var falta := _achei.keys().filter(func(k): return not tem.has(k))
 	if A.has("confere"): for k in falta: print("  falta: ", k)
-	if A.has("confere"): print("MATERIAIS: ", "PASSOU (%d)" % tem.size() if falta.is_empty() else "FALHOU: %d fora da pasta; rode sem --confere" % falta.size()); get_tree().quit(); return
+	if A.has("confere"): print("MATERIAIS: ", "PASSOU (%d)" % tem.size() if falta.is_empty() and _nomes_certos() else "FALHOU: %d fora da pasta; rode sem --confere" % falta.size()); get_tree().quit(); return
 	DirAccess.make_dir_recursive_absolute(PASTA)
 	if A.has("do_zero"): for k in tem: if not _achei.has(k): DirAccess.remove_absolute(PASTA + tem[k])
-	for k: String in falta: ResourceSaver.save(_limpa(_achei[k]), PASTA + _nome(_achei[k]) + "_" + k.md5_text().left(8) + ".tres")
-	print("gravados: ", falta.size(), " novos; na pasta: ", DirAccess.get_files_at(PASTA).size()); print("MATERIAIS: PASSOU"); get_tree().quit()
+	for k: String in falta: ResourceSaver.save(_achei[k], PASTA + _nome(_achei[k]) + "_" + k.md5_text().left(8) + ".tres")
+	print("gravados: ", falta.size(), " novos; na pasta: ", DirAccess.get_files_at(PASTA).size()); print("MATERIAIS: ", "PASSOU" if _nomes_certos() else "FALHOU"); get_tree().quit()
+## O nome de cada arquivo sai do que ele guarda: se não bate, o exemplar foi gravado no estado errado.
+func _nomes_certos() -> bool:
+	var ok := true
+	for a in DirAccess.get_files_at(PASTA):
+		if a.ends_with(".tres") and a.get_basename().right(8) != chave(ResourceLoader.load(PASTA + a, "", ResourceLoader.CACHE_MODE_IGNORE)).md5_text().left(8): ok = false; print("  nome não bate com o conteúdo: ", a)
+	return ok
 func _nome(m: Material) -> String:
 	if m is ShaderMaterial: return m.shader.resource_path.get_file().get_basename() if m.shader.resource_path != "" else "shader"
 	return "particula" if m is ParticleProcessMaterial else "tela" if m is CanvasItemMaterial else "comum"

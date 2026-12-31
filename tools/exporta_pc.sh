@@ -5,7 +5,7 @@ set -e
 case "$1" in windows) N=Windows; X=FrevoKart.exe;; linux) N=Linux; X=FrevoKart.x86_64;; *) echo "uso: tools/exporta_pc.sh windows|linux [saida.zip]"; exit 2;; esac
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"; SAIDA="$(realpath -m "${2:-$RAIZ/../entrega/FrevoKart-$N.zip}")"; COPIA="${COPIA_MAC:-/tmp/frevo-kart-mac}"
 mkdir -p "$COPIA" "$(dirname "$SAIDA")"; (cd "$COPIA" && for x in *; do [ "$x" = "*" ] || rm -rf -- "./$x"; done)
-(cd "$RAIZ" && tar cf - --exclude=./.git --exclude=./.godot --exclude=./livro --exclude=./previas --exclude=./docs --exclude=./texturas/hd .) | tar xf - -C "$COPIA"
+(cd "$RAIZ" && tar cf - --exclude=./.git --exclude=./.env --exclude=./.godot --exclude=./livro --exclude=./previas --exclude=./docs --exclude=./texturas/hd .) | tar xf - -C "$COPIA"
 sed -i 's|^textures/vram_compression/import_s3tc_bptc=true|&\ntextures/vram_compression/import_etc2_astc=true|' "$COPIA/project.godot"
 godot --headless --path "$COPIA" --import > "$COPIA/../frevo-kart-$1-import.txt" 2>&1
 python3 "$RAIZ/tools/comprime_cenas.py" "$COPIA"; rm -rf "$COPIA/.godot/exported"      # o que ficou de outra exportação faz o Godot pular materiais já vistos, e os shaders deles não entram

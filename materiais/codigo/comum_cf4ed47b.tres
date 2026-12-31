@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "areia"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+roughness = 0.929
+normal_enabled = true
+normal_scale = 0.8
+ao_light_affect = 0.45
+ao_texture_channel = 1
+uv1_scale = Vector3(0.1667, 0.1667, 1)
+metadata/rug = 0.929

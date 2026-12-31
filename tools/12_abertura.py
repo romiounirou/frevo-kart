@@ -91,12 +91,11 @@ SN=P['taco']+4.75; tn=np.arange(int(3*SR))/SR; poe(sum(np.sin(2*np.pi*fr*tn)*a*n
 for a,p in((0,-.4),(.1,.3),(.22,0)): L=int(5.5*SR); y=np.interp(np.cumsum(np.interp(np.arange(L)/SR,[0,.4,2.2,5.5],[.8+a,1.5,2.2,1.6])*(1+a*.3))%(len(mo)-2),np.arange(len(mo)),mo); poe(y*np.interp(np.arange(L)/SR,[0,.1,2.4,5.5],[0,1,.8,0]),P['largada']+a*.6,.34,p)
 poe(som('largou'),P['largada'],.4); poe(som('turbo'),P['largada']+.15,.5); poe(som('rojao'),P['largada']+2.6,.35,-.4); poe(som('rojao'),P['largada']+3.7,.35,.4); poe(som('rojao'),P['titulo']+.1,.45); LT=P['titulo']+4.6; poe(lat[:int(.45*SR)] if len(lat)>SR*.45 else lat,LT,.9)
 # ------------------------------------------------ falas
-from kokoro_onnx import Kokoro
-K=Kokoro(f'{sys.argv[1]}/kokoro-v1.0.onnx',f'{sys.argv[1]}/voices-v1.0.bin'); LEG=[]
+K=N.kokoro(sys.argv[1]); LEG=[]
 NARRA=['Tem dia que o Recife para.','Quarenta graus. Nem o vento quer trabalhar.','Só que no Recife, ninguém fica parado por muito tempo.','Frevo Kart!']
 NA=dict(zip(NARRA,N.narrador()(NARRA,1.))) if os.path.exists(f'{R}/dados/voz.json') else {}
 def fala(quem,txt,t,voz='pm_alex',vel=1.0,k=1.0,v=.85,eco=.10,pan=0.,leg=None):
-    x,sr=NA[txt] if not quem and txt in NA else K.create(txt,voice=voz,speed=vel/k,lang='pt-br'); y=N.trata(x,sr,eco); y=np.interp(np.arange(0,len(y)-1,k*sr/SR),np.arange(len(y)),y); a,b=int(t*SR),min(n,int(t*SR)+len(y))
+    x,sr=NA[txt] if not quem and txt in NA else K(txt,voz,vel/k); y=N.trata(x,sr,eco); y=np.interp(np.arange(0,len(y)-1,k*sr/SR),np.arange(len(y)),y); a,b=int(t*SR),min(n,int(t*SR)+len(y))
     X[a:b]*=(1-.45*np.minimum(1,np.minimum(np.arange(b-a),np.arange(b-a)[::-1])/(.12*SR)))[:,None]; poe(y,t,v,pan); LEG.append([round(t,2),round(t+max(1.5,len(y)/SR-.35),2),quem,leg or txt]); return len(y)/SR
 fala('','Tem dia que o Recife para.',1.3,vel=.92,leg='Tem dia que o Recife para.'); fala('','Quarenta graus. Nem o vento quer trabalhar.',3.7,vel=.95)
 fala('Menino','Só um pouquinho...',12.95,'pf_dora',.92,1.30,.62,.05)
@@ -105,7 +104,7 @@ fala('La Ursa','A La Ursa quer dinheiro.',P['pedagio']+1.0,'pm_santa',.95,.80,1.
 LEG.append([round(Q,2),round(Q+.9,2),'Quackbo','Quack.'])
 PR=P['pedagio']+7.75
 for i,(voz,k,dt,pn_) in enumerate((('pm_alex',1.0,0,-.3),('pf_dora',1.0,.02,.4),('pm_santa',.86,.035,-.6),('pf_dora',1.22,.01,.6),('pm_alex',.9,.05,.2),('pf_dora',1.1,.045,-.5),('pm_alex',1.12,.03,.7),('pm_santa',1.05,.06,0))):
-    x,sr=K.create('Pirangueiro!',voice=voz,speed=1.05/k,lang='pt-br'); y=N.trata(x,sr,.3); poe(np.interp(np.arange(0,len(y)-1,k*sr/SR),np.arange(len(y)),y),PR+dt,.36,pn_)
+    x,sr=K('Pirangueiro!',voz,1.05/k); y=N.trata(x,sr,.3); poe(np.interp(np.arange(0,len(y)-1,k*sr/SR),np.arange(len(y)),y),PR+dt,.36,pn_)
 LEG.append([round(PR,2),round(PR+1.5,2),'Todo mundo','PIRANGUEIRO!'])
 fala('','Só que no Recife, ninguém fica parado por muito tempo.',P['largada']+2.2,vel=1.0,v=1.05,leg='Só que no Recife ninguém fica parado por muito tempo.')
 fala('','Frevo Kart!',P['titulo']+1.6,vel=1.0,v=1.0)

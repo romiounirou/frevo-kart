@@ -7,6 +7,7 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - **O Quackbo não muda.** Ele vem de `tools/fontes/quackbo.glb` e é a régua de qualidade dos outros pilotos.
 - **Amandinha** é bailarina, ruiva e de olhos castanhos. **Mel Cabrita** é uma maltês branca de pelo comprido. A **capivara** é fofinha. **MC Passinho** dança brega funk; **Zé do Governo** veste a camisa do governo, com o nome e a bandeira de Pernambuco e sem logotipo de gestão. Fotos enviadas pelo autor servem só de referência e não entram no repositório nem no livro.
 - **Carreira** (`scripts/carreira.gd`): oito pilotos ficam sempre abertos (Passista, Amandinha, Mel, MC Passinho, Zé do Governo, Boneco, Caranguejo e Papangu); os outros dez e o mundo aberto (duelo do capítulo 7, `CAP_LIVRE`) se conquistam nos duelos. Peça nova precisa de modelo em `tools/pecas.py`, miniatura em `texturas/pecas` e um jeito de ser liberada.
+- **Narração:** `tools/voz.py` escolhe a voz da ElevenLabs e a anota em `dados/voz.json`; sem isso, a voz é a do Kokoro com o sotaque do Recife de `tools/sotaque.py`. A chave fica fora do repositório e do jogo, que só leva os sons prontos.
 - Shopping, loja e empresa não levam nome real.
 - **La Ursa** segue a foto de referência do autor: máscara de papel machê, olhos caídos e separados, bocarra, corpo felpudo.
 - Ruas, prédios e marcos o mais fiéis possível. O que for estimado deve ser dito como estimativa.
@@ -42,9 +43,15 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - Script com `class_name` novo, modelo ou textura nova: `godot --headless --import` antes de rodar.
 - Os nós dos karts têm nome fixo (`piloto`, `cabeca`, `braco_e/d`, `ante_e/d`, `mao_e/d`, `volante`): `scripts/kart.gd` e `scripts/gesto.gd` animam por eles. O taco do Sahur faz parte de `mao_d`.
 - Mudou um `tools/*.py`? Gere de novo e faça commit dos dois.
+- **Teste do aparelho** (`scripts/teste_aparelho.gd`, em Opções, Vídeo): corre um trecho em cada qualidade, mede e escolhe. Teste: `aparelho`.
 - Calor no celular: `Jogo.teto()` decide os quadros, `Jogo.ajusta_calor()` os degraus e `corrida.esfria()` a imagem. Efeito novo no celular tem de passar por eles. Teste: `controles.tscn -- --toque --so_calor`; custo: `desempenho.tscn -- --movel --compara`.
 - **Ícone:** `testes/icone.tscn` fotografa o kart e o pneu, e `tools/icone.py` monta tudo e escreve `icone.png` e `icones/` (Android em três camadas, Mac, lojas). Nunca edite esses arquivos à mão. Trocar o ícone não muda `config/version`: aparelhos com versões diferentes não entram na mesma sala.
-- Android usa o renderizador Mobile: shader ou luz nova tem de ser vista também com `--rendering-method mobile`. A chave de assinatura (`*.keystore`, `*.senha`) nunca entra no repositório.
+- Android usa o renderizador Mobile: shader ou luz nova tem de ser vista também com `--rendering-method mobile`. A chave de assinatura (`*.keystore`, `*.senha`) nunca entra no repositório. Aqui, sem placa de vídeo, ponha `GALLIVM_PERF=nopt` antes do comando: sem isso o desenhista de mentira perde a luz do sol em alguns materiais.
+- **Nada de granulado:** sem grão de filme e sem amostra sorteada por ponto em borrão ou sombra. A sombra sai da tabela `SOMBRA`/`SOMBRA_CEL` (`scripts/jogo.gd`). Textura nova: `python3 tools/confere_texturas.py`. Comparação: `testes/granulado.tscn` e `testes/granulado.py`.
+- **Shaders prontos:** o pacote só leva prontos os que estão em `materiais/codigo/`. Material de outro jeito ou shader novo? Rode os dois passos de `testes/materiais.tscn` (comandos no arquivo). Prova: `tools/simula_celular.sh pasta` e `testes/shaders_prontos.py pasta`. Exportar pede desenhista de verdade (`xvfb-run` com Vulkan), nunca `--headless`. O Mac não leva shaders prontos: `Jogo.monta_shaders()` os monta na primeira vez.
+- **Impasses do motor:** `Jogo._acorda_motor()` vem antes da primeira rua, e o jogo só fecha por `Jogo.sai()`, nunca por `get_tree().quit()`. Material de partícula só vai para o nó depois de pronto. Testes: `testes/saida.py` e `testes/laco.tscn`.
+- **Painel e telas:** nada de `draw_circle`, `draw_arc` ou `draw_polygon` em algo refeito a cada quadro; use `Des.disco`, `anel`, `tri` e `leque`. O painel é feito de partes, e cada uma só se redesenha quando muda. A fonte dos títulos é um campo de distância já desenhado: letra que ainda não existe no jogo entra em `preload`, em `fontes/titulo.ttf.import`.
+- **Pista importada:** `tools/importa_pista.gd` separa dos prédios os frisos, grades e letreiros (`miudo_*`, `medio_*`, `letra_*`), e `pista.gd _alcances()` decide de que distância somem. Quanto pesa cada família: `desempenho.tscn -- --grupos --movel --toque --q=0`. Quanto custa o script: `--passo`.
 - Arquivos do repositório com menos de 100 MB. Pacotes prontos ficam fora dele, em `../entrega/`.
 
 ## Refazer pilotos

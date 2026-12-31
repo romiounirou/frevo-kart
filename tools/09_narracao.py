@@ -1,4 +1,4 @@
-"""Narração do Frevo Kart: na voz da ElevenLabs anotada em dados/voz.json (tools/voz.py) ou, sem ela, com o Kokoro (modelo aberto, licença Apache 2.0).
+"""Narração do Frevo Kart: na voz da ElevenLabs anotada em dados/voz.json (tools/voz.py) ou, sem ela, com o Kokoro (modelo aberto, licença Apache 2.0) e o sotaque do Recife de tools/sotaque.py.
 Uso: python3 tools/09_narracao.py [nomes…]                            com a voz da ElevenLabs
      python3 tools/09_narracao.py /pasta/do/kokoro [saida] [nomes…]   com o Kokoro
 A pasta do Kokoro precisa de kokoro-v1.0.onnx e voices-v1.0.bin, de github.com/thewh1teagle/kokoro-onnx (model-files-v1.0).
@@ -43,7 +43,7 @@ FALAS={
 'lider':["Assumiu a ponta!","É o novo líder!","Passou todo mundo!"],'perdeu':["Perdeu a ponta! Reage!","Olha pra trás não, que já passaram!"],
 'ultima':["Última volta! Agora é tudo ou nada!","Última volta! Segura o coração!"],'reta_final':["Está chegando! Está chegando!"],
 'grudados':["Estão roda com roda!","Que briga boa, visse!"],'virada':["Que recuperação! Oxente!","De trás pra frente, que coisa linda!"],
-'derrapou':["Que curva linda!","Derrapou bonito!","Arretado!"],'acertou':["Na mosca!","Acertou em cheio!","Toma!"],'levou':["Eita, pegou!","Oxe, de onde veio isso?","Rodou, rodou, rodou!"],
+'derrapou':["Que curva linda!","Derrapou bonito!","Arretado!"],'acertou':["Na mosca!","Acertou em cheio!","Toma!"],'levou':["Eita, pegou!","Oxe, de onde veio isso?","Rodou feito carrapeta!"],
 'boneco':["Olha o boneco no meio da rua!"],'escudo':["A sombrinha segurou!"],'galo':["Olha o Galo da Madrugada!"],'toro':["Toró! Abre a sombrinha!"],'tubarao':["Tubarão na pista! Sai da frente!"],'melamela':["Mela, mela! Ninguém enxerga nada!"],
 'esquentou':["O motor está fervendo! Procura uma sombra!"],'tapete':["Que manobra!","Voou bonito!"],'por_do_sol':["Olha esse pôr do sol, minha gente!"],
 'combo':["Está pegando fogo!","Que sequência!"],'rival':["Olha o rival na sua cola!"],
@@ -53,6 +53,8 @@ FALAS={
 'recorde':["Novo recorde da pista!"],'eliminado':["Está fora!","Mais um que ficou no caminho!"],'copa':["É campeão! A taça é nossa!"],'foto':["Foi no detalhe! Quase um empate!"],
 }
 RAPIDAS=["Oxe!","Eita!","Bora!","Toma!","Valeu!","Foi mal!","Arretado!","Peraí!"]      # a mesma ordem de FALAS em scripts/rede.gd; a altura de cada piloto está em VOZES, em scripts/som.gd
+# As falas que o reconhecedor de fala entendeu melhor noutro ritmo ou com o R mais raspado (x); as outras saem a 1,12 com o R soprado.
+JEITO={n:(v,r) for (v,r),l in {(1.0,'h'):'pista_via_mangue piloto_cangaceira piloto_quackbo escudo levou_3', (1.06,'h'):'pista_recife_antigo pista_casa_forte pista_bairro_novo pista_agamenon pista_apipucos pista_teimosa pista_rosa_silva gazeou_1 gazeou_2 piloto_mel piloto_maestro liberou_1 piloto_galo perdeu_1 virada_2 derrapou_3 toro tapete_1 tapete_2 por_do_sol podio_1 copa', (1.06,'x'):'largada_turbo_1 afogou_1 melamela pirangueiro', (1.12,'x'):'piloto_sahur lider_2 venceu_1'}.items() for n in l.split()}
 VOZES={'dora':'pf_dora','alex':'pm_alex','santa':'pm_santa'}
 def trata(x,sr,eco=.13):
     x=x-x.mean(); i=np.flatnonzero(np.abs(x)>.012); x=x[max(0,i[0]-int(.02*sr)):i[-1]+int(.09*sr)]
@@ -60,22 +62,27 @@ def trata(x,sr,eco=.13):
     e=np.sqrt(np.maximum(fftconvolve(x**2,np.ones(int(.012*sr))/int(.012*sr),'same'),1e-9)); x=x*np.minimum(1,(.10/e))**.55*1.9                  # compressor
     rg=np.random.default_rng(3); n=int(.55*sr); r=rg.standard_normal(n)*np.exp(-np.arange(n)/sr*9); r[:int(.02*sr)]=0; r=sosfilt(butter(1,[350,3800],'bp',fs=sr,output='sos'),r); r/=np.sqrt((r**2).sum())
     x=np.r_[x,np.zeros(int(.4*sr))]; y=np.tanh((x+eco*fftconvolve(x,r)[:len(x)])*1.15); return (y/np.abs(y).max()*.89).astype('f4')
+def kokoro(pasta):
+    """função (frase, voz, ritmo, R) -> (som, taxa): o Kokoro com o sotaque do Recife (tools/sotaque.py)"""
+    from kokoro_onnx import Kokoro
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from sotaque import recife
+    k=Kokoro(f'{pasta}/kokoro-v1.0.onnx',f'{pasta}/voices-v1.0.bin'); return lambda t,v,vel=1.,r='h':k.create(recife(k.tokenizer.phonemize(t,'pt-br')).replace('h',r),voice=v,speed=vel,is_phonemes=True)
 def narrador(pasta=''):
     """função (frases, ritmo) -> [(som, taxa)] na voz do narrador: Kokoro se houver a pasta dele; senão, a voz anotada da ElevenLabs"""
     if pasta:
-        from kokoro_onnx import Kokoro
-        k=Kokoro(f'{pasta}/kokoro-v1.0.onnx',f'{pasta}/voices-v1.0.bin'); return lambda L,vel:[k.create(t,voice=os.environ.get('VOZ','pm_alex'),speed=vel,lang='pt-br') for t in L]
+        k=kokoro(pasta); return lambda L,vel:[k(t,os.environ.get('VOZ','pm_alex'),vel) for t in L]
     sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import voz
     if not voz.anotada(): sys.exit('Nenhuma voz anotada: escolha uma com tools/voz.py ou passe a pasta do Kokoro.')
     n=voz.Narrador(); return lambda L,vel:n.falas(L)
 if __name__=='__main__':
     if '--rapidas' in sys.argv:
-        from kokoro_onnx import Kokoro
-        sys.argv.remove('--rapidas'); pa=sys.argv[1]; sai=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sons','falas'); os.makedirs(sai,exist_ok=True); k=Kokoro(f'{pa}/kokoro-v1.0.onnx',f'{pa}/voices-v1.0.bin')
+        sys.argv.remove('--rapidas'); sai=sys.argv[2] if len(sys.argv)>2 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sons','falas'); os.makedirs(sai,exist_ok=True); k=kokoro(sys.argv[1])
         for v,nome in VOZES.items():
-            for i,t in enumerate(RAPIDAS): x,sr=k.create(t,voice=nome,speed=1.0,lang='pt-br'); y=trata(x,sr,.05); sf.write(f'{sai}/{v}_{i}.ogg',y,sr,format='OGG',subtype='VORBIS'); print(v,t,'%.2f s'%(len(y)/sr))
+            for i,t in enumerate(RAPIDAS): x,sr=k(t,nome); y=trata(x,sr,.05); sf.write(f'{sai}/{v}_{i}.ogg',y,sr,format='OGG',subtype='VORBIS'); print(v,t,'%.2f s'%(len(y)/sr))
         sys.exit()
     pa=sys.argv[1] if len(sys.argv)>1 and os.path.isdir(sys.argv[1]) else ''; resto=sys.argv[2:] if pa else sys.argv[1:]; sai=resto.pop(0) if pa and resto else os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sons','narra'); os.makedirs(sai,exist_ok=True)
     F=[(f"{n}{'_%d'%(i+1) if len(l)>1 else ''}",t) for n,l in FALAS.items() if not resto or n in resto for i,t in enumerate(l)]; T=0
-    for (n,_),(x,sr) in zip(F,narrador(pa)([t for _,t in F],float(os.environ.get('VEL','1.12')))): y=trata(x,sr); T+=len(y)/sr; sf.write(f'{sai}/{n}.ogg',y,sr,format='OGG',subtype='VORBIS')
+    if pa: k=kokoro(pa); V=(k(t,os.environ.get('VOZ','pm_alex'),*JEITO.get(n,(1.12,'h'))) for n,t in F)
+    else: V=narrador()([t for _,t in F],1.)
+    for (n,_),(x,sr) in zip(F,V): y=trata(x,sr); T+=len(y)/sr; sf.write(f'{sai}/{n}.ogg',y,sr,format='OGG',subtype='VORBIS')
     print('falas prontas:',len(F),'segundos:',round(T))
