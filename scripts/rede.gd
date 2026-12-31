@@ -199,7 +199,7 @@ func assume() -> void:
 	gente = g; gente[1].longe = false; gente[1].pronto = false; gente[1].ausente = false; _ficou = {}; era += 1; papel = "dono"; _eu = 1; _mudo = false; x.base = _dif; _liga(x); _dentro = true; _ouve(true); _carregou = {1: true} if _ja and grade.size() else {}
 	for q in grade: q.dono = 1; q.pessoa = q.selo != "" and q.selo == selo()      # o daqui volta a ser daqui, mesmo se a máquina o segurava
 	if grade.is_empty(): sala.fase = "sala"
-	elif t0 == INF and _ja: _espera = 12.0; esperando = _longe.keys().filter(func(q): return gente[q].corre).map(func(q): return nome_de(q))      # quem caiu durante a carga tem este tempo para voltar; depois a corrida larga sem ele
+	elif t0 == INF and _ja: _espera = 12.0; _curta = true; esperando = _longe.keys().filter(func(q): return gente[q].corre).map(func(q): return nome_de(q))      # quem caiu durante a carga tem este tempo para voltar; depois a corrida larga sem ele
 	_barrados = Crivo.lista(sala.get("fora"), 32).duplicate(); if direta(): _chave = Porteiro.le(sala.codigo).chave; sala.codigo = gente[1].porta      # o código passa a ser o da porta daqui
 	_poe_na_internet(); resgate = Resgate.new(-1, false, true) if gente.size() > 1 else null; if resgate == null: procura(false)
 	if corrida: corrida.virou()
@@ -499,7 +499,7 @@ func tira(q: int) -> void:
 	_tchau.rpc_id(q, "tirou"); await get_tree().create_timer(.8).timeout; if _tom and gente.has(q): _tom.tira(q)
 
 # ------------------------------------------------------------------ da sala para a rua
-var _carregou := {}; var _espera := -1.0
+var _carregou := {}; var _espera := -1.0; var _curta := false      # _curta: a espera é só por quem caiu durante a carga
 func comeca(copa_nova := true) -> void:
 	if not dono(): return
 	if resgate: fim_do_resgate()
@@ -563,7 +563,7 @@ func pronta(r: CorridaRede) -> void:
 ## E já apareceu na tela.
 func carreguei() -> void:
 	_ja = true; Diario.anota("rua pronta em %.1f s" % ((Time.get_ticks_msec() - _tcarga) * .001))
-	if dono(): _carregou[1] = true; _espera = ESPERA_CARGA; _confere_carga()
+	if dono(): _carregou[1] = true; _espera = ESPERA_CARGA; _curta = false; _confere_carga()
 	elif _dentro: _disse = true; _carreguei.rpc_id(1, numero)
 @rpc("any_peer", "call_remote", "reliable")
 func _carreguei(n: int) -> void:
@@ -697,7 +697,10 @@ func _process(d: float) -> void:
 	if resgate: resgate.anda()
 	if _entrando > 0.0:
 		var paga := espera_dono() and _batendo < 180.0 and not _buscando; _batendo += d; _entrando = maxf(_entrando - d, 15.0 if paga else 0.0); if _entrando <= 0.0: _cai(_nao_achei()); return
-	if _espera > 0.0 and t0 == INF: _espera -= d; if _espera <= 0.0: _da_largada()
+	if _espera > 0.0 and t0 == INF:
+		_espera -= d
+		if _espera <= 0.0 and _curta and faltam().size(): _curta = false; _espera = ESPERA_CARGA      # quem já voltou e ainda monta a rua tem o tempo de sempre
+		elif _espera <= 0.0: _da_largada()
 	if dono() and sala.fase == "sala" and gente.size() > 1: _tpub -= d; if _tpub <= 0.0: _tpub = 2.0; _publica()      # para a demora de cada um aparecer na lista
 	if papel == "convidado" and _dentro: _acerta_hora(d)
 	if _sujo and Time.get_ticks_msec() - _tsujo > 200: _publica()

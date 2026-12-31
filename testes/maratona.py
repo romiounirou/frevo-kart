@@ -119,7 +119,7 @@ class Maratona:
     def juntos(s):
         """Todos na mesma sala, com a mesma pessoa cuidando dela?"""
         v = [p.v for p in s.P]
-        if any(not p.vivo() or not p.v or p.calado or time.time() - p.quando > 4 for p in s.P): return False
+        if any(not p.vivo() or not p.v or p.calado or time.time() - p.quando > (9 if s.a.carga else 4) for p in s.P): return False      # com --carga, a rua às vezes prende o jogo por cinco segundos
         return len({(x["sala"], x["era"], x["de"]) for x in v}) == 1 and all(x["fala"] for x in v) and sum(x["dono"] for x in v) == 1 and all(len(x["aqui"]) == len(s.P) for x in v)
     def dorme(s, t):
         f = time.time() + t
@@ -166,8 +166,8 @@ class Maratona:
             if p.vivo(): os.kill(p.p.pid, signal.SIGCONT); os.killpg(p.p.pid, signal.SIGKILL); p.p.wait()
         s.nuv.fecha(); s.net.fecha()
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(); A = p.add_argument; A("--gente", type=int, default=6); A("--min", type=float, default=10); A("--semente", type=int, default=0); A("--metros", default="250"); A("--prazo", type=float, default=90); A("--so", default=""); A("--sem_turn", action="store_true"); A("--varia", action="store_true"); A("--carga", action="store_true"); A("--pronto", default="")
-    a = p.parse_args(); a.semente = a.semente or random.randrange(1, 9999); random.seed(a.semente); print(f"semente {a.semente}"); m = Maratona(a)
+    p = argparse.ArgumentParser(); A = p.add_argument; A("--gente", type=int, default=6); A("--min", type=float, default=10); A("--semente", type=int, default=0); A("--metros", default="250"); A("--prazo", type=float, default=0); A("--so", default=""); A("--sem_turn", action="store_true"); A("--varia", action="store_true"); A("--carga", action="store_true"); A("--pronto", default="")
+    a = p.parse_args(); a.semente = a.semente or random.randrange(1, 9999); a.prazo = a.prazo or (140 if a.carga else 90); random.seed(a.semente); print(f"semente {a.semente}"); m = Maratona(a)
     try: m.corre()
     finally: m.fecha()
     sys.exit(len(m.ruim) > 0)

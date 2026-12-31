@@ -501,10 +501,10 @@ python3 testes/rede.py --tudo --pronto /tmp/teste
 | `controles` | Toque, pausa, opções no meio da corrida, controle externo, inclinação e os quatro níveis de qualidade. Rode com `--rendering-method mobile` e `-- --toque` |
 | `especiais` | Solta o golpe de cada piloto e confere o efeito de cada um. Termina em PASSOU ou FALHOU |
 | `carreira` | Capítulos, estrelas, moedas, cadeados e montagem de cada peça. Termina em PASSOU ou FALHOU |
-| `rede.py` | Abre de duas a quatro cópias numa sala e compara o que cada uma viu: posição dos karts, ordem, placar e pontos. Inclui rede ruim, apagão, aparelho travado, quem cai na corrida ou durante a carga, quem sai, quem chega atrasado, quem manda mensagens tortas e o caminho inteiro pelos botões |
+| `rede.py` | Abre de duas a quatro cópias numa sala e compara o que cada uma viu: posição dos karts, ordem, placar e pontos. Inclui rede ruim, apagão, aparelho travado, quem cai na corrida ou durante a carga, quem sai, quem chega atrasado, quem volta com a rua ainda montando, quem manda mensagens tortas e o caminho inteiro pelos botões. Na tela de quem ficou, nenhum kart pode pular |
 | `rede.py --internet` | O mesmo com cada aparelho numa casa: roteadores de oito tipos, 4G, Wi-Fi ruim, troca de rede no meio da corrida, celular que sai da tela, queda do serviço e de quem cuida da sala |
 | `casas.py` | Um dono e um convidado para cada par de roteadores: por qual caminho a conversa passa, e se nada se perde. Com `--caso`: troca de rede, rede que some por seis segundos, porta aberta no roteador, repassador que reinicia ou só fala TLS, linha entupida e operadora que troca o endereço da casa |
-| `maratona.py` | Várias pessoas correndo sem parar enquanto tudo falha em volta; a cada rodada, todos têm de estar de novo na mesma sala |
+| `maratona.py` | Várias pessoas correndo sem parar enquanto tudo falha em volta; a cada rodada, todos têm de estar de novo na mesma sala. Com `--carga`, a rua demora como num celular lento |
 | `lixo` e `fio` | Milhares de mensagens tortas contra a sala e contra o fio: nada pode quebrar, nem fazer o motor reclamar |
 | `telas_rede` | Sala, lista, endereço, código, convite, frases, apelido, escolha de piloto e pista |
 | `volta` | Oito rivais correm uma prova inteira na pista de `--ver` |

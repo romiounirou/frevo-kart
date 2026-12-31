@@ -45,6 +45,7 @@ Os tempos foram medidos no laboratório descrito adiante.
 | O serviço reinicia no instante em que o jogo de quem cuida da sala fecha | Outra pessoa assume quando ele volta, e a sala continua uma só |
 | Alguém abre outro aplicativo no meio da corrida | A máquina guia por essa pessoa, e quem volta ao jogo volta ao kart. Se era quem cuidava da sala, outra pessoa assume, e quem saiu reencontra a corrida 3 s depois de voltar |
 | Alguém abre outro aplicativo antes da largada | Aparece na sala como **Já volta**, e ninguém espera: a corrida larga, a máquina guia, e o kart é dessa pessoa quando ela voltar. Se for quem cuida da sala, com a rua carregando, outra pessoa assume e a largada sai em 11 a 15 s |
+| O sistema congela o jogo de alguém, e a corrida larga nesse meio-tempo | Na volta, o aparelho percebe em 2 s que saiu da sala e entra de novo em mais 1 ou 2 s. Se a rua dele ainda está montando, a máquina continua com o kart, e o entrega onde ele estiver quando ela aparecer |
 | Quem cuida da sala vai mandar o código a alguém | Ninguém cai, e quem bater na porta nesse meio-tempo espera |
 | O repassador reinicia no meio da corrida | A carona segura a conversa, e cada um pede outro lugar nele em 2 a 5 s. O maior vazio foi de 1,5 s |
 | A operadora troca o endereço da casa (código de dez letras) | O jogo confere a cada dois minutos e mostra o código novo na sala |
@@ -124,7 +125,7 @@ Como serviço aberto ao público, não recomendo: ninguém acha sala quando falt
 
 ## O que foi testado e o que falta
 
-**Testado, em simulação.** Uma internet de mentira dentro de um computador, com uma casa para cada jogo, oito tipos de roteador e nenhum, fibra, cabo, 4G, 3G e Wi-Fi ruim: atraso, tremida, até um pacote perdido em cada seis, fila cheia, troca de rede no meio da corrida, serviço fora do ar e jogos fechando. Os 81 pares se ligaram. São 41 situações na rede local e 49 pela internet, além de horas de azar sorteado. À parte, foram simulados o repassador que reinicia ou só fala TLS, o roteador que abre porta a pedido, a linha entupida e a operadora que troca o endereço da casa. Cem pessoas de mentira também tocaram em **Jogar agora** dentro de dez segundos: metade teve companhia em 2 s e a última, em 8 s. Como rodar: [LEIA-ME.md](../LEIA-ME.md).
+**Testado, em simulação.** Uma internet de mentira dentro de um computador, com uma casa para cada jogo, oito tipos de roteador e nenhum, fibra, cabo, 4G, 3G e Wi-Fi ruim: atraso, tremida, até um pacote perdido em cada seis, fila cheia, troca de rede no meio da corrida, serviço fora do ar e jogos fechando. Os 81 pares se ligaram. São 43 situações na rede local e 51 pela internet, além de horas de azar sorteado, também com celulares lentos, em que tudo acontece com a rua ainda montando. À parte, foram simulados o repassador que reinicia ou só fala TLS, o roteador que abre porta a pedido, a linha entupida e a operadora que troca o endereço da casa. Cem pessoas de mentira também tocaram em **Jogar agora** dentro de dez segundos: metade teve companhia em 2 s e a última, em 8 s. Como rodar: [LEIA-ME.md](../LEIA-ME.md).
 
 **Ainda não testado:**
 
@@ -136,6 +137,15 @@ Como serviço aberto ao público, não recomendo: ninguém acha sala quando falt
 - se o repassador grátis pede cartão, e se o plano grátis aceita uso comercial.
 
 Dois ou três amigos em outras casas, numa noite, respondem quase tudo isso. Com o **Medidor** ligado (Opções, Vídeo), uma foto da tela mostra por onde a corrida foi, a demora e o tráfego.
+
+### Roteiro para a primeira noite
+
+1. Todos instalam a mesma versão e abrem **Jogar em rede › Conferir a internet**. A tela diz o que funciona em cada casa.
+2. Quem tem a melhor internet escolhe **Abrir uma sala** e manda o convite. Três corridas normais, com o Medidor ligado.
+3. No meio de uma corrida, alguém desliga o Wi-Fi do celular. O jogo deve seguir pelo 4G, com um vazio de até um segundo.
+4. Antes de uma largada, alguém passa vinte segundos em outro aplicativo. A corrida sai sem esperar, e o kart é dessa pessoa quando ela voltar.
+5. No meio de outra, quem abriu a sala fecha o jogo. Em uns dez segundos outra pessoa cuida dela, e quem saiu volta por **Jogar em rede**.
+6. No fim, cada um toca em **Mandar o diário** e cola o texto numa conversa só. Com isso se acha quase qualquer defeito.
 
 Um detalhe conhecido: se o jogo fechar de repente num roteador que só aceita abrir portas para sempre, a porta fica aberta até o roteador ser reiniciado. Ela não leva a nada enquanto o jogo estiver fechado.
 
