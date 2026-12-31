@@ -23,6 +23,7 @@ func _vai() -> void:
 	var fonte := ""; for f in DirAccess.get_files_at("res://scripts"): if f.ends_with(".gd"): fonte += FileAccess.get_file_as_string("res://scripts/" + f)
 	var orfas := []
 	for id in L: var ct: String = L[id][2]; if not ('soma("%s"' % ct in fonte or 'marca("%s"' % ct in fonte or 'coleciona("%s"' % ct in fonte or ct.begins_with("sombrinhas_")): orfas.append(id)
+	if fonte == "": orfas = []      # no jogo empacotado o código vai compilado e não há o que ler; esta conferência é da versão de desenvolvimento
 	ok("toda conquista é contada em algum lugar do jogo", orfas.is_empty(), str(orfas)); ok("nomes diferentes", L.values().map(func(q): return q[0]).reduce(func(a, n): a[n] = 1; return a, {}).size() == L.size())
 	ok("circuitos e pilotos batem com o jogo", L.cidade[3] == Jogo.PISTAS.size() and L.pilotos[3] == Jogo.PILOTOS.size() and L.estrelas[3] == Carreira.maximo(), "%d %d %d" % [Jogo.PISTAS.size(), Jogo.PILOTOS.size(), Carreira.maximo()])
 	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://dados/conquistas_lojas.json")); for l in ["game_center", "play_games", "steam"]: ok("códigos de " + l, L.keys().all(func(i): return j[l].has(i)) and j[l].size() == L.size())

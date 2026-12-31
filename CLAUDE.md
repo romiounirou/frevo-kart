@@ -26,6 +26,7 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - Item, arma ou efeito novo entra **no fim** das listas de `corrida_rede.gd` (`ITENS`, `ARMAS`, `TEMPOS`). O que acontece uma vez só vira um fato (`diz([...])` de um lado, `fato()` do outro). Mudou o formato de alguma mensagem? Some um em `Rede.PROTOCOLO`.
 - Nada do que chega da rede é usado sem conferência: `Rede._confere()` e `CorridaRede.pode()`.
 - Mexeu em corrida, kart, item ou placar? `python3 testes/rede.py --tudo` (uns cinco minutos) e `testes/telas_rede.tscn`. Fotos do painel: `testes/rede.py --fotos pasta --so espera,assiste`.
+- Mexeu em `tomada.gd` ou em algo que roda em outra linha de execução? Repita a bateria no motor empacotado: `tools/pacote_teste.sh pasta` e `testes/rede.py --tudo --pronto pasta`. Nunca corte um aparelho com `peer_disconnect_now()` ou `reset()`: o jogo empacotado fecha sozinho. Use `Tomada._corta()`.
 - Jogo pela internet: ainda é só o plano em `docs/online.md`.
 
 ## Como trabalhar
@@ -44,6 +45,6 @@ python3 tools/03_modelos.py ursa sahur --rascunho
 Sem `--rascunho` sai a versão final. Precisa de `scikit-image` e `meshoptimizer`. Meta de 70 a 150 mil triângulos por kart; o número sai na tela. Depois: importar, olhar de perto (`testes/vitrine.tscn`), refazer os retratos (`testes/retratos.tscn`) e, se aparecer, o postal da pista.
 
 ## Antes de entregar
-1. `interface`, `carreira`, `placar` e `especiais` (têm de dizer PASSOU), `jogador`, `derrapagem` e `volta` em cada pista alterada. Comandos em `LEIA-ME.md`.
+1. `interface`, `carreira`, `placar` e `especiais` (têm de dizer PASSOU), `jogador`, `derrapagem` e `volta` em cada pista alterada. Comandos em `LEIA-ME.md`. Antes de mandar um pacote, os mesmos também no motor empacotado (`tools/pacote_teste.sh`).
 2. Olhe as imagens. Teste verde não diz se está bonito.
 3. Mudou controle, item, modo, pista ou opção? Atualize `LEIA-ME.md` e a página Ajuda (`scripts/menu.gd`).

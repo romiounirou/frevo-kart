@@ -5,6 +5,7 @@
     python3 testes/rede.py --modo batalha --gente 4 --atraso 80 --treme 30 --perde 3
     python3 testes/rede.py --caso cai              alguém some no meio da corrida
     python3 testes/rede.py --tudo                  a bateria inteira, de três em três (uns cinco minutos)
+    python3 testes/rede.py --tudo --pronto pasta   a mesma bateria com o jogo empacotado (antes: tools/pacote_teste.sh pasta)
 
 --atraso, --treme (ms) e --perde (%) passam o tráfego por uma rede ruim de mentira.
 """
@@ -68,6 +69,7 @@ TUDO = {
     "batalha": "--gente 2 --modo batalha --vez 22 --golpes",
     "moedas": "--gente 2 --modo moedas --vez 16",
     "cai": "--gente 3 --metros 350 --caso cai",
+    "some": "--gente 2 --metros 250 --caso some",      # com dois é que o pacote antigo fechava sozinho
     "larga": "--gente 3 --metros 350 --caso larga",
     "dono_cai": "--gente 2 --metros 900 --caso dono_cai",
     "fecha": "--gente 2 --metros 900 --caso fecha",
@@ -78,12 +80,13 @@ TUDO = {
     "procura": "--gente 2 --metros 250 --caso procura",
     "menu": "--gente 3 --metros 250 --caso menu --etapas 2 --limite 100",
 }
-def bateria(so):
+SOME = ("cai", "larga", "some")      # casos em que o último convidado vai embora: na corrida, pelo menu ou enquanto a rua dele ainda carrega
+def bateria(so, extra):
     """Três salas por vez: mais do que isso disputa o processador e estraga a medida."""
     fila = [n for n in TUDO if not so or n in so]; anda = {}; mal = []; porta = 24810; t0 = time.time()
     while fila or anda:
         while fila and len(anda) < 3:
-            n = fila.pop(0); f = tempfile.NamedTemporaryFile("w+", suffix=f"_{n}.txt", delete=False); anda[n] = (subprocess.Popen([sys.executable, os.path.abspath(__file__), *TUDO[n].split(), "--porta", str(porta)], stdout=f, stderr=subprocess.STDOUT), f); porta += 1000
+            n = fila.pop(0); f = tempfile.NamedTemporaryFile("w+", suffix=f"_{n}.txt", delete=False); anda[n] = (subprocess.Popen([sys.executable, os.path.abspath(__file__), *TUDO[n].split(), *extra, "--porta", str(porta)], stdout=f, stderr=subprocess.STDOUT), f); porta += 1000
         for n, (p, f) in list(anda.items()):
             if p.poll() is None: continue
             f.seek(0); txt = f.read(); del anda[n]; print(f"== {n}: {txt.strip().splitlines()[-1]}", flush=True)
@@ -96,9 +99,9 @@ def bateria(so):
 async def main():
     p = argparse.ArgumentParser(); A = p.add_argument
     A("--gente", type=int, default=3); A("--modo", default="rapida"); A("--pista", default="santo_amaro"); A("--metros", default="450"); A("--atraso", type=float, default=0); A("--treme", type=float, default=0); A("--perde", type=float, default=0)
-    A("--etapas", type=int, default=1); A("--caso", default=""); A("--porta", type=int, default=24810); A("--limite", type=int, default=85); A("--vez", default="4"); A("--maquina", default="1"); A("--golpes", action="store_true"); A("--mudo", action="store_true"); A("--movel", action="store_true"); A("--fotos"); A("--apaga", default=""); A("--trava", default=""); A("--so"); A("--meus", type=int, default=0); A("--qual", default="1"); A("--tudo", nargs="*")
+    A("--etapas", type=int, default=1); A("--caso", default=""); A("--porta", type=int, default=24810); A("--limite", type=int, default=85); A("--vez", default="4"); A("--maquina", default="1"); A("--golpes", action="store_true"); A("--mudo", action="store_true"); A("--pronto"); A("--movel", action="store_true"); A("--fotos"); A("--apaga", default=""); A("--trava", default=""); A("--so"); A("--meus", type=int, default=0); A("--qual", default="1"); A("--tudo", nargs="*")
     a = p.parse_args()
-    if a.tudo is not None: bateria(a.tudo)
+    if a.tudo is not None: bateria(a.tudo, ["--pronto", os.path.abspath(a.pronto)] if a.pronto else [])
     pasta = tempfile.mkdtemp(prefix="rede_"); P = []; pr = None; t0 = time.time(); porta = a.porta
     if a.atraso or a.treme or a.perde or a.apaga: porta = a.porta + 500; _, pr = await asyncio.get_event_loop().create_datagram_endpoint(lambda: Ruim(("127.0.0.1", a.porta), a), local_addr=("127.0.0.1", porta))
     def abre(i, *mais):
@@ -110,30 +113,33 @@ async def main():
         if a.movel and i: u.append("--movel")      # os convidados simulam a 60 passos por segundo, como no celular
         tela = ["--headless"]
         if a.fotos and i == 0: os.makedirs(a.fotos, exist_ok=True); u += [f"--fotos={os.path.abspath(a.fotos)}", f"--metros={a.meus or a.metros}", f"--qual={a.qual}"] + ([f"--so={a.so}"] if a.so else []); tela = ["--rendering-driver", "vulkan", "--resolution", "1280x720"]      # o dono termina antes, para se ver a plateia
-        f = open(f"{pasta}/{i}.txt", "w"); P.append(subprocess.Popen((["xvfb-run", "-a", "-s", "-screen 0 1280x720x24"] if a.fotos and i == 0 else []) + ["godot", *tela, "--audio-driver", "Dummy", "--path", AQUI, "res://testes/rede.tscn", "--", *u], stdout=f, stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, **({} if a.fotos and i == 0 else {"XDG_DATA_HOME": f"{pasta}/casa{i}"})}))      # cada aparelho com o seu progresso guardado
+        f = open(f"{pasta}/{i}.txt", "w"); P.append(subprocess.Popen((["xvfb-run", "-a", "-s", "-screen 0 1280x720x24"] if a.fotos and i == 0 else []) + ([os.path.join(a.pronto, "teste.x86_64")] if a.pronto else ["godot", "--path", AQUI, "res://testes/rede.tscn"]) + [*tela, "--audio-driver", "Dummy", "--", *u], stdout=f, stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, **({} if a.fotos and i == 0 else {"XDG_DATA_HOME": f"{pasta}/casa{i}"})}))      # cada aparelho com o seu progresso guardado
     abre(0, *(["--cai=5"] if a.caso == "dono_cai" else ["--larga=5"] if a.caso == "fecha" else ["--anuncia"] if a.caso == "procura" else [])); await asyncio.sleep(.5)
-    for i in range(1, a.gente): abre(i, *([f"--trava={a.trava}"] if a.trava and i == a.gente - 1 else []), *([f"--{a.caso}=5"] if a.caso in ("cai", "larga") and i == a.gente - 1 else ["--procura"] if a.caso == "procura" else []))
+    for i in range(1, a.gente): abre(i, *([f"--trava={a.trava}"] if a.trava and i == a.gente - 1 else []), *([f"--{a.caso}=5"] if a.caso in SOME and i == a.gente - 1 else ["--procura"] if a.caso == "procura" else []))
     if a.caso == "atrasado": abre(a.gente, "--chega=14")
     if a.caso == "versao": abre(a.gente, "--versao=0.1")
     while any(q.poll() is None for q in P) and time.time() - t0 < a.limite: await asyncio.sleep(.25)
     for i, q in enumerate(P):
         if q.poll() is None: diz(False, f"{NOME[i]} não terminou em {a.limite} s"); os.killpg(q.pid, signal.SIGKILL)      # com tela, o jogo é filho do xvfb-run: cai a família inteira
+    for i, q in enumerate(P):
+        if q.returncode and not (a.caso in ("cai", "some") and i == a.gente - 1 or a.caso == "dono_cai" and i == 0): diz(q.returncode == -signal.SIGKILL, f"{NOME[i]} quebrou (código {q.returncode})")      # os que o próprio teste desliga não contam
     D = []
     for i in range(len(P)):
         txt = open(f"{pasta}/{i}.txt").read(); erros = [l for l in txt.splitlines() if "SCRIPT ERROR" in l or "USER ERROR" in l or l.startswith("ERROR")]
         if not a.mudo: print("\n".join("   " + l for l in txt.splitlines() if l.startswith(NOME[i] + " ")))
         erros = [l for l in erros if "leaked" not in l and "still in use" not in l and "RID" not in l and "Orphan" not in l]
+        if a.pronto: erros = [l for l in erros if not ("'tree_exited'" in l and "callable" in l)]      # o motor 4.6.3 empacotado diz isto ao fechar e reabrir uma sala até num projeto vazio; a ligação que sobra é a mesma e segue valendo
         diz(not erros, f"{NOME[i]}: sem erro de script" + ("" if not erros else f" ({len(erros)}: {erros[0][:150]})"))
         D.append(json.load(open(f"{pasta}/{i}.json")) if os.path.exists(f"{pasta}/{i}.json") else None)
-    vivos = [i for i in range(a.gente) if D[i] and not (a.caso in ("cai", "larga") and i == a.gente - 1)]
+    vivos = [i for i in range(a.gente) if D[i] and not (a.caso in SOME and i == a.gente - 1)]
     if a.caso in ("dono_cai", "fecha"):      # quem fechou a sala se despede; quem perdeu a rede, não: o recado é outro
         for i in range(1, a.gente): diz(D[i] and any("caiu:" in e[1] and ("Quem abriu" if a.caso == "fecha" else "conexão") in e[1] for e in D[i]["eventos"]), f"{NOME[i]} foi avisado do que houve com a sala")
     elif a.caso == "versao":
         diz(any("versão" in e[1] for e in (D[-1] or {"eventos": []})["eventos"]), "a versão diferente foi recusada com explicação")
     if a.caso == "menu": av = [x for i in vivos for x in D[i]["avisos"]]; diz(not av, "o caminho pelos botões funcionou do título ao resultado" + (": " + "; ".join(av) if av else ""))
     if a.caso not in ("dono_cai", "fecha"):
-        diz(len(vivos) == a.gente - (a.caso in ("cai", "larga")) and all(len(D[i]["placares"]) == a.etapas for i in vivos), f"todos viram {a.etapas} placar(es)")
-        if all(D[i]["placares"] for i in vivos):
+        diz(len(vivos) == a.gente - (a.caso in SOME) and all(len(D[i]["placares"]) == a.etapas for i in vivos), f"todos viram {a.etapas} placar(es)")
+        if vivos and all(D[i]["placares"] for i in vivos):
             for n in range(a.etapas):
                 T = [D[i]["placares"][n] for i in vivos if len(D[i]["placares"]) > n]; diz(all(t == T[0] for t in T), f"o placar {n + 1} é o mesmo nos {len(T)} aparelhos"); tm = [q[1] for q in T[0]]
                 if a.modo in ("rapida", "copa"): diz(all(x <= y for x, y in zip(tm, tm[1:])), "os tempos crescem do primeiro ao último")

@@ -1,9 +1,10 @@
 extends Node
 ## Um participante de uma sala de teste. Sozinho não prova nada: quem abre vários ao mesmo tempo e compara o que cada um viu é testes/rede.py.
 ## -- --papel=dono|convidado --ip=127.0.0.1 --porta=24810 --modo=rapida --corre=santo_amaro --quantos=3 --metros=500 --quem=mel --diario=/pasta/a.json
-## --cai=8 desliga o aparelho da tomada aos 8 s de corrida; --larga=8 sai pelo menu; --etapas=2 corre de novo; --chega=12 entra na sala atrasado; --versao=0.1 finge outra versão.
+## --cai=8 desliga o aparelho da tomada aos 8 s de corrida; --some, enquanto a rua ainda carrega; --larga=8 sai pelo menu; --etapas=2 corre de novo; --chega=12 entra na sala atrasado; --versao=0.1 finge outra versão.
 var a := {}; var d := {"fotos": [], "avisos": [], "placares": [], "eventos": []}; var c: Node; var visto := {}; var _tl := 0.0; var etapas := 1; var fechou := 0; var t_ini := 0; var _guarda := {}
 func _ready() -> void:
+	if Jogo.args.has("cena"): get_tree().change_scene_to_file.call_deferred("res://testes/%s.tscn" % Jogo.args.cena); return      # o jogo empacotado só abre por aqui (tools/pacote_teste.sh); --cena=placar leva a outro teste
 	process_mode = PROCESS_MODE_ALWAYS; a = Jogo.args.duplicate(); Jogo.args.clear(); Jogo.args["auto"] = "1"; if a.has("movel"): Jogo.args["movel"] = "1"; Engine.physics_ticks_per_second = 60; Engine.max_physics_steps_per_frame = 8
 	get_tree().current_scene = null; Engine.max_fps = 60; t_ini = Time.get_ticks_msec(); etapas = int(a.get("etapas", "1")); _guarda = Jogo.cfg.duplicate(true); Jogo.cfg.tudo = true; Jogo.cfg.viu_abertura = true
 	if a.has("versao"): ProjectSettings.set_setting("application/config/version", a.versao)
@@ -37,6 +38,7 @@ func _process(_d: float) -> void:
 	if r.c != c:
 		c = r.c; visto = {}; evento("rua montada, %d karts" % c.karts.size()); if a.has("metros"): c.total = float(a.metros)
 		if a.has("trava") and fechou == 0: evento("travou"); OS.delay_msec(int(float(a.trava) * 1000.0)); evento("destravou")      # o aparelho que leva uma eternidade montando a rua
+		if a.has("some"): evento("sumiu com a rua carregando"); grava(); OS.kill(OS.get_process_id())
 		if a.has("vez"): c.vez_elim = float(a.vez); c.dura = float(a.vez)
 	if a.has("fotos"): _fotos(r)
 	if a.has("cai") and r.tj > float(a.cai): evento("saiu da tomada"); grava(); OS.kill(OS.get_process_id())

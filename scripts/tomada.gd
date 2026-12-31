@@ -43,6 +43,9 @@ func paciencia(ms: int) -> void:
 	_m.unlock()
 ## O ENet conta as tentativas perdidas e, depois de um apagão de cinco segundos, desistia justo quando a rede voltava. Quem decide é o relógio daqui: _vigia().
 func _ajeita(p: ENetPacketPeer) -> void: p.set_timeout(_pac * 3, _pac * 3, _pac * 3)
+## Corta alguém. Nunca com peer_disconnect_now() nem reset(): depois deles, o service() do motor (4.6.3) anda por uma lista já devolvida à memória.
+## No motor de desenvolvimento não se nota; no jogo empacotado, derruba o aparelho. Pedindo e dando só um instante para a resposta, o próprio ENet encerra e tira da lista.
+func _corta(p: ENetPacketPeer) -> void: p.set_timeout(1, 300, 600); p.peer_disconnect(0)
 ## Há quantos segundos este aparelho não dá sinal.
 func mudo(q: int) -> float: _m.lock(); var r := (Time.get_ticks_msec() - int(_ouvi.get(q, Time.get_ticks_msec()))) * .001; _m.unlock(); return maxf(0.0, r)
 ## Demora de ida e volta até um convidado, em segundos.
@@ -57,7 +60,7 @@ func _vigia() -> void:
 		for q in _ouvi: _ouvi[q] = mini(ag, int(_ouvi[q]) + ag - _olhou)
 	_olhou = ag
 	for q: int in _ouvi.keys():
-		if ag - int(_ouvi[q]) > _pac: _pares[q].peer_disconnect_now(0); _pares.erase(q); _ouvi.erase(q); _vem.append([q, false])
+		if ag - int(_ouvi[q]) > _pac: _corta(_pares[q]); _pares.erase(q); _ouvi.erase(q); _vem.append([q, false])
 func _atende() -> void:
 	while true:
 		_m.lock()
@@ -83,14 +86,14 @@ func _trata(e: Array) -> void:
 	match e[0]:
 		ENetConnection.EVENT_CONNECT:
 			q = int(e[2]) if _dono else 1
-			if _dono and (_recusa or q < 2 or _pares.has(q)): p.reset(); return
+			if _dono and (_recusa or q < 2 or _pares.has(q)): _corta(p); return
 			_ajeita(p); p.ping_interval(250); p.throttle_configure(5000, 32, 0)      # sem o freio do ENet: numa rede tremida ele jogaria fora justamente as posições
 			p.set_meta("q", q); _pares[q] = p; _ouvi[q] = Time.get_ticks_msec(); _vem.append([q, true])
 		ENetConnection.EVENT_DISCONNECT:
 			if q == 0 and not _dono: _vem.append([1, false])
 			elif _pares.get(q) == p: adeus = int(e[2]) == ADEUS; _pares.erase(q); _ouvi.erase(q); _vem.append([q, false])
 		ENetConnection.EVENT_RECEIVE:
-			var b := p.get_packet(); var c := int(e[3]); if q == 0: return
+			var b := p.get_packet(); var c := int(e[3]); if _pares.get(q) != p: return      # já cortado: o que ainda chegar dele não conta
 			_ouvi[q] = Time.get_ticks_msec()
 			if c == RELOGIO: _relogio(p, b)
 			else: _vem.append([q, c >> 1, TRANSFER_MODE_UNRELIABLE_ORDERED if c & 1 else TRANSFER_MODE_RELIABLE, b])
@@ -142,9 +145,8 @@ func _is_server_relay_supported() -> bool: return false
 func _get_connection_status() -> MultiplayerPeer.ConnectionStatus: return _estado
 func _disconnect_peer(q: int, ja: bool) -> void:
 	_m.lock(); var p: ENetPacketPeer = _pares.get(q)
-	if p: 
-		if ja: p.peer_disconnect_now(0); _pares.erase(q); _ouvi.erase(q)
-		else: p.peer_disconnect_later(0)
+	if p and ja: _corta(p); _pares.erase(q); _ouvi.erase(q)
+	elif p: p.peer_disconnect_later(0)
 	_m.unlock()
 ## Despede-se de todos, esperando um instante para o recado chegar, e solta a porta.
 func _close() -> void:
@@ -155,6 +157,6 @@ func _close() -> void:
 	while _pares.size() and Time.get_ticks_msec() < fim:
 		var e: Array = _c.service(12); if e[0] == ENetConnection.EVENT_ERROR: break
 		if e[0] == ENetConnection.EVENT_DISCONNECT: _pares.erase(e[1].get_meta("q", 0))
-	for q in _pares: _pares[q].peer_disconnect_now(ADEUS)
+	for q in _pares: _pares[q].peer_disconnect_now(ADEUS)      # aqui pode: não há mais service() depois
 	if _dns >= 0: IP.erase_resolve_item(_dns); _dns = -1
 	_pares.clear(); _ouvi.clear(); _vem.clear(); _resto.clear(); _fila.clear(); _c.flush(); _c.destroy(); _c = null; _estado = CONNECTION_DISCONNECTED

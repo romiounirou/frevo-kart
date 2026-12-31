@@ -16,5 +16,11 @@ Virar A e D ou setas                Derrapar Espaço ou Shift
 Usar item E ou Enter                Golpe especial F
 Controles de videogame também funcionam. A lista completa está em Ajuda, no menu.
 
+JOGAR EM REDE (até oito aparelhos)
+Todos no mesmo Wi-Fi ou no roteador de um celular, com a mesma versão do jogo.
+No menu, Jogar em rede: uma pessoa abre a sala e as outras escolhem essa sala na lista.
+Se o computador tiver firewall, libere as portas UDP 24810 e 24811.
+Se a sala não aparecer na lista, digite o endereço que está na tela de quem abriu.
+
 SE ENGASGAR
 Opções, Vídeo: baixe os Gráficos para Média ou Baixa.

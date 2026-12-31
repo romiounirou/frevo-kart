@@ -446,6 +446,20 @@ python3 testes/rede.py --tudo                                                 # 
 godot --headless res://testes/telas_rede.tscn                                 # as telas do jogo em rede, por teclado, toque e controle
 ```
 
+O jogo que vai para as pessoas usa outro motor, sem as ferramentas de desenvolvimento, e ele não perdoa erros de memória que o de casa esconde. Por isso os testes também rodam empacotados (uns 25 segundos para montar):
+
+```bash
+tools/pacote_teste.sh /tmp/teste
+```
+
+```bash
+python3 testes/rede.py --tudo --pronto /tmp/teste
+```
+
+```bash
+/tmp/teste/teste.x86_64 --headless --fixed-fps 60 -- --cena=volta --ver=olinda
+```
+
 | Teste | O que confere |
 |---|---|
 | `interface` | Percorre os menus por teclado e mouse, abre uma corrida, volta e escolhe dois jogadores. Termina em PASSOU ou FALHOU |
@@ -454,7 +468,7 @@ godot --headless res://testes/telas_rede.tscn                                 # 
 | `controles` | Toque, pausa, opções no meio da corrida, controle externo, inclinação e os quatro níveis de qualidade. Rode com `--rendering-method mobile` e `-- --toque` |
 | `especiais` | Solta o golpe de cada piloto e confere o efeito de cada um. Termina em PASSOU ou FALHOU |
 | `carreira` | Capítulos, estrelas, moedas, cadeados e montagem de cada peça. Termina em PASSOU ou FALHOU |
-| `rede.py` | Abre de duas a quatro cópias numa sala e compara o que cada uma viu: posição dos karts, ordem, placar e pontos. Inclui rede ruim, apagão, aparelho travado, quem cai, quem sai, quem chega atrasado e o caminho inteiro pelos botões |
+| `rede.py` | Abre de duas a quatro cópias numa sala e compara o que cada uma viu: posição dos karts, ordem, placar e pontos. Inclui rede ruim, apagão, aparelho travado, quem cai na corrida ou durante a carga, quem sai, quem chega atrasado e o caminho inteiro pelos botões |
 | `telas_rede` | Sala, lista, endereço, apelido, escolha de piloto e pista |
 | `volta` | Oito rivais correm uma prova inteira na pista de `--ver` |
 
