@@ -23,7 +23,7 @@ static func apronta(de_dono: bool) -> int:
 		var q: int = X.um(para); n += 1
 		match randi() % (13 if de_dono else 8):
 			0: Rede._muda.rpc_id(q, _dic(X.estraga(Rede._ficha())))
-			1: Rede._ola.rpc_id(q, _dic(X.estraga(Rede._ficha())), _dic(X.estraga({"segredo": Rede._segredo, "n": Rede.numero, "ja": true, "t0": 3.0, "dormi": false})))
+			1: Rede._ola.rpc_id(q, _dic(X.estraga(Rede._ficha())), _dic(X.estraga({"elo": Rede._corrente[Rede.ELOS - Rede._gasto], "gasto": Rede._gasto, "n": Rede.numero, "ja": true, "t0": 3.0, "dormi": false})))
 			2: Rede._carreguei.rpc_id(q, X.numero())
 			3, 4: if r and is_instance_valid(r.c): Rede._fatos.rpc_id(q, Rede.numero, [fato(r), fato(r)] if randf() < .8 else _lis(X.estraga([fato(r)])))
 			5, 6: if r and is_instance_valid(r.c) and r._p.data_array.size(): Rede._estados.rpc_id(q, Rede.numero, X.estraga(r._p.data_array.duplicate()) if randf() < .8 else X.bytes(randi() % 1290))

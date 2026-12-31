@@ -43,5 +43,5 @@ func _vai() -> void:
 	# modo secreto não dá conquista de graça
 	Jogo.cfg.tudo = true; Conquistas.carreira(); ok("modo secreto não libera pilotos", not Conquistas.feita("pilotos")); Jogo.cfg.tudo = false
 	Lojas.falsa = null; Lojas.inicia()
-	var t := TelaConquistas.new(); add_child(t); await get_tree().process_frame; t._vai(1); ok("tela com duas páginas", t.pag == 1 and t._paginas() == 2); t.queue_free()
+	var t := TelaConquistas.new(); add_child(t); await get_tree().process_frame; t._vai(1); ok("tela com três páginas", t.pag == 1 and t._paginas() == 3); t.queue_free()
 	Jogo.cfg = guarda; Jogo.salva(); print("CONQUISTAS: ", "PASSOU" if ruins == 0 else "FALHOU"); get_tree().quit(0 if ruins == 0 else 1)

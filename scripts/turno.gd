@@ -11,11 +11,11 @@ var _nome := ""; var _senha := ""; var _reino := ""; var _vez := PackedByteArray
 var _pedidos := {}              # tid → {b, t, n, faz}
 var _deixo := {}                # ip → quando a permissão foi pedida
 var _canal := {}; var _quem := {}; var _firme := {}; var _prox := 0x4000      # "ip|porta" ↔ número curto, que poupa 32 bytes por pacote
-var _tren := 0; var _ini := 0; var _foi := false; var _bateu := false
+var _tren := 0; var _ini := 0; var _foi := false; var _bateu := false; var _carta: Carteiro; var _fila := PackedByteArray(); var _indo := PackedByteArray()      # _fila: o que ainda não coube no TCP; _indo: o pedaço que está saindo
 
 ## url: "turn:nome:3478?transport=udp" ou "turns:nome:443?transport=tcp"
-func _init(url: String, nome: String, senha: String) -> void:
-	_nome = nome; _senha = senha; _seguro = url.begins_with("turns:"); _por_tcp = _seguro or "transport=tcp" in url; var x := url.get_slice(":", 1); var p := url.get_slice(":", 2).get_slice("?", 0)
+func _init(url: String, nome: String, senha: String, carta: Carteiro = null) -> void:
+	_carta = carta; _nome = nome; _senha = senha; _seguro = url.begins_with("turns:"); _por_tcp = _seguro or "transport=tcp" in url; var x := url.get_slice(":", 1); var p := url.get_slice(":", 2).get_slice("?", 0)
 	if url.count(":") < 2: x = x.get_slice("?", 0)
 	_casa = x; _porta = int(p) if p != "" else 5349 if _seguro else 3478
 	if _casa.is_valid_ip_address(): _ip = _casa
@@ -23,12 +23,14 @@ func _init(url: String, nome: String, senha: String) -> void:
 	_ini = Time.get_ticks_msec()
 func fecha() -> void:
 	if _dns >= 0: IP.erase_resolve_item(_dns); _dns = -1
-	if estado == "pronto": _escreve(Stun.assina(_com_nome(Stun.poe(Stun.nova(Stun.RENOVA), Stun.PRAZO, Stun.n32(0))), _chave))      # devolve o lugar
-	if _u: _u.close()
+	var tinha := estado == "pronto"; estado = "morto"
+	if tinha: var b := _com_nome(Stun.poe(Stun.nova(Stun.RENOVA), Stun.PRAZO, Stun.n32(0))); _escreve(b if _reino == "" else Stun.assina(b, _chave))      # devolve o lugar
+	if _carta: _carta.vai()      # o soquete se fecha sozinho quando o último pacote dele sair
+	elif _u: _u.close()
 	if _tls: _tls.disconnect_from_stream()
 	if _tcp: _tcp.disconnect_from_host()
-	_u = null; _tls = null; _tcp = null; estado = "morto"
-func _morre(m: String) -> void: porque = m; fecha()
+	_u = null; _tls = null; _tcp = null; _fila.clear(); _indo.clear()
+func _morre(m: String) -> void: if estado != "morto": porque = m; fecha()
 
 # ------------------------------------------------------------------ o fio até o repassador
 func _liga() -> void:
@@ -49,10 +51,19 @@ func _tcp_pronto() -> bool:      # só para TCP: a ligação já abriu (e o TLS 
 	if s != StreamPeerTLS.STATUS_CONNECTED: _morre("TLS recusado"); return false
 	if not _bateu: _bateu = true; _aloca()
 	return true
-func _escreve(b: PackedByteArray) -> void:
-	if _u: _u.put_packet(b)
-	elif _tls: _tls.put_data(b)
-	elif _tcp: _tcp.put_data(b)
+## Nunca espera: quem chama está com a trava da Tomada. Por TCP, o que não cabe fica na fila; com a fila cheia, os dados novos se perdem, como se perderiam por UDP.
+func _escreve(b: PackedByteArray, dado := false) -> void:
+	if _u and _carta: _carta.manda(_u, "", 0, b)
+	elif _u: _u.put_packet(b)
+	elif _tcp and (_fila.size() < 24000 or not dado and _fila.size() < 60000): _fila.append_array(b); _empurra()
+func _empurra() -> void:
+	var s: StreamPeer = _tls if _tls else _tcp
+	while s:
+		if _indo.is_empty(): _indo = _fila.slice(0, 8000); _fila = _fila.slice(8000)
+		if _indo.is_empty(): return
+		var r: Array = s.put_partial_data(_indo); if r[0] != OK: _morre("a ligação caiu"); return
+		if int(r[1]) <= 0: return      # o TLS exige que se insista com o mesmo pedaço: por isso ele fica separado da fila
+		_indo = _indo.slice(int(r[1]))
 func _le_tcp() -> Array:
 	var s: StreamPeer = _tls if _tls else _tcp; var n := s.get_available_bytes(); if n > 0: _resto.append_array(s.get_partial_data(n)[1])
 	return _fatia()
@@ -76,7 +87,8 @@ func _pede(monta: Callable, faz: Callable) -> void:
 func _aloca() -> void:
 	_pede(func(): return Stun.poe(Stun.nova(Stun.ALOCA), Stun.TRANSPORTE, PackedByteArray([17, 0, 0, 0])), func(m: Dictionary):
 		if m.tipo != Stun.ALOCA | 0x100 or not m.campos.has(Stun.LUGAR): _morre("recusou (%d)" % Stun.erro(m)); return
-		fora = Stun.le_endereco(m.campos[Stun.LUGAR], m.tid); estado = "pronto"; _tren = Time.get_ticks_msec())
+		fora = Stun.le_endereco(m.campos[Stun.LUGAR], m.tid); if fora.is_empty(): _morre("endereço torto"); return
+		estado = "pronto"; _tren = Time.get_ticks_msec())
 ## Diz ao repassador de quem ele pode receber para nós.
 func deixa(ip: String) -> void:
 	if estado != "pronto" or Time.get_ticks_msec() - int(_deixo.get(ip, -999999)) < 120000: return
@@ -85,14 +97,14 @@ func deixa(ip: String) -> void:
 func firma(ip: String, porta: int) -> void:
 	var k := "%s|%d" % [ip, porta]; if estado != "pronto" or Time.get_ticks_msec() - int(_firme.get(k, -999999)) < 240000: return
 	_firme[k] = Time.get_ticks_msec(); if not _quem.has(k): _quem[k] = _prox; _prox += 1
-	var n: int = _quem[k]; _pede(func(): var b := Stun.nova(Stun.CANAL); Stun.poe(b, Stun.NUMERO, PackedByteArray([n >> 8, n & 255, 0, 0])); return Stun.poe(b, Stun.PAR, Stun.endereco(ip, porta, b.slice(8, 20))), func(m: Dictionary): if m.tipo == Stun.CANAL | 0x100: _canal[n] = [ip, porta])
+	var n: int = _quem[k]; _pede(func(): var b := Stun.nova(Stun.CANAL); Stun.poe(b, Stun.NUMERO, PackedByteArray([n >> 8, n & 255, 0, 0])); return Stun.poe(b, Stun.PAR, Stun.endereco(ip, porta, b.slice(8, 20))), func(m: Dictionary): if m.tipo == Stun.CANAL | 0x100: _canal[n] = [ip, porta, Time.get_ticks_msec()])
 func manda(ip: String, porta: int, b: PackedByteArray) -> void:
 	if estado != "pronto": return
 	var n: int = _quem.get("%s|%d" % [ip, porta], 0)
-	if _canal.has(n):
+	if _canal.has(n) and Time.get_ticks_msec() - int(_canal[n][2]) < 280000:      # o repassador esquece o número em dez minutos e a permissão em cinco, e joga fora calado o que chegar depois
 		var q := PackedByteArray([n >> 8, n & 255, b.size() >> 8, b.size() & 255]); q.append_array(b); if _u == null: while q.size() % 4: q.append(0)
-		_escreve(q); return
-	deixa(ip); var m := Stun.nova(Stun.MANDA); Stun.poe(m, Stun.PAR, Stun.endereco(ip, porta, m.slice(8, 20))); _escreve(Stun.poe(m, Stun.DADOS, b))
+		_escreve(q, true); return
+	deixa(ip); var m := Stun.nova(Stun.MANDA); Stun.poe(m, Stun.PAR, Stun.endereco(ip, porta, m.slice(8, 20))); _escreve(Stun.poe(m, Stun.DADOS, b), true)
 
 # ------------------------------------------------------------------ a cada olhada
 func gira(ag: int) -> void:
@@ -106,8 +118,10 @@ func gira(ag: int) -> void:
 	if estado == "morto": return
 	if _tcp:
 		if not _tcp_pronto(): return
+		_empurra(); if estado == "morto": return
 		for b in _le_tcp(): _chega(b)
-	else: while _u and _u.get_available_packet_count() > 0: _chega(_u.get_packet())
+	while _u and _u.get_available_packet_count() > 0:
+		var b := _u.get_packet(); if _u.get_packet_ip() == _ip and _u.get_packet_port() == _porta: _chega(b)      # só o repassador fala por aqui
 	for k in _pedidos.keys():
 		var q: Dictionary = _pedidos.get(k, {}); if q.is_empty() or ag - int(q.t) < mini(1600, 250 << int(q.n)): continue
 		if q.n > 6:
@@ -120,6 +134,7 @@ func _chega(b: PackedByteArray) -> void:
 	if b[0] >= 0x40 and b[0] < 0x80:
 		var c: Array = _canal.get(Stun._r16(b, 0), []); var n := Stun._r16(b, 2); if c.size() and 4 + n <= b.size(): vem.append([c[0], c[1], b.slice(4, 4 + n)])
 		return
+	if b.size() < 20 or b[1] != Stun.CHEGOU and not _pedidos.has(b.slice(8, 20).hex_encode()): return      # resposta a nada que se tenha pedido: nem se lê
 	var m := Stun.le(b); if m.is_empty(): return
 	if m.tipo == Stun.CHEGOU:
 		var p := Stun.le_endereco(m.campos.get(Stun.PAR, PackedByteArray()), m.tid); if p.size() and m.campos.has(Stun.DADOS): vem.append([p[0], p[1], m.campos[Stun.DADOS]])

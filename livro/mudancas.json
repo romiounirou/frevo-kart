@@ -291,5 +291,14 @@
   "imagens": [
    "mudanca_35_uma_sala_cinco_letras_1.png"
   ]
+ },
+ {
+  "quando": "31/12/2026",
+  "titulo": "Jogar agora",
+  "texto": "Um toque procura uma corrida com quem estiver na internet. Na sala aberta a todos, cada pessoa pede uma pista, o jogo sorteia entre os pedidos e a conversa é com frases prontas, faladas. Quem vence leva uma taça, que fica ao lado do nome enquanto a sala durar.",
+  "imagens": [
+   "mudanca_36_jogar_agora_1.png",
+   "mudanca_36_jogar_agora_2.png"
+  ]
  }
 ]

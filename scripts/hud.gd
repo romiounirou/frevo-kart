@@ -13,7 +13,7 @@ func _rot(txt: String, tam: int, x: float, y: float, r: Rect2, al := HORIZONTAL_
 	var l := Visual.rotulo(txt, tam, cor, tit, cont); l.horizontal_alignment = al; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; _jogo.add_child(l); _anc(l, x, y, r); return l
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; theme = Visual.tema(); process_mode = PROCESS_MODE_ALWAYS
-	if corrida.rd: Rede.virou.connect(_virou)
+	if corrida.rd: Rede.virou.connect(_virou); Rede.falou.connect(_falou)
 	_jogo = Control.new(); _jogo.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _jogo.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_jogo); _jogo.visible = false
 	for i in ITENS: _icones[i] = _icone(i)
 	_pn = Control.new(); _pn.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _pn.mouse_filter = MOUSE_FILTER_IGNORE; _jogo.add_child(_pn); _pn.draw.connect(_des_painel)
@@ -55,8 +55,38 @@ func _des_rede(z: Vector2) -> void:
 		if rd.vendo and rd.vendo != eu: L.append(["Assistindo a " + corrida.nome(rd.vendo), 32, Des.OURO])
 		var n := rd.na_pista().map(func(k): return corrida.nome(k)); if n.size() and Jogo.modo in ["rapida", "copa"]: L.append(["Ainda na rua: " + ", ".join(n), 22, Color.WHITE])
 	if f < 999.0 and not (eu.fim and rd.na_pista().is_empty()): L.append(["A corrida fecha em %d s" % maxi(0, ceili(f)), 22 if eu.fim else 28, Color("#ff8a7a") if f < 10.0 else Color.WHITE])
+	if rd.guiando: L.append(["A máquina está guiando por você", 30, Des.OURO]); L.append(["Mexa em qualquer comando para voltar.", 21, Color.WHITE])
 	var ve := eu.fim or eu.fora_jogo; var y := 72.0 if ve else 92.0; var de := 46.0 if ve else 0.0; _av.offset_top = de - 30.0; _av.offset_bottom = de + 30.0      # para quem assiste há mais linhas: os avisos da corrida descem
 	for q in L: var tam: int = q[1]; y += tam * 1.15; Des.texto(_pn, Des.t() if tam > 26 else Des.g(), Vector2(z.x * .5, y), q[0], tam, q[2], {al = 1, ow = 10})
+	var yf := 330.0 + eu.ganhou.size() * 28.0; for x in _fl: _dito(_pn, Vector2(30.0 - 70.0 * (1.0 - Des.mola(minf(1.0, (DITO - x[2]) * 5.0))), yf), x); yf += 50.0
+# ------------------------------------------------------------------ falar com a sala
+const DITO := 2.8               # segundos que uma frase fica na tela
+## Um botão só: a frase combina com o que acabou de acontecer, e apertar de novo passa para a seguinte. Quem tem teclado escolhe pelo número.
+const CONVERSA := {"levou": [0, 1, 7], "acertou": [3, 5, 6], "passou": [2, 6, 4], "perdeu": [7, 0, 2], "bem": [6, 4, 2], "fim": [4, 5, 0], "": [2, 6, 0, 4]}
+var _fl := []                   # frases na tela: [piloto, frase, segundos que faltam]
+var _cx := ""; var _tcx := 0.0; var _nfa := 0; var _rod := false; var _ace := 0; var _lfa := 0
+func _falou(q: int, i: int) -> void:
+	var id: String = Rede.gente.get(q, {}).get("piloto", "passista"); var k: Kart = corrida.rd.kart_de(q); if k: id = k.id; corrida.rd.disse(k, i)
+	_fl = _fl.filter(func(f): return f[0] != id); _fl.append([id, i, DITO]); if _fl.size() > 3: _fl.pop_front()
+	Som.fala(id, i, 0.0 if q == Rede.eu() else -3.0)
+func fala_agora() -> void:
+	var fim: bool = eu.fim or eu.fora_jogo; var l: Array = CONVERSA["bem" if fim and eu.lugar < 4 and not eu.fora_jogo else "fim" if fim else _cx if _tcx > 0.0 else ""]; if Rede.fala(l[_nfa % l.size()]): _nfa += 1
+func _ouve_corrida(d: float) -> void:
+	var n := ""; _tcx -= d; for f in _fl: f[2] -= d
+	_fl = _fl.filter(func(f): return f[2] > 0.0); if eu.lugar != _lfa: n = "passou" if eu.lugar < _lfa else "perdeu"
+	if eu.acertos > _ace: n = "acertou"
+	if eu.rodando > 0.0 and not _rod: n = "levou"
+	_lfa = eu.lugar; _ace = eu.acertos; _rod = eu.rodando > 0.0; if n != "" and corrida.valendo: _cx = n; _tcx = 5.0; _nfa = 0
+	if Input.is_action_just_pressed("fala") and not corrida.menu: fala_agora()
+	if _fr.size() and Rede.publica(): var s: Label = _fr[1]; var f := ceili(Rede.falta_voltar()) if Rede.falta_voltar() < 99.0 else 0; s.visible = true; s.text = ("A próxima etapa começa em %d s" if _fr[2] and Jogo.copa_etapa < Jogo.copa_pistas().size() - 1 else "Todos voltam para a sala em %d s") % f if f > 0 else "Voltando para a sala"
+func _unhandled_key_input(e: InputEvent) -> void:
+	if corrida.rd == null or not principal or not e is InputEventKey or not e.pressed or e.echo or corrida.menu: return
+	var i: int = e.physical_keycode - KEY_1; if i >= 0 and i < Rede.FALAS.size(): Rede.fala(i)
+## O rosto de quem falou e o balão com a frase.
+static func _dito(c: CanvasItem, p: Vector2, f: Array, al := 0) -> void:
+	var a := clampf(float(f[2]) * 4.0, 0.0, 1.0); var s: String = Rede.FALAS[f[1]]; var w := Des.larg(Des.t(), s, 27) + 34.0; if al == 2: p.x -= w + 62.0
+	Des.quadro(c, Rect2(p, Vector2(50, 44)), Color(Des.OURO, a), Color(Des.BRASA, a), Color(1, 1, 1, a), 2.5); Des.rosto(c, f[0], Rect2(p, Vector2(50, 44)), Color(1, 1, 1, a)); var r := Rect2(p + Vector2(62, 4), Vector2(w, 36))
+	c.draw_colored_polygon(PackedVector2Array([r.position + Vector2(8, 10), r.position + Vector2(-12, 24), r.position + Vector2(8, 26)]), Color(1, 1, 1, a)); Des.placa(c, r.grow(3), Color(Des.TINTA, a * .85), Color(Des.TINTA, a * .85), .06); Des.placa(c, r, Color(1, 1, 1, a), Color(.86, .90, 1.0, a), .06); Des.texto(c, Des.t(), r.get_center() + Vector2(0, 10), s, 27, Color(Des.VERM.darkened(.12), a), {al = 1})
 ## Frevômetro: enche na pilotagem com estilo; cheio, pisca com o nome do especial e a tecla.
 var _fv := 0.0
 func _des_frevo() -> void:
@@ -140,6 +170,7 @@ func _monta_intro() -> void:
 func _des_espera(c: Control) -> void:
 	var s := "Esperando: " + ", ".join(Rede.esperando) if Rede.esperando.size() else "Todos prontos!" if Rede.t0 != INF else "Preparando a largada"; var w := Des.larg(Des.t(), s, 30) + 70.0
 	Des.quadro(c, Rect2(c.size.x * .5 - w * .5, 40, w, 52), Color("#2b4fae"), Des.NOITE, Des.OURO if Rede.t0 != INF else Color.WHITE, 3.0); Des.texto(c, Des.t(), Vector2(c.size.x * .5, 77), s, 30, Color.WHITE, {al = 1, ow = 10, inc = .12})
+	if Rede._aqui().size() > 0 or not Rede.dono(): Des.texto(c, Des.g(), Vector2(c.size.x * .5, 118), "Para falar com a sala: " + Jogo.tecla_fala() + ".", 21, Color.WHITE, {al = 1, ow = 7})
 func modo_corrida() -> void: _intro.visible = false; _jogo.visible = true
 func contagem(n: int) -> void:
 	_cont.text = str(n) if n > 0 else "É frevo!"; _cont.modulate.a = 1; _cont.scale = Vector2.ONE * 1.5; var tw := create_tween(); tw.tween_property(_cont, "scale", Vector2.ONE, .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_interval(.35); tw.tween_property(_cont, "modulate:a", 0.0, .3)
@@ -150,7 +181,7 @@ func marco(n: String, x: String) -> void: _mn.text = n; _mt.text = x; _tm = 5.0
 func chegou(l: int) -> void: _cont.text = ("Você venceu!" if l == 1 and Jogo.modo in ["eliminacao", "batalha", "moedas"] else "%dº lugar!" % l) if not Jogo.modo in ["tempo", "passeio"] else Jogo.tempo(eu.tempo_final); _cont.modulate.a = 1; _cont.scale = Vector2.ONE; _cont.add_theme_font_size_override("font_size", 150); if corrida.rd: var tw := create_tween(); tw.tween_interval(4.0); tw.tween_property(_cont, "modulate:a", 0.0, .5)      # sai da frente de quem vai assistir ao resto
 func _process(_d: float) -> void:
 	var d := _d
-	_medidor(d)
+	_medidor(d); if corrida.rd: _ouve_corrida(d)
 	if principal and Input.is_action_just_pressed("pausa") and corrida.estado != "fim":
 		if _opc: _fecha_opcoes()
 		elif _mapao: pass
@@ -190,7 +221,8 @@ func _medidor(d: float) -> void:
 	_med.visible = Jogo.cfg.medidor; if not _med.visible: return
 	_mt2 += d; _mn2 += 1; _pior = maxf(_pior, d); if _mt2 < .5: return
 	var v := get_tree().root; var id := v.get_viewport_rid()
-	_med.text = "%d quadros por segundo   pior %d ms   vídeo %.1f ms   jogo %.1f ms   imagem %d linhas   %d núcleos%s" % [roundi(_mn2 / _mt2), roundi(_pior * 1000.0), RenderingServer.viewport_get_measured_render_time_gpu(id), (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0 + RenderingServer.viewport_get_measured_render_time_cpu(id), roundi(v.size.y * v.scaling_3d_scale), OS.get_processor_count(), "" if Jogo.folga < 0.0 else "   calor %d%%" % roundi(Jogo.folga * 100.0)]; _mt2 = 0.0; _mn2 = 0; _pior = 0.0
+	_med.text = "%d quadros por segundo   pior %d ms   vídeo %.1f ms   jogo %.1f ms   imagem %d linhas   %d núcleos%s" % [roundi(_mn2 / _mt2), roundi(_pior * 1000.0), RenderingServer.viewport_get_measured_render_time_gpu(id), (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0 + RenderingServer.viewport_get_measured_render_time_cpu(id), roundi(v.size.y * v.scaling_3d_scale), OS.get_processor_count(), "" if Jogo.folga < 0.0 else "   calor %d%%" % roundi(Jogo.folga * 100.0)]; if corrida.rd: _med.text += "\n" + Rede.medida(_mt2)
+	_mt2 = 0.0; _mn2 = 0; _pior = 0.0
 ## Roleta do item: os ícones descem como em caça-níquel e o sorteado salta.
 func _des_item(r: Rect2) -> void:
 	var e: Kart = eu
@@ -271,7 +303,7 @@ func resultado(T: Array) -> void:
 	corrida.mostrou = true
 	for q in corrida.jogs: q.hud._jogo.visible = false
 	var copa: bool = Jogo.modo == "copa"
-	if copa: Jogo.copa_soma(T)
+	if copa and corrida.rd == null: Jogo.copa_soma(T)
 	var p := _painel(780); var v: VBoxContainer = p[1]; v.add_theme_constant_override("separation", 5); var meu := -1
 	for i in T.size():
 		if T[i][2] and meu < 0: meu = i
@@ -286,7 +318,8 @@ func resultado(T: Array) -> void:
 			if e <= .01: continue
 			var r := Rect2(14 + (1.0 - e) * 420.0, 4 + i * 50, 652, 41); var tx := Color(1, 1, 1, clampf(e, 0, 1)); Des.quadro(tb, r, Color(Des.OURO if eu2 else Color("#12a08f") if q[7] and corrida.rd else Color("#3a62d8"), tx.a), Color(Des.BRASA if eu2 else Color("#0b5a66") if q[7] and corrida.rd else Color("#1c3488"), tx.a), Color(1, 1, 1, .95 if eu2 else .35), 2.5 if eu2 else 1.0, false); Des.rosto(tb, q[0], Rect2(r.position.x + 62, r.position.y - 3, 52, 44), tx)
 			Des.texto(tb, Des.t(), Vector2(r.position.x + 34, r.position.y + 32), str(i + 1), 32, [Des.OURO, Color("#eaf0fa"), Color("#f2a25c")][i] if i < 3 and not eu2 else tx, {al = 1, ow = 9, inc = .12}); Des.texto(tb, Des.g(), Vector2(r.position.x + 134, r.position.y + 29), q[5], 24, tx, {ow = 6}); Des.texto(tb, Des.g(), Vector2(r.position.x + 480 if copa else r.end.x - 22, r.position.y + 29), q[4], 23, tx, {al = 2, ow = 6})
-			if copa: Des.texto(tb, Des.t(), Vector2(r.position.x + 550, r.position.y + 30), "+%d" % q[3], 25, Des.OURO if not eu2 else tx, {al = 2, ow = 7}); Des.texto(tb, Des.t(), Vector2(r.end.x - 18, r.position.y + 30), str(pts[q[0]]), 25, tx, {al = 2, ow = 7}))
+			if copa: Des.texto(tb, Des.t(), Vector2(r.position.x + 550, r.position.y + 30), "+%d" % q[3], 25, Des.OURO if not eu2 else tx, {al = 2, ow = 7}); Des.texto(tb, Des.t(), Vector2(r.end.x - 18, r.position.y + 30), str(pts[q[0]]), 25, tx, {al = 2, ow = 7})
+		for f in _fl: for i in T.size(): if T[i][0] == f[0]: _dito(tb, Vector2(648, 2 + i * 50), f, 2))
 	var tw := tb.create_tween().set_loops(); tw.tween_callback(tb.queue_redraw); tw.tween_interval(.016)
 	var G: Dictionary = corrida.ganho; var car: bool = Jogo.carreira.x >= 0
 	if G.size(): v.add_child(_premio(G, car))
@@ -310,8 +343,9 @@ func _monta_fim() -> Button:
 	var hb: HBoxContainer = _fr[0]; var s: Label = _fr[1]; var b: Button; s.visible = not Rede.dono()
 	for x in hb.get_children(): hb.remove_child(x); x.queue_free()
 	if Rede.dono():
-		b = _botao("Correr de novo", func(): Rede.comeca()) if not _fr[2] else _botao("Próxima etapa" if Jogo.copa_etapa < Jogo.copa_pistas().size() - 1 else "Ver o pódio", func(): Rede.leva("etapa")); hb.add_child(b); hb.add_child(_botao("Voltar para a sala", func(): Rede.leva("sala")))
+		b = _botao("Correr de novo", func(): Rede.comeca()) if not _fr[2] else _botao("Próxima etapa" if Jogo.copa_etapa < Jogo.copa_pistas().size() - 1 else "Ver o pódio", func(): Rede.leva("etapa")); hb.add_child(b); hb.add_child(_botao("Voltar para a sala", func(): Rede.leva("sala"))); for x: Button in hb.get_children(): if not x.is_queued_for_deletion(): x.custom_minimum_size.x = 262
 	else: s.text = "%s escolhe o que vem agora." % Rede.nome_de(1) if Rede.resgate == null else "Procurando a sala..."; b = _botao("Sair da sala", _larga_sala); hb.add_child(b)
+	if Rede.resgate == null and Rede.gente.size() > 1: var vl := _botao("Valeu!", func(): Rede.fala(4)); vl.custom_minimum_size.x = 150; hb.add_child(vl)      # a cortesia de sempre, a um toque
 	return b
 func _segue_carreira(p: Vector2i) -> void:      # dentro do capítulo segue direto; capítulo novo passa pelo mapa
 	if p.x != Jogo.carreira.x: Jogo.carreira = p; Jogo.na_carreira = true; Jogo.ir_menu(); return

@@ -38,6 +38,12 @@ const LISTA := {
 	"mergulho": ["Banho de rio", "Caia na água no mundo aberto.", "mergulhos", 1, true],
 	"caramelo": ["Amigo do caramelo", "Seja perseguido dez vezes pelo vira-lata.", "caramelo", 10, true],
 	"calor": ["Cabeça quente", "Deixe o motor passar de 118 graus.", "fervura", 1, true],
+	"rede": ["Gente na rua", "Termine uma corrida em rede com outra pessoa.", "redes", 1, false],
+	"rede_vitoria": ["Taça da sala", "Vença uma corrida em rede.", "vitorias_rede", 1, false],
+	"rede_vinte": ["Bloco dos amigos", "Termine vinte corridas em rede.", "redes", 20, false],
+	"rede_dez": ["Rei da rede", "Vença dez corridas em rede.", "vitorias_rede", 10, false],
+	"casa_cheia": ["Casa cheia", "Corra em rede com oito pessoas.", "salas_cheias", 1, false],
+	"rede_volta": ["Caiu, levantou", "Perca a ligação no meio de uma corrida em rede e volte antes do fim.", "voltas_rede", 1, true],
 }
 static var ouvinte: Callable      # quem mostra o aviso na tela
 static func est() -> Dictionary:
@@ -69,14 +75,21 @@ static func coleciona(ct: String, qual: String) -> void:
 ## Fecha as contas de uma corrida; `c` é o juiz (corrida.gd).
 static func corrida(c: Node) -> void:
 	var eu: Kart = c.eu; var modo: String = Jogo.modo
-	if modo in ["passeio", "livre"] or Jogo.args.has("auto"): return
+	if modo in ["passeio", "livre"] or Jogo.args.get("auto", "conta") != "conta": return      # a máquina guiando num teste não ganha conquista, a não ser com --auto=conta
 	soma("corridas"); coleciona("pistas", Jogo.pista); if Jogo.dois: soma("duplas")
 	if c.recorde_novo and modo == "tempo" and Jogo.tinha_recorde: soma("recordes")
 	if not Jogo.dois and eu.lugar == 1 and not eu.fora_jogo and c.karts.size() > 1:
 		soma("vitorias"); if Jogo.classe == 3: soma("vitoria_300")
 		if modo == "eliminacao": soma("vitoria_eliminacao")
 		if modo == "batalha" and eu.vidas >= 3: soma("vitoria_inteira")
+	if c.rd: _rede(c.rd, eu)
 	carreira(); Jogo.salva()
+## Corrida em rede só conta quando havia outra pessoa na rua, e a vitória, quando foi a pessoa que guiou até o fim.
+static func _rede(r: CorridaRede, eu: Kart) -> void:
+	if r.gente < 2: return
+	soma("redes"); if r.gente >= Rede.MAX: soma("salas_cheias")
+	if eu.lugar == 1 and not eu.fora_jogo and not r.guiando: soma("vitorias_rede")
+	if r.voltei: soma("voltas_rede")
 ## O que a carreira já rendeu. O modo secreto, que abre tudo, não conta.
 static func carreira() -> void:
 	var d := 0

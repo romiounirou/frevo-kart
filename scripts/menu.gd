@@ -11,7 +11,7 @@ Os demais modelos, texturas, sons e músicas foram criados para este jogo. O tra
 
 Feito com Godot Engine (licença MIT)."""
 ## ação, teclado, teclado do jogador 2, controle
-const AJUDA := [["Acelerar", "W", "↑", "RT ou A"], ["Frear e ré", "S", "↓", "LT ou B"], ["Virar", "A  D", "←  →", "Analógico esquerdo"], ["Derrapar e pular", "Espaço  Shift", ",", "RB"], ["Usar item", "E", ".", "LB ou X"], ["Golpe especial", "F", "N", "Apertar o analógico esquerdo"], ["Olhar para trás", "Q", "/", "Y"], ["Trocar a câmera", "C", "M", "Apertar o analógico direito"], ["Pausa", "Esc", "Esc", "Start"]]
+const AJUDA := [["Acelerar", "W", "↑", "RT ou A"], ["Frear e ré", "S", "↓", "LT ou B"], ["Virar", "A  D", "←  →", "Analógico esquerdo"], ["Derrapar e pular", "Espaço  Shift", ",", "RB"], ["Usar item", "E", ".", "LB ou X"], ["Golpe especial", "F", "N", "Apertar o analógico esquerdo"], ["Olhar para trás", "Q", "/", "Y"], ["Trocar a câmera", "C", "M", "Apertar o analógico direito"], ["Falar com a sala, em rede", "G  1 a 8", "", "Direcional para baixo"], ["Pausa", "Esc", "Esc", "Start"]]
 var _pag: Control
 var _t := 0.0
 var _prato: Node3D
@@ -303,10 +303,16 @@ func sala() -> void:
 	_quem = 0; Jogo.dois = false; Jogo.carreira = Vector2i(-1, -1); _limpa(); _vitrine_visivel(false); _fundo = "nada"; _titulo_atual = "Sala"; var s := TelaSala.new(); _voltar = s.pede_sair; s.voltar.connect(func(): Rede.sai(); rede()); s.quer_piloto.connect(pilotos); s.quer_kart.connect(garagem); s.quer_pista.connect(_pista_rede); _pag.add_child(s)
 func _rede_caiu(_m: String) -> void: rede()      # a tela conta o motivo, que fica em Rede.ultimo
 func _piloto_rede() -> void:
-	Rede.muda_eu({"pronto": false}); _limpa(sala); _vitrine_visivel(true); (_vp.get_child(0) as Camera3D).v_offset = -.62; var s := TelaPilotos.new(); s.mostra.connect(_mostra); s.voltar.connect(sala); s.escolheu.connect(func(id: String): Jogo.piloto = id; Rede.muda_eu({"piloto": id}); sala()); _pag.add_child(s)
+	Rede.muda_eu({"pronto": false}); _limpa(sala); _vitrine_visivel(true); (_vp.get_child(0) as Camera3D).v_offset = -.62; var s := TelaPilotos.new(); s.mostra.connect(_mostra); s.voltar.connect(sala); s.escolheu.connect(func(id: String):
+		if Jogo.indo_correr: return      # a largada foi dada enquanto a pessoa escolhia
+		Jogo.piloto = id; Rede.muda_eu({"piloto": id}); sala())
+	_pag.add_child(s)
 func _pista_rede() -> void:
-	var q := Rede.sala; Jogo.modo = q.modo; Jogo.pista = q.pista; Jogo.hora = q.hora; Jogo.classe = q.classe; Jogo.copa_qual = q.copa; _limpa(sala); _vitrine_visivel(false); _fundo = "nada"; var s := TelaPistas.new(); s.copa = q.modo == "copa"; s.rotulo = "Escolher"; s.voltar.connect(sala)
-	s.correr.connect(func(): Rede.ajusta({"pista": Jogo.pista, "hora": Jogo.hora, "classe": Jogo.classe, "copa": Jogo.copa_qual}); sala()); _pag.add_child(s)
+	var q := Rede.sala; Jogo.modo = q.modo; Jogo.pista = q.pista; Jogo.hora = q.hora; Jogo.classe = q.classe; Jogo.copa_qual = q.copa; _limpa(sala); _vitrine_visivel(false); _fundo = "nada"; var s := TelaPistas.new(); s.copa = q.modo == "copa"; s.so_pista = Rede.sorteia(); s.rotulo = "Pedir" if s.so_pista else "Escolher"; if s.so_pista: Jogo.hora = ""; if Rede.gente[Rede.eu()].pede != "": Jogo.pista = Rede.gente[Rede.eu()].pede
+	s.voltar.connect(sala); s.correr.connect(func():
+		if Jogo.indo_correr: return      # a largada foi dada enquanto a pessoa escolhia
+		if s.so_pista: Rede.muda_eu({"pede": Jogo.pista}); sala(); return
+		Rede.ajusta({"pista": Jogo.pista, "hora": Jogo.hora, "classe": Jogo.classe, "copa": Jogo.copa_qual}); sala()); _pag.add_child(s)
 func carreira() -> void:
 	_quem = 0; Jogo.dois = false; _limpa(modos); _vitrine_visivel(false); _fundo = "nada"; var s := TelaCarreira.new(); s.voltar.connect(modos); s.corre.connect(func(c: int, e: int): Carreira.prepara(c, e); pilotos()); _pag.add_child(s)
 func _mostra(id: String) -> void:
@@ -326,14 +332,14 @@ func ajuda() -> void:
 		var z := c.size; Des.quadro(c, Rect2(76, 102, z.x - 152, 374), Color("#1b3a96"), Color("#101f5c"), Color(1, 1, 1, .85), 3.0, true, .045); var X := [120.0, 420.0, 640.0, 850.0]
 		for i in 4: Des.texto(c, Des.t(), Vector2(X[i], 142), ["Ação", "Teclado", "Jogador 2", "Controle"][i], 26, Des.OURO, {ow = 8, inc = .12})
 		for k in AJUDA.size():
-			var y := 151.0 + k * 35.0
-			if k % 2 == 0: Des.placa(c, Rect2(96, y + 1, z.x - 192, 35), Color(1, 1, 1, .07), Color(1, 1, 1, .07), 0.0)
-			Des.texto(c, Des.g(), Vector2(X[0], y + 29), AJUDA[k][0], 24, Color.WHITE, {ow = 6})
+			var y := 149.0 + k * 32.0
+			if k % 2 == 0: Des.placa(c, Rect2(96, y + 1, z.x - 192, 32), Color(1, 1, 1, .07), Color(1, 1, 1, .07), 0.0)
+			Des.texto(c, Des.g(), Vector2(X[0], y + 26), AJUDA[k][0], 23, Color.WHITE, {ow = 6})
 			for q in [1, 2]:
 				var x: float = X[q]
-				for s: String in String(AJUDA[k][q]).split("  "): var w := maxf(34.0, Des.larg(Des.g(), s, 20) + 20); c.draw_style_box(Visual.caixa(Color("#aab4d6"), 6), Rect2(x, y + 5, w, 30)); c.draw_style_box(Visual.caixa(Color.WHITE, 6), Rect2(x, y + 4, w, 27)); Des.texto(c, Des.g(), Vector2(x + w * .5, y + 26), s, 20, Des.TINTA, {al = 1}); x += w + 8
-			Des.texto(c, Des.g(), Vector2(X[3], y + 29), AJUDA[k][3], 22, Color.WHITE, {ow = 6})
-		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada", "Pise no acelerador no momento em que o 1 aparecer."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Itens", "A sombrinha apara um ataque, o rojão atropela e o clarim afasta quem estiver perto."], ["Mundo aberto", "Luz azul é entrega, rosa é a passagem. Encoste num conhecido e aperte Item para um racha. O mapa abre com M ou na pausa."], ["Jogar em rede", "Uma pessoa abre a sala. No mesmo Wi-Fi ela aparece na lista; de outra casa, entre com o código de cinco letras."], ["Dois na mesma tela", "Teclado dividido ou dois controles. Funciona em Corrida, Eliminação, Batalha e Caça às moedas."]]
+				for s: String in String(AJUDA[k][q]).split("  ", false): var w := maxf(34.0, Des.larg(Des.g(), s, 20) + 20); c.draw_style_box(Visual.caixa(Color("#aab4d6"), 6), Rect2(x, y + 4, w, 28)); c.draw_style_box(Visual.caixa(Color.WHITE, 6), Rect2(x, y + 3, w, 25)); Des.texto(c, Des.g(), Vector2(x + w * .5, y + 23), s, 20, Des.TINTA, {al = 1}); x += w + 8
+			Des.texto(c, Des.g(), Vector2(X[3], y + 26), AJUDA[k][3], 22, Color.WHITE, {ow = 6})
+		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada", "Pise no acelerador no momento em que o 1 aparecer."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Itens", "A sombrinha apara um ataque, o rojão atropela e o clarim afasta quem estiver perto."], ["Mundo aberto", "Luz azul é entrega, rosa é a passagem. Encoste num conhecido e aperte Item para um racha. O mapa abre com M ou na pausa."], ["Jogar em rede", "Uma pessoa abre a sala. No mesmo Wi-Fi ela aparece na lista; de outra casa, entre com o código ou cole o convite."], ["Dois na mesma tela", "Teclado dividido ou dois controles. Funciona em Corrida, Eliminação, Batalha e Caça às moedas."]]
 		if DisplayServer.is_touchscreen_available() or Jogo.args.has("toque"): D[7] = ["Na tela de toque", "Em Opções, Controles: vire deslizando, com setas ou inclinando o aparelho, e escolha se o kart acelera sozinho."]
 		for i in 8:
 			var p := Vector2(78 + (i % 4) * (z.x - 140) / 4.0, 516 + (i / 4) * 104); Des.texto(c, Des.t(), p, D[i][0], 25, Des.OURO, {ow = 9, inc = .12}); var L := Des.linhas(Des.g(), D[i][1], 18, (z.x - 140) / 4.0 - 22.0)
@@ -344,7 +350,7 @@ func creditos() -> void:
 
 func podio() -> void:
 	var gente := {}; for q in Rede.gente: gente[Rede.gente[q].piloto] = q      # em rede: de quem é cada piloto
-	_limpa(sala if Rede.ativa() else inicio); var o: Array = Jogo.copa_ordem()
+	_limpa(func(): get_tree().reload_current_scene()); var o: Array = Jogo.copa_ordem()      # o palco do pódio desmonta a vitrine dos pilotos: só recarregando ela volta
 	if o.size() and o[0] == Jogo.piloto: Conquistas.coleciona("copas", str(Jogo.copa_qual))
 	if o.is_empty(): o = Jogo.PILOTOS.keys().slice(0, 8); for k in o: Jogo.copa_pontos[k] = 90 - o.find(k) * 9
 	var l: int = o.find(Jogo.piloto) + 1; _vitrine_visivel(true); _vitrine = false

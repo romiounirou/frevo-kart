@@ -1,10 +1,18 @@
-# O serviço de códigos
+# O serviço de salas
 
 É ele que deixa pessoas em casas diferentes jogarem juntas digitando cinco letras. Ele dá um código a cada sala, apresenta os aparelhos uns aos outros e sai do caminho: a corrida vai direto de um aparelho ao outro.
 
-Sem ele o jogo funciona do mesmo jeito na rede local. Com ele, aparecem **Entrar com código** e a lista de salas abertas.
+Com ele aparecem no jogo **Jogar agora** (um toque e a pessoa corre com quem estiver procurando), **Entrar com código** com cinco letras e a lista de salas abertas a qualquer pessoa.
 
-Ele não guarda nome, endereço nem histórico de ninguém. Quando a sala fecha, tudo se apaga.
+Há três jeitos de jogar pela internet. Dá para trocar de um para outro quando quiser.
+
+| Jeito | O que precisa | Serve para |
+|---|---|---|
+| Publicar na Cloudflare | Uma conta grátis e uns dez minutos, uma vez só | Todo mundo que tiver o jogo, a qualquer hora |
+| Na sua máquina, com um comando | O Node e o cloudflared instalados | Uma noite de jogo com os amigos |
+| Sem serviço nenhum | O roteador de quem abre a sala aceitar abrir uma porta (UPnP) | Salas por código de dez letras, sem **Jogar agora** e sem lista |
+
+O terceiro o jogo tenta sozinho quando não há serviço: não há nada a fazer aqui.
 
 ## Publicar de graça na Cloudflare
 
@@ -36,7 +44,7 @@ cd servico && npm install && npx wrangler login && npx wrangler deploy
 
 Em algumas redes (parte do 4G, escola, hotel, empresa) os aparelhos não conseguem se falar direto. Sem mais nada, os dados pegam carona no próprio serviço: funciona, mas demora mais e gasta a cota diária. Com um repassador (TURN), eles fazem um desvio curto.
 
-O da Cloudflare tem 1.000 GB por mês de graça e cobra US$ 0,05 por GB depois disso. Pode pedir cartão.
+Vale esperar para ver se alguém precisa. O repassador da Cloudflare tem 1.000 GB por mês de graça e cobra US$ 0,05 por GB depois disso, pode pedir cartão, e **não tem teto de gasto**: a Cloudflare avisa por e-mail quando a conta sobe (**Budget alerts**), mas não corta sozinha. Para parar, apague a chave no painel.
 
 1. No painel da Cloudflare, abra **Realtime › TURN Server** e crie uma chave. Copie os dois valores na hora: o segredo só aparece uma vez.
 2. Em **Workers & Pages › frevo-kart › Settings › Variables and Secrets**, aperte **Add** e crie dois segredos (tipo **Secret**):
@@ -48,39 +56,46 @@ Essas duas chaves nunca entram no repositório.
 
 ## Na sua própria máquina
 
-Precisa só do [Node](https://nodejs.org) 20 ou mais novo, sem instalar mais nada:
+Precisa do [Node](https://nodejs.org) 20 ou mais novo e do [cloudflared](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), que dá um endereço na internet sem conta e sem mexer no roteador. Depois é um comando só:
 
 ```bash
-node servico/em_casa.mjs
+node servico/em_casa.mjs --tunel
 ```
 
-Falta o mundo alcançar esta máquina. Há dois jeitos.
+Ele escreve um endereço `https://….trycloudflare.com` (no Mac e no Windows, já copiado). No jogo, abra **Jogar em rede › Conferir a internet › Trocar o serviço** e cole. Pronto: abra uma sala e mande o convite. O endereço vai dentro dele, e quem recebe só precisa colar.
 
-**Com um túnel, sem mexer no roteador.** Instale o [cloudflared](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) e, em outra janela:
+O endereço muda a cada vez e vale enquanto a janela estiver aberta. A Cloudflare avisa que esses endereços são para testes. Se o serviço cair no meio de uma corrida, quem já está ligado direto continua correndo.
 
-```bash
-cloudflared tunnel --url http://localhost:8787
-```
+**Sem o cloudflared**, com portas abertas no roteador: abra a TCP 8787 e a UDP 3478 para esta máquina, rode `node servico/em_casa.mjs` e use `http://SEU-IP:8787`. Só funciona se o provedor der um endereço que se alcance de fora; muitos dividem um entre várias casas. Neste caso a conversa com o serviço anda aberta pela rede. Para fechar, aponte `CERTIFICADO` e `CHAVE` para os dois arquivos de um certificado, e o endereço passa a ser `https://`.
 
-Ele mostra um endereço `https://….trycloudflare.com`. É esse que vai em **Trocar o serviço** ou no `endereco.json`. Não precisa de conta. Serve para jogar com os amigos: o endereço muda a cada vez que o túnel é aberto, e a Cloudflare avisa que é para testes.
+Neste jeito, com endereço que não muda, a máquina pode até reiniciar no meio da noite: as salas abertas ficam anotadas em `servico/.salas-8787.json`, e os códigos continuam valendo por quinze minutos.
 
-**Com portas abertas no roteador.** Abra a TCP 8787 e a UDP 3478 para esta máquina e use `http://SEU-IP:8787`. Só funciona se o provedor der um endereço que se alcance de fora; muitos dividem um entre várias casas.
-
-A sala vive enquanto a máquina estiver ligada. Se o serviço cair no meio de uma corrida, quem já está ligado direto continua correndo.
+**Quanto ele pesa.** Medido: 25 salas cheias ao mesmo tempo, com as 200 pessoas de carona, ocuparam 15% de um núcleo e 84 MB de memória. O limite é a internet de quem hospeda: cada sala cheia de carona pede 1,2 Mbps de subida. Sem ninguém de carona, quase nada passa por ele.
 
 Quem tiver um coturn pode usá-lo como desvio: `TURN_URLS=turn:endereco:3478?transport=udp TURN_SEGREDO=... node servico/em_casa.mjs`.
 
 ## Quanto cabe no plano grátis
 
-Conta minha, com os limites publicados pela Cloudflare em dezembro de 2026 (100 mil pedidos por dia).
+São 100 mil pedidos por dia. A conta recomeça às 21h do Recife. Vinte recados que chegam ao serviço contam como um pedido.
 
 | O que gasta | Quanto | Dá para |
 |---|---|---|
 | Abrir a sala e entrar nela | Um pedido por pessoa | Milhares de salas por dia |
 | Sala cheia, conversa direta ou pelo desvio | Uns 75 pedidos por hora | Mais de mil horas de sala por dia |
-| Convidado de carona no serviço | Uns 6 mil pedidos por hora | Umas 15 horas de convidado por dia |
+| Carona no serviço | Uns 4 mil pedidos por hora de corrida para cada aparelho na carona, e outros 4 mil para quem cuida da sala | Umas 12 horas de corrida por dia com uma pessoa na carona, ou 8 com duas |
 
-Passou da cota, o serviço para de dar códigos até o dia virar. As corridas que já vão direto não param.
+Passou da cota, o serviço para de dar códigos até a conta recomeçar. **Não há cobrança**, e as corridas que já vão direto não param.
+
+Qualquer pessoa de má vontade pode gastar a cota de um dia de propósito, em uns 17 minutos. Se um dia acontecer, a defesa é pôr o serviço num domínio seu, com uma regra de limite por endereço no painel da Cloudflare.
+
+## O que o serviço enxerga
+
+- **Não guarda** nome, endereço nem histórico. De cada sala aberta ficam só o código, as chaves dela e, se for aberta a todos, o que aparece na lista. Quando a sala fecha, tudo se apaga.
+- Ele vê de que endereço cada aparelho liga, usa isso só para conter exageros e mostra esse endereço só ao próprio aparelho.
+- Os aparelhos trocam por ele os endereços de que precisam para se achar. Quem entra numa sala recebe o endereço de quem a abriu, e isso vale também para as abertas a qualquer pessoa.
+- A lista de salas abertas mostra o piloto, o modo, a pista e quantas pessoas há. Nunca o nome digitado.
+- Na corrida, os pacotes vão cifrados de um aparelho ao outro. A chave de cada par passa pelo serviço: protege de estranhos no caminho, não de quem mantém o serviço.
+- Com o desvio ligado, qualquer pessoa que abra uma sala recebe uma senha dele, que vale três horas.
 
 ## Conferir
 

@@ -2,8 +2,9 @@ class_name Teclado extends CanvasLayer
 ## Teclado da casa, para o apelido, o código e o endereço da sala: responde a toque, mouse, controle e teclado de verdade, em qualquer aparelho.
 signal pronto(txt: String)
 signal saiu
-var titulo := ""; var dica := ""; var vazio := ""; var texto := ""; var numeros := false; var codigo := false; var url := false; var maximo := 12; var ok_txt := "Pronto"
+var titulo := ""; var dica := ""; var vazio := ""; var texto := ""; var numeros := false; var codigo := false; var url := false; var maximo := 12; var ok_txt := "Pronto"; var curto := true      # curto: um código de cinco letras também serve
 var confere := Callable()       # recebe o texto e devolve por que ele não serve, ou ""
+var servico := ""; var _colado := ""      # o serviço de salas que veio num convite colado, e o código dele
 var tela: Control; var _q := []; var _sel := -1; var _t := 0.0; var _erro := ""; var _te := 0.0; var _novo := true
 const LETRAS := ["1234567890", "qwertyuiop", "asdfghjklç", "zxcvbnm.-'", "ãáâéêíóôõú"]
 const NUMEROS := ["123", "456", "789", ".0:"]
@@ -29,10 +30,12 @@ func _maiuscula() -> bool: return not numeros and not codigo and not url and (te
 func _escreve(s: String) -> void:
 	if codigo:
 		var c := Rede.codigo_no_texto(s) if s.length() > 1 else ""
-		if c != "": texto = c
+		if c != "":
+			texto = c; _colado = c; servico = Rede.servico_no_texto(s) if c.length() == 5 else ""; if servico == Rede.servico(): servico = ""
+			if servico != "": curto = true
 		elif s.length() == 1 and s.to_upper() in Rede.LETRAS: texto = (texto + s.to_upper()).left(maximo)
 		elif s.length() == 1: _erro = "O código não tem vogais nem L, 0 e 1."; _te = 2.6
-		if texto.length() == maximo: _sel = _q.find_custom(func(k): return k[2] == "ok")      # completo: falta só confirmar
+		if texto.length() == maximo or curto and texto.length() == 5: _sel = _q.find_custom(func(k): return k[2] == "ok")      # completo: falta só confirmar
 		return
 	if _novo and numeros and s.length() > 6: texto = ""      # colar um endereço inteiro troca o que estava lá
 	_novo = false
@@ -49,6 +52,8 @@ func _aperta(k: Array) -> void:
 			var m: String = confere.call(texto) if confere.is_valid() else ""
 			if m != "": _erro = m; _te = 2.6; Som.toca("clique", .6, -4.0)
 			else: pronto.emit(texto.strip_edges()); queue_free()
+## O serviço do convite, enquanto o código na tela ainda é o dele.
+func do_convite() -> String: return servico if texto == _colado else ""
 func _cola() -> void:
 	var antes := texto; var x := DisplayServer.clipboard_get().strip_edges(); _escreve(x.left(400) if codigo else x.get_slice("\n", 0).left(80))
 	if codigo and texto == antes: _erro = "Não achei um código no que foi copiado."; _te = 2.6
@@ -88,7 +93,7 @@ func _desenha() -> void:
 	Des.letreiro(tela, Vector2(cx, topo + 92), titulo, 52, Color.WHITE, Des.AZUL, 1); var ruim := _te > 0.0; var tr := sin(_te * 60.0) * maxf(0.0, _te - 2.1) * 16.0; var r := Rect2(cx - 330 + tr, topo + 122, 660, 66)
 	if codigo: _casas(Vector2(cx + tr, topo + 166), ruim)
 	else: _campo(r, ruim)
-	Des.texto(tela, Des.g(), Vector2(cx, topo + (244 if codigo else 222)), _erro if ruim else dica, 21, Color("#ff9a8a") if ruim else Color(1, 1, 1, .85), {al = 1, ow = 6})
+	Des.texto(tela, Des.g(), Vector2(cx, topo + (244 if codigo else 222)), _erro if ruim else dica if do_convite() == "" else "Esta sala usa o serviço " + servico.get_slice("://", 1) + ", que veio no convite.", 21, Color("#ff9a8a") if ruim else Color(1, 1, 1, .85), {al = 1, ow = 6})
 	for i in _q.size(): var k: Array = _q[i]; _tecla(k[0], k[1].to_upper() if k[2] == "letra" and _maiuscula() else k[1], i == _sel, k[2] == "ok", k[3])
 func _campo(r: Rect2, ruim: bool) -> void:
 	Des.quadro(tela, r, Color("#0c1a4d"), Color("#0c1a4d"), Des.VERM if ruim else Des.OURO, 4.0, true, .06); var s := texto if texto != "" else vazio; var tam := 38
@@ -97,9 +102,10 @@ func _campo(r: Rect2, ruim: bool) -> void:
 	if fmod(_t, 1.0) < .55: var w := Des.larg(Des.t(), texto, tam); tela.draw_rect(Rect2(r.get_center().x + w * .5 + 4, r.position.y + 14, 4, r.size.y - 28), Des.OURO)
 ## Uma casa para cada letra do código.
 func _casas(c: Vector2, ruim: bool) -> void:
-	for i in maximo:
-		var r := Rect2(c.x + (i - (maximo - 1) * .5) * 96.0 - 41.0, c.y - 42.0, 82, 84); var vez := i == texto.length(); Des.quadro(tela, r, Color("#0c1a4d"), Color("#12266b"), Des.VERM if ruim else Des.OURO if vez or i < texto.length() else Color(1, 1, 1, .5), 4.0 if vez else 2.5, true, .10)
-		if i < texto.length(): Des.texto(tela, Des.t(), r.get_center() + Vector2(0, 21), texto[i], 60, Color.WHITE, {al = 1, ow = 12})
+	var dez := texto.length() > 5 or not curto; var n := 10 if dez else 5; var l := 60.0 if dez else 82.0; var e := 64.0 if dez else 96.0; var h := 74.0 if dez else 84.0
+	for i in n:
+		var r := Rect2(c.x + (i - (n - 1) * .5) * e - l * .5 + (0.0 if not dez else -9.0 if i < 5 else 9.0), c.y - h * .5, l, h); var vez := i == texto.length(); Des.quadro(tela, r, Color("#0c1a4d"), Color("#12266b"), Des.VERM if ruim else Des.OURO if vez or i < texto.length() else Color(1, 1, 1, .5), 4.0 if vez else 2.5, true, .10)
+		if i < texto.length(): Des.texto(tela, Des.t(), r.get_center() + Vector2(0, 17 if dez else 21), texto[i], 48 if dez else 60, Color.WHITE, {al = 1, ow = 12})
 		elif vez and fmod(_t, 1.0) < .55: tela.draw_rect(Rect2(r.get_center().x - 16, r.end.y - 20, 32, 5), Des.OURO)
 func _tecla(r: Rect2, s: String, on: bool, ouro: bool, tam: int) -> void:
 	if on: r = r.grow(2.0)

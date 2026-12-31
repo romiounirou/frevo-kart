@@ -1,6 +1,6 @@
 extends Control
 ## Tela de carregamento: cartão-postal da pista, traçado real que se completa com o progresso e uma dica.
-var titulo := ""; var sub := ""; var pista := ""; var progresso := 0.0
+var titulo := ""; var sub := ""; var pista := ""; var pediu := ""; var progresso := 0.0
 var _pts := PackedVector2Array(); var _t := 0.0; var _p := 0.0
 const DICAS := ["Segure Espaço numa curva para derrapar e solte quando a faísca mudar de cor.", "Acelere no segundo exato em que o 1 aparece para largar com turbo.", "Nas lombadas, aperte Espaço no ar para ganhar um empurrão.", "A sombrinha de frevo apara qualquer ataque.", "Ao meio-dia o asfalto passa dos 50 graus: pneu quente demais escorrega.", "A sombra dos prédios refresca os pneus e o motor.", "O caldo de cana dá turbo e ainda esfria o motor.", "O toró derruba a temperatura de todo mundo, e a aderência também.", "Moedas aumentam a velocidade máxima.", "Aperte C para trocar a câmera e ver o volante de perto."]
 var _dica: String = DICAS[randi() % DICAS.size()]
@@ -10,6 +10,8 @@ func _ready() -> void:
 		var j = JSON.parse_string(FileAccess.get_file_as_string("res://dados/pista_%s.json" % pista))
 		for i in j.x.size(): _pts.append(Vector2(j.x[i], j.z[i]))
 		if j.fechado: _pts.append(_pts[0])
+## O menu continua vivo por baixo desta tela: sem isto, um Enter ou um Voltar apertado durante a carga ainda valeria lá.
+func _input(e: InputEvent) -> void: if not e is InputEventMouse: get_viewport().set_input_as_handled()
 func _process(d: float) -> void: _t += d; _p = lerpf(_p, progresso, 1.0 - exp(-6.0 * d)); queue_redraw()
 func _draw() -> void:
 	if size.y < 60.0: return
@@ -22,6 +24,7 @@ func _draw() -> void:
 	if sub != "": var w := Des.larg(Des.g(), sub, int(24 * k)) + 60 * k; Des.quadro(self, Rect2(x - 80 * k, z.y * .30, w + 60 * k, 42 * k), Des.BRASA, Des.VERM); Des.texto(self, Des.g(), Vector2(x, z.y * .30 + 30 * k), sub, int(24 * k), Color.WHITE, {ow = int(7 * k)})
 	var tam := int(92 * k); var L := Des.linhas(Des.t(), titulo.to_upper(), tam, z.x * .62)
 	for i in L.size(): Des.letreiro(self, Vector2(x, z.y * .30 + (142 + i * 98) * k), L[i], tam)
+	if pediu != "": Des.texto(self, Des.t(), Vector2(x, z.y * .30 + (196 + (L.size() - 1) * 98) * k), "Pista sorteada, a pedido de " + pediu, int(32 * k), Des.OURO, {ow = int(10 * k), inc = .12})      # sala aberta a qualquer pessoa
 	if _pts.size() > 2:
 		var r := Rect2(_pts[0], Vector2.ZERO)
 		for p in _pts: r = r.expand(p)

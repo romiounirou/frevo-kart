@@ -4,6 +4,7 @@
     python3 testes/maratona.py                     # seis pessoas, dez minutos
     python3 testes/maratona.py --gente 8 --min 20 --semente 7
     python3 testes/maratona.py --so cala,rede      # só estes tropeços
+    python3 testes/maratona.py --varia             # e ainda os modos, os pilotos, as frases, quem sai pelo menu, quem muda o acesso, celular engasgado e lixo nas portas
 
 A cada rodada: um a três tropeços sorteados, e depois sossego até todo mundo estar de novo na mesma sala e ver o placar de uma corrida inteira.
 Se isso não acontece em --prazo segundos, a rodada falhou, e o que cada um via sai na tela.
@@ -13,6 +14,14 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.ins
 from internet import Internet; from casas import Nuvem, SERVICO
 NOME = ["Ana", "Biu", "Cida", "Duda", "Elza", "Fred", "Gil", "Hugo"]; QUEM = ["mel", "passinho", "governo", "quackbo", "amandinha", "sahur", "ursa", "boi"]
 CASAS = [("fibra", "porta"), ("4g", "cgnat"), ("wifi_ruim", "cone"), ("cabo", "linux"), ("fibra", "simetrico"), ("4g", "cgnat"), ("fibra", "aberto"), ("cabo", "sem_udp")]
+LIXO = """
+import socket, random, os, time
+ps = {int(l.split()[1].split(":")[1], 16) for l in open("/proc/net/udp").readlines()[1:]}; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+for i in range(6000):
+    b = os.urandom(random.choice([1, 8, 20, 44, 120, 700, 1300])); b = random.choice([b"", bytes([random.randrange(240, 256), 0, 2]), b"\\x01\\x01\\x00\\x0c\\x21\\x12\\xa4\\x42", b"\\x8f\\xff", b'{"jogo": "frevokart", "id": ']) + b
+    for p in ps: s.sendto(b, ("127.0.0.1", p))
+    if i % 40 == 0: time.sleep(.02)
+"""
 OUTRAS = [("4g", "cgnat"), ("fibra", "cone"), ("wifi_ruim", "porta"), ("4g_fraco", "cgnat"), ("fibra", "linux")]
 
 class Pessoa:
@@ -21,7 +30,7 @@ class Pessoa:
         s.vez += 1; s.arq = f"{s.m.dir}/{s.nome}_{s.vez}.txt"; s.pos = 0; s.v = {}; s.quando = time.time(); s.mem = []; e = {**os.environ, "XDG_DATA_HOME": f"{s.m.dir}/casa{s.i}"}
         for v in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"): e.pop(v, None)
         cmd = ([s.m.a.pronto + "/teste.x86_64"] if s.m.a.pronto else ["godot", "--path", RAIZ, "res://testes/maratona.tscn"]) + ["--headless", "--audio-driver", "Dummy", "--"] + (["--cena=maratona"] if s.m.a.pronto else [])
-        s.p = subprocess.Popen(s.ap.dentro(cmd + [f"--papel={'dono' if s.i == 0 and s.vez == 1 else 'convidado'}", f"--servico={SERVICO}", f"--codigo_em={s.m.dir}/codigo.txt", f"--quem={QUEM[s.i]}", f"--nome={s.nome}", f"--metros={s.m.a.metros}", *(["--movel"] if CASAS[s.i][0].startswith("4g") else []), *mais]), stdout=open(s.arq, "w"), stderr=subprocess.STDOUT, env=e, start_new_session=True)
+        s.p = subprocess.Popen(s.ap.dentro(cmd + [f"--papel={'dono' if s.i == 0 and s.vez == 1 else 'convidado'}", f"--servico={SERVICO}", f"--codigo_em={s.m.dir}/codigo.txt", f"--quem={QUEM[s.i]}", f"--nome={s.nome}", f"--metros={s.m.a.metros}", *(["--movel"] if CASAS[s.i][0].startswith("4g") else []), *(["--varia"] if s.m.a.varia else []), *mais]), stdout=open(s.arq, "w"), stderr=subprocess.STDOUT, env=e, start_new_session=True)
     def vivo(s): return s.p is not None and s.p.poll() is None
     def le(s):
         if not s.p: return
@@ -58,6 +67,11 @@ class Maratona:
         l = [p for p in s.P if p.vivo() and not p.calado];
         if not l: return time.time()
         p = random.choice(l); q = random.choice([1.2, 3, 6, 10, 20, 35]); s.conta(f"{p.nome} fica {q} s com o jogo parado"); os.kill(p.p.pid, signal.SIGSTOP); p.calado = time.time() + q; return p.calado
+    def ordem(s, p, x): open(f"{s.dir}/ordem", "w").write(x); os.rename(f"{s.dir}/ordem", f"{s.dir}/codigo.txt.{p.nome}")
+    def t_app(s):      # só o jogo para; a parte da rede continua viva, como no Android
+        l = [p for p in s.P if p.vivo() and not p.calado]
+        if not l: return time.time()
+        p = random.choice(l); q = random.choice([2, 5, 9, 16, 30]); s.conta(f"{p.nome}{', que cuida da sala,' if p.v.get('dono') else ''} abre outro aplicativo por {q} s"); s.ordem(p, f"congela {q}"); p.calado = time.time() + q + .3; return p.calado
     def t_mata(s):
         l = [p for p in s.P if p.vivo() and not p.calado]
         if len(l) < 3: return time.time()
@@ -67,11 +81,26 @@ class Maratona:
         if p is None or sum(q.vivo() for q in s.P) < 3: return time.time()
         q = random.uniform(1, 12); s.conta(f"o jogo de {p.nome}, que cuida da sala, fecha sozinho e reabre em {q:.1f} s"); os.killpg(p.p.pid, signal.SIGKILL); p.p.wait(); p.reabre = (time.time() + q, random.random() < .7); return time.time() + q
     def t_servico(s):
-        s.conta("o serviço cai e volta"); s.nuv.ps[-1].kill(); s.nuv.ps[-1].wait(); q = random.uniform(.5, 8); s.servico = time.time() + q; return s.servico
+        s.conta("o serviço cai e volta"); s.nuv.cai(); q = random.uniform(.5, 8); s.servico = time.time() + q; return s.servico
+    # ---- só com --varia: o que as pessoas fazem de propósito, e o mundo lá fora
+    def v_sai(s):
+        l = [p for p in s.P if p.vivo() and not p.calado and p.v.get("fala")]
+        if len(l) < 3: return time.time()
+        p = random.choice(l); q = random.uniform(.5, 9); s.conta(f"{p.nome}{', que cuida da sala,' if p.v.get('dono') else ''} sai pelo menu e bate de novo em {q:.1f} s"); s.ordem(p, f"sai {q:.1f}"); return time.time() + q
+    def v_acesso(s):
+        p = next((p for p in s.P if p.vivo() and not p.calado and p.v.get("dono")), None); s.todos = not getattr(s, "todos", False)
+        if p: s.conta(f"{p.nome} abre a sala a {'todos' if s.todos else 'quem tem o código'}"); s.ordem(p, "acesso " + ("todos" if s.todos else "codigo"))
+        return time.time() + 1
+    def v_engasga(s):      # um aparelho fraco, ou quente: roda aos soluços
+        p = random.choice(s.P); q = random.uniform(8, 25); s.conta(f"o aparelho de {p.nome} engasga por {q:.0f} s"); p.engasga = time.time() + q; return p.engasga
+    def v_lixo(s):      # alguém despeja bytes à toa em todas as portas abertas do aparelho
+        p = random.choice(s.P); s.conta(f"lixo em todas as portas do aparelho de {p.nome}"); subprocess.Popen(p.ap.dentro([sys.executable, "-c", LIXO]), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); return time.time() + 4
     servico = 0
     def cuida(s):      # o que ficou marcado para depois
         ag = time.time()
         for p in s.P:
+            e = getattr(p, "engasga", 0)
+            if e and p.vivo() and not p.calado: p.meio = ag < e and not getattr(p, "meio", False); os.kill(p.p.pid, signal.SIGSTOP if p.meio else signal.SIGCONT); p.engasga = e if ag < e else 0
             if p.calado and ag > p.calado: p.calado = False; os.kill(p.p.pid, signal.SIGCONT)
             r = getattr(p, "reabre", None)
             if r and ag > r[0]: p.reabre = None; p.abre(*(["--volta"] if r[1] else []))
@@ -105,7 +134,7 @@ class Maratona:
         for p in s.P[1:]: p.abre(); s.dorme(.4)
         r = s.espera(90); s.conta("todos juntos e a primeira corrida inteira em %.0f s" % r[1] if r else "FALHOU  não se juntaram nem no começo")
         if not r: s.ruim.append("não se juntaram no começo"); s.retrato()
-        tipos = {n[2:]: getattr(s, n) for n in dir(s) if n.startswith("t_") and (not a.so or n[2:] in a.so.split(","))}; fim = s.t0 + a.min * 60; rod = 0
+        tipos = {n[2:]: getattr(s, n) for n in dir(s) if n.startswith(("t_", "v_") if a.varia else "t_") and (not a.so or n[2:] in a.so.split(","))}; fim = s.t0 + a.min * 60; rod = 0
         while time.time() < fim:
             rod += 1; acaba = time.time(); quais = []
             for _ in range(random.choice([1, 1, 2, 3])): k = random.choice(list(tipos)); quais.append(k); acaba = max(acaba, tipos[k]() or 0); s.dorme(random.uniform(0, 5))
@@ -127,7 +156,7 @@ class Maratona:
             if p.vivo(): os.kill(p.p.pid, signal.SIGCONT); os.killpg(p.p.pid, signal.SIGKILL); p.p.wait()
         s.nuv.fecha(); s.net.fecha()
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(); A = p.add_argument; A("--gente", type=int, default=6); A("--min", type=float, default=10); A("--semente", type=int, default=0); A("--metros", default="250"); A("--prazo", type=float, default=90); A("--so", default=""); A("--sem_turn", action="store_true"); A("--pronto", default="")
+    p = argparse.ArgumentParser(); A = p.add_argument; A("--gente", type=int, default=6); A("--min", type=float, default=10); A("--semente", type=int, default=0); A("--metros", default="250"); A("--prazo", type=float, default=90); A("--so", default=""); A("--sem_turn", action="store_true"); A("--varia", action="store_true"); A("--pronto", default="")
     a = p.parse_args(); a.semente = a.semente or random.randrange(1, 9999); random.seed(a.semente); print(f"semente {a.semente}"); m = Maratona(a)
     try: m.corre()
     finally: m.fecha()

@@ -11,7 +11,8 @@ class_name = "Sala"
 tag = "v1"
 new_sqlite_classes = ["Sala"]
 
-# cada endereço abre no máximo 12 salas por minuto
+# cada endereço (no IPv6, cada rede) abre no máximo 12 salas por minuto. Entrar não tem teto aqui: este limitador contaria também
+# quem acerta o código, e uma casa inteira, ou uma operadora, chega com um endereço só
 [[ratelimits]]
 name = "LIMITE"
 namespace_id = "24810"

@@ -1,23 +1,26 @@
 class_name TelaRede extends TelaZonas
-## Jogar em rede: abrir uma sala, entrar com um código, escolher uma sala da lista ou digitar o endereço dela.
+## Jogar em rede: correr com quem aparecer, abrir uma sala, entrar com um código, escolher uma sala da lista ou digitar o endereço dela.
 signal quer_teste
 var _indo := false; var _rol := 0; var _ips := []; var _tip := 0.0; var _tpub := 0.0; var _tec: Teclado = null; var _volta := {}      # _volta: a sala de onde este aparelho caiu há pouco
 const POR := 4                  # salas à vista de uma vez
 func _ready() -> void:
-	super(); _ips = Rede.meus_ips(); _volta = Rede.guardada(); foco = "sala0" if _volta.size() else "abre"; Rede.procura(true); Rede.achou.connect(_achou); Rede.acha_servico(_procura_fora)
+	super(); _ips = Rede.meus_ips(); _volta = Rede.guardada(); foco = "sala0" if _volta.size() else "agora" if _tem() else "abre"; Rede.procura(true); Rede.achou.connect(_achou); Rede.acha_servico(_procura_fora)
 	if Rede.ultimo != "": var m := Rede.ultimo; Rede.ultimo = ""; avisa("Fora da sala", m, [["Entendi", Callable()]])
 func _exit_tree() -> void: if not Rede.resgate: Rede.procura(false)
 func _procura_fora() -> void: _tpub = 10.0; Rede.busca_publicas()
 func _achou() -> void: _rol = clampi(_rol, 0, maxi(0, _todas().size() - POR)); if zona(foco).size == Vector2.ZERO: foco = "abre"
 func _process(d: float) -> void:
 	super(d); _tip -= d; _tpub -= d
+	if Rede._voz == null and _t > .2 and fmod(_t, 2.0) < d: Rede.procura(true)      # a tela anterior, ao sair, desligou a procura que esta tinha acabado de ligar
 	if _tip <= 0.0: _tip = 3.0; _ips = Rede.meus_ips(); if _volta.size() and not _indo: _volta = Rede.guardada(); _achou()
 	if _tpub <= 0.0 and not _indo: _procura_fora()
 
 # ------------------------------------------------------------------ áreas
 func _meio() -> float: return 70.0 + (size.x - 140.0) * .40
-func _r_abre() -> Rect2: return Rect2(80, 106, _meio() - 102, 212)
-func _r_codigo() -> Rect2: return Rect2(68, 344, _meio() - 102, 166)
+func _tem() -> bool: return Rede.servico() != ""      # com o serviço de salas há mais um caminho: correr com quem aparecer
+func _r_agora() -> Rect2: return Rect2(80, 106, _meio() - 102, 136)
+func _r_abre() -> Rect2: return Rect2(72, 262, _meio() - 102, 122) if _tem() else Rect2(80, 106, _meio() - 102, 212)
+func _r_codigo() -> Rect2: return Rect2(64, 404, _meio() - 102, 118) if _tem() else Rect2(68, 344, _meio() - 102, 166)
 func _r_nome() -> Rect2: return Rect2(56, 542, _meio() - 102, 58)
 func _r_lista() -> Rect2: return Rect2(_meio() + 32, 106, size.x - _meio() - 114, 404)
 func _r_sala(i: int) -> Rect2: var r := _r_lista(); return Rect2(r.position.x + 30 - i * 4, r.position.y + 62 + i * 82, r.size.x - 60, 70)
@@ -28,7 +31,7 @@ func _todas() -> Array: return ([{"volta": true, "nome": str(_volta.get("nome", 
 func _vejo() -> Array: return _todas().slice(_rol, _rol + POR)
 func zonas() -> Array:
 	if _indo: return [["desiste", Rect2(size.x * .5 - 130, size.y * .5 + 96, 260, 58)]]
-	var r := [["voltar", _r_voltar()], ["abre", _r_abre(), .06], ["codigo", _r_codigo(), .06], ["nome", _r_nome()]]; var v := _vejo()
+	var r := [["voltar", _r_voltar()], ["abre", _r_abre(), .06], ["codigo", _r_codigo(), .06], ["nome", _r_nome()]]; var v := _vejo(); if _tem(): r.insert(1, ["agora", _r_agora(), .06])
 	for i in v.size(): r.append(["sala%d" % i, _r_sala(i), .06])
 	r.append(["digita", _r_digita()]); r.append(["testa", _r_testa()]); return r
 func _anda(d: Vector2) -> void:      # na ponta da lista, a próxima sala entra na tela
@@ -40,6 +43,7 @@ func aperta(id: String, _p: Vector2) -> void:
 	Som.toca("clique", .9, -5.0)
 	match id:
 		"voltar": voltar.emit()
+		"agora": _agora()
 		"abre": if not Rede.abre(): var m := Rede.ultimo; Rede.ultimo = ""; avisa("A sala não abriu", m, [["Entendi", Callable()]])
 		"codigo": _pede_codigo()
 		"nome": _pede_nome()
@@ -47,6 +51,10 @@ func aperta(id: String, _p: Vector2) -> void:
 		"testa": quer_teste.emit()
 		"desiste": Rede.sai(); _indo = false; foco = "abre"; _volta = {}
 		_: if id.begins_with("sala"): _entra_na(_vejo()[int(id.substr(4))])
+## Na primeira vez, conta com quem se vai correr e o que essas pessoas ficam sabendo.
+func _agora() -> void:
+	if Jogo.cfg.agora_visto: _foi(Rede.joga_agora()); return
+	avisa("Correr com quem aparecer?", "Pode ser gente de qualquer lugar. Ninguém vê o seu nome, só o piloto, e a conversa é com frases prontas. O endereço da sua internet fica visível para os outros aparelhos.", [["Melhor não", Callable()], ["Jogar agora", func(): Jogo.cfg.agora_visto = true; Jogo.salva(); _foi(Rede.joga_agora())]])
 func volta() -> void: aperta("desiste" if _indo else "voltar", Vector2.ZERO)
 func _entra_na(s: Dictionary) -> void:
 	if s.has("volta"): _foi(Rede.retorna()); return
@@ -70,10 +78,12 @@ func _pede_endereco() -> void:
 	t.confere = func(x: String) -> String: return "" if Rede.endereco(x).size() else "Este endereço está incompleto. Ele se parece com 192.168.0.12"
 	t.pronto.connect(func(x: String): var e := Rede.endereco(x); Jogo.cfg.sala_ip = x.strip_edges(); Jogo.salva(); entra(e[0], e[1])); _abre_teclado(t)
 func _pede_codigo() -> void:
-	if Rede.servico() == "": avisa("Correr pela internet", "O código vem de um serviço de salas, que este jogo ainda não tem ligado. Em Conferir a internet dá para dizer qual é.", [["Entendi", Callable()], ["Conferir a internet", func(): quer_teste.emit()]]); return
-	var t := Teclado.new(); t.titulo = "Código da sala"; t.dica = "São as cinco letras que aparecem na tela de quem abriu a sala."; t.codigo = true; t.maximo = 5; t.ok_txt = "Entrar"
-	t.confere = func(x: String) -> String: return "" if x.length() == 5 else "Faltam letras: o código tem cinco."
-	t.pronto.connect(func(x: String): _foi(Rede.entra_codigo(x))); _abre_teclado(t)
+	var cur := Rede.servico() != ""; var t := Teclado.new(); t.titulo = "Código da sala"; t.dica = "São as letras que aparecem na tela de quem abriu a sala: cinco ou dez." if cur else "São as dez letras que aparecem na tela de quem abriu a sala."; t.codigo = true; t.curto = cur; t.maximo = 10; t.ok_txt = "Entrar"
+	t.confere = func(x: String) -> String:
+		if x.length() == 5: return "" if cur or t.do_convite() != "" else "Sem o serviço de salas, só entra o código de dez letras, ou o convite inteiro, colado."
+		if x.length() < 10: return "Faltam letras: o código tem %s." % ("cinco ou dez" if cur else "dez")
+		return "" if Porteiro.le(x).size() else "Estas dez letras não formam um código. Confira uma por uma."
+	t.pronto.connect(func(x: String): _foi(Rede.entra_codigo(x, t.do_convite()))); _abre_teclado(t)
 
 # ------------------------------------------------------------------ desenho
 func _cartao(r: Rect2, on: bool) -> Rect2:
@@ -85,13 +95,18 @@ func _cartaz(r: Rect2, x: float, titulo: String, txt: String, on: bool) -> void:
 	for l in L: y += 25.0; Des.texto(self, Des.g(), Vector2(x, y), l, 20, Color.WHITE, {ow = 7})
 func pinta() -> void:
 	topo("Jogar em rede"); var T := Des.TINTA; var quer := func(x: String) -> bool: return foco == x and not _indo
+	# jogar agora
+	if _tem():
+		var g := _cartao(_r_agora(), quer.call("agora")); var m := Vector2(g.position.x + 96, g.get_center().y)
+		for i in 3: var id: String = Jogo.PILOTOS.keys()[(int(_t * .5) + i * 5) % Jogo.PILOTOS.size()]; var q := Vector2([-46.0, 46.0, 0.0][i], [-10.0, -10.0, 12.0][i] + sin(_t * 3.0 + i * 2.1) * 3.0); draw_circle(m + q, 39, T); draw_circle(m + q, 35, [Des.AZUL, Color("#12a08f"), Des.OURO][i]); Des.rosto(self, id, Rect2(m + q - Vector2(31, 33), Vector2(62, 62)), Color.WHITE, 0.0)
+		_cartaz(g, g.position.x + 190, "Jogar agora", "Um toque, e você corre com quem estiver procurando corrida.", quer.call("agora"))
 	# abrir
-	var a := _cartao(_r_abre(), quer.call("abre")); var c := Vector2(a.position.x + 92, a.get_center().y); ondas(c, 96.0, Des.OURO); _aparelho(c, .92)
-	_cartaz(a, a.position.x + 178, "Abrir uma sala", "Você cuida da corrida. Cabem %d pessoas, cada uma no seu celular ou computador." % Rede.MAX, quer.call("abre"))
+	var pq := .66 if _tem() else .92; var a := _cartao(_r_abre(), quer.call("abre")); var c := Vector2(a.position.x + 92, a.get_center().y); ondas(c, 104.0 * pq, Des.OURO); _aparelho(c, pq)
+	_cartaz(a, a.position.x + 178, "Abrir uma sala", "Para os amigos: cabem %d, cada um no seu aparelho." % Rede.MAX if _tem() else "Você cuida da corrida. Cabem %d pessoas, cada uma no seu celular ou computador." % Rede.MAX, quer.call("abre"))
 	# código
-	var k := _cartao(_r_codigo(), quer.call("codigo")); var tem := Rede.servico() != ""; var am := "KW7RX"
-	for i in 5: var q := Rect2(k.position.x + 28 + i * 25, k.get_center().y - 25 + sin(_t * 2.4 - i * .7) * 4.0, 23, 46); Des.quadro(self, q, Color("#0c1a4d"), Color("#12266b"), Des.OURO if tem else Color(1, 1, 1, .5), 2.0, false, .10); Des.texto(self, Des.t(), q.get_center() + Vector2(0, 11), am[i], 30, Color.WHITE, {al = 1, ow = 7})
-	_cartaz(k, k.position.x + 178, "Entrar com código", "Pela internet, com quem está em outra casa." if tem else "Pela internet. Falta ligar o serviço de salas.", quer.call("codigo"))
+	var k := _cartao(_r_codigo(), quer.call("codigo")); var am := "KW7RX"
+	for i in 5: var q := Rect2(k.position.x + 28 + i * 25, k.get_center().y - 25 + sin(_t * 2.4 - i * .7) * 4.0, 23, 46); Des.quadro(self, q, Color("#0c1a4d"), Color("#12266b"), Des.OURO, 2.0, false, .10); Des.texto(self, Des.t(), q.get_center() + Vector2(0, 11), am[i], 30, Color.WHITE, {al = 1, ow = 7})
+	_cartaz(k, k.position.x + 178, "Entrar com código", "Pela internet, com quem está em outra casa.", quer.call("codigo"))
 	# lista
 	var r := _r_lista(); Des.quadro(self, r, Color("#1b3a96"), Color("#101f5c"), Color(1, 1, 1, .85), 3.0, true, .06); Des.texto(self, Des.t(), Vector2(r.position.x + 40, r.position.y + 42), "Salas abertas", 30, Des.OURO, {ow = 10, inc = .12}); var n := _todas().size()
 	if n > POR: Des.texto(self, Des.g(), Vector2(r.end.x - 34, r.position.y + 40), "%d a %d de %d" % [_rol + 1, mini(n, _rol + POR), n], 19, Color(1, 1, 1, .8), {al = 2, ow = 6})
@@ -107,15 +122,16 @@ func pinta() -> void:
 	if _indo: _pinta_indo()
 func _pinta_vazio(r: Rect2, T: Color) -> void:
 	var m := r.get_center() + Vector2(0, -8); ondas(m, 92.0, Color("#7fd0ff"), false); draw_circle(m, 13, T); draw_circle(m, 9, Des.OURO)
-	var l1 := "Procurando salas" + ".".repeat(int(_t * 2.0) % 4) if _ips.size() else "Este aparelho está sem rede"; var l2 := "Quando alguém abrir uma sala no mesmo Wi-Fi, ela aparece aqui sozinha." if _ips.size() else "Ligue o Wi-Fi, ou o roteador do celular, e volte aqui."
+	var l1 := "Procurando salas" + ".".repeat(int(_t * 2.0) % 4) if _ips.size() else "Este aparelho está sem rede"; var l2 := "Aparecem aqui sozinhas: as do mesmo Wi-Fi e as abertas a qualquer pessoa." if _ips.size() and _tem() else "Quando alguém abrir uma sala no mesmo Wi-Fi, ela aparece aqui sozinha." if _ips.size() else "Ligue o Wi-Fi, ou o roteador do celular, e volte aqui."
 	if Rede.barrado and _ips.size(): l1 = "O sistema não deixou o jogo olhar a rede"; l2 = "Abra Ajustes, Privacidade e Segurança, Rede Local, e ligue o Frevo Kart." if OS.has_feature("macos") else "Libere o Frevo Kart no firewall, ou digite o endereço da sala."
 	elif _t > 9.0 and _ips.size(): l2 = "Wi-Fi sem internet? Desligue os dados móveis deste celular e tente de novo." if Jogo.movel() and fmod(_t, 14.0) < 7.0 else "Nada ainda. Confira se os dois estão no mesmo Wi-Fi ou digite o endereço."      # sem internet no Wi-Fi, o Android manda tudo pelos dados móveis
 	Des.texto(self, Des.t(), Vector2(m.x, r.end.y - 62), l1, 26, Color.WHITE, {al = 1, ow = 9}); Des.texto(self, Des.g(), Vector2(m.x, r.end.y - 30), cabe(Des.g(), l2, 20, r.size.x - 50.0), 20, Color(1, 1, 1, .85), {al = 1, ow = 6})
 func _pinta_indo() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(.03, .05, .18, .82)); var m := size * .5 + Vector2(0, -104); ondas(m, 110.0, Des.OURO); _aparelho(m, .8); var cod: String = Rede.sala.get("codigo", ""); var l1 := "Batendo na porta de " + Rede._alvo; var l2 := ""
-	if Rede.resgate: l1 = "Voltando para a sala"
-	elif cod != "": l1 = "Entrando na sala " + cod; l2 = "Os dois aparelhos estão se procurando pela internet."
-	if Rede.espera_dono(): l1 = "A sala %s está sem ninguém na tela" % cod; l2 = "Quem abriu deve estar com outro aplicativo na frente. Vou entrar assim que voltar."
+	if Rede.procurando(): l1 = "Procurando corrida"; l2 = "Se ninguém estiver esperando agora, o jogo abre uma sala para você."
+	elif Rede.resgate: l1 = "Voltando para a sala"
+	elif cod != "": l1 = "Entrando na sala " + Rede.escrito(cod); l2 = "Batendo direto na porta de quem abriu." if Rede.direta() else "Os dois aparelhos estão se procurando pela internet."
+	if Rede.espera_dono(): l1 = "A sala%s está sem ninguém na tela" % (" " + Rede.escrito(cod) if cod != "" else ""); l2 = "Quem abriu deve estar com outro aplicativo na frente, ou com a rua carregando. Vou entrar assim que voltar."
 	Des.texto(self, Des.t(), size * .5 + Vector2(0, 16), l1, 34, Color.WHITE, {al = 1, ow = 11, inc = .12}); if l2 != "": Des.texto(self, Des.g(), size * .5 + Vector2(0, 54), l2, 21, Color(1, 1, 1, .9), {al = 1, ow = 7})
 	botao(zona("desiste"), "Desistir", foco == "desiste")
 ## De volta à sala de onde se caiu: vem antes das outras.

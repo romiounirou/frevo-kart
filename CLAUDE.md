@@ -21,13 +21,18 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - **Novo Cais** é o projeto pronto, com uma única torre em obras. No **cemitério**, nada de plateia, ambulante, letreiro ou nome em túmulo.
 
 ## Jogo em rede
-- `scripts/rede.gd` é a sala, `corrida_rede.gd` a corrida, `tomada.gd` o fio (UDP). Cada aparelho manda só nos seus karts; quem abriu a sala é o juiz da ordem, dos tempos e do placar.
+- **Peças:** `scripts/rede.gd` é a sala; `corrida_rede.gd`, a corrida; `tomada.gd`, o fio (ENet, em outra linha de execução). Cada aparelho manda só nos seus karts; quem cuida da sala é o juiz da ordem, dos tempos e do placar.
 - `k.humano` é quem joga neste aparelho; `k.pessoa` é gente em qualquer aparelho; `k.remoto` mora em outro.
-- Item, arma ou efeito novo entra **no fim** das listas de `corrida_rede.gd` (`ITENS`, `ARMAS`, `TEMPOS`). O que acontece uma vez só vira um fato (`diz([...])` de um lado, `fato()` do outro). Mudou o formato de alguma mensagem? Some um em `Rede.PROTOCOLO`.
-- Nada do que chega da rede é usado sem conferência: `Rede._confere()` e `CorridaRede.pode()`.
-- Mexeu em corrida, kart, item ou placar? `python3 testes/rede.py --tudo` (uns cinco minutos) e `testes/telas_rede.tscn`. Fotos do painel: `testes/rede.py --fotos pasta --so espera,assiste`.
+- Item, arma ou efeito novo entra **no fim** das listas de `corrida_rede.gd` (`ITENS`, `ARMAS`, `TEMPOS`), e frase nova no fim de `Rede.FALAS`. O que acontece uma vez só vira um fato (`diz([...])` de um lado, `fato()` do outro). Mudou o formato de alguma mensagem? Some um em `Rede.PROTOCOLO`.
+- **Nada do que chega da rede é usado sem conferência:** `Crivo`, `Rede._confere*()`, `CorridaRede.vale()` e `pode()`. Comparar tipos diferentes interrompe a função no meio, e procurar um número numa lista de textos faz o motor reclamar.
+- Tudo o que tem entrega garantida vai no mesmo canal, na ordem em que saiu. Uma mensagem de corrida leva o número dela, e a de corrida passada é descartada.
+- **Internet:** `tunel.gd` leva os pacotes cifrados por um de três caminhos (direto, desvio, carona); `stun.gd`, `turno.gd` e `porteiro.gd` (UPnP e o código de dez letras) acham o caminho; `posto.gd` fala com o serviço de `servico/`; `carteiro.gd` envia sem segurar a tela; `sonda.gd` testa a conexão da casa. `resgate.gd` junta de novo quem se perdeu e escolhe quem passa a cuidar da sala.
+- O endereço do serviço está em `servico/endereco.json`, lido na hora. O convite também o leva. Sem serviço, o jogo pede ao roteador que abra uma porta, e **sempre pergunta antes**.
+- **Sala aberta a qualquer pessoa** (`Rede.publica()`): sem nomes digitados, só frases prontas (`sons/falas`, geradas por `tools/09_narracao.py --rapidas`), e a sala anda sozinha.
+- Mudou `servico/`? `node servico/teste.mjs` e o mesmo teste contra `npx wrangler dev --local`. O que muda ali muda para todas as versões já instaladas.
+- **Testes:** `python3 testes/linhas.py` e `testes/compila.tscn` a cada edição. Mexeu em corrida, kart, item ou placar? `python3 testes/rede.py --tudo` (nove minutos) e `testes/telas_rede.tscn`. Mexeu no fio? Também `testes/rede.py --internet` (dez), `testes/casas.py`, `testes/lixo.gd` e `testes/fio.gd`. Mexeu na sala ou no resgate? `testes/maratona.py`. Cada caso novo entra em `TUDO` ou em `LONGE`, com o que tem de ser verdade no fim. Fotos do painel: `testes/rede.py --fotos pasta --so espera,assiste`.
 - Mexeu em `tomada.gd` ou em algo que roda em outra linha de execução? Repita a bateria no motor empacotado: `tools/pacote_teste.sh pasta` e `testes/rede.py --tudo --pronto pasta`. Nunca corte um aparelho com `peer_disconnect_now()` ou `reset()`: o jogo empacotado fecha sozinho. Use `Tomada._corta()`.
-- Jogo pela internet: ainda é só o plano em `docs/online.md`.
+- O que já funciona, quanto custa e o que falta provar na rua: `docs/online.md`.
 
 ## Como trabalhar
 - **Uma pista desenhada por vez.** Sem placa de vídeo, cada uma gasta de 8 a 10 GB de memória. Menus e vitrine são leves, e testes sem tela podem rodar juntos.

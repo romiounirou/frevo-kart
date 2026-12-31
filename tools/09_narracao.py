@@ -1,7 +1,8 @@
 """Narração do Frevo Kart com o Kokoro (modelo aberto, licença Apache 2.0), voz em português do Brasil.
 Uso: python3 tools/09_narracao.py /pasta/do/kokoro [saida] [nomes…]
 A pasta precisa de kokoro-v1.0.onnx e voices-v1.0.bin, de github.com/thewh1teagle/kokoro-onnx (model-files-v1.0).
-Precisa de: pip install kokoro-onnx soundfile scipy. Cada fala vira sons/narra/<nome>.ogg; variações terminam em _1, _2…"""
+Precisa de: pip install kokoro-onnx soundfile scipy. Cada fala vira sons/narra/<nome>.ogg; variações terminam em _1, _2…
+Com --rapidas saem as frases prontas que os pilotos dizem uns aos outros em rede: sons/falas/<voz>_<número>.ogg, na ordem de Rede.FALAS."""
 import sys,os,numpy as np,soundfile as sf
 from scipy.signal import fftconvolve,butter,sosfilt
 FALAS={
@@ -50,6 +51,8 @@ FALAS={
 'venceu':["Venceu! É campeão das ruas do Recife!","Cruzou em primeiro! Pode chamar a orquestra!"],'podio':["Subiu no pódio! Muito bem!","Está no pódio, visse!"],'perdeu_fim':["Não foi dessa vez, mas foi bonito!","Na próxima você pega!"],
 'recorde':["Novo recorde da pista!"],'eliminado':["Está fora!","Mais um que ficou no caminho!"],'copa':["É campeão! A taça é nossa!"],'foto':["Foi no detalhe! Quase um empate!"],
 }
+RAPIDAS=["Oxe!","Eita!","Bora!","Toma!","Valeu!","Foi mal!","Arretado!","Peraí!"]      # a mesma ordem de FALAS em scripts/rede.gd; a altura de cada piloto está em VOZES, em scripts/som.gd
+VOZES={'dora':'pf_dora','alex':'pm_alex','santa':'pm_santa'}
 def trata(x,sr,eco=.13):
     x=x-x.mean(); i=np.flatnonzero(np.abs(x)>.012); x=x[max(0,i[0]-int(.02*sr)):i[-1]+int(.09*sr)]
     x=sosfilt(butter(2,110,'hp',fs=sr,output='sos'),x); x=x+.55*sosfilt(butter(1,[2300,6500],'bp',fs=sr,output='sos'),x)      # presença de locutor
@@ -58,6 +61,11 @@ def trata(x,sr,eco=.13):
     x=np.r_[x,np.zeros(int(.4*sr))]; y=np.tanh((x+eco*fftconvolve(x,r)[:len(x)])*1.15); return (y/np.abs(y).max()*.89).astype('f4')
 if __name__=='__main__':
     from kokoro_onnx import Kokoro
+    if '--rapidas' in sys.argv:
+        sys.argv.remove('--rapidas'); pa=sys.argv[1]; sai=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sons','falas'); os.makedirs(sai,exist_ok=True); k=Kokoro(f'{pa}/kokoro-v1.0.onnx',f'{pa}/voices-v1.0.bin')
+        for v,nome in VOZES.items():
+            for i,t in enumerate(RAPIDAS): x,sr=k.create(t,voice=nome,speed=1.0,lang='pt-br'); y=trata(x,sr,.05); sf.write(f'{sai}/{v}_{i}.ogg',y,sr,format='OGG',subtype='VORBIS'); print(v,t,'%.2f s'%(len(y)/sr))
+        sys.exit()
     pa=sys.argv[1]; sai=sys.argv[2] if len(sys.argv)>2 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sons','narra'); os.makedirs(sai,exist_ok=True); so=sys.argv[3:]
     k=Kokoro(f'{pa}/kokoro-v1.0.onnx',f'{pa}/voices-v1.0.bin'); T=0
     for n,l in FALAS.items():

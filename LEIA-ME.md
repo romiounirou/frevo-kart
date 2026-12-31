@@ -230,26 +230,46 @@ O que você achou fica guardado, e a escolha do bairro mostra quanto já complet
 
 Até oito aparelhos na mesma corrida, misturando celular, Mac, Windows e Linux. Todos precisam do jogo instalado, **na mesma versão**.
 
-1. Uma pessoa toca em **Jogar em rede**, **Abrir uma sala**. O aparelho dela vira o dono da sala: escolhe modo, pista, hora, moto e se os lugares vazios ficam com rivais da máquina.
-2. As outras, no mesmo Wi-Fi, entram em **Jogar em rede** e tocam na sala, que aparece sozinha em **Salas por perto**.
-3. Cada uma escolhe o piloto, monta o kart e aperta **Tudo pronto!**. O dono aperta **Começar!**.
+### No mesmo Wi-Fi
+
+1. Uma pessoa toca em **Jogar em rede**, **Abrir uma sala**. Ela cuida da sala: escolhe modo, pista, hora, moto, se os lugares vazios ficam com rivais da máquina e quem pode entrar.
+2. As outras entram em **Jogar em rede** e tocam na sala, que aparece sozinha na lista.
+3. Cada uma escolhe o piloto, monta o kart e aperta **Tudo pronto!**. Quem cuida da sala aperta **Começar!**.
 
 | Situação | O que fazer |
 |---|---|
 | Não há Wi-Fi | Ligue o roteador (ponto de acesso) de um celular e entrem todos nele. Não gasta internet |
-| A sala não aparece na lista | **Digitar o endereço** que está na tela do dono, como `192.168.0.12:24810`. Algumas redes de escola, hotel e empresa não deixam um aparelho falar com o outro: use o roteador do celular |
+| A sala não aparece na lista | **Digitar o endereço** que está na tela de quem a abriu, como `192.168.0.12:24810`. Algumas redes de escola, hotel e empresa não deixam um aparelho falar com o outro: use o roteador do celular |
 | O celular avisa que o Wi-Fi está sem internet | Escolha continuar conectado. Se mesmo assim não achar a sala, desligue os dados móveis dele: alguns aparelhos mandam tudo por ali |
-| Windows pergunta sobre o firewall | Permita em redes privadas, no computador do dono. Se recusou, libere o Frevo Kart no Firewall do Windows |
+| Windows pergunta sobre o firewall | Permita em redes privadas, no computador de quem abriu a sala. Se recusou, libere o Frevo Kart no Firewall do Windows |
 | Mac pergunta sobre a rede local | Permita. Se recusou: Ajustes do Sistema, Privacidade e Segurança, Rede Local |
 
-- **Modos em rede:** Corrida, as quatro copas, Eliminação, Batalha de balões e Caça às moedas. Dois jogadores não podem usar o mesmo piloto.
-- **Placar:** quem abriu a sala é o juiz. A ordem, os tempos e os pontos são os mesmos em todas as telas.
-- **Na corrida, o menu não para o jogo.** Quem chega primeiro assiste aos outros, que têm 45 segundos para terminar.
-- **Alguém saiu?** A máquina assume o kart e a corrida segue. Se quem abriu a sala sair, ela acaba para todos.
-- **A rede piscou?** Até nove segundos sem sinal, a corrida continua.
-- **Navegador:** não há versão para jogar pelo navegador. O endereço e a porta se digitam dentro do jogo.
+### De casas diferentes
 
-A partida usa a porta **UDP 24810**; a procura por salas, a **UDP 24811**. Para jogar pela internet, o que já dá para fazer hoje e o plano de custo mínimo estão em [docs/online.md](docs/online.md).
+Na sala, ponha **Entra** em **Quem tiver o código** e mande o convite. Quem recebe abre **Entrar com código** e digita, ou copia a mensagem inteira e toca em **Colar**.
+
+| Caminho | O que precisa |
+|---|---|
+| **Código de dez letras** | Só o jogo. Ele pede ao roteador de quem abre a sala que deixe os amigos entrarem, e fecha a porta no fim. Depende do roteador e da operadora |
+| **Código de cinco letras** | O [serviço de salas](servico/LEIA-ME.md) publicado: grátis na Cloudflare, ou com um comando no seu computador. Atravessa quase todas as redes sem mexer no roteador |
+| **Jogar agora** | O mesmo serviço. Um toque leva a uma sala aberta a qualquer pessoa; se não houver nenhuma, o jogo abre uma e a corrida começa sozinha quando chegar gente |
+
+**Conferir a internet**, em **Jogar em rede**, testa a sua conexão e diz qual destes caminhos funciona aí. Quanto gasta e o que acontece por dentro está em [docs/online.md](docs/online.md).
+
+### Durante o jogo
+
+- **Modos em rede:** Corrida, as quatro copas, Eliminação, Batalha de balões e Caça às moedas. Dois jogadores não podem usar o mesmo piloto.
+- **Placar:** quem cuida da sala é o juiz. A ordem, os tempos e os pontos são os mesmos em todas as telas.
+- **Na corrida, o menu não para o jogo.** Quem chega primeiro assiste aos outros, que têm 45 segundos para terminar.
+- **Falar com a sala:** oito frases prontas, na voz do seu piloto. **G** ou de **1** a **8** no teclado, direcional para baixo no controle, o balão na tela de toque.
+- **Alguém saiu?** A máquina assume o kart e a corrida segue. Se foi quem cuidava da sala, outra pessoa passa a cuidar dela.
+- **A rede caiu, ou o jogo fechou?** Ele procura a sala sozinho. Se fechou, **Jogar em rede** mostra a sala de onde você saiu, e dá para voltar para a mesma corrida.
+- **Largou o controle?** Depois de vinte segundos sem nenhum comando, a máquina guia devagar por você até alguém mexer.
+- **Taças:** o número ao lado do nome, na sala, é quantas corridas a pessoa já ganhou ali.
+- **Sala aberta a qualquer pessoa:** ninguém vê o nome que você digitou, só o piloto, e ninguém escreve nada. Cada pessoa pede uma pista, o jogo sorteia entre os pedidos e a corrida começa sozinha quando chega gente.
+- **Navegador:** não há versão para jogar pelo navegador.
+
+A partida usa a porta **UDP 24810**, ou uma das seguintes se ela estiver ocupada; a procura por salas, a **UDP 24811**.
 
 ## Conquistas
 
@@ -344,7 +364,7 @@ No celular o jogo usa o modo Mobile do Godot. A folhagem é própria (`shaders/f
 
 **Calor.** Em Quadros, o Equilibrado (padrão) usa uma fração exata da tela: 40 quadros em telas de 120 Hz, 45 nas de 90 Hz e 60 nas de 60 Hz, ou 30 se o Android não informar a temperatura. O Livre não tem limite: pede confirmação antes de ligar, e o calor só mexe na imagem, nunca nos quadros; se o aparelho esquentar, a corrida mostra um aviso. Na pausa e no menu parado o jogo cai para 30. Com a Fluidez em Automática ele lê a folga de temperatura do Android a cada 10 segundos e alivia em três degraus: menos nitidez e sombra mais curta, menos quadros e, por fim, o mínimo. A imagem volta inteira quando o aparelho esfria. O Medidor mostra essa folga: 100% é quando o Android começa a frear.
 
-O desenho em núcleo separado do Godot (`--render-thread separate`) foi testado e deixado de fora: o jogo trava ao fechar. Em Opções, Vídeo, o Medidor mostra quadros por segundo e onde o tempo é gasto.
+O desenho em núcleo separado do Godot (`--render-thread separate`) foi testado e deixado de fora: o jogo trava ao fechar. Em Opções, Vídeo, o Medidor mostra quadros por segundo e onde o tempo é gasto; em rede, também a demora, o caminho e o tráfego.
 
 O `pacote_hd.gd` monta o pacote opcional de texturas em alta.
 
@@ -442,8 +462,20 @@ godot --headless res://testes/abertura.tscn                                     
 godot --headless --fixed-fps 60 res://testes/sumico.tscn -- --ver=olinda      # alguém some ou pisca?
 godot --headless res://testes/ceu_mar.tscn -- --ver=novo_cais                 # helicópteros, lanchas e varandas
 python3 tools/confere_rua.py                                                  # nada pode estar no meio da rua
-python3 testes/rede.py --tudo                                                 # corridas em rede com várias cópias do jogo; uns cinco minutos
+python3 testes/linhas.py                                                      # armadilhas do GDScript numa linha só; um segundo
+godot --headless res://testes/compila.tscn                                    # todo script abre? dois segundos
+python3 testes/rede.py --tudo                                                 # corridas em rede com várias cópias do jogo; uns nove minutos
 godot --headless res://testes/telas_rede.tscn                                 # as telas do jogo em rede, por teclado, toque e controle
+```
+
+Para a internet há um laboratório: casas, roteadores, operadoras e quedas de mentira, montados com os espaços de rede do Linux. Precisa ser root e ter o `coturn` instalado.
+
+```bash
+python3 testes/rede.py --internet                                             # corridas inteiras, cada jogo na sua casa; uns quinze minutos
+python3 testes/casas.py                                                       # só o fio, entre todos os pares de roteadores
+python3 testes/maratona.py --gente 6 --min 10                                 # horas de azar em dez minutos: rede, serviço e jogos caindo sem parar
+node servico/teste.mjs                                                        # o serviço de salas
+node servico/multidao.mjs 100 10                                              # cem pessoas de mentira tocam em Jogar agora em dez segundos
 ```
 
 O jogo que vai para as pessoas usa outro motor, sem as ferramentas de desenvolvimento, e ele não perdoa erros de memória que o de casa esconde. Por isso os testes também rodam empacotados (uns 25 segundos para montar):
@@ -468,8 +500,12 @@ python3 testes/rede.py --tudo --pronto /tmp/teste
 | `controles` | Toque, pausa, opções no meio da corrida, controle externo, inclinação e os quatro níveis de qualidade. Rode com `--rendering-method mobile` e `-- --toque` |
 | `especiais` | Solta o golpe de cada piloto e confere o efeito de cada um. Termina em PASSOU ou FALHOU |
 | `carreira` | Capítulos, estrelas, moedas, cadeados e montagem de cada peça. Termina em PASSOU ou FALHOU |
-| `rede.py` | Abre de duas a quatro cópias numa sala e compara o que cada uma viu: posição dos karts, ordem, placar e pontos. Inclui rede ruim, apagão, aparelho travado, quem cai na corrida ou durante a carga, quem sai, quem chega atrasado e o caminho inteiro pelos botões |
-| `telas_rede` | Sala, lista, endereço, apelido, escolha de piloto e pista |
+| `rede.py` | Abre de duas a quatro cópias numa sala e compara o que cada uma viu: posição dos karts, ordem, placar e pontos. Inclui rede ruim, apagão, aparelho travado, quem cai na corrida ou durante a carga, quem sai, quem chega atrasado, quem manda mensagens tortas e o caminho inteiro pelos botões |
+| `rede.py --internet` | O mesmo com cada aparelho numa casa: roteadores de oito tipos, 4G, Wi-Fi ruim, troca de rede no meio da corrida, queda do serviço e de quem cuida da sala |
+| `casas.py` | Um dono e um convidado para cada par de roteadores: por qual caminho a conversa passa, e se nada se perde |
+| `maratona.py` | Várias pessoas correndo sem parar enquanto tudo falha em volta; a cada rodada, todos têm de estar de novo na mesma sala |
+| `lixo` e `fio` | Milhares de mensagens tortas contra a sala e contra o fio: nada pode quebrar, nem fazer o motor reclamar |
+| `telas_rede` | Sala, lista, endereço, código, convite, frases, apelido, escolha de piloto e pista |
 | `volta` | Oito rivais correm uma prova inteira na pista de `--ver` |
 
 `foto`, `vitrine`, `gestos`, `retratos`, `miniaturas` e `itens` não são testes: servem para fotografar pistas, modelos e comemorações. `desempenho` mede o custo de desenho de uma pista (precisa de tela).

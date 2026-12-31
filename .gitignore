@@ -5,3 +5,4 @@ __pycache__/
 /exportado/
 *.keystore
 *.senha
+servico/.salas-*

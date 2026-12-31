@@ -36,7 +36,13 @@
   "rampas": "frevokart.rampas",
   "rodas": "frevokart.rodas",
   "rachas": "frevokart.rachas",
-  "bairros": "frevokart.bairros"
+  "bairros": "frevokart.bairros",
+  "rede": "frevokart.rede",
+  "rede_vitoria": "frevokart.rede_vitoria",
+  "rede_vinte": "frevokart.rede_vinte",
+  "rede_dez": "frevokart.rede_dez",
+  "casa_cheia": "frevokart.casa_cheia",
+  "rede_volta": "frevokart.rede_volta"
  },
  "play_games": {
   "primeira_corrida": "",
@@ -74,7 +80,13 @@
   "rampas": "",
   "rodas": "",
   "rachas": "",
-  "bairros": ""
+  "bairros": "",
+  "rede": "",
+  "rede_vitoria": "",
+  "rede_vinte": "",
+  "rede_dez": "",
+  "casa_cheia": "",
+  "rede_volta": ""
  },
  "steam": {
   "primeira_corrida": "PRIMEIRA_CORRIDA",
@@ -112,6 +124,12 @@
   "rampas": "RAMPAS",
   "rodas": "RODAS",
   "rachas": "RACHAS",
-  "bairros": "BAIRROS"
+  "bairros": "BAIRROS",
+  "rede": "REDE",
+  "rede_vitoria": "REDE_VITORIA",
+  "rede_vinte": "REDE_VINTE",
+  "rede_dez": "REDE_DEZ",
+  "casa_cheia": "CASA_CHEIA",
+  "rede_volta": "REDE_VOLTA"
  }
 }

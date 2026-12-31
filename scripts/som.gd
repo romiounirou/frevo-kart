@@ -37,6 +37,10 @@ func toca(n: String, tom := 1.0, db := 0.0) -> void:
 	var v := _voz[_prox]; _prox = (_prox + 1) % _voz.size()
 	v.stream = s; v.pitch_scale = tom; v.volume_db = db; v.play()
 
+## As frases prontas da sala na voz de cada piloto: três vozes gravadas (tools/09_narracao.py), e cada piloto com a sua altura.
+const VOZES := {"passista": ["dora", 1.0], "amandinha": ["dora", 1.12], "mel": ["dora", 1.36], "cangaceira": ["dora", .92], "capivara": ["dora", .84], "passinho": ["alex", 1.08], "governo": ["alex", .96], "galo": ["alex", 1.32], "caranguejo": ["alex", 1.24], "quackbo": ["alex", .87], "maestro": ["santa", 1.0], "caboclo": ["santa", .94], "papangu": ["santa", 1.12], "tubarao": ["santa", .84], "sahur": ["santa", .90], "boneco": ["santa", .79], "ursa": ["santa", .73], "boi": ["santa", .70]}
+func fala(piloto: String, i: int, db := 0.0) -> void: var v: Array = VOZES.get(piloto, VOZES.passista); toca("falas/%s_%d" % [v[0], i], v[1], db)
+
 func no3d(pai: Node, n: String, db: float) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new(); p.stream = _som(n, true); p.volume_db = db; p.bus = "Efeitos"; p.unit_size = 7.0; p.max_distance = 75.0; p.max_db = 0.0; p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 	pai.add_child(p); p.play.call_deferred(randf()); return p

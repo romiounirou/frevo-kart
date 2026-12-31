@@ -90,7 +90,7 @@ func copa_pistas() -> Array: return COPAS[copa_qual][1]
 var copa_pontos := {}
 var copa_vit := {}              # etapas vencidas por cada um
 var copa_ult := {}              # lugar de cada um na última etapa
-var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "apelido": "", "sala_ip": "", "sala_acesso": "codigo", "servico": "", "servico_visto": "", "kart": {}, "tudo": false, "viu_abertura": false, "livre": {}, "conquistas": {}}
+var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "apelido": "", "sala_ip": "", "sala_porta": false, "sala_reserva": 0, "agora_visto": false, "sala_acesso": "codigo", "servico": "", "servico_visto": "", "aparelho": "", "kart": {}, "tudo": false, "viu_abertura": false, "livre": {}, "conquistas": {}}
 var args := {}
 var _tela: CanvasLayer
 const LIVRES := ["recife_antigo", "treze_maio"]      # bairros do mundo aberto
@@ -196,6 +196,8 @@ func _input(e: InputEvent) -> void:
 func tecla(a: String, dupla := false) -> String:
 	if controle and not dupla: return {"especial": "L3  ", "item": "LB  ", "acelerar": "RT  "}.get(a, "")
 	return "" if Som.toque.size() else ({"especial": "N  "} if dupla else {"especial": "F  "}).get(a, "")
+## Como se fala com a sala durante a corrida.
+func tecla_fala() -> String: return "direcional para baixo" if controle else "o botão do balão" if Som.toque.size() else "G, ou de 1 a %d" % Rede.FALAS.size()
 func tecla_item() -> String: return "X" if controle else "Item" if Som.toque.size() else "E"
 ## Vibração no controle ou no próprio celular.
 func treme_mao(fraco: float, forte: float, t: float, suf := "") -> void:
@@ -327,7 +329,7 @@ func inicia_copa() -> void:
 	pista = copa_pistas()[0]; hora = ""
 
 func copa_soma(T: Array) -> void:
-	for i in T.size(): var id: String = T[i][0]; copa_pontos[id] += T[i][3]; copa_ult[id] = i + 1; copa_vit[id] = int(copa_vit.get(id, 0)) + int(i == 0)
+	for i in T.size(): var id: String = T[i][0]; copa_pontos[id] = int(copa_pontos.get(id, 0)) + int(T[i][3]); copa_ult[id] = i + 1; copa_vit[id] = int(copa_vit.get(id, 0)) + int(i == 0)
 ## Classificação da copa. No empate de pontos vale quem venceu mais etapas e, depois, quem chegou na frente na última.
 func copa_ordem() -> Array:
 	var o: Array = copa_pontos.keys()
@@ -376,8 +378,9 @@ func _troca(cena: String, titulo: String, sub: String) -> void:
 	if _tela: _tela.queue_free()
 	_tela = CanvasLayer.new(); _tela.layer = 50; add_child(_tela)
 	var c: Control = preload("res://scripts/tela_carga.gd").new()
-	c.titulo = titulo; c.sub = sub; c.pista = pista if na_rua else ""
-	_tela.add_child(c)
+	c.titulo = titulo; c.sub = sub; c.pista = pista if na_rua else ""; if na_rua and Rede.correndo(): c.pediu = Rede.pediu
+	_tela.add_child(c); var velha := get_tree().current_scene
+	if velha is Node3D and velha.get("karts") != null: velha.process_mode = Node.PROCESS_MODE_DISABLED; velha.hide()      # a rua que ficou para trás não corre nem se desenha por baixo desta tela: sobra máquina para carregar a próxima
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if v != _vez: return

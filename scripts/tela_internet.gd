@@ -28,12 +28,13 @@ func _pede() -> void:
 # ------------------------------------------------------------------ desenho
 func pinta() -> void:
 	topo("Conferir a internet"); var r := _quadro(); Des.quadro(self, r, Color("#1b3a96"), Color("#101f5c"), Color(1, 1, 1, .85), 3.0, true, .05); var x := r.position.x + 60.0
-	var L := [["Serviço de salas", {"…": "Chamando", "ok": "Respondeu em %d ms" % (_s.ms if _s else 0), "nada": "Este jogo ainda não tem um", "falhou": "Não respondeu"}, _s.servico if _s else "…"],
-		["Conversa direta", {"…": "Olhando o roteador", "abre": "O roteador deixa", "muda": "O roteador dificulta", "barra": "Esta rede barra"}, _s.direta if _s else "…"],
+	var tem: bool = _s != null; var L := [["Serviço de salas", {"…": "Chamando", "ok": "Respondeu em %d ms" % (_s.ms if _s else 0), "nada": "Este jogo ainda não tem um", "falhou": "Não respondeu"}, _s.servico if _s else "…"],
+		["Conversa direta", {"…": "Olhando o roteador", "abre": "O roteador deixa", "muda": "O roteador dificulta", "talvez": "Passa, falta conferir", "barra": "Esta rede barra"}, _s.direta if _s else "…"],
+		["Porta no roteador", {"…": "Pedindo ao roteador", "abriu": "Abre quando o jogo pede", "partilhado": "A operadora divide o endereço", "nada": "Não atende a pedidos"}, _s.porta if tem else "…"],
 		["Desvio, se precisar", {"…": "Esperando a vez" if _s == null or _s.direta == "…" else "Pedindo um lugar", "ok": "Tem", "nada": "Este serviço não tem", "falhou": "Não respondeu"}, _s.desvio if _s else "…"]]
-	for i in 3:
-		var y := r.position.y + 58.0 + i * 62.0; var e: String = L[i][2]; var c := Vector2(x + 14 - i * 3, y - 9); _bola(c, "…" if e == "…" else "sim" if e in ["ok", "abre"] else "quase" if e in ["muda", "nada"] else "nao")
-		Des.texto(self, Des.t(), Vector2(x + 48 - i * 3, y), L[i][0], 29, Color.WHITE, {ow = 9, inc = .12}); Des.texto(self, Des.g(), Vector2(r.end.x - 56 - i * 3, y), L[i][1][e], 23, Color(1, 1, 1, .8) if e == "…" else Color.WHITE, {al = 2, ow = 7})
+	for i in 4:
+		var y := r.position.y + 50.0 + i * 48.0; var e: String = L[i][2]; var c := Vector2(x + 14 - i * 3, y - 9); _bola(c, "…" if e == "…" else "sim" if e in ["ok", "abre", "abriu"] else "quase" if e in ["muda", "talvez", "nada", "partilhado"] else "nao")
+		Des.texto(self, Des.t(), Vector2(x + 48 - i * 3, y), L[i][0], 27, Color.WHITE, {ow = 9, inc = .12}); Des.texto(self, Des.g(), Vector2(r.end.x - 56 - i * 3, y), L[i][1][e], 22, Color(1, 1, 1, .8) if e == "…" else Color.WHITE, {al = 2, ow = 7})
 	var m := Vector2(size.x * .5, r.position.y + 218); draw_line(Vector2(r.position.x + 50, m.y), Vector2(r.end.x - 50, m.y), Color(1, 1, 1, .25), 2.0)
 	if _nota.is_empty(): ondas(m + Vector2(0, 104), 78.0, Des.OURO, false); draw_circle(m + Vector2(0, 104), 12, Des.TINTA); draw_circle(m + Vector2(0, 104), 8, Des.OURO)
 	else:
@@ -42,7 +43,7 @@ func pinta() -> void:
 		Des.letreiro(self, m + Vector2(0, 118), _nota[1], tam, Color.WHITE, [Des.VERM, Des.BRASA, Des.AZUL, Des.VERDE][_nota[0]], 1, maxf(e, .01)); var y := m.y + 130.0
 		for l in Des.linhas(Des.g(), _nota[2], 22, r.size.x - 150.0): y += 28.0; Des.texto(self, Des.g(), Vector2(m.x, y), l, 22, Color.WHITE, {al = 1, ow = 7})
 	botao(_r_b(0), "Testar de novo" if _nota.size() else "Testando" + ".".repeat(int(_t * 2.0) % 4), foco == "testa"); botao(_r_b(1), "Trocar o serviço", foco == "troca"); var s := Rede.servico().get_slice("://", 1)
-	Des.texto(self, Des.g(), Vector2(size.x * .5, 676), "Serviço: " + cabe(Des.g(), s, 19, size.x - 400.0) + ("  (escolhido por você)" if Jogo.cfg.servico != "" else "") if s != "" else "Como ligar o serviço, de graça: pasta servico do repositório do jogo.", 19, Color(1, 1, 1, .85), {al = 1, ow = 6})
+	Des.texto(self, Des.g(), Vector2(size.x * .5, 676), "Serviço: " + cabe(Des.g(), s, 19, size.x - 400.0) + ("  (escolhido por você)" if Jogo.cfg.servico != "" else "") if s != "" else "Como ligar o serviço de salas, de graça: pasta servico do repositório do jogo.", 19, Color(1, 1, 1, .85), {al = 1, ow = 6})
 func _bola(c: Vector2, q: String) -> void:
 	draw_circle(c, 18, Des.TINTA)
 	match q:

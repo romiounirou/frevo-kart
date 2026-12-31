@@ -2,9 +2,9 @@ extends SceneTree
 ## Lixo nos ouvidos do jogo: bytes e recados tortos em tudo o que lê o que vem da internet. Nada pode dar erro, travar nem mudar o que não devia.
 ## godot --headless --script res://testes/lixo.gd -- --voltas=20000
 const M := preload("res://testes/torto.gd")
-var ruim := 0
+var ruim := 0; var _ouve := preload("res://testes/ouve.gd").new()
 func certo(x: bool, q: String) -> void: print("%s %s" % ["ok     " if x else "FALHOU ", q]); ruim += int(not x)
-func _init() -> void: _corre.call_deferred()
+func _init() -> void: OS.add_logger(_ouve); _corre.call_deferred()
 func _corre() -> void:
 	var a := {}; for x in OS.get_cmdline_user_args(): a[x.trim_prefix("--").get_slice("=", 0)] = x.get_slice("=", 1)
 	var n := int(a.get("voltas", "20000")); var s := int(a.get("semente", str(randi() % 9999))); seed(s); print("semente %d" % s); await process_frame
@@ -13,7 +13,7 @@ func _corre() -> void:
 	var lidas := 0
 	for i in n: var m := Stun.le(_b(boa) if i % 2 else M.bytes(randi() % 90)); if m.size(): lidas += 1; Stun.erro(m); Stun.visto(m)
 	certo(lidas > n / 20, "STUN: %d mensagens lidas de %d" % [lidas, n])
-	var t := Turno.new("turn:127.0.0.1:9?transport=udp", "eu", "senha"); t.gira(Time.get_ticks_msec()); t.estado = "pronto"; t._canal[0x4000] = ["10.0.0.1", 99]
+	var t := Turno.new("turn:127.0.0.1:9?transport=udp", "eu", "senha"); t.gira(Time.get_ticks_msec()); t.estado = "pronto"; t._canal[0x4000] = ["10.0.0.1", 99, Time.get_ticks_msec()]
 	var tb := [Stun.poe(Stun.poe(Stun.nova(Stun.CHEGOU), Stun.PAR, Stun.endereco("10.0.0.1", 99, PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))), Stun.DADOS, M.bytes(30)), PackedByteArray([0x40, 0, 0, 8]) + M.bytes(8), Stun.poe(Stun.nova(Stun.ALOCA | 0x110), Stun.ERRO, PackedByteArray([0, 0, 4, 38]))]
 	for i in n:
 		t._chega(_b(tb[i % 3]) if i % 4 else M.bytes(randi() % 60))
@@ -24,8 +24,8 @@ func _corre() -> void:
 	certo(true, "TURN por TCP: corta qualquer coisa sem erro"); t.fecha()
 	# ---- o túnel: recados do serviço e pacotes da rede
 	var d := Tunel.new("http://127.0.0.1:9", true, "", {"p": 2, "v": "x"}, 9); var c := Tunel.new("http://127.0.0.1:9", false, "BCDFG", {"p": 2, "v": "x"}); var ag := Time.get_ticks_msec(); var ch: PackedByteArray = c._lig[1].get_meta("chave"); c.posto.eu = 5
-	d._recado({"t": "vem", "de": 5, "d": {"k": Marshalls.raw_to_base64(ch), "c": [["127.0.0.1", 9, "casa"]]}}, ag); c._recado({"t": "vem", "de": 1, "d": {"c": [["127.0.0.1", 9, "casa"]]}}, ag); certo(d._lig.has(5) and c._lig[1].conhece.size() == 1, "TÚNEL: os dois lados se conhecem")
-	var rec := [{"t": "vem", "de": 5, "d": {"k": Marshalls.raw_to_base64(ch), "c": [["10.0.0.1", 9, "casa"], ["203.0.113.1", 40000, "fora"], ["203.0.113.2", 40000, "turno"]]}}, {"t": "sala", "c": "BCDFG", "s": "x", "id": 1, "h": "z", "carona": true, "stun": ["127.0.0.1:3478"], "turn": [["turn:127.0.0.1:9?transport=udp", "a", "b"]]}, {"t": "vivo?"}, {"t": "dono"}, {"t": "sai", "id": 3}]
+	d._recado({"t": "vem", "de": 5, "d": {"k": Marshalls.raw_to_base64(ch), "c": [["10.0.0.9", 9, "casa"]]}}, ag); c._recado({"t": "vem", "de": 1, "d": {"c": [["10.0.0.9", 9, "casa"]]}}, ag); certo(d._lig.has(5) and c._lig[1].conhece.size() == 1, "TÚNEL: os dois lados se conhecem")
+	var rec := [{"t": "vem", "de": 5, "d": {"k": Marshalls.raw_to_base64(ch), "c": [["10.0.0.1", 9, "casa"], ["203.0.113.1", 40000, "fora"], ["203.0.113.2", 40000, "turno"]]}}, {"t": "sala", "c": "BCDFG", "s": "x", "id": 1, "h": "z", "carona": true, "stun": ["127.0.0.1:3478"], "turn": true}, {"t": "turn", "l": [["turn:127.0.0.1:9?transport=udp", "a", "b"]]}, {"t": "vivo?"}, {"t": "dono"}, {"t": "sai", "id": 3}]
 	for i in n / 4:
 		var r = M.estraga(M.um(rec)); if r is Dictionary: d._recado(r, ag + i); c._recado(r, ag + i)
 		if i % 50 == 0: d.sai(ag + i); c.sai(ag + i); d.posto._guarda.clear(); c.posto._guarda.clear()
@@ -42,5 +42,8 @@ func _corre() -> void:
 	# ---- carona e recados em texto
 	var po := Posto.new("http://127.0.0.1:9", true, "", {"p": 2}); for i in n / 2: po._desfaz(M.bytes(randi() % 300)); po._recado(JSON.stringify(M.estraga(rec[1])) if i % 2 else M.texto(), ag); po.vem.clear(); po._guarda.clear()
 	certo(true, "SERVIÇO: %d recados tortos lidos" % (n / 2)); po.fecha()
+	OS.remove_logger(_ouve); certo(_ouve.erros.is_empty(), "o motor não reclamou de nada%s" % ("" if _ouve.erros.is_empty() else ": %d vezes, como em %s" % [_ouve.erros.size(), "; ".join(_ouve.erros.slice(0, 5))]))
 	print("LIXO: %s" % ("PASSOU" if ruim == 0 else "FALHOU (%d)" % ruim)); quit(int(ruim > 0))
-func _b(x: PackedByteArray) -> PackedByteArray: var r = M.estraga(x); return r if r is PackedByteArray else M.bytes(randi() % 60)
+func _b(x: PackedByteArray) -> PackedByteArray:
+	var r = M.estraga(x); while r is PackedByteArray and r == x: r = M.estraga(x)      # uma vez em mil e tantas, o estrago põe no lugar o mesmo byte que já estava lá
+	return r if r is PackedByteArray else M.bytes(randi() % 60)

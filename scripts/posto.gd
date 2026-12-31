@@ -1,7 +1,7 @@
 class_name Posto extends RefCounted
 ## A conversa com o serviço de códigos (pasta servico/). Ele dá um código à sala, apresenta os aparelhos uns aos outros e sai do caminho.
 ## Se nem o repassador servir, os próprios dados da corrida pegam carona aqui: é mais lento, mas passa em qualquer rede que abra uma página de internet.
-const NAO_ACHEI := 4404; const ENCERRADA := 4410; const TROCOU := 4412; const DONO_VIVO := 4423
+const NAO_ACHEI := 4404; const ENCERRADA := 4410; const TROCOU := 4412; const DONO_VIVO := 4423; const CALMA := 4429
 var estado := "ligando"         # "ligando", "dentro", "caiu" (tenta de novo) ou "fim" (não adianta insistir)
 var porque := ""                # o recado de quando acabou
 var fim := 0                    # e o número dele: 4404 não achei, 4410 encerrada, 4412 outra pessoa assumiu, 4423 o dono continua lá…
@@ -36,7 +36,7 @@ func manda(d: Dictionary) -> void:
 func carga(para: int, b: PackedByteArray) -> void:
 	if estado != "dentro" or _lote.size() > 60000: return
 	var i := _lote.size(); _lote.resize(i + 4); _lote.encode_u16(i, para); _lote.encode_u16(i + 2, b.size()); _lote.append_array(b)
-const JUNTA := 24               # ms: o que sai neste intervalo vai numa mensagem só
+const JUNTA := 45               # ms: o que sai neste intervalo vai numa mensagem só. Cada mensagem conta na cota grátis do serviço, e a carona já é o caminho lento: uns 12 ms a mais quase dobram as horas de jogo que cabem num dia
 func despacha(ag: int) -> void:
 	if _lote.is_empty() or ag - _foi_lote < JUNTA and _lote.size() < 4000: return
 	if estado == "dentro" and _s and _s.get_current_outbound_buffered_amount() < 40000: _s.send(_lote); lotes += 1      # fio entupido: perder um retrato antigo é melhor do que atrasar os novos
@@ -53,7 +53,8 @@ func gira(ag: int) -> void:
 	if _s == null: return
 	if r == WebSocketPeer.STATE_CLOSED:
 		var c := _s.get_close_code(); var m := _s.get_close_reason()
-		if c >= 4400 and c < 4500: estado = "fim"; fim = c; porque = m if m != "" else "erro %d" % c; _s = null
+		if c == CALMA: _cai("muitos pedidos"); _pausa = ag + 60000      # o serviço pediu um tempo: daqui a um minuto ele atende de novo
+		elif c >= 4400 and c < 4500: estado = "fim"; fim = c; porque = m if m != "" else "erro %d" % c; _s = null
 		else: _cai("o serviço não respondeu")
 		return
 	if r == WebSocketPeer.STATE_CONNECTING and ag - _ini > 8000: _cai("o serviço não respondeu")

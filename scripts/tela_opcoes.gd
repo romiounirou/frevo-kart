@@ -12,7 +12,7 @@ func _abre(a: int) -> void:
 			L = [["Gráficos", "lista", "qualidade", Jogo.QUALIDADES, "Cada nível soma sombra, público, reflexo e nitidez. Se o jogo engasgar, baixe um nível."], ["Quadros", "lista", "quadros", ["30", "Equilibrado", "60", "Livre"], "Menos quadros esquentam menos. O Equilibrado acompanha a tela e a temperatura; o Livre não tem limite."] if Jogo.movel() else ["Quadros", "lista", "quadros", ["30", "60", "Livre"], "Imagens por segundo. Em computadores simples, prefira 30 firmes. O Livre não tem limite e esquenta mais."], ["Fluidez", "chave", "fluidez", ["Fixa", "Automática"], "Automática ajusta a nitidez sozinha para segurar os quadros e, no celular, para esfriar o aparelho."]]
 			if Jogo.avancado(): L.append(["Desfoque", "chave", "desfoque", ["Não", "Sim"], "Borrão de movimento e linhas de velocidade."])
 			if not OS.has_feature("web") and not OS.has_feature("mobile"): L.append(["Tela cheia", "chave", "tela_cheia", ["Não", "Sim"], "Ocupa o monitor inteiro."])
-			L.append(["Medidor", "chave", "medidor", ["Não", "Sim"], "Mostra na corrida os quadros por segundo e o tempo que a imagem e o jogo gastam."])
+			L.append(["Medidor", "chave", "medidor", ["Não", "Sim"], "Mostra na corrida os quadros por segundo e o tempo que a imagem e o jogo gastam. Em rede, também a demora e o tráfego."])
 		1: L = [["Música", "nivel", "musica", [], "Volume da orquestra de frevo."], ["Efeitos", "nivel", "efeitos", [], "Motores, itens, torcida e batidas."], ["Narração", "nivel", "narracao", [], "A voz que conta a corrida. No zero, ela se cala."]]
 		2:
 			L = [["Acelerar", "chave", "acelera", ["Manual", "Automático"], "No automático o kart acelera sozinho e você cuida de virar, frear e derrapar. Vale para toque, controle e teclado."]]

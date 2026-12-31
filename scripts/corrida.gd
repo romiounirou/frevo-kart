@@ -59,13 +59,13 @@ func _ready() -> void:
 	efe = Efeitos.new(); add_child(efe); efe.prepara(pista.noite)
 	if Jogo.modo == "copa" and Jogo.copa_etapa > 0 and rd == null: var cl := Jogo.copa_ordem(); ids.sort_custom(func(a, b): return cl.find(a) < cl.find(b))
 	for i in ids.size():
-		var k := Kart.new(); add_child(k); var hum: bool = ids[i] == Jogo.piloto or (Jogo.dois and ids[i] == Jogo.piloto2); k.pecas = Rede.grade[i].pecas if rd else (Jogo.cfg.kart if ids[i] == Jogo.piloto else Jogo.kart2) if hum else et[7] if duelo else Garagem.sorteia(ids[i], Jogo.pista) if int(Jogo.cfg.qualidade) > 0 else {}; k.prepara(pista, self, ids[i], hum, Jogo.classe)
+		var k := Kart.new(); add_child(k); var hum: bool = Rede.grade[i].pessoa and Rede.grade[i].dono == Rede.eu() if rd else ids[i] == Jogo.piloto or (Jogo.dois and ids[i] == Jogo.piloto2); k.pecas = Rede.grade[i].pecas if rd else (Jogo.cfg.kart if ids[i] == Jogo.piloto else Jogo.kart2) if hum else et[7] if duelo else Garagem.sorteia(ids[i], Jogo.pista) if int(Jogo.cfg.qualidade) > 0 else {}; k.prepara(pista, self, ids[i], hum, Jogo.classe)
 		if rd: rd.veste(k, i, Rede.grade[i])
 		if duelo and not hum: k.hab = lerpf(.93, .99, Jogo.carreira.x / 9.0)
 		if hum and Jogo.args.has("auto"): k.auto = true; k.hab = .97
 		var h := pista.meia(float(J.largada)); k.posiciona(float(J.largada) - 6.0 - i * 3.4, (h * .42) * (1 if i % 2 else -1))
 		k.prog = -6.0 - i * 3.4; k.lugar = i + 1; k.evento.connect(_evento); k.cheio.connect(_cheio); karts.append(k)
-		if hum: humanos.insert(0 if ids[i] == Jogo.piloto else humanos.size(), k)
+		if hum: humanos.insert(0 if ids[i] == Jogo.piloto or rd else humanos.size(), k)
 		if Jogo.modo == "batalha": k.poe_vidas(3)
 	eu = humanos[0]
 	if Jogo.args.has("foto"): print("montada ms=", Time.get_ticks_msec())
@@ -702,7 +702,7 @@ func _passagens() -> void:
 			q[0] = k.lugar
 var ganho := {}                 # estrelas, moedas e peças desta corrida
 func _terminou() -> void:
-	recorde_novo = Jogo.modo in ["rapida", "copa", "tempo"] and not Jogo.dois and (rd == null or eu.chegada > 0) and Jogo.recorde(Jogo.pista, eu.tempo_final); eu.auto = true; eu.hab = .97; Som.acelera(1.0); Som.toca("vitoria" if eu.lugar <= 3 or Jogo.modo in ["tempo", "passeio"] else "derrota")
+	recorde_novo = Jogo.modo in ["rapida", "copa", "tempo"] and not Jogo.dois and (rd == null or eu.chegada > 0 and eu.tempo_final >= total / 60.0 and not rd.guiado) and Jogo.recorde(Jogo.pista, eu.tempo_final); eu.auto = true; eu.hab = .97; Som.acelera(1.0); Som.toca("vitoria" if eu.lugar <= 3 or Jogo.modo in ["tempo", "passeio"] else "derrota")
 	if not Jogo.modo in ["passeio"]: _depois(1.1, "recorde" if recorde_novo and Jogo.modo == "tempo" else "venceu" if eu.lugar == 1 else "podio" if eu.lugar <= 3 else "perdeu_fim", 1)
 	if encerrada: for q in jogs: q.hud.chegou(q.k.lugar)
 	if Jogo.modo == "tempo" and recorde_novo: _grava_fantasma()

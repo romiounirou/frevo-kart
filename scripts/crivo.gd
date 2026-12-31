@@ -6,6 +6,13 @@ class_name Crivo
 static func sim(x) -> bool: return x is bool and x
 static func num(x, senao := 0, de := -0x7fffffff, ate := 0x7fffffff) -> int: return clampi(int(clampf(float(x), -9e15, 9e15)) if x is float else int(x), de, ate) if x is int or x is float and is_finite(x) or x is String and x.is_valid_int() else senao
 static func txt(x, n := 200) -> String: return str(x).left(n) if x is String or x is StringName else ""
+## Uma versão do jogo, escrita por outro aparelho: só números e pontos, para que ninguém ponha um recado no lugar dela.
+static func versao(x) -> String: var s := txt(x, 12); return s if s != "" and Array(s.split("")).all(func(l): return l in "0123456789.") else "?"
 static func lista(x, n := 40) -> Array: return x.slice(0, n) if x is Array else []
+## Uma chave de 32 bytes escrita em base64, ou nada. Mandar o motor decodificar texto torto também enche o diário.
+static func chave(x) -> PackedByteArray:
+	if not x is String or x.length() != 44 or x[43] != "=": return PackedByteArray()
+	for i in 43: if not x[i] in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/": return PackedByteArray()
+	return Marshalls.base64_to_raw(x)
 ## O que o texto diz, ou null se não for JSON. O JSON.parse_string() do motor escreve um erro no diário a cada texto torto; aqui, não.
 static func json(x: String) -> Variant: var j := JSON.new(); return j.data if x.length() < 200000 and j.parse(x) == OK else null

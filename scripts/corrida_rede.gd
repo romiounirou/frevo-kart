@@ -15,16 +15,22 @@ const ARMAS := ["bolo", "coco", "manga", "tapioca", "caranguejo", "tubarao", "mo
 const ITENS := ["", "bolo", "sombrinha", "coco", "moeda", "caranguejo", "caldo", "toro", "tubarao", "galo", "clarim", "manga", "rojao", "tapioca", "melamela"]
 const FICAM := ["arma", "some", "cruzou", "chegou", "fora", "assume", "tabela", "segura", "volta"]      # o que ainda importa para quem demorou a carregar
 ## Os campos de cada fato, depois do nome e do kart de quem se fala: k outro kart, i número de peça, n inteiro, f fração, v ponto, s texto, l placar.
-const CAMPOS := {"caixa": "i", "moeda": "i", "usou": "s", "golpe": "", "arma": "iifffvfff", "some": "i", "acertou": "kn", "dancou": "k", "manga": "k", "cruzou": "f", "chegou": "if", "fora": "f", "assume": "s", "tabela": "l", "segura": "", "volta": "n"}      # assume: saiu, e a máquina fica com o kart; segura: caiu, e a máquina guia até a volta
-const SO_DO_DONO := ["chegou", "fora", "assume", "tabela", "segura", "volta"]      # o resto cada aparelho conta sobre os próprios karts
+const CAMPOS := {"caixa": "i", "moeda": "i", "usou": "s", "golpe": "", "arma": "iifffvfff", "some": "i", "acertou": "kn", "dancou": "k", "manga": "k", "cruzou": "f", "chegou": "if", "fora": "f", "assume": "s", "tabela": "l", "segura": "", "volta": "n", "selo": "s"}      # assume: saiu, e a máquina fica com o kart; segura: caiu, e a máquina guia até a volta; selo: a mesma pessoa, com o jogo aberto de novo
+const SO_DO_DONO := ["chegou", "fora", "assume", "tabela", "segura", "volta", "selo"]      # o resto cada aparelho conta sobre os próprios karts
 
 var c: Node3D
+var n := Rede.numero            # a corrida da sala a que este objeto pertence: quando outra começa, ele se cala
 var tj := -INF                  # segundos de corrida, no relógio do dono: negativo antes da largada
 var T := []                     # placar final
 var saltos := 0                 # quantas vezes foi preciso pôr um kart no lugar de uma vez
 var vendo: Kart                 # quem a câmera acompanha depois que a pessoa daqui terminou
 var _saem := []; var _te := 0.0; var _nid := 0; var _pend := []; var _brutos := {}; var _ult_tempo := 0.0; var _quadros := 0; var _avisou := false; var _tv := 0.0
-var _p := StreamPeerBuffer.new(); var _etq := {}; var _acordou := -INF
+var _p := StreamPeerBuffer.new(); var _etq := {}; var _acordou := -INF; var _usos := {}; var _tT := 0; var _ate := {}      # _tT: quando o placar saiu; _ate: até quando a etiqueta de um kart mostra o que ele falou
+var guiando := false            # a pessoa daqui largou os comandos, e a máquina guia devagar por ela
+var guiado := false             # aconteceu nesta corrida: o tempo dela não conta como recorde
+var gente := 0                  # quantas pessoas havia na rua, no máximo
+var voltei := false             # a ligação caiu no meio desta corrida, e a pessoa daqui voltou a tempo
+var _ocio := 0.0; var _vi := 0.0
 
 func _init(x: Node3D) -> void: c = x
 ## Um kart recém-criado recebe o lugar na grade e o dono que tem na rede.
@@ -39,7 +45,7 @@ func pronta() -> void:
 	for i in c.caixas.size(): c.caixas[i].i = i
 	for i in c.moedas.size(): c.moedas[i].i = i
 	if Rede.t0 != INF: tj = Rede.agora() - Rede.t0
-	Rede.pronta(self)
+	gente = pessoas().size(); Rede.pronta(self)
 ## Só depois de alguns quadros na tela é que este aparelho se diz pronto: os primeiros são os mais demorados.
 func quadro() -> void:
 	if _avisou: return
@@ -50,7 +56,7 @@ func corre() -> bool: return Jogo.modo in ["rapida", "copa"]
 ## Hora de sair do voo de abertura para a contagem?
 func conta() -> bool: return tj > -3.6
 func antes(dt: float) -> void:
-	if Rede.t0 == INF: return
+	if Rede.t0 == INF or n != Rede.numero: return
 	var certo := Rede.agora() - Rede.t0; var e := certo - tj - dt; if is_finite(tj) and e > 2.0: _acordou = certo
 	tj = certo if not absf(e) < .25 else tj + dt + clampf(e, -.1 * dt, .1 * dt)
 	for k: Kart in c.karts: if k.remoto and not k.fora_jogo: _conduz(k, dt)
@@ -62,7 +68,27 @@ func _conduz(k: Kart, dt: float) -> void:
 	k.r_mudo += dt
 	if k.r_mudo > .6: k._ia(dt)      # sem notícia: a máquina daqui imagina o caminho dele, e quando a notícia volta quase não há o que corrigir
 	var e: Label3D = _etq.get(k); if e: e.modulate.a = .45 if k.r_mudo > 1.5 else 1.0; e.position.y = 1.0 + 1.2 * k._tam
+## O que alguém falou aparece por uns segundos no lugar do nome, em cima do kart.
+func disse(k: Kart, i: int) -> void:
+	var e: Label3D = _etq.get(k); if e: e.text = Rede.FALAS[i]; e.modulate = Color.WHITE; e.font_size = 84; _ate[k] = Time.get_ticks_msec() + 2300
+func _apaga_ditos() -> void:
+	for k in _ate.keys():
+		if Time.get_ticks_msec() < _ate[k]: continue
+		_ate.erase(k); var e: Label3D = _etq.get(k); if e: e.text = c.nome(k); e.modulate = Des.OURO; e.font_size = 52
+func kart_de(q: int) -> Kart:
+	for k: Kart in c.karts: if k.pessoa and k.n < Rede.grade.size() and Rede.grade[k.n].dono == q: return k
+	return null
+const OCIO := 20.0; var _hab0 := .95
+## Quem larga o celular no meio da corrida não prende os outros: depois de vinte segundos sem nenhum comando, a máquina guia devagar por ele. Qualquer toque devolve o kart.
+func _ve_ocio(dt: float) -> void:
+	var e: Kart = c.eu; if e.fim or e.fora_jogo or e.remoto or not c.valendo or Jogo.args.has("auto"): _ocio = 0.0; guiando = false; return
+	var v: float = Som.toque.get("vi", 0.0); var mexe := Input.is_anything_pressed() or absf(v - _vi) > .06; if mexe: _vi = v; _ocio = 0.0
+	else: _ocio += dt
+	if guiando and (mexe or not e.auto): guiando = false; e.auto = false; e.hab = _hab0
+	elif not guiando and _ocio > OCIO: guiando = true; guiado = true; _hab0 = e.hab; e.auto = true; e.hab = .82
 func depois(dt: float) -> void:
+	if n != Rede.numero: return      # a próxima corrida já está carregando por cima desta
+	_ve_ocio(dt); if _ate.size(): _apaga_ditos()
 	for a in c.armas: if a.vivo and not a.has("nid"): _nid += 1; a.nid = a.dono.n * 1000000 + _nid; diz(_retrato_arma(a, tj))
 	if _saem.size(): Rede.fatos(_saem); _saem = []
 	if Rede.t0 == INF: return
@@ -71,6 +97,8 @@ func depois(dt: float) -> void:
 	if Rede.dono(): _juiz()
 	_plateia(dt)
 func diz(f: Array) -> void: _saem.append(f)
+## Quem cuida da sala está passando para a próxima corrida: o que ainda não saiu (o placar, quase sempre) vai já, em nome desta.
+func despacha() -> void: if _saem.size() and n == Rede.numero: Rede.fatos(_saem); _saem = []
 func _retrato_arma(a: Dictionary, quando: float) -> Array: return ["arma", a.dono.n, a.nid, ARMAS.find(a.tipo), a.s, a.lat, a.prog, a.p, a.yaw, a.v, quando]
 ## quanto falta para o próximo corte, ou para o fim, nos modos com relógio
 func resta() -> float: return maxf(0.0, c.vez_elim * (c._ordem_fora + 1) - c.t if Jogo.modo == "eliminacao" else c.dura - c.t)
@@ -80,6 +108,15 @@ func fecha_em() -> float:
 	var m := INF
 	for k: Kart in c.karts: if k.pessoa and k.chegada > 0: m = minf(m, k.tempo_final + TOLERA)
 	return m - tj
+
+func desde_o_placar() -> float: return (Time.get_ticks_msec() - _tT) * .001 if T.size() else 0.0
+## Quantos segundos esta corrida ainda deve durar: é o que se diz a quem espera a próxima na sala.
+func falta() -> float:
+	if T.size(): return 0.0
+	if not corre(): return resta() if Jogo.modo != "eliminacao" else maxf(0.0, c.vez_elim * (c._vivos().size() - 1) - fmod(c.t, c.vez_elim))
+	if fecha_em() < INF: return maxf(0.0, fecha_em())
+	var l := na_pista(); if c.eu.chegada == 0 and not c.eu.fim: l.append(c.eu)
+	l = l.map(func(k): return maxf(0.0, c.total - k.prog) / maxf(16.0, k.vmax * .78)); return 0.0 if l.is_empty() else minf(l.max(), l.min() + TOLERA)
 
 # ------------------------------------------------------------------ o dono é o juiz
 ## A pessoa ou o rival daqui cruzou a faixa: a hora exata é a deste aparelho; o lugar, quem diz é o dono.
@@ -106,11 +143,13 @@ func fecha() -> void:
 	var f := ["tabela", 0, r]; diz(f); fato(f, 1)
 func _placar(r: Array) -> void:
 	if T.size(): return
-	if not corre(): c.encerrada = true; c.valendo = false
+	_tT = Time.get_ticks_msec(); if not corre(): c.encerrada = true; c.valendo = false
 	c.estado = "fim"
 	for i in r.size():
 		var k: Kart = c.karts[r[i][0]]; var chegou := k.chegada > 0; k.lugar = i + 1; k.tempo_final = r[i][1]; k.fim = true; k.item = ""; k.alegre = i < 3 and not k.fora_jogo; T.append([k.id, k.tempo_final, k.humano, Jogo.PONTOS[i], r[i][2], c.nome(k), k.n, r[i][3]])      # quem é gente também é o dono quem diz: quem volta depois do fim não muda o placar dos outros
 		if k.humano: k.auto = true; k.hab = .97; if corre() and not chegou: c.hud.chegou(k.lugar)
+	if T.size() and T[0][7] and T[0][6] < Rede.grade.size(): Rede.venceu(Rede.grade[T[0][6]].dono)
+	if Jogo.modo == "copa": Jogo.copa_soma(T)      # aqui, e não na tela do resultado: quem cuida da sala pode passar adiante antes de os outros a verem
 	assiste(c.eu); c._terminou()
 
 # ------------------------------------------------------------------ retratos dos karts
@@ -182,8 +221,8 @@ static func vale(f, quantos: int) -> bool:
 			"n": bom = x is int
 			"f": bom = x is float and is_finite(x)
 			"v": bom = x is Vector3 and x.is_finite()
-			"s": bom = x is String
-			"l": bom = x is Array and x.size() <= quantos and x.all(func(q): return q is Array and q.size() == 4 and _kart(q[0], quantos) and q[1] is float and q[2] is String and q[3] is bool)
+			"s": bom = x is String and x.length() <= 40
+			"l": bom = x is Array and x.size() <= quantos and x.all(func(q): return q is Array and q.size() == 4 and _kart(q[0], quantos) and q[1] is float and is_finite(q[1]) and q[1] >= 0.0 and q[2] is String and q[2].length() <= 40 and q[3] is bool)
 		if not bom: return false
 	return true
 static func _kart(x, quantos: int) -> bool: return x is int and x >= 0 and x < quantos
@@ -195,24 +234,28 @@ func fato(f: Array, _de: int) -> void:
 	match f[0]:
 		"caixa": if int(f[2]) < c.caixas.size(): c.pega_caixa(c.caixas[f[2]])
 		"moeda": if int(f[2]) < c.moedas.size(): c.pega_moeda(c.moedas[f[2]])
-		"usou": if f[2] in ITENS: c._efeito(k, f[2])
+		"usou": if f[2] in ITENS and _pode_usar(k, f[2]): c._efeito(k, f[2])
 		"golpe": c._especial(k)
 		"arma": _arma(k, f)
 		"some": for a in c.armas: if a.get("nid", 0) == f[2]: a.t = 999.0; a.vivo = false; c.efe.estoura("fumo", a.no.global_position)
-		"acertou": k.vidas = f[3]; c._acertou(c.karts[f[2]], k)
+		"acertou": k.vidas = clampi(f[3], 0, 9); c._acertou(c.karts[f[2]], k)
 		"dancou": var q: Kart = c.karts[f[2]]; c.efe.estoura("moeda", k.global_position + Vector3.UP * 1.5); if not q.remoto: q.acertos += 1
 		"manga": var q: Kart = c.karts[f[2]]; if not q.remoto and q.item == "manga": c._gasta(q)
 		"cruzou":      # ninguém cruza a faixa antes do possível, nem no futuro
 			if k.chegada > 0: return
 			k.fim = true; k.item = ""; k.tempo_final = clampf(float(f[2]), c.total / 60.0, maxf(tj + .05, c.total / 60.0)); if Rede.dono(): _pend.append([k, k.tempo_final])
-		"chegou": k.fim = true; k.chegada = f[2]; c._n_cheg = f[2]; k.tempo_final = f[3]; k.lugar = f[2]; c._chega(k)
+		"chegou": k.fim = true; k.chegada = clampi(f[2], 1, c.karts.size()); c._n_cheg = k.chegada; k.tempo_final = maxf(0.0, f[3]); k.lugar = k.chegada; c._chega(k)
 		"fora": c._tira(k, c.frase_fora()); k.t_fora = f[2]
 		"tabela": _placar(f[2])
 		"assume": _assume(k, f[2])
 		"segura": c.avisa_todos("%s ficou sem sinal. A máquina segura o kart." % c.nome(k)); _toma(k)
 		"volta": _devolve(k, f[2])
+## Um jogo mexido poderia usar cem itens de uma vez. Dez em quatro segundos já é mais do que qualquer mão consegue, e o toró de cada kart tem de esperar o anterior passar.
+func _pode_usar(k: Kart, it: String) -> bool:
+	var u: Array = _usos.get(k.n, []); u = u.filter(func(q): return tj - q[0] < 4.0); if u.size() > 9 or it == "toro" and u.any(func(q): return q[1] == "toro" and tj - q[0] < 2.5): return false
+	u.append([tj, it]); _usos[k.n] = u; return true
 func _arma(k: Kart, f: Array) -> void:
-	var idade := maxf(0.0, tj - float(f[10])); var parada: bool = f[3] in [0, 3]; if idade > 1.0 and not parada: return
+	var idade := maxf(0.0, tj - float(f[10])); var parada: bool = f[3] in [0, 3]; if idade > 1.0 and not parada or c.armas.reduce(func(s, a): return s + int(a.vivo and a.dono == k), 0) > 24: return
 	var a := {"nid": f[2], "tipo": ARMAS[clampi(f[3], 0, ARMAS.size() - 1)], "dono": k, "s": float(f[4]), "lat": float(f[5]), "prog": float(f[6]), "p": f[7] as Vector3, "yaw": float(f[8]), "v": float(f[9]), "t": idade if parada else 0.0, "q": 0, "idx": c.pista.ind(float(f[4])), "vivo": true}
 	c.nasce_arma(a); while idade > 0.0 and not parada: var d := minf(idade, .02); a.t += d; c._anda_arma(a, d); idade -= d
 	c._poe_arma(a, 0.0); a.no.reset_physics_interpolation()
@@ -228,7 +271,7 @@ func _assume(k: Kart, n: String) -> void:
 	c.avisa_todos(("%s saiu." if k.fim or k.fora_jogo else "%s saiu. A máquina assumiu o kart.") % n)
 ## Quem tinha caído voltou, e o kart é dele de novo.
 func _devolve(k: Kart, q: int) -> void:
-	k.pessoa = true; k.remoto = q != Rede.eu(); k.r_t = -INF; k.r_mudo = 0.0; k.apelido = Rede.grade[k.n].nome
+	k.pessoa = true; k.remoto = q != Rede.eu(); k.r_t = -INF; k.r_mudo = 0.0; k.apelido = Rede.grade[k.n].nome; gente = maxi(gente, pessoas().size())
 	if k.remoto and not _etq.has(k): _etiqueta(k)
 	elif not k.remoto and not k.fim: k.auto = Jogo.args.has("auto")
 	c.avisa_todos("%s voltou!" % c.nome(k) if k.remoto else "Você voltou para a corrida.")
@@ -258,6 +301,7 @@ func retoma(r: Dictionary) -> void:
 	_reparte(); if Rede.t0 != INF: tj = Rede.agora() - Rede.t0
 	var l = r.get("k"); if T.size() or not (l is Array and l.size() == c.karts.size()): return      # correu sozinho até o fim: o placar que ficou é o daqui
 	for q in l: if not (q is Array and q.size() == 5 and q[0] is bool and q[1] is int and q[2] is float and is_finite(q[2]) and q[3] is bool and q[4] is float): return
+	voltei = true
 	for k: Kart in c.karts:
 		var q: Array = l[k.n]
 		if q[3] and not k.fora_jogo: c._tira(k, c.frase_fora()); k.t_fora = q[4]

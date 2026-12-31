@@ -2,6 +2,7 @@ class_name TelaPistas extends Control
 ## Seleção de pistas: foto do lugar em tela cheia, nome gigante, mapa real com o circuito aceso e cartões inclinados embaixo.
 signal correr
 signal voltar
+var so_pista := false      # sala aberta a qualquer pessoa: cada uma pede uma pista, e a hora e a moto são da sala
 var copa := false; var rotulo := ""      # rótulo: o que o botão grande diz quando a escolha não larga na hora (sala em rede)
 var sel := 0; var linha := 0                       # linha: 0 pistas, 1 hora, 2 ritmo
 var _t := 0.0; var _ts := 0.0; var _tr := 0.0
@@ -77,7 +78,7 @@ func _gui_input(e: InputEvent) -> void:
 			0: _troca(sel + d)
 			1: _muda_hora(d)
 			2: _muda_ritmo(d)
-	elif e.is_action_pressed("ui_up"): linha = {0: 2, 2: 1, 1: 1}[linha]; accept_event()
+	elif e.is_action_pressed("ui_up"): linha = 0 if so_pista else {0: 2, 2: 1, 1: 1}[linha]; accept_event()
 	elif e.is_action_pressed("ui_down"): linha = {1: 2, 2: 0, 0: 0}[linha]; accept_event()
 	elif e.is_action_pressed("ui_accept"): accept_event(); _confirma()
 	elif e is InputEventMouseMotion and _pega >= 0.0 and _rol_max() > 0.0:
@@ -98,6 +99,7 @@ func _gui_input(e: InputEvent) -> void:
 		if copa and Rect2(196, 14, 520, 56).has_point(p): _outra_copa()
 		elif _dentro(_r_voltar(), p): Som.toca("clique", .8, -6.0); voltar.emit()
 		elif _dentro(_r_correr(), p): _confirma()
+		elif so_pista: return
 		elif _r_hora().has_point(p): linha = 1; _muda_hora(-1 if p.x < _r_hora().position.x + 44 else 1)
 		elif _r_ritmo().has_point(p): linha = 2; _muda_ritmo(-1 if p.x < _r_ritmo().position.x + 44 else 1)
 func _dentro(r: Rect2, p: Vector2) -> bool: return Geometry2D.is_point_in_polygon(p, Des.cantos(r))
@@ -166,12 +168,12 @@ func _des_base() -> void:
 	_des_mapa(Rect2(z.x - 266, 24, 221, 288), id, sorte)
 	# hora e ritmo
 	var hh: String = Jogo.hora if Jogo.hora != "" else Pista.HORA_PADRAO[id]; var H: Dictionary = Pista.HORAS[hh]
-	_seletor(_r_hora(), "%s %s, %d °C" % [H.nome, H.rel, roundi(H.ar)] if not sorte or Jogo.hora != "" else "Hora de cada pista", linha == 1); _seletor(_r_ritmo(), "Moto: " + Jogo.CLASSES[Jogo.classe], linha == 2)
+	if not so_pista: _seletor(_r_hora(), "%s %s, %d °C" % [H.nome, H.rel, roundi(H.ar)] if not sorte or Jogo.hora != "" else "Hora de cada pista", linha == 1); _seletor(_r_ritmo(), "Moto: " + Jogo.CLASSES[Jogo.classe], linha == 2)
 	# cartões
 	for i in ids().size(): if i != sel and _cartao(i).end.x > -40.0 and _cartao(i).position.x < z.x + 40.0: _des_cartao(_bas, i, 0.0)
 	for k in 2:      # ainda há pistas para este lado
 		if (_rol > 4.0 if k == 0 else _rol < _rol_max() - 4.0): var c := Vector2(26.0 if k == 0 else z.x - 26.0, 596.0); var dd := -1.0 if k == 0 else 1.0; _bas.draw_circle(c, 23, T); _bas.draw_circle(c, 20, Des.AZUL); _bas.draw_colored_polygon(PackedVector2Array([c + Vector2(dd * 10, 0), c + Vector2(-dd * 6, -11), c + Vector2(-dd * 6, 11)]), Des.OURO)
-	Des.texto(_bas, Des.g(), Vector2(z.x * .5, 686), "Setas ou toque escolhem, arraste a faixa para ver todas. Para cima, mude a hora e a moto." if not copa else "As pistas em sequência, somando pontos. Passe do último cartão para ver a outra copa.", 20, Color(1, 1, 1, .88), {al = 1, ow = 7}); Des.texto(_bas, Des.g(), Vector2(z.x * .5, 709), "Mapa: © colaboradores do OpenStreetMap, Overture Maps Foundation", 14, Color(1, 1, 1, .55), {al = 1, ow = 4})
+	Des.texto(_bas, Des.g(), Vector2(z.x * .5, 686), "Setas ou toque escolhem, arraste a faixa para ver todas. Para cima, mude a hora e a moto." if not copa and not so_pista else "Cada pessoa da sala pede uma pista, e o jogo sorteia entre os pedidos." if so_pista else "As pistas em sequência, somando pontos. Passe do último cartão para ver a outra copa.", 20, Color(1, 1, 1, .88), {al = 1, ow = 7}); Des.texto(_bas, Des.g(), Vector2(z.x * .5, 709), "Mapa: © colaboradores do OpenStreetMap, Overture Maps Foundation", 14, Color(1, 1, 1, .55), {al = 1, ow = 4})
 func _des_vivo() -> void:
 	if size.x < 100: return
 	var z := size; var id := atual(); var sorte: bool = ids()[sel] == "?"; var qm := _quadro_mapa()

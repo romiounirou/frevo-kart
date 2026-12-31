@@ -4,7 +4,9 @@ quando nem os dois roteadores juntos deixam passar, por um repassador TURN de ve
     python3 testes/casas.py                      # todos os pares
     python3 testes/casas.py --so cone,simetrico  # só estes roteadores
     python3 testes/casas.py --sem_turn           # sem repassador: o que não passar direto vai de carona no serviço
-    python3 testes/casas.py --caso muda          # o convidado troca o Wi-Fi pelo 4G no meio da conversa
+    python3 testes/casas.py --caso muda          # o convidado troca o Wi-Fi pelo 4G no meio da conversa (muda_dono: quem troca é quem abriu a sala)
+    python3 testes/casas.py --caso upnp          # roteadores que abrem a porta quando o jogo pede
+    python3 testes/casas.py --caso entupido      # o roteador some e o sistema deixa de aceitar envios: a tela não pode parar
 """
 import sys, os, json, time, subprocess, tempfile, argparse, shutil
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, RAIZ + "/testes"); sys.dont_write_bytecode = True
@@ -14,7 +16,7 @@ NS = ("198.51.100.10", "198.51.100.20"); SERVICO = f"http://{NS[0]}:8787"; GODOT
 class Nuvem:
     """O serviço de códigos, o STUN e o TURN, num aparelho com dois endereços públicos."""
     def __init__(self, net, turn=True, carona=True):
-        self.net = net; self.ap = net.nuvem(*NS); self.ps = []; self.dir = tempfile.mkdtemp(prefix="casas_"); e = {**os.environ, "STUN": f"{NS[0]}:3478,{NS[1]}:3479", "CARONA": "sim" if carona else "nao", "IP_STUN": NS[0]}
+        self.net = net; self.ap = net.nuvem(*NS); self.ps = []; self.dir = tempfile.mkdtemp(prefix="casas_"); e = {**os.environ, "STUN": f"{NS[0]}:3478,{NS[1]}:3479", "CARONA": "sim" if carona else "nao", "IP_STUN": NS[0], "SALAS": self.dir + "/salas.json"}
         for v in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"): e.pop(v, None)
         if turn:
             e["TURN_URLS"] = f"turn:{NS[1]}:3478?transport=udp,turn:{NS[1]}:3478?transport=tcp"; e["TURN_SEGREDO"] = "frevo"
@@ -25,6 +27,10 @@ class Nuvem:
             time.sleep(.05)
         raise SystemExit("o serviço não subiu: " + open(self.dir + "/servico.txt").read())
     def sobe(self): return self.poe(["node", RAIZ + "/servico/em_casa.mjs", "8787"], "servico", self.e)
+    def cai(self, esquece=False):
+        """O serviço morre de repente. esquece: e perde o caderno das salas."""
+        self.ps[-1].kill(); self.ps[-1].wait()
+        if esquece and os.path.exists(self.dir + "/salas.json"): os.remove(self.dir + "/salas.json")
     def poe(self, cmd, nome, e): p = subprocess.Popen(self.ap.dentro(cmd), stdout=open(f"{self.dir}/{nome}.txt", "w"), stderr=subprocess.STDOUT, env=e, cwd="/"); self.ps.append(p); return p
     def fecha(self):
         for p in self.ps: p.terminate()
@@ -95,6 +101,17 @@ def upnp(a):
             if not ok and a.log: print("\n".join(r["log"].splitlines()[-25:]))
     finally: nuv.fecha(); net.fecha()
     return ruim
+def entupido(a):
+    """O roteador sumiu (reiniciando, ou o Wi-Fi no limite do alcance): os pacotes se acumulam no sistema, que para de aceitar envios. A tela do jogo não pode esperar por isso."""
+    n = f"fkm{os.getpid() % 10000}"; ip = lambda *c: subprocess.run(["ip", *c], check=True); ns = [n + "a", n + "b"]
+    for x in ns: ip("netns", "add", x)
+    try:
+        ip("-n", ns[0], "link", "add", "v0", "type", "veth", "peer", "name", "v1", "netns", ns[1])
+        for x, v in zip(ns, ("v0", "v1")): ip("-n", x, "link", "set", v, "up"); ip("-n", x, "link", "set", "lo", "up")
+        ip("-n", ns[0], "addr", "add", "10.200.0.2/24", "dev", "v0"); ip("-n", ns[0], "route", "add", "default", "via", "10.200.0.1")
+        s = subprocess.run(["ip", "netns", "exec", ns[0], GODOT, "--headless", "--path", RAIZ, "--script", "res://testes/fio.gd", "--", "--entupido"], capture_output=True, text=True, timeout=60, env={**os.environ, "XDG_DATA_HOME": f"/tmp/fk_{n}"}); l = [x for x in s.stdout.splitlines() if "ENTUPIDO" in x]; print("\n".join(l or s.stdout.splitlines()[-9:])); return int(s.returncode != 0 or not l)
+    finally:
+        for x in ns: subprocess.run(["ip", "netns", "del", x])
 if __name__ == "__main__":
     p = argparse.ArgumentParser(); p.add_argument("--so", default=""); p.add_argument("--caso", default="pares"); p.add_argument("--acesso", default="fibra"); p.add_argument("--tempo", type=float, default=9); p.add_argument("--lote", type=int, default=2); p.add_argument("--sem_turn", action="store_true"); p.add_argument("--sem_carona", action="store_true"); p.add_argument("--diz", action="store_true"); p.add_argument("--log", action="store_true"); a = p.parse_args()
-    t = time.time(); r = {"pares": pares, "muda": muda, "muda_dono": muda_dono, "upnp": upnp}[a.caso](a); print(f"TÚNEL ({a.caso}): {'PASSOU' if not r else f'FALHOU ({r})'} em {time.time() - t:.0f} s"); sys.exit(r > 0)
+    t = time.time(); r = {"pares": pares, "muda": muda, "muda_dono": muda_dono, "upnp": upnp, "entupido": entupido}[a.caso](a); print(f"TÚNEL ({a.caso}): {'PASSOU' if not r else f'FALHOU ({r})'} em {time.time() - t:.0f} s"); sys.exit(r > 0)
