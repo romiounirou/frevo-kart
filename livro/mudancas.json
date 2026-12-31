@@ -308,5 +308,13 @@
   "imagens": [
    "mudanca_37_a_linha_fraca_tambem_hospeda_1.png"
   ]
+ },
+ {
+  "quando": "31/12/2026",
+  "titulo": "Já volta",
+  "texto": "Quem abre outro aplicativo antes da largada aparece na sala como Já volta, e a corrida não espera: a máquina guia no lugar e devolve o kart. E se a rede some num elevador, a conversa recomeça assim que ela volta.",
+  "imagens": [
+   "mudanca_38_ja_volta_1.png"
+  ]
  }
 ]

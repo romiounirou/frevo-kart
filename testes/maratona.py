@@ -68,10 +68,10 @@ class Maratona:
         if not l: return time.time()
         p = random.choice(l); q = random.choice([1.2, 3, 6, 10, 20, 35]); s.conta(f"{p.nome} fica {q} s com o jogo parado"); os.kill(p.p.pid, signal.SIGSTOP); p.calado = time.time() + q; return p.calado
     def ordem(s, p, x): open(f"{s.dir}/ordem", "w").write(x); os.rename(f"{s.dir}/ordem", f"{s.dir}/codigo.txt.{p.nome}")
-    def t_app(s):      # só o jogo para; a parte da rede continua viva, como no Android
+    def t_app(s):      # só o jogo para; a parte da rede continua viva. No celular o sistema avisa; num computador que engasga, ninguém avisa
         l = [p for p in s.P if p.vivo() and not p.calado]
         if not l: return time.time()
-        p = random.choice(l); q = random.choice([2, 5, 9, 16, 30]); s.conta(f"{p.nome}{', que cuida da sala,' if p.v.get('dono') else ''} abre outro aplicativo por {q} s"); s.ordem(p, f"congela {q}"); p.calado = time.time() + q + .3; return p.calado
+        p = random.choice(l); q = random.choice([2, 5, 9, 16, 30]); cel = random.random() < .7; s.conta(f"{p.nome}{', que cuida da sala,' if p.v.get('dono') else ''} {'abre outro aplicativo' if cel else 'fica com o jogo travado'} por {q} s"); s.ordem(p, f"{'pausa' if cel else 'congela'} {q}"); p.calado = time.time() + q + .3; return p.calado
     def t_mata(s):
         l = [p for p in s.P if p.vivo() and not p.calado]
         if len(l) < 3: return time.time()

@@ -21,7 +21,9 @@ func _liga() -> void:
 func _cai(m: String) -> void:
 	_tenta += 1; estado = "caiu"; porque = m; _pausa = Time.get_ticks_msec() + mini(15000, 400 << mini(_tenta, 6)); if _s: _s.close(); _s = null
 ## A rede deste aparelho mudou: a ligação antiga já não vale, mesmo que ainda não se saiba.
-func religa() -> void: if estado in ["dentro", "caiu"]: _tenta = 0; _cai("mudou de rede"); _pausa = 0
+func religa() -> void: if estado != "fim": _tenta = 0; _cai("mudou de rede"); _pausa = 0
+## A ligação pode ter morrido sem ninguém avisar: pergunta, e dá quatro segundos para o serviço responder.
+func acorda(ag: int) -> void: if estado == "dentro" and _s: _s.send_text("p"); _tping = ag; _ouvi = mini(_ouvi, ag - 46000)
 func fecha(recado := {}) -> void:
 	_foi_lote = 0; despacha(Time.get_ticks_msec())
 	if _s and estado == "dentro" and recado.size(): _s.send_text(JSON.stringify(recado)); _s.poll()

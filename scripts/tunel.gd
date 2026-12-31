@@ -11,24 +11,25 @@ const CUSTO := {"direta": 0.0, "turno": 60.0, "posto": 160.0}      # ms a mais q
 const PRESSA := 5000            # por quanto tempo se bate depressa em todas as portas
 
 class Via:
-	var tipo := "direta"; var modo := "direta"; var ip := ""; var porta := 0; var rtt := 0.0; var ok := -99999; var ouvi := -99999; var bati := -99999; var n := 0; var bateu := {}      # ok: última vez que respondeu a uma batida; ouvi: que algo chegou por aqui; n: batidas sem resposta; bateu: o número de cada uma → quando
+	var tipo := "direta"; var modo := "direta"; var ip := ""; var porta := 0; var rtt := 0.0; var ok := -99999; var ouvi := -99999; var bati := -99999; var n := 0; var bateu := {}; var morta := false      # morta: passa por um repassador que já não existe. ok: última vez que respondeu a uma batida; ouvi: que algo chegou por aqui; n: batidas sem resposta; bateu: o número de cada uma → quando
 	func prazo() -> int: return int(clampf(rtt * 2.5, 200.0, 1500.0))
 	## Duas batidas sem resposta e nada mais chegando por aqui: este caminho morreu, ou quase.
-	func doente(ag: int) -> bool: return n > 1 and (n > 2 or ag - bati > prazo() / 2) and ag - ouvi > 400 + int(rtt)
+	func doente(ag: int) -> bool: return morta or n > 1 and (n > 2 or ag - bati > prazo() / 2) and ag - ouvi > 400 + int(rtt)
 	func nota() -> float: return rtt + CUSTO[modo]      # modo: por onde passa de verdade; falar direto com o lugar que o outro lado alugou no repassador também é "turno"
 class Ligacao:
 	var id := 0; var ke: PackedByteArray; var km: PackedByteArray; var n := 0; var maior := 0; var vistos := 0
-	var lo: PacketPeerUDP; var lo_porta := 0; var vias := {}; var via: Via = null; var ini := 0; var pressa := 0; var ouvi := 0; var usa := 0; var meio := PackedByteArray(); var meio_n := -1; var conhece := []; var alugados := {}; var falou := false; var cota := 30.0; var disse := -99999; var deve := false; var outra: Via = null; var outra_n := 0; var outra_ok := 0      # outra: o caminho que parece melhor do que este, quantas respostas seguidas dele confirmaram isso e quando veio a última; falou: já provou que existe; cota: batidas que ainda pode levar; disse, deve: quando se respondeu ao recado dele, e se falta responder
+	var lo: PacketPeerUDP; var lo_porta := 0; var vias := {}; var via: Via = null; var ini := 0; var pressa := 0; var ouvi := 0; var usa := 0; var meio := PackedByteArray(); var meio_n := -1; var conhece := []; var alugados := {}; var falou := false; var cota := 30.0; var disse := -99999; var deve := false; var outra: Via = null; var outra_n := 0; var outra_ok := 0; var guarda := {}; var cab := PackedByteArray([0, 0]); var fuso := 0      # guarda: o que é garantido e ainda não teve recibo; outra: o caminho que parece melhor do que este, quantas respostas seguidas dele confirmaram isso e quando veio a última; falou: já provou que existe; cota: batidas que ainda pode levar; disse, deve: quando se respondeu ao recado dele, e se falta responder
 
 var dono := false
 var posto: Posto
 var erro := ""                  # por que não deu
 var caminhos := 0               # quantas vezes alguém trocou de caminho
+var repetiu := 0                # quantos pedaços garantidos saíram de novo por aqui, sem esperar o ENet
 var dono_foi := false           # o serviço viu fechar a ligação de quem cuida da sala, e ninguém veio no lugar
 var saindo := false             # este aparelho está indo embora: já não responde por si
 var heranca := ""               # o segredo com que outra pessoa da sala pode assumi-la se o dono sumir
 var _lig := {}                  # número no serviço → Ligacao
-var _u: PacketPeerUDP; var _carta := Carteiro.new(); var _v6 := false; var _enet := 0; var _aes := AESContext.new(); var _crip := Crypto.new(); var _cuidei := 0
+var _u: PacketPeerUDP; var _u2: PacketPeerUDP; var _carta := Carteiro.new(); var _v6 := false; var _enet := 0; var _aes := AESContext.new(); var _crip := Crypto.new(); var _cuidei := 0
 var _stun := []                 # servidores: {ip, porta, dns, tid, t, n, viu}
 var _carona := true; var _tn: Turno; var _tem_turno := false; var _turnos := []; var _turnos_em := -9999999; var _pedi_turno := -99999; var _qual_turno := 0; var _quero_turno := -1; var _meus := []; var _ips := PackedStringArray(); var _tips := 0; var _url := ""; var _dados := {}; var _renova := 0; var _contei := 0; var _soube := -99999; var _pt: Porteiro; var _pt_vez := 0; var _aberta := []; var _nasci := Time.get_ticks_msec()      # _contei: quando disse a todos onde estou; _soube: quando o dono respondeu pelo serviço
 
@@ -36,9 +37,11 @@ var _carona := true; var _tn: Turno; var _tem_turno := false; var _turnos := [];
 func _init(url: String, sou_dono: bool, codigo: String, dados: Dictionary, porta_enet := 0) -> void:
 	dono = sou_dono; _url = url; _dados = {"p": dados.p, "v": dados.v}; _enet = porta_enet; _abre_porta(); posto = Posto.new(url, dono, codigo, dados)
 	if not dono: _nova(1, _crip.generate_random_bytes(32))
+static func _nova_porta() -> PacketPeerUDP:
+	var u := PacketPeerUDP.new(); if u.bind(0, "*", 1 << 18) != OK: u.bind(0, "0.0.0.0", 1 << 18)
+	return u
 func _abre_porta() -> void:
-	if _u: _u.close()
-	_u = PacketPeerUDP.new(); if _u.bind(0, "*", 1 << 18) != OK: _u.bind(0, "0.0.0.0", 1 << 18)
+	_u = _nova_porta()
 	_ips = _enderecos(); _v6 = Array(_ips).any(func(x): return ":" in x)
 static func _enderecos() -> PackedStringArray:
 	var r := PackedStringArray(); for x in IP.get_local_addresses(): if Porteiro.de_alguem(x): r.append(x)
@@ -66,8 +69,8 @@ func fecha(segue := false) -> void:
 	if _tn: _tn.fecha()
 	if _pt: _pt.fecha()
 	if _carta: _carta.fecha(); _carta = null
-	if _u: _u.close()
-	_lig.clear(); _u = null; _tn = null; _pt = null
+	for u in [_u, _u2]: if u: u.close()
+	_lig.clear(); _u = null; _u2 = null; _tn = null; _pt = null
 
 # ------------------------------------------------------------------ cifra: cada pacote vai fechado e assinado; quem não tem a chave da dupla não lê nem inventa
 func _sela(l: Ligacao, tipo: int, corpo: PackedByteArray) -> PackedByteArray:
@@ -103,11 +106,14 @@ func entra(ag: int) -> void:
 		var b := _u.get_packet(); if b.size() < 20: continue
 		if b[0] >= 0xF0: _chega(b, "direta", _u.get_packet_ip(), _u.get_packet_port(), ag)
 		elif b[0] < 4 and _stun.any(func(q): return b.slice(8, 20) == q.tid): _le_stun(b)
+	for i in 400:
+		if _u2 == null or _u2.get_available_packet_count() <= 0: break
+		var b := _u2.get_packet(); if b.size() > 38 and b[0] >= 0xF0: _chega(b, "porta", _u2.get_packet_ip(), _u2.get_packet_port(), ag)
 	if _tn:
 		_tn.gira(ag); for m in _tn.vem: _chega(m[2], "turno", m[0], m[1], ag)
 		_tn.vem.clear()
 		if _tn.estado == "pronto" and not _meus.any(func(c): return c[2] == "turno"): _conta()
-		elif _tn.estado == "morto": _tn = null; _qual_turno += 1; _quero_turno = ag + (300 if _qual_turno < _turnos.size() else 20000); _conta()
+		elif _tn.estado == "morto": _qual_turno += int(_tn.desde == 0 or ag - _tn.desde < 5000); _tn = null; _quero_turno = ag + (300 if _qual_turno < _turnos.size() else 20000); _conta()
 func _chega(b: PackedByteArray, tipo: String, ip: String, porta: int, ag: int, de := 0) -> void:
 	if b.size() < 39: return
 	var id := b.decode_u16(1) if dono else 1; if not _lig.has(id) or (de and dono and de != id): return
@@ -120,11 +126,47 @@ func _chega(b: PackedByteArray, tipo: String, ip: String, porta: int, ag: int, d
 		BATE: _manda(l, v, ABRE, c)
 		ABRE:
 			var k: int = (c as PackedByteArray).decode_u32(0) if c.size() == 4 else -1; if not v.bateu.has(k): return      # só vale a resposta que vem de onde se bateu: ninguém aponta a conversa para o endereço de um terceiro
-			var r := float(ag - int(v.bateu[k])); v.bateu.erase(k); v.rtt = r if v.ok < 0 else lerpf(v.rtt, r, .3); v.ok = ag; v.n = 0
-func _entrega(l: Ligacao, c: PackedByteArray) -> void: if l.lo_porta: l.lo.put_packet(c)
+			var bati: int = v.bateu[k]; var r := float(ag - bati); v.bateu.erase(k); v.rtt = r if v.ok < 0 else lerpf(v.rtt, r, .3); v.ok = ag; v.n = 0
+			if l.guarda.size(): _repete(l, v, bati, ag)
+func _entrega(l: Ligacao, c: PackedByteArray) -> void:
+	if l.guarda.size() and c.size() > 9:      # os recibos do ENet vêm na frente de tudo
+		var i := 4 if c[0] & 0x80 else 2
+		while i + 8 <= c.size() and c[i] & 15 == 1: l.guarda.erase(c[i + 1] << 16 | c[i + 4] << 8 | c[i + 5]); i += 8
+	if l.lo_porta: l.lo.put_packet(c)
+func _leva(l: Ligacao, v: Via, b: PackedByteArray) -> void:
+	if b.size() <= CABE: _manda(l, v, DADO, b)
+	else: _manda(l, v, DADO1, b.slice(0, CABE)); _manda(l, v, DADO2, b.slice(CABE))
+## O ENet dobra a espera a cada tentativa sem resposta. Quando a rede some por seis segundos, o que é garantido ficaria outros tantos parado depois da volta, e tudo o que veio depois espera por ele.
+## Por isso cada pedaço garantido fica guardado aqui até o recibo chegar.
+const TAM := [0, 8, 48, 44, 8, 4, 6, 8, 24, 8, 12, 16, 24]      # o cabeçalho de cada tipo de pedaço do ENet: 1 é o recibo; 6 e 8, o que é garantido, inteiro ou partido
+func _guarda(l: Ligacao, b: PackedByteArray, ag: int) -> void:
+	if b.size() < 8 or b[0] & 0xC0 != 0x80: return      # sem hora no cabeçalho, nada ali é garantido
+	l.cab = b.slice(0, 2); l.fuso = (b[2] << 8 | b[3]) - ag; var i := 4
+	while i + 4 <= b.size():
+		var t := b[i] & 15; if t < 1 or t > 12 or i + TAM[t] > b.size(): return
+		var n: int = TAM[t]; if t == 6: n += b[i + 4] << 8 | b[i + 5]
+		elif t in [7, 8, 9, 12]: n += b[i + 6] << 8 | b[i + 7]
+		if t in [2, 3, 4]: l.guarda.clear()      # uma conversa que começa, ou que acaba
+		elif t == 6 or t == 8:
+			var k := b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]
+			if l.guarda.has(k): l.guarda[k][0] = ag; l.guarda[k][1] = l.via
+			elif l.guarda.size() < 200: l.guarda[k] = [ag, l.via, b.slice(i, i + n), ag]
+		i += n
+## Uma batida já voltou. O que saiu antes dela pelo mesmo caminho, ou por um que morreu, e ainda não teve recibo se perdeu: vai de novo, com a hora de agora, para o ENet não se enganar sobre a demora da rede.
+func _repete(l: Ligacao, v: Via, bati: int, ag: int) -> void:
+	var b := PackedByteArray(); var n := 0; var h := (ag + l.fuso) & 0xFFFF; var foi := 0
+	for k in l.guarda.keys():
+		var x: Array = l.guarda[k]; if ag - int(x[3]) > 20000: l.guarda.erase(k); continue
+		if int(x[0]) + 120 > bati or x[1] != v and x[1] and not x[1].doente(ag): continue
+		if foi > 24000: break      # aos poucos: a rede acabou de voltar
+		x[0] = ag; x[1] = v; foi += x[2].size(); repetiu += 1
+		if n and (n > 30 or b.size() + x[2].size() > CABE): _leva(l, v, b); n = 0
+		if n == 0: b = l.cab + PackedByteArray([h >> 8, h & 255])
+		b.append_array(x[2]); n += 1
+	if n: _leva(l, v, b)
 func _via(l: Ligacao, tipo: String, ip: String, porta: int) -> Via:
 	var k := "%s|%s|%d" % [tipo, ip, porta]; if l.vias.has(k): return l.vias[k]
-	var v := Via.new(); v.tipo = tipo; v.modo = "turno" if l.alugados.has("%s|%d" % [ip, porta]) else tipo; v.ip = ip; v.porta = porta
+	var v := Via.new(); v.tipo = tipo; v.modo = "turno" if l.alugados.has("%s|%d" % [ip, porta]) else "direta" if tipo == "porta" else tipo; v.ip = ip; v.porta = porta
 	if l.vias.size() >= 40:      # cheio: sai o que está calado há mais tempo
 		var pior := ""; for x in l.vias: if l.vias[x] != l.via and (pior == "" or l.vias[x].ouvi < l.vias[pior].ouvi): pior = x
 		l.vias.erase(pior)
@@ -133,6 +175,7 @@ func _manda(l: Ligacao, v: Via, tipo: int, corpo: PackedByteArray) -> void:
 	var b := _sela(l, tipo, corpo)
 	match v.tipo:
 		"direta": _carta.manda(_u, v.ip, v.porta, b)
+		"porta": if _u2: _carta.manda(_u2, v.ip, v.porta, b)
 		"turno": if _tn: _tn.manda(v.ip, v.porta, b)
 		"posto": posto.carga(l.id, b)
 ## O que o ENet quer mandar sai para o mundo; depois, o que tem hora marcada.
@@ -142,9 +185,7 @@ func sai(ag: int) -> void:
 		for i in 400:
 			if l.lo.get_available_packet_count() <= 0: break
 			var b := l.lo.get_packet(); if not dono: l.lo_porta = l.lo.get_packet_port(); l.lo.set_dest_address("127.0.0.1", l.lo_porta)
-			l.usa = ag; if l.via == null: continue
-			if b.size() <= CABE: _manda(l, l.via, DADO, b)
-			else: _manda(l, l.via, DADO1, b.slice(0, CABE)); _manda(l, l.via, DADO2, b.slice(CABE))
+			l.usa = ag; if l.via: _guarda(l, b, ag); _leva(l, l.via, b)
 	if ag - _cuidei >= 30:
 		var d := minf(ag - _cuidei, 500.0); _cuidei = ag
 		for id in _lig.keys():
@@ -157,11 +198,14 @@ func sai(ag: int) -> void:
 func _cuida(l: Ligacao, ag: int) -> void:
 	if not dono and l.via == null and posto.estado == "dentro" and ag - _contei > 4000: _conta(true)
 	if l.deve: _responde(l, ag)
+	var ha := _tn != null and _tn.estado == "pronto"
+	for k in l.vias: var v: Via = l.vias[k]; v.morta = v.tipo == "turno" and not ha or v.tipo == "porta" and _u2 == null
+	if ha and l.via and l.via.modo == "turno" and l.via.doente(ag): _tn.confere(ag)
 	var calou := ag - l.ouvi; var dorme := calou > 15000 and (dono or ag - _soube > 9000)      # faz tempo que não se sabe do outro lado: bate devagar, para não gastar bateria à toa
 	if ag > l.pressa and l.falou and (calou > 900 or l.via and l.via.doente(ag)): l.pressa = ag + PRESSA      # calou: bate em tudo de novo
 	var correndo := ag < l.pressa and not dorme; var direta := l.via != null and l.via.modo == "direta" and not l.via.doente(ag); var vez := []
 	for k in l.vias:
-		var v: Via = l.vias[k]; if v.tipo == "turno" and (_tn == null or _tn.estado != "pronto"): continue
+		var v: Via = l.vias[k]; if v.morta: continue
 		var espera := 500 if v == l.via else 300 if v == l.outra else 4000
 		if v.ok < 0 or ag - v.ok > 5000: espera = 90 if correndo or ag - v.ouvi < 2000 else 1000 if not l.falou else 700 if dorme else 3000 if not direta else 30000      # ainda não respondeu
 		elif v.n > 0 and (correndo or v == l.via): espera = v.prazo()      # a última batida ficou sem resposta: repete logo
@@ -202,6 +246,9 @@ func _conhece(l: Ligacao, c, ag: int) -> void:
 		if _meus.any(func(e): return e[0] == x[0] and int(e[1]) == int(x[1])): continue      # é a minha própria porta
 		if l.conhece.size() >= 40: l.conhece.pop_front()
 		l.conhece.append(x); l.pressa = ag + PRESSA; _poe_vias(l, x)
+	var tem := {}
+	for x in (c as Array).slice(0, 16): if x is Array and x.size() == 3 and (x[1] is float or x[1] is int) and x[2] is String and x[2] == "turno": tem["%s|%d" % [x[0], int(x[1])]] = true
+	for k in l.vias: var v: Via = l.vias[k]; if v.tipo == "direta" and v.modo == "turno" and not tem.has("%s|%d" % [v.ip, v.porta]): v.n = maxi(v.n, 3); v.ouvi = mini(v.ouvi, ag - 3000)      # o outro lado já não conta com aquele lugar no repassador: o caminho por lá acabou
 func _poe_vias(l: Ligacao, x: Array) -> void:
 	if ":" in x[0] and not _v6: return
 	var k := "%s|%d" % [x[0], int(x[1])]
@@ -264,11 +311,17 @@ func _conta(sempre := false) -> void:
 
 # ------------------------------------------------------------------ o endereço deste aparelho visto de fora
 ## O dono pede logo uma porta ao roteador; o convidado, só se a conversa direta não saiu em dois segundos.
+## Há roteador que troca de porta a cada destino. Nele, quem já bateu em alguém fica com essa conversa presa à porta sorteada, e a que se abre depois não serve para ela: a que vai ser aberta tem de ser nova, sem conversa nenhuma.
 func _porta(ag: int) -> void:
 	if _pt == null:
-		if ag - _nasci > (300 if dono else 2500) and (dono or _lig.has(1) and _lig[1].conhece.size() and (_lig[1].via == null or _lig[1].via.modo != "direta")): _pt = Porteiro.new(_u.get_local_port())
+		var sei := _stun.filter(func(q): return q.viu.size()).size() > 1 or ag - _nasci > 1500      # que roteador é este? São precisas duas respostas para saber
+		if sei and ag - _nasci > (300 if dono else 2500) and (dono or _lig.has(1) and _lig[1].conhece.size() and (_lig[1].via == null or _lig[1].via.modo != "direta")):
+			if _sorteia(): _u2 = _nova_porta()
+			_pt = Porteiro.new((_u2 if _u2 else _u).get_local_port())
 	elif _pt.vez != _pt_vez:
 		_pt_vez = _pt.vez; var x := _pt.como(); if x[0] == "abriu": _aberta = [x[1], x[2], "fora"]; _conta()
+## Dois servidores viram este aparelho em portas diferentes?
+func _sorteia() -> bool: var v := _stun.filter(func(q): return q.viu.size()).map(func(q): return q.viu[1]); return v.size() > 1 and v.any(func(p): return p != v[0])
 func _pergunta(ag: int) -> void:
 	for q in _stun:
 		if q.dns >= 0:
@@ -279,15 +332,26 @@ func _pergunta(ag: int) -> void:
 func _le_stun(b: PackedByteArray) -> void:
 	var m := Stun.le(b); if m.is_empty() or m.tipo != Stun.RESPOSTA: return
 	for q in _stun: if q.tid == m.tid: var v := Stun.visto(m); if v.size(): q.n = 0; if v != q.viu: q.viu = v; _conta()
+## O aparelho dormiu: os roteadores podem ter esquecido as portas, e o serviço, a ligação.
+func acorda(ag: int, dormi: int) -> void:
+	posto.acorda(ag); if _tn: _tn.confere(ag)
+	if dormi > 600000: _turnos_em = -9999999      # a senha do repassador pode ter vencido
+	for q in _stun: q.t = -99999; q.n = 0
+	for id in _lig: _lig[id].pressa = ag + PRESSA
+var _sumiu := false             # a rede deste aparelho sumiu, e ainda não voltou
 ## Trocou de Wi-Fi, ou passou para o 4G? Pergunta de novo o endereço e bate em todo mundo.
 func _minha_rede(ag: int) -> void:
 	if ag - _tips < 500: return
-	_tips = ag; var x := _enderecos(); if x == _ips or x.is_empty(): return
-	var saiu := Array(_ips).any(func(i): return not i in x); _ips = x; _v6 = Array(x).any(func(i): return ":" in i); if saiu or posto.estado == "caiu": posto.religa()
+	_tips = ag; var x := _enderecos(); if x.is_empty(): _sumiu = true; return
+	var voltou := _sumiu; _sumiu = false; if x == _ips and not voltou: return
+	var saiu := Array(_ips).any(func(i): return not i in x); _ips = x; _v6 = Array(x).any(func(i): return ":" in i)
+	if saiu or posto.estado != "dentro": posto.religa()
+	else: posto.acorda(ag)
 	if saiu:      # se só apareceu mais um endereço, o que estava de pé continua
 		if _tn: _tn.fecha(); _tn = null
-		if _pt: _pt.fecha(); _pt = null; _pt_vez = 0; _aberta = []; _nasci = ag      # a porta aberta ficou no roteador da outra rede
+		_u2 = null; if _pt: _pt.fecha(); _pt = null; _pt_vez = 0; _aberta = []; _nasci = ag      # a porta aberta ficou no roteador da outra rede
 		_quero_turno = ag + 1500; for q in _stun: q.viu = []      # dá tempo de saber se a rede nova deixa passar o UDP
+	elif _tn: _tn.confere(ag)
 	for q in _stun: q.t = -99999; q.n = 0
 	for id in _lig:
 		_lig[id].pressa = ag + PRESSA; for y in _lig[id].conhece: if ":" in y[0]: _poe_vias(_lig[id], y)

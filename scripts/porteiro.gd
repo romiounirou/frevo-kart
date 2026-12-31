@@ -3,6 +3,7 @@ class_name Porteiro extends RefCounted
 ## A conversa leva uns segundos e corre numa linha de execução só dela. Ao fechar, a porta aberta é fechada; se o jogo morrer antes, o roteador a esquece sozinho em duas horas.
 ## Sem o serviço de salas, é daqui que sai o código: dez letras que levam dentro o endereço da porta aberta. Quem as digita bate direto nela, sem ninguém no meio.
 const PRAZO := 7200
+static var confere := 120000    # ms entre uma pergunta e outra sobre o endereço de fora
 const PORTA := 24810            # a porta de sempre de uma sala
 const PORTAS := 8               # as portas que um código sabe dizer, da de sempre em diante
 const LETRAS := "BCDFGHJKMNPQRSTVWXZ23456789"      # sem vogais e sem o que se confunde: as mesmas de servico/src/index.js
@@ -62,9 +63,12 @@ func _pede() -> void:
 		if r == UPNP.UPNP_RESULT_ONLY_PERMANENT_LEASE_SUPPORTED: prazo = 0; r = g.add_port_mapping(q, _dentro, "Frevo Kart", "UDP", 0)
 		if r == UPNP.UPNP_RESULT_SUCCESS: p = q; break      # se não, a porta já é de outro aparelho da casa, e se tenta a seguinte
 	if p == 0: _diz("nada"); return
-	_diz("abriu", x, p); var t := Time.get_ticks_msec()
+	_diz("abriu", x, p); var t := Time.get_ticks_msec(); var olhei := t
 	while not _sai:
-		OS.delay_msec(200); if prazo and Time.get_ticks_msec() - t > PRAZO * 500: t = Time.get_ticks_msec(); g.add_port_mapping(p, _dentro, "Frevo Kart", "UDP", prazo)      # renova na metade do prazo
+		OS.delay_msec(200); var ag := Time.get_ticks_msec()
+		if ag - olhei > confere:      # a operadora trocou o endereço da casa? O roteador esqueceu a porta, e o código que os amigos têm já não vale
+			olhei = ag; var y := g.query_external_address(); if de_fora(y) and y != x: x = y; g.add_port_mapping(p, _dentro, "Frevo Kart", "UDP", prazo); t = ag; _diz("abriu", x, p)
+		if prazo and ag - t > PRAZO * 500: t = ag; g.add_port_mapping(p, _dentro, "Frevo Kart", "UDP", prazo)      # renova na metade do prazo
 	g.delete_port_mapping(p, "UDP")
 
 # ------------------------------------------------------------------ o código de dez letras

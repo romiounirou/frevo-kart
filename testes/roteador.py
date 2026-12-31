@@ -1,6 +1,6 @@
 """O lado de um roteador que atende pedidos de porta (UPnP), para as casas de mentira de testes/internet.py. Roda num aparelho da casa com o endereço .1.
 Responde à busca, descreve-se, conta o endereço de fora e obedece a quem pede para abrir ou fechar uma porta. O que faz sai na tela, uma linha por pedido, e
-quem mexe no NAT de verdade é testes/internet.py, que está lendo.
+quem mexe no NAT de verdade é testes/internet.py, que está lendo. Uma linha com um endereço, na entrada, é a operadora trocando o de fora: o roteador esquece as portas.
 
     python3 testes/roteador.py 192.168.1.1 203.0.112.2 [recusa]
 """
@@ -46,4 +46,7 @@ def busca():
         if st in ("ssdp:all", "upnp:rootdevice") or "InternetGatewayDevice" in st or "WANIPConnection:1" in st: u.sendto(f"HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=120\r\nST: {st}\r\nUSN: uuid:0000-1::{st}\r\nEXT:\r\nSERVER: Teste/1 UPnP/1.1 Teste/1\r\nLOCATION: http://{EU}:5000/desc.xml\r\n\r\n".encode(), d)
 class Porta(http.server.ThreadingHTTPServer):
     def server_bind(s): s.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.socket.bind(s.server_address); s.server_name, s.server_port = s.server_address      # o de sempre pergunta o próprio nome ao DNS, que aqui não existe, e fica esperando
-w = Porta((EU, 5000), Web); threading.Thread(target=busca, daemon=True).start(); w.serve_forever()
+def operadora():
+    global FORA
+    for l in sys.stdin: ABERTAS.clear(); FORA = l.strip()
+w = Porta((EU, 5000), Web); threading.Thread(target=busca, daemon=True).start(); threading.Thread(target=operadora, daemon=True).start(); w.serve_forever()

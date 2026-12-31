@@ -35,14 +35,19 @@ Os tempos foram medidos no laboratório descrito adiante.
 | O que acontece | O que o jogo faz |
 |---|---|
 | O aparelho troca o Wi-Fi pelo 4G | Acha outro caminho sem sair da corrida. O maior vazio foi de 0,9 s |
-| A rede some e volta | O lugar fica guardado. A máquina guia o kart e o devolve uns 3 s depois que a rede volta |
+| A rede some por menos de 7 s (elevador, túnel) | Ninguém cai. A conversa recomeça até 0,3 s depois da volta, e o que ficou atrasado (itens, voltas, chegada) se põe em dia em menos de 1 s. Numa rede que só deixa navegar, a volta demora até 2 s |
+| A rede some por mais tempo | O lugar fica guardado. A máquina guia o kart e o devolve uns 3 s depois que a rede volta |
 | Quem cuida da sala sai pelo menu | Outra pessoa assume, e a corrida segue |
 | O jogo de quem cuida da sala fecha de repente | Os outros percebem em uns 6 s, alguém assume 4 s depois e todos se juntam em até 13 s. Enquanto isso cada um continua guiando o seu kart. Na sala de espera, alguém assume em 8 a 10 s |
 | O jogo de alguém fecha | Ao abrir de novo, **Jogar em rede** mostra a sala, e dá para voltar para a mesma corrida. Quem digita o código em vez disso também recebe o lugar, o kart e os pontos de volta: a sala reconhece o aparelho |
 | Alguém cai e não volta | O lugar espera até o fim daquela corrida e um pouco depois dela. Depois fica livre para outra pessoa |
 | O serviço sai do ar | Quem já está na sala não percebe. Gente nova só entra quando ele volta, com o mesmo código |
 | O serviço reinicia no instante em que o jogo de quem cuida da sala fecha | Outra pessoa assume quando ele volta, e a sala continua uma só |
-| Alguém abre outro aplicativo no celular | A máquina guia por essa pessoa, e quem volta ao jogo volta ao kart. Se era quem cuidava da sala, outra pessoa assume. Na sala de espera, ir mandar o código a alguém não derruba ninguém: quem bater nesse meio-tempo espera na porta |
+| Alguém abre outro aplicativo no meio da corrida | A máquina guia por essa pessoa, e quem volta ao jogo volta ao kart. Se era quem cuidava da sala, outra pessoa assume, e quem saiu reencontra a corrida 3 s depois de voltar |
+| Alguém abre outro aplicativo antes da largada | Aparece na sala como **Já volta**, e ninguém espera: a corrida larga, a máquina guia, e o kart é dessa pessoa quando ela voltar. Se for quem cuida da sala, com a rua carregando, outra pessoa assume e a largada sai em 11 a 15 s |
+| Quem cuida da sala vai mandar o código a alguém | Ninguém cai, e quem bater na porta nesse meio-tempo espera |
+| O repassador reinicia no meio da corrida | A carona segura a conversa, e cada um pede outro lugar nele em 2 a 5 s. O maior vazio foi de 1,5 s |
+| A operadora troca o endereço da casa (código de dez letras) | O jogo confere a cada dois minutos e mostra o código novo na sala |
 | A internet de quem cuida da sala é fraca para tanta gente | O jogo percebe a fila em meio segundo e manda menos notícias por segundo, de trinta até seis. Quando a rede folga, volta aos poucos |
 | Alguém larga o controle | Depois de uns segundos a máquina guia devagar por essa pessoa, para a corrida acabar |
 | Alguém manda mensagens tortas de propósito | São descartadas uma a uma. Quem cuida da sala pode tirar a pessoa, e ela não entra de novo |
@@ -119,7 +124,7 @@ Como serviço aberto ao público, não recomendo: ninguém acha sala quando falt
 
 ## O que foi testado e o que falta
 
-**Testado, em simulação.** Uma internet de mentira dentro de um computador, com uma casa para cada jogo, oito tipos de roteador e nenhum, fibra, cabo, 4G, 3G e Wi-Fi ruim: atraso, tremida, até um pacote perdido em cada seis, fila cheia, troca de rede no meio da corrida, serviço fora do ar e jogos fechando. Os 81 pares se ligaram. São 38 situações na rede local e 45 pela internet, além de horas de azar sorteado. Cem pessoas de mentira também tocaram em **Jogar agora** dentro de dez segundos: metade teve companhia em 2 s e a última, em 8 s. Como rodar: [LEIA-ME.md](../LEIA-ME.md).
+**Testado, em simulação.** Uma internet de mentira dentro de um computador, com uma casa para cada jogo, oito tipos de roteador e nenhum, fibra, cabo, 4G, 3G e Wi-Fi ruim: atraso, tremida, até um pacote perdido em cada seis, fila cheia, troca de rede no meio da corrida, serviço fora do ar e jogos fechando. Os 81 pares se ligaram. São 41 situações na rede local e 48 pela internet, além de horas de azar sorteado. À parte, foram simulados o repassador que reinicia ou só fala TLS, o roteador que abre porta a pedido, a linha entupida e a operadora que troca o endereço da casa. Cem pessoas de mentira também tocaram em **Jogar agora** dentro de dez segundos: metade teve companhia em 2 s e a última, em 8 s. Como rodar: [LEIA-ME.md](../LEIA-ME.md).
 
 **Ainda não testado:**
 

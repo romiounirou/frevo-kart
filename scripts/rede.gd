@@ -76,10 +76,18 @@ func _ready() -> void:
 var _tom: Tomada
 func _fase_do_fio() -> String: return "sala" if grade.is_empty() else "carga" if t0 == INF else "corrida"
 func _acerta_sono() -> void: if _tom: var f := _fase_do_fio(); _tom.sono = 8000 if f == "sala" and publica() else SONO[f]
-## O Android avisa quando outro aplicativo toma a tela: na corrida, ou com a rua carregando, os outros não esperam por quem saiu.
+var _longe_da_tela := false     # outro aplicativo está na frente deste jogo
+var _saiu_em := 0.0             # desde que hora do sistema: o relógio do jogo pode parar com a tela apagada
+var _ficou := {}                # aparelhos que não estavam na tela quando a corrida começou: recebem a rua quando voltarem
+## O celular avisa quando outro aplicativo toma a tela, e o jogo avisa a sala antes de parar: ninguém espera uma largada por quem não está ali.
 func _notification(q: int) -> void:
-	if q == NOTIFICATION_APPLICATION_PAUSED and _tom and grade.size(): _tom.sono = SONO.corrida
-	elif q == NOTIFICATION_APPLICATION_RESUMED: _acerta_sono()
+	if q == NOTIFICATION_APPLICATION_PAUSED and _tom and _dentro:
+		_saiu_em = Time.get_unix_time_from_system()
+		if t0 != INF or dono() and grade.size(): _tom.sono = SONO.corrida      # correndo, o silêncio diz tudo; e quem cuida da sala não pode parar a corrida dos outros
+		if t0 == INF: _longe_da_tela = true; muda_eu({"ausente": true})      # antes da largada, a ligação continua de pé: na volta é só pegar o kart
+	elif q == NOTIFICATION_APPLICATION_RESUMED:
+		if _saiu_em > 0.0: Diario.anota("saí da tela por %d s" % roundi(clampf(Time.get_unix_time_from_system() - _saiu_em, 0.0, 86400.0))); _saiu_em = 0.0
+		_acerta_sono(); if _longe_da_tela: _longe_da_tela = false; muda_eu({"ausente": false})
 func _paciencia(qual: String) -> void: if _tom: _tom.sono = SONO[qual]; _tom.paciencia(PACIENCIA[qual]); _tom.passo = (5 if Jogo.movel() else 3) if qual == "corrida" else 16 if Jogo.movel() else 8      # no celular, menos olhadas: cada uma acorda o processador
 ## Há quantos segundos o aparelho não dá sinal de vida.
 func mudo(q: int) -> float: return _tom.mudo(q) if _tom and q != eu() else 0.0
@@ -138,7 +146,7 @@ func sai(guarda := false) -> void:
 	if _dentro: Diario.anota("saí da sala")
 	_dz = {}; var segue := _aqui().size() > 0; papel = ""; _eu = 1; era = 0; _entrando = 0.0; sala = {}; gente = {}; grade = []; t0 = INF; corrida = null; _espera = -1.0; _c = {}; _ja = false; _longe = {}; _barrados = []; _guardado = {}; _dentro = false
 	_fecha_portao(); _chave = -1; _marcas = {}; _tfala = {}; _npres = 0; _tplacar = 0.0; if _tom: _tom.segue = segue; _larga_fio()
-	_calados = {}; _erradas = {}; pergunta_porta = false; if not guarda and FileAccess.file_exists(GUARDADA): DirAccess.remove_absolute(GUARDADA)
+	_calados = {}; _erradas = {}; pergunta_porta = false; _sem_servico = 0; _longe_da_tela = false; _ficou = {}; if not guarda and FileAccess.file_exists(GUARDADA): DirAccess.remove_absolute(GUARDADA)
 func _exit_tree() -> void: sai(); _varre(true)
 func _nao_achei() -> String:
 	if resgate and resgate.volta: return "Aquela sala não está mais aberta."
@@ -187,7 +195,7 @@ func assume() -> void:
 	for q in gente: if q != velho and q != 1: g[q] = gente[q]
 	if velho != 1 and not foi: g[-1 - era] = gente[1]      # quem cuidava da sala também pode voltar, como qualquer pessoa
 	for q in g: if q != 1: g[q].longe = true; _longe[q] = ag
-	gente = g; gente[1].longe = false; gente[1].pronto = false; era += 1; papel = "dono"; _eu = 1; x.base = _dif; _liga(x); _dentro = true; _ouve(true); _carregou = {1: true} if _ja and grade.size() else {}
+	gente = g; gente[1].longe = false; gente[1].pronto = false; gente[1].ausente = false; _ficou = {}; era += 1; papel = "dono"; _eu = 1; x.base = _dif; _liga(x); _dentro = true; _ouve(true); _carregou = {1: true} if _ja and grade.size() else {}
 	for q in grade: q.dono = 1; q.pessoa = q.pessoa and q.selo == selo()
 	if grade.is_empty(): sala.fase = "sala"
 	elif t0 == INF and _ja: _espera = 12.0; esperando = _longe.keys().filter(func(q): return gente[q].corre).map(func(q): return nome_de(q))      # quem caiu durante a carga tem este tempo para voltar; depois a corrida larga sem ele
@@ -314,7 +322,7 @@ func publica() -> bool: return sala.get("acesso", "") == "todos"
 func sem_nomes() -> bool: return publica() or sala.get("anonima", false)
 func nome_de(q: int) -> String:
 	var f: Dictionary = gente.get(q, {}); return str(f.nome) if f.get("nome", "") != "" and not sem_nomes() else Jogo.PILOTOS[f.get("piloto", "passista")][0]
-func _ficha() -> Dictionary: return {"nome": limpa_nome(Jogo.cfg.get("apelido", "")), "piloto": Jogo.piloto if Carreira.piloto_livre(Jogo.piloto) else "passista", "pecas": Garagem.limpa(Jogo.cfg.kart), "pronto": false, "movel": Jogo.movel(), "livres": Carreira.pilotos_livres(), "rtt": 0.0, "via": "casa", "longe": false, "corre": false, "ip": "", "selo": selo(), "porta": "", "vit": 0, "pede": _pedi}
+func _ficha() -> Dictionary: return {"nome": limpa_nome(Jogo.cfg.get("apelido", "")), "piloto": Jogo.piloto if Carreira.piloto_livre(Jogo.piloto) else "passista", "pecas": Garagem.limpa(Jogo.cfg.kart), "pronto": false, "ausente": false, "movel": Jogo.movel(), "livres": Carreira.pilotos_livres(), "rtt": 0.0, "via": "casa", "longe": false, "corre": false, "ip": "", "selo": selo(), "porta": "", "vit": 0, "pede": _pedi}
 static func limpa_nome(x) -> String:
 	var r := ""
 	for l in str(x).left(60).strip_edges(): if l.unicode_at(0) >= 32 and l.unicode_at(0) != 127 and r.length() < 12: r += l
@@ -323,14 +331,14 @@ static func limpa_nome(x) -> String:
 func venceu(q: int) -> void: if dono() and gente.has(q) and gente.size() > 1: gente[q].vit = mini(99, int(gente[q].vit) + 1); _publica_logo()
 ## O que vem de outro aparelho nunca é usado sem conferência. do_dono: a lista da sala, que traz também o que só ele sabe.
 func _confere(d, antes := {}, do_dono := false) -> Dictionary:
-	var f := {"nome": "", "piloto": "passista", "pecas": Garagem.limpa({}), "pronto": false, "movel": false, "livres": [], "rtt": 0.0, "via": "casa", "longe": false, "corre": false, "ip": "", "selo": "", "porta": "", "vit": 0, "pede": ""}; f.merge(antes, true)
+	var f := {"nome": "", "piloto": "passista", "pecas": Garagem.limpa({}), "pronto": false, "ausente": false, "movel": false, "livres": [], "rtt": 0.0, "via": "casa", "longe": false, "corre": false, "ip": "", "selo": "", "porta": "", "vit": 0, "pede": ""}; f.merge(antes, true)
 	if not d is Dictionary: return f
 	if d.has("nome"): f.nome = limpa_nome(d.nome)
 	if d.has("piloto") and Jogo.PILOTOS.has(str(d.piloto)): f.piloto = str(d.piloto)
 	if d.has("pecas"): f.pecas = Garagem.limpa(d.pecas)
 	if d.has("pede"): f.pede = Crivo.txt(d.pede, 24); if not f.pede in Jogo.PISTAS: f.pede = ""
 	if d.has("porta"): var c := Crivo.txt(d.porta, 10); f.porta = c if Porteiro.le(c).size() else ""
-	for k in ["pronto", "movel"]: if d.has(k): f[k] = Crivo.sim(d[k])
+	for k in ["pronto", "ausente", "movel"]: if d.has(k): f[k] = Crivo.sim(d[k])
 	if d.get("livres") is Array: f.livres = d.livres.slice(0, 40).filter(func(x): return x is String and Jogo.PILOTOS.has(x))
 	if not do_dono: return f
 	if d.get("rtt") is float and is_finite(d.rtt): f.rtt = clampf(d.rtt, 0.0, 9.0)
@@ -431,6 +439,7 @@ func _sala(b: PackedByteArray) -> void:
 	for q in g: if q is int: gente[q] = _confere(g[q], {}, true); if g[q] is Dictionary and gente[q].selo != "": _elos[gente[q].selo] = Crivo.txt(g[q].get("elo"), 32)
 	if novo or sala.codigo != cod or _pguarda != gente[_eu].piloto: _guarda_sala()
 	if novo and resgate: fim_do_resgate()
+	if grade.size() and t0 == INF and _tom: _tom.paciencia(PACIENCIA.corrida if gente[1].ausente else PACIENCIA.carga)      # quem cuida da sala saiu da tela com a rua carregando: não se espera por ele como por um celular lento
 	_buscando = false; if novo and not perdido: entrou.emit()
 	if novo: Diario.anota("entrei numa sala" if not perdido else "voltei para a sala em %.1f s; cuida dela %s" % [(Time.get_ticks_msec() - _tcaiu) * .001, "a mesma pessoa" if era == velha else "outra pessoa"])
 	mudou.emit(); if novo and perdido: virou.emit("Você voltou para a sala." if era == velha else "%s cuida da sala agora." % nome_de(1))
@@ -444,14 +453,24 @@ func muda_eu(d: Dictionary) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _muda(d: Dictionary) -> void: var q := multiplayer.get_remote_sender_id(); if dono() and gente.has(q) and not gente[q].longe: _muda_de(q, d)
 func _muda_de(q: int, d: Dictionary) -> void:
-	gente[q] = _confere(d, gente[q]); _sem_repetir(q); if q == 1: _publica(); _guarda_sala()
-	else: _publica_logo()
+	var tava: bool = gente[q].ausente; gente[q] = _confere(d, gente[q]); _sem_repetir(q); if q == 1: _publica(); _guarda_sala()
+	else: _publica_logo(); if gente[q].ausente != tava: _saiu_ou_voltou(q)
+## Alguém saiu da tela, ou voltou a ela. Com a rua carregando, a largada não espera: a máquina fica com o kart até a pessoa voltar.
+func _saiu_ou_voltou(q: int) -> void:
+	var i := _kart_de(gente[q].selo); if sala.fase != "corrida" or i < 0: return
+	if gente[q].ausente:
+		if t0 == INF and grade[i].dono == q: var f := ["segura", i]; _na_grade(f); fatos([f]); if corrida: corrida.fato(f, 1)
+		_confere_carga()
+	elif _ficou.erase(q): _situa(q, {})
+	elif not grade[i].pessoa and _carregou.has(q): _entrega(q, i, true)
 ## Mudanças da corrida: só o dono.
 func ajusta(d: Dictionary) -> void:
 	if not dono(): return
 	for k in d: sala[k] = d[k]
 	_publica()
-func todos_prontos() -> bool: return _aqui().all(func(q): return gente[q].pronto)
+## Quem está em outro aplicativo não segura ninguém: se a corrida começar, a máquina guia no lugar até a volta.
+func todos_prontos() -> bool: return _aqui().all(func(q): return gente[q].pronto or gente[q].ausente)
+func _presentes() -> Array: return _aqui().filter(func(q): return not gente[q].ausente)
 func _foi_embora(q: int) -> void:
 	if not dono() or not gente.has(q) or gente[q].longe: return
 	var n := nome_de(q); var quis: bool = _tom == null or _tom.foi_embora(q); var i := _kart_de(gente[q].selo); _carregou.erase(q)
@@ -486,18 +505,21 @@ func comeca(copa_nova := true) -> void:
 	var ag := Time.get_ticks_msec(); for q in _longe.keys(): if gente.has(q) and int(_longe[q]) < _desde and ag - int(_longe[q]) > GUARDA.sala: _longe.erase(q); _marcas.erase(q); gente.erase(q)      # faltou a uma corrida inteira: esta já não espera por ele
 	_desde = ag; c.grade = _faz_grade(c.pista); sala.fase = "corrida"; for q in gente: gente[q].pronto = false; gente[q].corre = true; gente[q].pede = ""
 	_publica(); _vai(c)
-	var b := Crivo.espreme(c); for q in _aqui(): _comeca.rpc_id(q, b)
+	var b := Crivo.espreme(c); _ficou = {}
+	for q in _aqui():
+		if gente[q].ausente: _ficou[q] = true
+		else: _comeca.rpc_id(q, b)
 var _desde := 0                 # quando a última corrida começou
 ## Na sala aberta a qualquer pessoa ninguém manda na pista: cada uma pede a sua, e o jogo sorteia entre os pedidos.
 func sorteia() -> bool: return publica() and sala.get("modo", "") != "copa"
 func pedidos() -> Array: return gente.keys().filter(func(q): return gente[q].pede != "" and not gente[q].longe) if sorteia() else []
 var pediu := ""                 # de quem foi o pedido sorteado para esta corrida
 func _faz_grade(pista: String) -> Array:
-	var r := []; var ps := [1] + _aqui(); ps.shuffle(); var ls := _longe.keys(); var oc := ocupados(); var maq: Array = Jogo.PILOTOS.keys().filter(func(p): return not oc.has(p))
+	var r := []; var ps := [1] + _presentes(); ps.shuffle(); var ls := _longe.keys() + _aqui().filter(func(q): return gente[q].ausente); var oc := ocupados(); var maq: Array = Jogo.PILOTOS.keys().filter(func(p): return not oc.has(p))
 	if sala.modo == "copa": maq = Jogo.copa_pontos.keys().filter(func(p): return not oc.has(p))
 	else: maq.shuffle()
 	for p in maq.slice(0, MAX - ps.size() - ls.size()) if sala.maquina or sala.modo == "copa" else []: r.append({"id": p, "dono": 1, "pessoa": false, "nome": "", "pecas": Garagem.sorteia(p, pista), "selo": ""})
-	for q in ls: r.append({"id": gente[q].piloto, "dono": 1, "pessoa": false, "nome": "" if sem_nomes() else str(gente[q].nome), "pecas": gente[q].pecas, "selo": gente[q].selo})      # caiu agora há pouco: a máquina larga por ele e devolve o kart na volta
+	for q in ls: r.append({"id": gente[q].piloto, "dono": 1, "pessoa": false, "nome": "" if sem_nomes() else str(gente[q].nome), "pecas": gente[q].pecas, "selo": gente[q].selo})      # caiu agora há pouco, ou está em outro aplicativo: a máquina larga por ele e devolve o kart na volta
 	for q in ps: r.append({"id": gente[q].piloto, "dono": q, "pessoa": true, "nome": "" if sem_nomes() else str(gente[q].nome), "pecas": gente[q].pecas, "selo": gente[q].selo})
 	if sala.modo == "copa" and Jogo.copa_etapa > 0: var o := Jogo.copa_ordem(); r.sort_custom(func(a, b): return o.find(a.id) < o.find(b.id))
 	return r
@@ -754,7 +776,7 @@ func _porta_de_reserva() -> void:
 ## Quem entra na sala: muda na hora, e a escolha vale para a próxima.
 func muda_acesso(x: String) -> void:
 	if not dono() or not x in ACESSOS or x == sala.acesso: return
-	var antes: String = sala.acesso; sala.acesso = x; sala.anonima = sem_nomes()
+	var antes: String = sala.acesso; sala.acesso = x; sala.anonima = sem_nomes(); _sem_servico = 0
 	if servico() == "": Jogo.cfg.sala_porta = x != "casa"
 	else: Jogo.cfg.sala_acesso = x
 	Jogo.salva()
@@ -797,7 +819,7 @@ func falta_voltar() -> float: return maxf(0.0, ANDA.placar - corrida.desde_o_pla
 ## Segundos até a corrida começar sozinha, ou INF se ela espera por quem cuida da sala.
 func falta_largar() -> float: return maxf(0.0, float(sala.larga) - agora()) if float(sala.get("larga", 0.0)) > 0.0 else INF
 func _anda_sozinha() -> bool:
-	var n := _aqui().size(); var ag := agora(); var l: float = sala.larga; var x := 0.0
+	var n := _presentes().size(); var ag := agora(); var l: float = sala.larga; var x := 0.0
 	_tplacar = _tplacar + 1.0 if publica() and sala.fase == "corrida" and corrida and corrida.T.size() else 0.0
 	if _tplacar >= ANDA.placar: _tplacar = 0.0; leva("etapa" if sala.modo == "copa" else "sala"); return false
 	if publica() and sala.fase == "sala" and n > 0:
@@ -847,7 +869,7 @@ func _conta_diario() -> void:
 	_dz = z
 ## Um aviso do jogo sem o código da sala nem endereço nenhum.
 func _sem_rastro(m: String) -> String:
-	var r := RegEx.create_from_string("\\S*[0-9]\\S*|\\b[A-Z][A-Z -]{4,}"); return r.sub(m, "…", true)
+	var r := RegEx.create_from_string("\\S*[0-9]\\S*|\\S+\\.[a-z]{2,}\\S*|\\b[A-Z][A-Z -]{4,}"); return r.sub(m, "…", true)
 
 # ------------------------------------------------------------------ jogar agora: com quem estiver na internet
 var avulsa := false             # esta sala nasceu do "Jogar agora": enquanto ninguém chega, ela pode dar lugar à de outra pessoa

@@ -164,7 +164,7 @@ class Internet:
         if extra: self._upnp(c, extra == "nega")
         return c
     def _upnp(self, c, nega):
-        r = self._poe(Aparelho(self, f"rot{c.n}", c, k=1)); c.pedidos = []; pr = subprocess.Popen(r.dentro([sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/roteador.py", r.ip, c.nats[0].fora] + ["recusa"] * nega), stdout=subprocess.PIPE, text=True)
+        r = self._poe(Aparelho(self, f"rot{c.n}", c, k=1)); c.pedidos = []; pr = subprocess.Popen(r.dentro([sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/roteador.py", r.ip, c.nats[0].fora] + ["recusa"] * nega), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); c.roteador = pr
         def le():
             for l in pr.stdout:
                 x = l.split(); c.pedidos.append(l.strip())
@@ -173,6 +173,12 @@ class Internet:
                     elif x[0] == "fecha": c.fecha_porta(17 if x[1] == "UDP" else 6, int(x[2]))
         threading.Thread(target=le, daemon=True).start()
         while not c.pedidos: time.sleep(.02)
+    def outro_endereco(self, c):
+        """A operadora trocou o endereço da casa, como faz de tempos em tempos: o roteador esquece as conversas e as portas abertas."""
+        self.n += 1; p = f"203.0.{112 + self.n // 250}.{self.n % 250 + 1}"
+        with self.trava:
+            n = c.nats[0]; self.publicos.pop(n.fora, None); self.publicos[p] = c; n.fora = p; n.sai.clear(); n.entra.clear(); n.fixas.clear()
+        c.roteador.stdin.write(p + "\n"); c.roteador.stdin.flush(); return p
     def aparelho(self, nome, casa): return self._poe(Aparelho(self, nome, casa))
     def liga(self): self.vai = True; self.fio = threading.Thread(target=self._roda, daemon=True); self.fio.start()
     def fecha(self):

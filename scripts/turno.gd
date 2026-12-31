@@ -5,6 +5,8 @@ var estado := "ligando"         # "ligando", "pronto" ou "morto"
 var fora := []                  # [ip, porta]: onde os outros devem procurar este aparelho
 var vem := []                   # o que chegou: [ip, porta, bytes]
 var porque := ""                # por que morreu
+var desde := 0                  # quando ganhou o lugar
+static var raiz: X509Certificate      # quem assinou o certificado do repassador do laboratório: só os testes mexem nisto
 var _u: PacketPeerUDP; var _tcp: StreamPeerTCP; var _tls: StreamPeerTLS; var _resto := PackedByteArray()
 var _casa := ""; var _ip := ""; var _porta := 3478; var _dns := -1; var _por_tcp := false; var _seguro := false
 var _nome := ""; var _senha := ""; var _reino := ""; var _vez := PackedByteArray(); var _chave := PackedByteArray()
@@ -46,7 +48,8 @@ func _tcp_pronto() -> bool:      # só para TCP: a ligação já abriu (e o TLS 
 	if not _seguro:
 		if not _bateu: _bateu = true; _tcp.set_no_delay(true); _aloca()
 		return true
-	if _tls == null: _tcp.set_no_delay(true); _tls = StreamPeerTLS.new(); if _tls.connect_to_stream(_tcp, _casa) != OK: _morre("sem TLS"); return false
+	if _tls == null: _tcp.set_no_delay(true); _tls = StreamPeerTLS.new(); if _tls.connect_to_stream(_tcp, _casa, TLSOptions.client(raiz) if raiz else null) != OK: _morre("sem TLS"); return false
+	if not _tls.get_status() in [StreamPeerTLS.STATUS_HANDSHAKING, StreamPeerTLS.STATUS_CONNECTED]: _morre("a ligação caiu"); return false
 	_tls.poll(); s = _tls.get_status(); if s == StreamPeerTLS.STATUS_HANDSHAKING: return false
 	if s != StreamPeerTLS.STATUS_CONNECTED: _morre("TLS recusado"); return false
 	if not _bateu: _bateu = true; _aloca()
@@ -64,8 +67,13 @@ func _empurra() -> void:
 		var r: Array = s.put_partial_data(_indo); if r[0] != OK: _morre("a ligação caiu"); return
 		if int(r[1]) <= 0: return      # o TLS exige que se insista com o mesmo pedaço: por isso ele fica separado da fila
 		_indo = _indo.slice(int(r[1]))
+## O TLS entrega um registro por leitura, e cada pacote vem sozinho no seu: lê-se até secar, ou a fila de uma sala cheia cresceria mais depressa do que se lê.
 func _le_tcp() -> Array:
-	var s: StreamPeer = _tls if _tls else _tcp; var n := s.get_available_bytes(); if n > 0: _resto.append_array(s.get_partial_data(n)[1])
+	if _tls:
+		for i in 400:
+			var r: Array = _tls.get_partial_data(16384); if r[0] != OK or r[1].is_empty(): break
+			_resto.append_array(r[1])
+	else: var n := _tcp.get_available_bytes(); if n > 0: _resto.append_array(_tcp.get_partial_data(n)[1])
 	return _fatia()
 func _fatia() -> Array:      # corta o que já veio em mensagens inteiras
 	var r := []; var i := 0
@@ -80,15 +88,18 @@ func _fatia() -> Array:      # corta o que já veio em mensagens inteiras
 func _com_nome(b: PackedByteArray) -> PackedByteArray:
 	if _reino == "": return b
 	Stun.poe(b, Stun.USUARIO, _nome.to_utf8_buffer()); Stun.poe(b, Stun.REINO, _reino.to_utf8_buffer()); return Stun.poe(b, Stun.VEZ, _vez)
-## Manda um pedido e o repete até a resposta. monta() devolve a mensagem sem assinatura: se a senha da vez vencer, ela é refeita.
-func _pede(monta: Callable, faz: Callable) -> void:
+## Manda um pedido e o repete até a resposta; se é vital e ninguém responde, o lugar está perdido. monta() devolve a mensagem sem assinatura: se a senha da vez vencer, ela é refeita.
+func _pede(monta: Callable, faz: Callable, vital := false) -> void:
 	var b := _com_nome(monta.call()); if _reino != "": Stun.assina(b, _chave)
-	_pedidos[b.slice(8, 20).hex_encode()] = {"b": b, "t": Time.get_ticks_msec(), "n": 1, "monta": monta, "faz": faz}; _escreve(b)
+	_pedidos[b.slice(8, 20).hex_encode()] = {"b": b, "t": Time.get_ticks_msec(), "n": 1, "monta": monta, "faz": faz, "vital": vital}; _escreve(b)
 func _aloca() -> void:
 	_pede(func(): return Stun.poe(Stun.nova(Stun.ALOCA), Stun.TRANSPORTE, PackedByteArray([17, 0, 0, 0])), func(m: Dictionary):
 		if m.tipo != Stun.ALOCA | 0x100 or not m.campos.has(Stun.LUGAR): _morre("recusou (%d)" % Stun.erro(m)); return
 		fora = Stun.le_endereco(m.campos[Stun.LUGAR], m.tid); if fora.is_empty(): _morre("endereço torto"); return
-		estado = "pronto"; _tren = Time.get_ticks_msec())
+		estado = "pronto"; _tren = Time.get_ticks_msec(); desde = _tren)
+func _renova(ag: int) -> void: _tren = ag; _pede(func(): return Stun.poe(Stun.nova(Stun.RENOVA), Stun.PRAZO, Stun.n32(600)), func(m: Dictionary): if m.tipo != Stun.RENOVA | 0x100: _morre("perdeu o lugar"), true)
+## O caminho por aqui emudeceu, ou a rede mudou: o repassador reconhece cada lugar pelo endereço de quem o pediu, e esse endereço pode já ser outro. Pergunta logo, em vez de esperar a renovação.
+func confere(ag: int) -> void: if estado == "pronto" and ag - _tren > 4000: _renova(ag)
 ## Diz ao repassador de quem ele pode receber para nós.
 func deixa(ip: String) -> void:
 	if estado != "pronto" or Time.get_ticks_msec() - int(_deixo.get(ip, -999999)) < 120000: return
@@ -124,11 +135,11 @@ func gira(ag: int) -> void:
 		var b := _u.get_packet(); if _u.get_packet_ip() == _ip and _u.get_packet_port() == _porta: _chega(b)      # só o repassador fala por aqui
 	for k in _pedidos.keys():
 		var q: Dictionary = _pedidos.get(k, {}); if q.is_empty() or ag - int(q.t) < mini(1600, 250 << int(q.n)): continue
-		if q.n > 6:
-			_pedidos.erase(k); if estado == "ligando": _morre("não respondeu"); return
+		if q.n > 6:      # uns oito segundos: se foi só a rede que sumiu por um instante, o lugar continua lá
+			_pedidos.erase(k); if estado == "ligando" or q.vital: _morre("não respondeu"); return
 			continue
 		q.t = ag; q.n += 1; if _u: _escreve(q.b)      # por TCP nada se perde: só se espera
-	if estado == "pronto" and ag - _tren > 200000: _tren = ag; _pede(func(): return Stun.poe(Stun.nova(Stun.RENOVA), Stun.PRAZO, Stun.n32(600)), func(m: Dictionary): if m.tipo != Stun.RENOVA | 0x100: _morre("perdeu o lugar"))
+	if estado == "pronto" and ag - _tren > 200000: _renova(ag)
 func _chega(b: PackedByteArray) -> void:
 	if b.size() < 4: return
 	if b[0] >= 0x40 and b[0] < 0x80:
@@ -140,8 +151,8 @@ func _chega(b: PackedByteArray) -> void:
 		var p := Stun.le_endereco(m.campos.get(Stun.PAR, PackedByteArray()), m.tid); if p.size() and m.campos.has(Stun.DADOS): vem.append([p[0], p[1], m.campos[Stun.DADOS]])
 		return
 	var tid: String = (m.tid as PackedByteArray).hex_encode(); var q: Dictionary = _pedidos.get(tid, {}); if q.is_empty(): return
-	_pedidos.erase(tid); var e := Stun.erro(m)
+	_pedidos.erase(tid); var e := Stun.erro(m); if e == 437 and estado == "pronto": _morre("perdeu o lugar"); return      # não há lugar nenhum com este endereço
 	if (e == 401 and _reino == "") or e == 438:      # diz quem é, ou a senha da vez venceu: faz o mesmo pedido de novo
 		if m.campos.has(Stun.REINO): _reino = Crivo.texto(m.campos[Stun.REINO])
-		_vez = m.campos.get(Stun.VEZ, PackedByteArray()); _chave = Stun.chave(_nome, _reino, _senha); _pede(q.monta, q.faz); return
+		_vez = m.campos.get(Stun.VEZ, PackedByteArray()); _chave = Stun.chave(_nome, _reino, _senha); _pede(q.monta, q.faz, q.vital); return
 	q.faz.call(m)

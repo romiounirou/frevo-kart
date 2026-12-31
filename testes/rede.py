@@ -98,6 +98,9 @@ TUDO = {
     "para": "--gente 3 --metros 700 --mexe 1:para:4;2:para:12 --limite 110",
     "congela": "--gente 3 --metros 900 --todos congela=Biu:6:14 --limite 110",      # outro aplicativo na frente: o jogo para e a rede segue viva
     "convida": "--gente 3 --metros 300 --todos congela_sala=22 --limite 110",      # quem abriu a sala foi mandar o convite, e os amigos bateram antes de ele voltar
+    "saiu_pronto": "--gente 3 --metros 900 --todos pausa=Biu:pronto:24 --limite 110",      # confirmou, foi ver uma mensagem e a corrida começou: os outros não esperam, e o kart é dele quando voltar
+    "saiu_carga": "--gente 3 --metros 900 --todos pausa=Biu:carga:22 --limite 110",
+    "saiu_montada": "--gente 3 --metros 900 --trava 9 --todos pausa=Biu:montada:18 --limite 110",
     "atrasado": "--gente 2 --metros 350 --caso atrasado",
     "versao": "--gente 2 --metros 250 --caso versao",
     "malcriado": "--gente 4 --metros 500 --caso malcriado --golpes",      # alguém manda milhares de mensagens tortas, e a corrida dos outros não pode sentir
@@ -141,6 +144,8 @@ LONGE = {
     "l_para": "--gente 3 --metros 700 --casas fibra:porta,4g:cgnat,fibra:cone --mexe 1:para:4;2:para:12 --limite 110",
     "l_congela": "--gente 3 --metros 900 --casas fibra:porta,4g:cgnat,fibra:cone --todos congela=Biu:6:14 --limite 120",
     "l_dono_congela": "--gente 3 --metros 900 --casas 4g:cgnat,fibra:porta,wifi_ruim:cone --caso dono_para --todos congela=Ana:6:20 --limite 120",
+    "l_saiu_pronto": "--gente 4 --metros 900 --casas fibra:porta,4g:cgnat,wifi_ruim:cone,fibra:simetrico --todos pausa=Biu:pronto:24 --limite 120",
+    "l_dono_saiu_carga": "--gente 3 --metros 900 --casas 4g:cgnat,fibra:porta,wifi_ruim:cone --caso dono_para --todos pausa=Ana:carga:26 --limite 130",      # quem cuida da sala saiu da tela com a rua carregando: alguém assume sem esperar por ele como por um celular lento
     "convida_longe": "--gente 3 --metros 300 --casas 4g:cgnat,fibra:cone,wifi_ruim:porta --todos congela_sala=25 --limite 120",
     "l_dono_para": "--gente 3 --metros 900 --casas 4g:cgnat,fibra:porta,wifi_ruim:cone --caso dono_para --mexe 0:para:18 --limite 120",
     # só a rede de casa, sem serviço nenhum, mas com cada aparelho no seu endereço: é aqui que se vê a sala ser procurada e achada de verdade
@@ -148,6 +153,7 @@ LONGE = {
     "casa_dono_cai": "--gente 3 --metros 600 --casas fibra:porta,=0,=0 --acesso casa --caso dono_cai --limite 110",
     "casa_dono_para": "--gente 3 --metros 900 --casas fibra:porta,=0,=0 --acesso casa --caso dono_para --mexe 0:para:16 --limite 110",
     "casa_dono_congela": "--gente 3 --metros 900 --casas fibra:porta,=0,=0 --acesso casa --caso dono_para --todos congela=Ana:6:20 --limite 110",
+    "casa_dono_saiu_carga": "--gente 3 --metros 900 --casas fibra:porta,=0,=0 --acesso casa --caso dono_para --todos pausa=Ana:carga:26 --limite 120",
     "casa_para": "--gente 3 --metros 700 --casas fibra:porta,=0,=0 --acesso casa --mexe 1:para:4;2:para:12 --limite 110",
     # pela internet sem serviço nenhum: o roteador de quem abre a sala abre uma porta, e o código de dez letras diz onde ela fica
     "porta": "--gente 4 --metros 450 --casas fibra:porta+upnp,4g:cgnat_mau,fibra:simetrico,cabo:linux --acesso porta",
@@ -168,7 +174,7 @@ def bateria(so, extra, TUDO=TUDO):
     fila = [n for n in TUDO if not so or n in so]; anda = {}; mal = []; porta = 24810; t0 = time.time()
     while fila or anda:
         while fila and len(anda) < 3 and (not anda or sum(map(pesa, anda)) + min(map(pesa, fila)) <= 11):
-            n = next(n for n in fila if not anda or sum(map(pesa, anda)) + pesa(n) <= 11); fila.remove(n); f = tempfile.NamedTemporaryFile("w+", suffix=f"_{n}.txt", delete=False); anda[n] = (subprocess.Popen([sys.executable, os.path.abspath(__file__), *TUDO[n].split(), *extra, "--porta", str(porta)], stdout=f, stderr=subprocess.STDOUT), f); porta += 1000
+            n = next(n for n in fila if not anda or sum(map(pesa, anda)) + pesa(n) <= 11); fila.remove(n); f = tempfile.NamedTemporaryFile("w+", suffix=f"_{n}.txt", delete=False); anda[n] = (subprocess.Popen([sys.executable, os.path.abspath(__file__), *TUDO[n].split(), *extra, "--porta", str(porta)], stdout=f, stderr=subprocess.STDOUT), f); porta = porta + 1000 if porta < 60000 else 25810
         for n, (p, f) in list(anda.items()):
             if p.poll() is None: continue
             f.seek(0); txt = f.read(); del anda[n]; print(f"== {n}: {txt.strip().splitlines()[-1]}", flush=True)
@@ -211,7 +217,7 @@ async def main():
             for v in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"): amb.pop(v, None)
         if a.fotos and i == 0: os.makedirs(a.fotos, exist_ok=True); u += [f"--fotos={os.path.abspath(a.fotos)}", f"--metros={a.meus or a.metros}", f"--qual={a.qual}"] + ([f"--so={a.so}"] if a.so else []); tela = ["--rendering-driver", "vulkan", "--resolution", "1280x720"]      # o dono termina antes, para se ver a plateia
         f = open(f"{pasta}/{saida or i}.txt", "w"); P.append(subprocess.Popen(dentro((["xvfb-run", "-a", "-s", "-screen 0 1280x720x24"] if a.fotos and i == 0 else []) + ([os.path.join(a.pronto, "teste.x86_64")] if a.pronto else ["godot", "--path", AQUI, "res://testes/rede.tscn"]) + [*tela, "--audio-driver", "Dummy", "--", *u]), stdout=f, stderr=subprocess.STDOUT, start_new_session=True, env=amb))      # cada aparelho com o seu progresso guardado
-    abre(0, *([DONO[a.caso]] if DONO.get(a.caso) else ["--malcriado"] if a.caso == "dono_malcriado" else [f"--tira={NOME[a.gente - 1]}"] if a.caso == "expulso" else []), *(["--anuncia"] if a.caso in ("procura", "queda", "reabre") or a.caso in DONO or a.mexe or "congela=" in a.todos else [])); await asyncio.sleep(.5)
+    abre(0, *([DONO[a.caso]] if DONO.get(a.caso) else ["--malcriado"] if a.caso == "dono_malcriado" else [f"--tira={NOME[a.gente - 1]}"] if a.caso == "expulso" else []), *(["--anuncia"] if a.caso in ("procura", "queda", "reabre") or a.caso in DONO or a.mexe or "congela=" in a.todos or "pausa=" in a.todos else [])); await asyncio.sleep(.5)
     for i in range(1, a.gente): abre(i, *(["--cai_dono=17"] if a.caso == "dois_donos" else ["--cai=5"] if a.caso == "reabre" and i == a.gente - 1 else [f"--herdeiro={a.gente - 2}"] if a.caso in ("dono_sala", "dono_morre", "dono_fim") else []), *([f"--trava={a.trava}"] if a.trava and i == a.gente - 1 else []), *(["--insiste"] if a.caso == "expulso" and i == a.gente - 1 else [f"--{a.caso}=5"] if a.caso in SOME and i == a.gente - 1 else ["--procura"] if a.caso == "procura" else []))
     if a.caso == "atrasado": abre(a.gente, "--chega=14")
     if a.caso == "versao": abre(a.gente, "--versao=0.1")
@@ -254,6 +260,9 @@ async def main():
         diz(ev(a.gente - 1, "de volta à sala como " + (D[0] or {}).get("eu_era", {}).get(NOME[a.gente - 1], "")), "o jogo que fechou voltou para a sala, com o mesmo piloto"); diz(all((D[i] or {}).get("lugares") == a.gente for i in range(a.gente)), f"e ocupa um lugar só ({[(x or {}).get('lugares') for x in D]})")
     elif a.caso == "versao":
         diz(any("versão" in e[1] for e in (D[-1] or {"eventos": []})["eventos"]), "a versão diferente foi recusada com explicação")
+    if "pausa=" in a.todos:      # quem saiu da tela não segura a largada
+        i = NOME.index(a.todos.split("pausa=")[1].split(":")[0]); h = lambda j, x: D[j]["hora"] + next(e[0] for e in D[j]["eventos"] if x in e[1]); foi, veio = h(i, "saiu da tela"), h(i, "voltou à tela"); lar = max(D[j]["hora"] + D[j].get("larga", 999) for j in range(a.gente) if j != i)
+        diz(lar < veio, f"os outros largaram sem esperar: a largada foi marcada {lar - foi:.1f} s depois que {NOME[i]} saiu da tela, e a volta foi aos {veio - foi:.1f} s")
     if a.caso == "expulso": e = [x[1] for x in (D[-1] or {"eventos": []})["eventos"]]; diz(sum("tirou você" in x for x in e if x.startswith("caiu")) == 3 and sum("tirou você" in x for x in e if x.startswith("de novo")) == 2, "quem foi tirado da sala não entra de novo, e sabe por quê")
     if a.caso == "ocioso": diz(ev(a.gente - 1, "a máquina guia"), "quem largou os comandos foi levado pela máquina até o fim")
     if "conversa" in a.todos: diz(all(x and (len(x["ouvi"]) >= (1 if a.acesso == "todos" else a.gente - 1)) for x in D), f"todos ouviram as frases uns dos outros ({[sum((x or {}).get('ouvi', {}).values()) for x in D]})")
@@ -269,7 +278,8 @@ async def main():
             for n in range(a.etapas):
                 T = [D[i]["placares"][n] for i in vivos if len(D[i]["placares"]) > n]; diz(all(t == T[0] for t in T), f"o placar {n + 1} é o mesmo nos {len(T)} aparelhos"); tm = [q[1] for q in T[0]]
                 if a.modo in ("rapida", "copa"): diz(all(x <= y for x, y in zip(tm, tm[1:])), "os tempos crescem do primeiro ao último")
-            tac = [D[i].get("tacas", {}) for i in vivos]; so_gente = sum(1 for T in D[vivos[0]]["placares"] if T and T[0][5]); diz(all(t == tac[0] for t in tac) and (foram or a.caso in SOME or a.caso in ("queda", "reabre", "atrasado") or a.gente < 2 or sum(tac[0].values()) == so_gente), f"as taças da sala são as mesmas em todos ({tac[0] or 'nenhuma'})")
+            # quem vai embora leva a taça consigo: o aparelho que voltou tarde e já achou a sala vazia não conta aqui
+            cheia = max(D[i].get("lugares", 0) for i in vivos); tac = [D[i].get("tacas", {}) for i in vivos if D[i].get("lugares", 0) == cheia]; so_gente = sum(1 for T in D[vivos[0]]["placares"] if T and T[0][5]); diz(all(t == tac[0] for t in tac) and (foram or a.caso in SOME or a.caso in ("queda", "reabre", "atrasado") or a.gente < 2 or sum(tac[0].values()) == so_gente), f"as taças da sala são as mesmas em todos ({tac[0] or 'nenhuma'})")
             cq = [D[i].get("conquistas", {}) for i in vivos]
             if not foram and not a.mexe and a.caso in ("", "queda") and a.gente > 1: diz(all(q.get("redes") == a.etapas for q in cq) and sum(q.get("vitorias", 0) for q in cq) == so_gente and (a.gente < 8 or all(q.get("cheias") for q in cq)) and (a.caso != "queda" or all(cq[i].get("voltas") for i in range(1, len(cq)))), f"cada corrida contou para as conquistas de quem correu ({[list(q.values()) for q in cq]})")
             if a.modo == "copa": diz(all(D[i]["pontos"] == D[vivos[0]]["pontos"] for i in vivos), "os pontos da copa são os mesmos")
@@ -277,7 +287,7 @@ async def main():
         for n in range(a.etapas): x, y = erro_de_posicao([D[i] for i in vivos], n); e += x; el += y
         e.sort(); lug = sum(el) / len(el) if el else 1
         if e: print(f"        erro de posição: mediana {e[len(e) // 2]:.2f} m, 95% abaixo de {e[int(len(e) * .95)]:.2f} m, 99% de {e[int(len(e) * .99)]:.2f} m, pior {e[-1]:.2f} m; ordem igual em {lug * 100:.0f}% das vezes; saltos {[D[i].get('saltos') for i in vivos]}"); diz(e[len(e) // 2] < .6 * a.folga and e[int(len(e) * .95)] < 3.0 * a.folga, "os karts dos outros andam no lugar certo")
-        if a.caso in ("queda", "reabre") and vivos and D[vivos[0]]["placares"]: diz(sum(q[5] for q in D[vivos[0]]["placares"][0]) == a.gente, "no placar, quem voltou é gente de novo")
+        if (a.caso in ("queda", "reabre") or "pausa=" in a.todos) and vivos and D[vivos[0]]["placares"]: diz(sum(q[5] for q in D[vivos[0]]["placares"][0]) == a.gente, "no placar, quem voltou é gente de novo")
         md = [D[i].get("medida", "") for i in vivos]
         if md and md[0]: print(f"        medidor de {nome(vivos[0])}: {md[0]}" + (f"\n        medidor de {nome(vivos[-1])}: {md[-1]}" if len(md) > 1 else ""))
         for i in vivos:

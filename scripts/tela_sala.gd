@@ -107,7 +107,7 @@ func _ok() -> void:
 	elif falta.size(): avisa("Ainda falta gente", "Falta a confirmação de %s. Quem não confirmar larga com o piloto que aparece na lista." % (falta[0] if falta.size() == 1 else ", ".join(falta.slice(0, -1)) + " e " + falta[-1]), [["Esperar", Callable()], ["Começar assim mesmo", _larga]])
 	else: _larga()
 func _larga() -> void: Som.toca("clique", .8, -4.0); Som.toca("turbo", 1.1, -8.0); Rede.comeca()
-func _faltam() -> Array: return Rede._aqui().filter(func(q): return not Rede.gente[q].pronto).map(func(q): return Rede.nome_de(q))
+func _faltam() -> Array: return Rede._presentes().filter(func(q): return not Rede.gente[q].pronto).map(func(q): return Rede.nome_de(q))
 func _endereco() -> String: return "%s:%d" % [_ips[0], Rede.porta] if _dono() and _ips.size() else "" if _dono() else Rede._alvo
 
 # ------------------------------------------------------------------ desenho
@@ -131,8 +131,9 @@ func pinta() -> void:
 	if Rede.resgate and not _dono(): s = "Sua ligação com a sala caiu. Procurando" + ".".repeat(int(_t * 2.0) % 4); cor = Color("#ff9a8a")
 	elif Rede.resgate: s = "Sem sinal dos outros. O lugar de cada pessoa fica guardado por vinte segundos."; cor = Color("#ff9a8a")
 	elif _dono() and Rede.publica() and Rede.gente.size() == 1: s = "Ninguém por enquanto. Pode começar com a máquina: quem chegar entra na próxima." if fmod(_t, 12.0) > 5.0 else "Procurando gente" + ".".repeat(int(_t * 2.0) % 4)
-	elif _dono(): s = "Esperando gente entrar" + ".".repeat(int(_t * 2.0) % 4) if Rede.gente.size() == 1 else "Todo mundo pronto. Pode largar!" if falta.is_empty() else "Falta confirmar: " + ", ".join(falta)
+	elif _dono(): s = "Esperando gente entrar" + ".".repeat(int(_t * 2.0) % 4) if Rede.gente.size() == 1 else "Falta confirmar: " + ", ".join(falta) if falta.size() else "Todo mundo pronto. Pode largar!" if Rede._presentes().size() == Rede._aqui().size() else "Já volta: %s. Se largar agora, a máquina guia até lá." % ", ".join(Rede._aqui().filter(func(q): return Rede.gente[q].ausente).map(func(q): return Rede.nome_de(q)))
 	elif _sala("fase") == "corrida": s = "A corrida está na rua. Você entra na próxima%s." % _quanto(float(_sala("resta", 0.0))); cor = Des.OURO
+	elif Rede.gente.has(1) and Rede.gente[1].ausente: s = "%s já volta. A sala continua aberta." % Rede.nome_de(1)
 	else: s = ("Agora é só esperar a largada." if Rede.publica() else "Agora é com %s, que dá a largada." % Rede.nome_de(1)) if pr else "Peça uma pista na linha Pista: o jogo sorteia entre os pedidos." if Rede.sorteia() and _meu().get("pede", "") == "" and fmod(_t, 12.0) > 5.0 else "Escolha o piloto, monte o kart e confirme no botão grande."
 	if tudo and _dono(): cor = Des.OURO
 	Des.texto(self, Des.g(), Vector2(60, 700), cabe(Des.g(), s, 22, z.x - 460.0), 22, cor, {ow = 7}); var fl := Rede.falta_largar()
@@ -160,10 +161,11 @@ func _pinta_vaga(i: int, q: int) -> void:
 	var n := Rede.nome_de(q); var pil: String = Jogo.PILOTOS[f.piloto][0]; var com: bool = f.nome != "" and not Rede.sem_nomes(); if f.pede != "" and Rede.sorteia(): com = true; pil = "Pediu " + Jogo.INFO[f.pede][0]
 	Des.texto(self, Des.t(), Vector2(r.position.x + 98, r.position.y + (28 if com else 33)), cabe(Des.t(), n, 25, w - (48.0 if f.vit > 0 else 0.0)), 25, Color.WHITE, {ow = 9, inc = .12}); if f.vit > 0: var xt := r.position.x + 98 + Des.larg(Des.t(), cabe(Des.t(), n, 25, w - 48.0), 25) + 26.0; var yt := r.position.y + (20.0 if com else 25.0); _taca(Vector2(xt, yt)); Des.texto(self, Des.t(), Vector2(xt + 13, yt + 8), str(f.vit), 20, Des.OURO, {ow = 7})
 	if com: Des.texto(self, Des.g(), Vector2(r.position.x + 94, r.position.y + 44), cabe(Des.g(), pil, 15, w), 15, Color.WHITE, {ow = 5})
-	var x := r.end.x - 20.0; var foi: bool = f.longe or mudo > 2.5; var s: String = "Voltando" + ".".repeat(int(_t * 2.0) % 4) if f.longe else "Sem sinal" if mudo > 2.5 else "Cuida da sala" if q == 1 else "Pronto" if f.pronto else "Escolhendo"
+	var x := r.end.x - 20.0; var foi: bool = f.longe or mudo > 2.5; var s: String = "Voltando" + ".".repeat(int(_t * 2.0) % 4) if f.longe else "Sem sinal" if mudo > 2.5 else "Já volta" if f.ausente else "Cuida da sala" if q == 1 else "Pronto" if f.pronto else "Escolhendo"
 	if foco == "vaga%d" % i: Des.placa(self, r, Color(1, 1, 1, .16)); Des.texto(self, Des.t(), Vector2(r.position.x + 98 + w, r.position.y + 31), "Tirar", 20, Color("#ffb0a0"), {al = 2, ow = 7})
 	if q == 1: _coroa(Vector2(x - 6, r.get_center().y), 1.0)
 	elif foi: draw_circle(Vector2(x - 8, r.get_center().y), 15, Des.TINTA); draw_circle(Vector2(x - 8, r.get_center().y), 12, Des.VERM); Des.texto(self, Des.t(), Vector2(x - 8, r.get_center().y + 8), "!", 22, Color.WHITE, {al = 1})
+	elif f.ausente: draw_circle(Vector2(x - 8, r.get_center().y), 15, Des.TINTA); draw_circle(Vector2(x - 8, r.get_center().y), 12.5, Des.OURO); Des.texto(self, Des.t(), Vector2(x - 8, r.get_center().y + 7), "z", 22, Color.WHITE, {al = 1, ow = 6})
 	elif f.pronto: _visto(Vector2(x - 8, r.get_center().y))
 	else: for k in 3: draw_circle(Vector2(x - 20 + k * 12, r.get_center().y + sin(_t * 5.0 - k * .8) * 3.0), 5.5, Des.TINTA); draw_circle(Vector2(x - 20 + k * 12, r.get_center().y + sin(_t * 5.0 - k * .8) * 3.0), 3.6, Color.WHITE)
 	Des.texto(self, Des.g(), Vector2(x - 34, r.position.y + (24 if q != 1 else 31)), s, 18, Color.WHITE, {al = 2, ow = 6})

@@ -263,6 +263,7 @@ Na sala, ponha **Entra** em **Quem tiver o código** e mande o convite. Quem rec
 - **Na corrida, o menu não para o jogo.** Quem chega primeiro assiste aos outros, que têm 45 segundos para terminar.
 - **Falar com a sala:** oito frases prontas, na voz do seu piloto. **G** ou de **1** a **8** no teclado, direcional para baixo no controle, o balão na tela de toque.
 - **Alguém saiu?** A máquina assume o kart e a corrida segue. Se foi quem cuidava da sala, outra pessoa passa a cuidar dela.
+- **Foi a outro aplicativo antes da largada?** A sala mostra **Já volta**, e a corrida começa sem esperar. A máquina guia no seu lugar até você voltar.
 - **A rede caiu, ou o jogo fechou?** Ele procura a sala sozinho. Se fechou, **Jogar em rede** mostra a sala de onde você saiu, e dá para voltar para a mesma corrida.
 - **Largou o controle?** Depois de vinte segundos sem nenhum comando, a máquina guia devagar por você até alguém mexer.
 - **Taças:** o número ao lado do nome, na sala, é quantas corridas a pessoa já ganhou ali.
@@ -464,7 +465,7 @@ godot --headless res://testes/ceu_mar.tscn -- --ver=novo_cais                 # 
 python3 tools/confere_rua.py                                                  # nada pode estar no meio da rua
 python3 testes/linhas.py                                                      # armadilhas do GDScript numa linha só; um segundo
 godot --headless res://testes/compila.tscn                                    # todo script abre? dois segundos
-python3 testes/rede.py --tudo                                                 # corridas em rede com várias cópias do jogo; uns nove minutos
+python3 testes/rede.py --tudo                                                 # corridas em rede com várias cópias do jogo; uns onze minutos
 godot --headless res://testes/telas_rede.tscn                                 # as telas do jogo em rede, por teclado, toque e controle
 ```
 
@@ -501,8 +502,8 @@ python3 testes/rede.py --tudo --pronto /tmp/teste
 | `especiais` | Solta o golpe de cada piloto e confere o efeito de cada um. Termina em PASSOU ou FALHOU |
 | `carreira` | Capítulos, estrelas, moedas, cadeados e montagem de cada peça. Termina em PASSOU ou FALHOU |
 | `rede.py` | Abre de duas a quatro cópias numa sala e compara o que cada uma viu: posição dos karts, ordem, placar e pontos. Inclui rede ruim, apagão, aparelho travado, quem cai na corrida ou durante a carga, quem sai, quem chega atrasado, quem manda mensagens tortas e o caminho inteiro pelos botões |
-| `rede.py --internet` | O mesmo com cada aparelho numa casa: roteadores de oito tipos, 4G, Wi-Fi ruim, troca de rede no meio da corrida, queda do serviço e de quem cuida da sala |
-| `casas.py` | Um dono e um convidado para cada par de roteadores: por qual caminho a conversa passa, e se nada se perde |
+| `rede.py --internet` | O mesmo com cada aparelho numa casa: roteadores de oito tipos, 4G, Wi-Fi ruim, troca de rede no meio da corrida, celular que sai da tela, queda do serviço e de quem cuida da sala |
+| `casas.py` | Um dono e um convidado para cada par de roteadores: por qual caminho a conversa passa, e se nada se perde. Com `--caso`: troca de rede, porta aberta no roteador, repassador que reinicia ou só fala TLS, linha entupida e operadora que troca o endereço da casa |
 | `maratona.py` | Várias pessoas correndo sem parar enquanto tudo falha em volta; a cada rodada, todos têm de estar de novo na mesma sala |
 | `lixo` e `fio` | Milhares de mensagens tortas contra a sala e contra o fio: nada pode quebrar, nem fazer o motor reclamar |
 | `telas_rede` | Sala, lista, endereço, código, convite, frases, apelido, escolha de piloto e pista |

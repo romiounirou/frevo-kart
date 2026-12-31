@@ -44,6 +44,10 @@ func _escreve_codigo() -> void:
 	evento("código " + Rede.sala.codigo); var f := FileAccess.open(a.codigo_em + ".novo", FileAccess.WRITE); f.store_string(Rede.convite() if a.has("convite") else str(Rede.sala.codigo)); f.close(); DirAccess.rename_absolute(a.codigo_em + ".novo", a.codigo_em)
 ## Só o jogo para; a linha de execução da rede continua viva. É o que o Android faz quando outro aplicativo vem para a frente.
 func _congela(s: float) -> void: a.erase("congela"); evento("congelou por %.0f s" % s); OS.delay_msec(int(s * 1000.0)); evento("descongelou")
+## Outro aplicativo tomou a tela, como num celular: o jogo é avisado, para e, na volta, é avisado de novo. --pausa=Nome:quando:segundos; quando: "pronto" (na sala, logo depois de confirmar), "carga" (a rua começou a carregar) ou "montada" (e já está de pé, esperando os outros).
+func _pausa(quando: String) -> void:
+	var p := String(a.get("pausa", "")).split(":"); if p.size() < 3 or p[0] != a.nome or p[1] != quando: return
+	a.erase("pausa"); evento("saiu da tela (%s)" % quando); get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED); OS.delay_msec(int(float(p[2]) * 1000.0)); get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_RESUMED); evento("voltou à tela")
 ## Bate na sala: pelo código, pela lista das salas abertas a qualquer pessoa ou pelo endereço.
 func _bate() -> bool:
 	if not a.has("codigo_em"): return Rede.entra(a.get("ip", "127.0.0.1"), int(a.get("porta", str(Rede.PORTA))))
@@ -62,7 +66,7 @@ func _convidado() -> void:
 		if Rede.ativa() or a.has("versao") or a.has("uma_vez") or seg() > 40.0: break
 	if not Rede.ativa(): evento("ficou de fora: " + Rede.ultimo); fim(); return
 	evento("entrou como %s" % Rede.gente[Rede.eu()].piloto); while a.get("acesso", "") == "todos" and Rede.gente.size() < int(a.quantos) and seg() < 40.0: await get_tree().process_frame      # numa sala aberta a todos, quem está pronto não espera por quem ainda nem entrou
-	Rede.muda_eu({"pronto": true})
+	Rede.muda_eu({"pronto": true}); _pausa("pronto")
 	if a.has("insiste"):      # vai ser tirado da sala, e tenta entrar de novo
 		await Rede.caiu
 		for i in 2: Rede.ultimo = ""; await get_tree().create_timer(.6).timeout; await _bate(); await Rede.caiu; evento("de novo: " + Rede.ultimo)
@@ -99,6 +103,8 @@ func _process(_d: float) -> void:
 	if a.has("menu") and Jogo._tela and fmod(seg(), .3) < .03:      # quem martela as teclas enquanto a rua carrega não pode mudar nada
 		for k in [KEY_ENTER, KEY_ESCAPE, KEY_DOWN]: for on in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = on; Input.parse_input_event(e)
 		Input.flush_buffered_events()
+	if a.has("pausa") and Rede.grade.size() and Rede.t0 == INF: _pausa("montada" if Rede._ja else "carga")
+	if Rede.t0 != INF and not d.has("larga") and Rede.numero > 0: d.larga = seg()      # a largada foi marcada
 	var r := Rede.corrida
 	if r == null: return
 	if r.c != c:

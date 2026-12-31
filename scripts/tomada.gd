@@ -97,14 +97,16 @@ func medida() -> Dictionary: _m.lock(); var r := {"entra": _c.pop_statistic(ENet
 func demora(q: int) -> float: _m.lock(); var r: float = _pares[q].get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME) * .001 if _pares.has(q) else 0.0; _m.unlock(); return r
 
 # ------------------------------------------------------------------ a linha de execução
-var _olhou := 0
+var _olhou := 0; var _surdo := 0; var _parede := 0.0      # _parede: a hora do sistema na última olhada. Com a tela apagada o relógio do jogo para, e só ela diz quanto tempo passou
 var _acordei := -1.0            # a hora em que este convidado acordou: até o dono responder a uma pergunta feita depois dela, o que chega é correspondência velha e não prova que ele ainda o tem na sala
 ## Silêncio passado da conta é queda. O tempo em que este aparelho é que dormiu (outro aplicativo na frente, tampa fechada) não conta contra ninguém.
 ## Mas, se dormiu mais do que os outros esperam, eles já o deram como perdido: bastam uns segundos para saber se ainda há alguém.
 func _vigia() -> void:
-	var ag := Time.get_ticks_msec(); var dormi := ag - _olhou if _olhou > 0 else 0
+	var ag := Time.get_ticks_msec(); var dormi := ag - _olhou if _olhou > 0 else 0; var h := Time.get_unix_time_from_system(); var parede := int(clampf(h - _parede, 0.0, 86400.0) * 1000.0) if _olhou > 0 else 0; _parede = h
+	if parede - dormi > 2500: dormi = parede
+	if dormi > 5000 and tunel: tunel.acorda(ag, dormi)
 	if dormi > 1000:
-		dormiu = dormi >= _pac; _acordei = _hora() if dormiu and not _dono else -1.0; _tping = 0.0
+		dormiu = dormi >= _pac; _acordei = _hora() if dormiu and not _dono else -1.0; _tping = 0.0; _surdo = ag + 400 if dormiu and _dono else 0      # o que se acumulou enquanto este aparelho dormia foi dito há muito tempo: não prova que alguém ainda está aqui. O convidado sabe pela resposta do relógio
 		for q in _ouvi: _ouvi[q] = mini(ag, int(_ouvi[q]) + dormi) if not dormiu else ag - maxi(0, _pac - (3000 if _dono else 2000))
 	_olhou = ag
 	for q: int in _ouvi.keys():
@@ -165,7 +167,7 @@ func _trata(e: Array) -> void:
 			var b := p.get_packet(); var c := int(e[3]); if _pares.get(q) != p or b.size() > 65536: return      # já cortado: o que ainda chegar dele não conta; e nenhuma mensagem do jogo chega perto desse tamanho
 			if _acordei > 0.0 and c == RELOGIO and b.size() == 16 and b.decode_double(0) >= _acordei: _acordei = -1.0
 			var ag := Time.get_ticks_msec(); _vazio = maxi(_vazio, ag - int(_ouvi[q]))
-			if _acordei < 0.0: _ouvi[q] = ag
+			if _acordei < 0.0 and ag >= _surdo: _ouvi[q] = ag
 			if c == RELOGIO: _relogio(p, b)
 			else: _vem.append([q, c >> 1, TRANSFER_MODE_UNRELIABLE_ORDERED if c & 1 else TRANSFER_MODE_RELIABLE, b])
 ## O convidado pergunta a hora; o dono responde na mesma olhada. Vale a volta mais rápida das últimas, que é a que menos erra.
@@ -198,7 +200,7 @@ func _get_packet_mode() -> MultiplayerPeer.TransferMode: return _fila[0][2] if _
 func _get_packet_script() -> PackedByteArray: return _fila.pop_front()[3] if _fila.size() else PackedByteArray()
 func _put_packet_script(b: PackedByteArray) -> Error:
 	if _c == null: return ERR_UNCONFIGURED
-	var g := _modo == TRANSFER_MODE_RELIABLE; var c := _canal * 2 + int(not g); var f := ENetPacketPeer.FLAG_RELIABLE if g else ENetPacketPeer.FLAG_UNSEQUENCED if _modo == TRANSFER_MODE_UNRELIABLE else 0
+	var g := _modo == TRANSFER_MODE_RELIABLE; var c := _canal * 2 + int(not g); var f := ENetPacketPeer.FLAG_RELIABLE if g else ENetPacketPeer.FLAG_UNSEQUENCED if _modo == TRANSFER_MODE_UNRELIABLE else ENetPacketPeer.FLAG_UNRELIABLE_FRAGMENT      # sem isto, o que é grande e não tem garantia seria partido em pedaços garantidos, e as posições seguintes esperariam por eles
 	_m.lock()
 	for q: int in _pares: if q == _alvo or _alvo == 0 or (_alvo < 0 and q != -_alvo): _pares[q].send(c, b, f)
 	_m.unlock(); return OK

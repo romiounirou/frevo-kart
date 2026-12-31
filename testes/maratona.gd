@@ -1,7 +1,7 @@
 extends Node
 ## Uma pessoa que não desiste: entra na sala, confirma, corre, volta para a sala e corre de novo; se cai, bate outra vez; se a sala fica com ela, ela larga.
 ## Uma vez por segundo conta como vê o mundo. Quem abre várias, derruba tudo à volta delas e confere se continuam juntas é testes/maratona.py.
-## Com --varia, os modos, os pilotos e as frases mudam a cada corrida. Ordens chegam pelo arquivo <codigo_em>.<nome>: "sai 4" (vai embora pelo menu e bate de novo dali a 4 s), "acesso todos" e "congela 9" (outro aplicativo na frente: só o jogo para, a rede não).
+## Com --varia, os modos, os pilotos e as frases mudam a cada corrida. Ordens chegam pelo arquivo <codigo_em>.<nome>: "sai 4" (vai embora pelo menu e bate de novo dali a 4 s), "acesso todos", "congela 9" (o jogo trava, e a parte da rede não) e "pausa 9" (outro aplicativo na frente: o mesmo, mas o sistema avisa antes e depois, como no celular).
 ## -- --papel=dono|convidado --servico=… --codigo_em=arquivo --quem=mel --nome=Ana --metros=250 [--volta] [--varia]
 var a := {}; var c: Node; var _t := 0.0; var _pronto := 0.0; var _parado := 0.0; var _bate := 0.0; var _cod := ""; var _T := ""; var _ntab := -1; var _ini := Time.get_ticks_msec(); var _agora := ""; var _frase := 3.0; var _fez := {}
 func _ready() -> void:
@@ -32,6 +32,7 @@ func _varia(d: float) -> void:
 func _ordens() -> void:
 	var arq: String = a.codigo_em + "." + a.nome; if not FileAccess.file_exists(arq): return
 	var o := FileAccess.get_file_as_string(arq).split(" "); DirAccess.remove_absolute(arq); diz("ordem: " + " ".join(o)); if o[0] == "congela": OS.delay_msec(int(float(o[1]) * 1000.0)); diz("descongelou")
+	if o[0] == "pausa": get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED); OS.delay_msec(int(float(o[1]) * 1000.0)); get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_RESUMED); diz("voltou à tela")
 	if not Rede.ativa(): return
 	if o[0] == "sai":
 		if Rede.corrida and is_instance_valid(Rede.corrida.c): Rede.corrida.c.hud._larga_sala()
