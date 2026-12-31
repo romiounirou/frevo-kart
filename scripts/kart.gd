@@ -457,6 +457,7 @@ func _ia(dt: float) -> void:
 	if vel < 2.0 and corrida and corrida.valendo and rodando <= 0.0 and not fica: _preso += dt
 	else: _preso = maxf(0.0, _preso - dt * 2.0)
 	if _preso > 1.6: e_ac = 0.0; e_fr = 1.0; e_vi = -e_vi; if _preso > 2.8: _preso = 0.0
+	if remoto: return      # em rede, sem notícia: só o caminho se imagina; item e especial são com o aparelho de quem dirige
 	if frevo >= 1.0 and corrida and corrida.valendo and not humano:
 		_t_esp -= dt; if _t_esp <= 0.0: _t_esp = rng.randf_range(1.5, 7.0); corrida.especial(self)
 	if item != "" and sorteio <= 0.0 and corrida:

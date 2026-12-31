@@ -6,6 +6,7 @@
 
 const LETRAS = "BCDFGHJKMNPQRSTVWXZ23456789";      // sem vogais (não forma palavra) e sem o que se confunde: 0/O, 1/I/L
 const MAX = 10;                                    // oito na sala e mais dois, para o jogo poder dizer "está cheia"
+const SEM_DONO = 15 * 60e3;                        // por quanto tempo uma sala espera quem cuidava dela, ou alguém que assuma
 const FIM = { naoachei: 4404, encerrada: 4410, cheia: 4409, versao: 4426, muitas: 4429, viva: 4423, trocou: 4412, outra: 4413 };
 const sorteia = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => LETRAS[x % LETRAS.length]).join("");
 const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -54,13 +55,16 @@ export class Sala {
     const q = Object.fromEntries(u.searchParams); let s = await this.ctx.storage.get("s"); let id = 0;
     if (q.nova) {
       if (s) return new Response(null, { status: 409 });
-      s = { c: q.nova, k: hex(crypto.getRandomValues(new Uint8Array(24))), h: hex(crypto.getRandomValues(new Uint8Array(16))), prox: 2, vez: 1, v: `${q.v || ""}`.slice(0, 16), p: `${q.p || ""}`.slice(0, 8), nasceu: Date.now(), dono: 0 }; id = 1;
+      s = { c: q.nova, k: hex(crypto.getRandomValues(new Uint8Array(24))), h: hex(crypto.getRandomValues(new Uint8Array(16))), ha: [], prox: 2, vez: 1, v: `${q.v || ""}`.slice(0, 16), p: `${q.p || ""}`.slice(0, 8), nasceu: Date.now(), dono: 0 }; id = 1;
     } else if (!s) return recusa(FIM.naoachei, "Não achei uma sala com esse código. Ela pode ter sido encerrada.");
     else if (q.p !== s.p || q.v !== s.v) return recusa(FIM.versao, `A sala está na versão ${s.v} do jogo e este aparelho, na ${`${q.v || "?"}`.slice(0, 16)}. Deixem os dois iguais.`.slice(0, 120));
     else if (q.segredo && +q.id >= 1 && +q.id < s.prox && q.segredo === await this.segredo(s, +q.id)) id = +q.id;      // caiu e voltou para o mesmo lugar
+    else if (q.segredo && +q.id === 1) return recusa(FIM.trocou, "Outra pessoa assumiu a sala.");      // era o dono até cair, e já não é: melhor saber do que entrar como convidado sem querer
     else if (q.herda) {      // quem abriu a sala sumiu, e outra pessoa assume
-      if (q.herda !== s.h) return recusa(FIM.naoachei, "Não achei uma sala com esse código. Ela pode ter sido encerrada.");
-      if (await this.vivo(1)) return recusa(FIM.viva, "Quem abriu a sala continua nela."); id = 1; s.vez++; s.h = hex(crypto.getRandomValues(new Uint8Array(16)));      // o segredo e a herança antigos deixam de valer
+      const nao = () => (s && s.ha.includes(q.herda) ? recusa(FIM.trocou, "Outra pessoa assumiu a sala.") : recusa(FIM.naoachei, "Não achei uma sala com esse código. Ela pode ter sido encerrada."));
+      if (q.herda !== s.h) return nao(); if (await this.vivo(1)) return recusa(FIM.viva, "Quem abriu a sala continua nela.");
+      s = await this.ctx.storage.get("s"); if (!s || q.herda !== s.h) return nao();      // enquanto se perguntava, outra pessoa pode ter assumido
+      id = 1; s.vez++; s.ha = [s.h, ...s.ha].slice(0, 8); s.h = hex(crypto.getRandomValues(new Uint8Array(16)));      // o segredo e a herança antigos deixam de valer
       for (const w of this.ctx.getWebSockets("1")) this.fecha(w, FIM.trocou, "Outra pessoa assumiu a sala.");
     } else { if (this.ctx.getWebSockets().filter((w) => this.de(w) > 1).length >= MAX) return recusa(FIM.cheia, "A sala está cheia."); id = s.prox++; }
     for (const w of this.ctx.getWebSockets(`${id}`)) this.fecha(w, FIM.outra, "Entrou de novo por outra ligação.");
@@ -74,11 +78,11 @@ export class Sala {
   fecha(w, n, m) { try { w.serializeAttachment({ id: 0 }); w.close(n, m); } catch { /* já tinha caído */ } }
   outros(f) { for (const w of this.ctx.getWebSockets()) if (this.de(w) > 1) try { f(w); } catch { /* idem */ } }
   async segredo(s, id) { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(s.k), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]); return hex(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(id === 1 ? `dono ${s.vez}` : `${id}`))).slice(0, 32); }
-  /** Alguém com este número está mesmo aí? Uma ligação cortada de repente continua "aberta" por minutos, então se pergunta. */
+  /** Alguém com este número está mesmo aí? Uma ligação cortada de repente continua "aberta" por minutos, então se pergunta. Quem se despede enquanto isso já não está. */
   async vivo(id) {
     const w = this.ctx.getWebSockets(`${id}`).find((x) => this.de(x) === id); if (!w) return false;
     this.pulso = id; try { w.send('{"t":"vivo?"}'); } catch { return false; }
-    for (let i = 0; i < 20 && this.pulso; i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 20 && this.pulso && this.de(w) === id; i++) await new Promise((r) => setTimeout(r, 100));
     return !this.pulso;
   }
   /** Freio: cada ligação tem uma cota por segundo de recados e de bytes de carona. */
@@ -96,7 +100,7 @@ export class Sala {
     else if (d.t === "mostra" && id === 1) { const s = await this.ctx.storage.get("s"); if (s) await vitrine(this.env).fetch("https://sala/poe", { method: "POST", body: JSON.stringify({ c: s.c, v: s.v, p: s.p, d: d.d }) }); }
     else if (d.t === "tira" && id === 1) for (const x of this.ctx.getWebSockets(`${+d.a}`)) { if (+d.a > 1) this.fecha(x, FIM.encerrada, "Você saiu da sala."); }
     else if (d.t === "fecha" && id === 1) await this.acaba("A sala foi encerrada.");
-    else if (d.t === "tchau") { this.fecha(w, 1000, ""); this.avisa(id); if (id === 1) await this.ctx.storage.setAlarm(Date.now() + 90e3); }      // quem abriu saiu: alguém da sala tem minuto e meio para assumir
+    else if (d.t === "tchau") { this.fecha(w, 1000, ""); this.avisa(id); if (id === 1) await this.ctx.storage.setAlarm(Date.now() + SEM_DONO); }      // quem abriu saiu: alguém da sala ainda pode assumir
   }
   /** Pacotes de corrida: [destino, tamanho, bytes] em fila. Cada destinatário recebe os seus num só envio, com o remetente no lugar do destino. */
   carona(id, m) {
@@ -109,17 +113,17 @@ export class Sala {
     }
   }
   avisa(id) { for (const w of this.ctx.getWebSockets("1")) if (this.de(w) === 1 && id > 1) try { w.send(JSON.stringify({ t: "sai", id })); } catch { /* caiu agora */ } }
-  async webSocketClose(w) { const id = this.de(w); if (!id) return; w.serializeAttachment({ id: 0 }); try { w.close(1000, ""); } catch { /* já fechada */ } this.avisa(id); if (id === 1) await this.ctx.storage.setAlarm(Date.now() + 90e3); }
+  async webSocketClose(w) { const id = this.de(w); if (!id) return; w.serializeAttachment({ id: 0 }); try { w.close(1000, ""); } catch { /* já fechada */ } this.avisa(id); if (id === 1) await this.ctx.storage.setAlarm(Date.now() + SEM_DONO); }
   async webSocketError(w) { await this.webSocketClose(w); }
   async acaba(m) {
     const s = await this.ctx.storage.get("s"); for (const w of this.ctx.getWebSockets()) this.fecha(w, FIM.encerrada, m);
     if (s) await vitrine(this.env).fetch("https://sala/poe", { method: "POST", body: JSON.stringify({ c: s.c, d: null }) }); await this.ctx.storage.deleteAll(); await this.ctx.storage.deleteAlarm();
   }
-  /** Sala sem dono há minuto e meio, ou aberta há horas sem ninguém: apaga. */
+  /** Sala sem dono há um quarto de hora: apaga. */
   async alarm() { if (this.ctx.getWebSockets("1").some((w) => this.de(w) === 1)) return this.ctx.storage.setAlarm(Date.now() + 6 * 3600e3); await this.acaba("A sala foi encerrada."); }
 
   // ---- os endereços de apoio
-  stun() { return (this.env.STUN || "stun.cloudflare.com:3478,stun.l.google.com:19302").split(",").map((x) => x.trim()).filter(Boolean); }
+  stun() { return (this.env.STUN || "stun.cloudflare.com:3478,stun.l.google.com:19302,stun.cloudflare.com:443").split(",").map((x) => x.trim()).filter(Boolean); }
   /** Uma senha de duas horas para o repassador (TURN): da Cloudflare, com a chave guardada em segredo, ou de um coturn próprio. */
   async turn() {
     const e = this.env; if (this.senhas && Date.now() < this.senhas.ate) return this.senhas.l; let l = [];

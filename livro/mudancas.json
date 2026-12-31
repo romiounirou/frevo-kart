@@ -283,5 +283,13 @@
    "rede_salas.jpg",
    "rede_placar.jpg"
   ]
+ },
+ {
+  "quando": "31/12/2026",
+  "titulo": "Uma sala, cinco letras",
+  "texto": "Quem está em outra casa entra na sala com um código de cinco letras, sem mexer no roteador. Se quem abriu a sala sai ou cai, outra pessoa assume e a corrida continua. Quem caiu volta para o próprio kart.",
+  "imagens": [
+   "mudanca_35_uma_sala_cinco_letras_1.png"
+  ]
  }
 ]

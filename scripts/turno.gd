@@ -53,8 +53,10 @@ func _escreve(b: PackedByteArray) -> void:
 	if _u: _u.put_packet(b)
 	elif _tls: _tls.put_data(b)
 	elif _tcp: _tcp.put_data(b)
-func _le_tcp() -> Array:      # junta o que veio e corta em mensagens inteiras
+func _le_tcp() -> Array:
 	var s: StreamPeer = _tls if _tls else _tcp; var n := s.get_available_bytes(); if n > 0: _resto.append_array(s.get_partial_data(n)[1])
+	return _fatia()
+func _fatia() -> Array:      # corta o que já veio em mensagens inteiras
 	var r := []; var i := 0
 	while _resto.size() - i >= 4:
 		var t := Stun._r16(_resto, i + 2); var tam := 20 + t if _resto[i] < 4 else 4 + (t + 3 & ~3)

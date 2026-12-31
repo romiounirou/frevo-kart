@@ -1,38 +1,65 @@
 extends Node
+const MAL := preload("res://testes/malcriado.gd")
 ## Um participante de uma sala de teste. Sozinho não prova nada: quem abre vários ao mesmo tempo e compara o que cada um viu é testes/rede.py.
 ## -- --papel=dono|convidado --ip=127.0.0.1 --porta=24810 --modo=rapida --corre=santo_amaro --quantos=3 --metros=500 --quem=mel --diario=/pasta/a.json
+## --volta reabre o jogo que caiu e volta para a corrida; --sala_larga e --fim_larga saem quando a sala está cheia e quando o placar aparece.
 ## --cai=8 desliga o aparelho da tomada aos 8 s de corrida; --some, enquanto a rua ainda carrega; --larga=8 sai pelo menu; --etapas=2 corre de novo; --chega=12 entra na sala atrasado; --versao=0.1 finge outra versão.
 var a := {}; var d := {"fotos": [], "avisos": [], "placares": [], "eventos": []}; var c: Node; var visto := {}; var _tl := 0.0; var etapas := 1; var fechou := 0; var t_ini := 0; var _guarda := {}
 func _ready() -> void:
 	if Jogo.args.has("cena"): get_tree().change_scene_to_file.call_deferred("res://testes/%s.tscn" % Jogo.args.cena); return      # o jogo empacotado só abre por aqui (tools/pacote_teste.sh); --cena=placar leva a outro teste
 	process_mode = PROCESS_MODE_ALWAYS; a = Jogo.args.duplicate(); Jogo.args.clear(); Jogo.args["auto"] = "1"; if a.has("movel"): Jogo.args["movel"] = "1"; Engine.physics_ticks_per_second = 60; Engine.max_physics_steps_per_frame = 8
-	get_tree().current_scene = null; Engine.max_fps = 60; t_ini = Time.get_ticks_msec(); etapas = int(a.get("etapas", "1")); _guarda = Jogo.cfg.duplicate(true); Jogo.cfg.tudo = true; Jogo.cfg.viu_abertura = true
+	get_tree().current_scene = null; Engine.max_fps = 60; t_ini = Time.get_ticks_msec(); etapas = int(a.get("etapas", "1")); _guarda = Jogo.cfg.duplicate(true); Jogo.cfg.tudo = true; Jogo.cfg.viu_abertura = true; Jogo.args["endereco_em"] = "http://127.0.0.1:9/nada"; Jogo.cfg.servico_visto = ""
+	Jogo.cfg.servico = a.get("servico", ""); Jogo.cfg.sala_acesso = a.get("acesso", "codigo")      # com --servico, a sala fica também na internet, e quem vem de fora entra pelo código que o dono deixa em --codigo_em
 	if a.has("versao"): ProjectSettings.set_setting("application/config/version", a.versao)
 	if a.has("fotos"): Jogo.cfg.qualidade = int(a.get("qual", "1"))
 	Jogo.piloto = a.get("quem", "passista"); Jogo.cfg.apelido = a.get("nome", "")
-	Rede.caiu.connect(func(m: String): evento("caiu: " + m); if not a.has("cai") and a.papel == "convidado": fim())
+	Rede.caiu.connect(func(m: String): evento("caiu: " + m); if not a.has("cai") and a.papel == "convidado": fim()); Rede.virou.connect(func(m: String): evento("virou: %s%s" % [m, " (cuido da sala, era %d)" % Rede.era if Rede.dono() else ""]); if a.has("chega") and Rede.dono() and Rede.gente.size() == 1: fim())      # quem chegou no meio e viu todo mundo ir embora
 	if a.has("procura_em"): Rede.porta_procura = int(a.procura_em)
 	if a.has("menu"): _pelo_menu(); return
 	if a.has("procura"): Rede.procura(true); while Rede.salas.is_empty() and seg() < 20.0: await get_tree().process_frame
 	if a.has("procura"): var s: Array = Rede.salas.values(); evento("achou %d sala: %s" % [s.size(), s[0].nome if s.size() else "nenhuma"]); if s.size(): a.ip = s[0].ip; a.porta = str(s[0].porta)
-	if a.papel == "dono": _dono()
+	if a.has("volta"): _de_volta()
+	elif a.papel == "dono": _dono()
 	else: _convidado()
 func seg() -> float: return (Time.get_ticks_msec() - t_ini) / 1000.0
 func evento(x: String) -> void: d.eventos.append([snappedf(seg(), .01), x]); print("%s %.1f s: %s" % [a.get("nome", a.papel), seg(), x])
 func _dono() -> void:
 	Jogo.modo = a.get("modo", "rapida"); Jogo.pista = a.get("corre", "santo_amaro"); Jogo.classe = int(a.get("moto", "2")); Jogo.copa_qual = int(a.get("copa", "0"))
-	evento("sala aberta na porta %d" % Rede.porta if Rede.abre(int(a.get("porta", str(Rede.PORTA))), a.has("anuncia")) else "não abriu: " + Rede.ultimo); Rede.ajusta({"maquina": a.get("maquina", "1") == "1"})
+	evento("sala aberta na porta %d" % Rede.porta if Rede.abre(int(a.get("porta", str(Rede.PORTA))), a.has("anuncia")) else "não abriu: " + Rede.ultimo); Rede.ajusta({"maquina": a.get("maquina", "1") == "1"}); _escreve_codigo()
 	while Rede.gente.size() < int(a.get("quantos", "2")) or not Rede.todos_prontos(): await get_tree().process_frame; if seg() > 60.0: evento("ninguém veio"); fim(); return
+	if a.has("sala_larga"): evento("saiu da sala antes da largada"); await get_tree().create_timer(1.0).timeout; Rede.sai(); await get_tree().create_timer(1.0).timeout; fim(); return
 	evento("todos prontos: " + ", ".join(Rede.gente.values().map(func(g): return "%s de %s" % [g.nome, g.piloto]))); Rede.comeca()
+func _escreve_codigo() -> void:
+	if not a.has("codigo_em"): return
+	while Rede.sala.get("codigo", "") == "": await get_tree().process_frame; if not Rede.ativa() or seg() > 30.0: evento("o serviço não deu código: " + str(Rede._tom.na_internet() if Rede._tom else {})); return
+	evento("código " + Rede.sala.codigo); var f := FileAccess.open(a.codigo_em + ".novo", FileAccess.WRITE); f.store_string(Rede.sala.codigo); f.close(); DirAccess.rename_absolute(a.codigo_em + ".novo", a.codigo_em)
+## Bate na sala: pelo código, pela lista das salas abertas a qualquer pessoa ou pelo endereço.
+func _bate() -> bool:
+	if not a.has("codigo_em"): return Rede.entra(a.get("ip", "127.0.0.1"), int(a.get("porta", str(Rede.PORTA))))
+	while not FileAccess.file_exists(a.codigo_em): await get_tree().process_frame; if seg() > 40.0: return false
+	if a.get("acesso", "") != "todos" or a.has("chega"): return Rede.entra_codigo(FileAccess.get_file_as_string(a.codigo_em))
+	Rede.procura(true)
+	while Rede.salas.is_empty() and seg() < 40.0: Rede.busca_publicas(); await get_tree().create_timer(.5).timeout
+	if Rede.salas.is_empty(): evento("nenhuma sala na lista"); return false
+	var s: Dictionary = Rede.salas.values()[0]; evento("na lista: %s, %d pessoa(s), %s" % [s.nome, s.gente, s.pista]); return Rede.entra_codigo(s.codigo)
 func _convidado() -> void:
 	if a.has("chega"): await get_tree().create_timer(float(a.chega)).timeout
 	while true:      # insiste até a sala existir
-		if not Rede.entra(a.get("ip", "127.0.0.1"), int(a.get("porta", str(Rede.PORTA)))): evento(Rede.ultimo); fim(); return
+		if not await _bate(): evento(Rede.ultimo); fim(); return
 		while Rede.fase_atual() == "entrando": await get_tree().process_frame
 		if Rede.ativa() or a.has("versao") or a.has("uma_vez") or seg() > 40.0: break
-	if Rede.ativa(): evento("entrou como %s" % Rede.gente[Rede.eu()].piloto); Rede.muda_eu({"pronto": true})
+	if not Rede.ativa(): evento("ficou de fora: " + Rede.ultimo); fim(); return
+	evento("entrou como %s" % Rede.gente[Rede.eu()].piloto); Rede.muda_eu({"pronto": true}); await Rede.virou
+	while a.has("herdeiro") and Rede.numero == 0:      # a sala ficou com alguém daqui antes da primeira largada: quem assumiu espera os outros e larga
+		await get_tree().create_timer(.5).timeout; if not Rede.dono(): Rede.muda_eu({"pronto": true})
+		elif Rede._aqui().size() >= int(a.herdeiro) and Rede.todos_prontos(): evento("todos prontos de novo"); Rede.comeca()
+## O jogo fechou no meio da corrida e foi aberto de novo.
+func _de_volta() -> void:
+	await get_tree().create_timer(.5).timeout; evento("voltando" if Rede.retorna() else "não havia para onde voltar"); while Rede.fase_atual() == "entrando": await get_tree().process_frame
+	if Rede.ativa(): evento("de volta à sala como %s" % Rede.gente[Rede.eu()].piloto)
 	else: evento("ficou de fora: " + Rede.ultimo); fim()
 func _process(_d: float) -> void:
+	if a.has("malcriado") and Rede.ativa() and seg() > 4.0: MAL.apronta(Rede.dono())      # manda o que o jogo nunca mandaria, o tempo todo
 	var r := Rede.corrida
 	if r == null: return
 	if r.c != c:
@@ -41,14 +68,19 @@ func _process(_d: float) -> void:
 		if a.has("some"): evento("sumiu com a rua carregando"); grava(); OS.kill(OS.get_process_id())
 		if a.has("vez"): c.vez_elim = float(a.vez); c.dura = float(a.vez)
 	if a.has("fotos"): _fotos(r)
+	if a.has("marca") and r.tj > float(a.marca): a.erase("marca"); evento("marca")      # quem abriu este jogo espera por isto para mexer na rede dele
 	if a.has("cai") and r.tj > float(a.cai): evento("saiu da tomada"); grava(); OS.kill(OS.get_process_id())
+	if a.has("cai_dono") and Rede.dono() and Rede.era == 1 and r.tj > float(a.cai_dono): evento("saiu da tomada"); grava(); OS.kill(OS.get_process_id())
 	if a.has("larga") and r.tj > float(a.larga): evento("saiu pelo menu"); a.erase("larga"); c.hud._larga_sala(); get_tree().create_timer(2.5).timeout.connect(fim); return
 	if r.tj > 0.0 and r.T.is_empty():
 		_tl -= _d
-		if _tl <= 0.0 and Rede.gente.keys().any(func(q): return Rede.mudo(q) > .4 and (q == 1 or Rede.dono())): _tl = .05; d.surdo = d.get("surdo", 0.0) + .05      # sem rede não há o que comparar
-		if _tl <= 0.0: _tl = .05; var o := []; for k: Kart in c.karts: o.append([k.n, not k.remoto, snappedf(k.global_position.x, .01), snappedf(k.global_position.z, .01), snappedf(k.vel, .01), k.lugar, snappedf(k.yaw, .001)]); d.fotos.append([snappedf(r.tj, .0001), o, fechou])
+		if _tl <= 0.0 and (Rede.resgate or Rede.gente.keys().any(func(q): return Rede.mudo(q) > .4 and (q == 1 or Rede.dono()))): _tl = .05; d.surdo = d.get("surdo", 0.0) + .05      # sem rede não há o que comparar
+		if _tl <= 0.0: _tl = .05; var o := []; for k: Kart in c.karts: if not k.fora_jogo: o.append([k.n, not k.remoto, snappedf(k.global_position.x, .01), snappedf(k.global_position.z, .01), snappedf(k.vel, .01), k.lugar, snappedf(k.yaw, .001)]); d.fotos.append([snappedf(r.tj, .0001), o, fechou])
 		if a.has("golpes") and fmod(r.tj, 6.0) < .02: c.eu.frevo = 1.0; c.especial(c.eu)
-	if r.T.size() and not visto.has("T"): visto["T"] = 1; d.placares.append(r.T.map(func(q): return [q[0], snappedf(q[1], .001), q[4], q[5], q[6], q[7]])); d.saltos = r.saltos; evento("placar: " + ", ".join(r.T.map(func(q): return "%s %s" % [q[5], q[4]]))); d.meu_lugar = c.eu.lugar; d.rtt = Rede.rtt
+	if a.has("servico") and Rede._tom and Rede._tom.tunel and r.tj > 2.0:      # quantas mensagens por segundo a carona gasta da cota do serviço
+		if not visto.has("carona"): visto["carona"] = [Rede._tom.tunel.posto.lotes, r.tj]
+		elif r.T.size() and visto.carona and Rede._tom.tunel.posto.lotes > visto.carona[0] + 20: evento("carona: %.0f mensagens por segundo" % ((Rede._tom.tunel.posto.lotes - visto.carona[0]) / (r.tj - visto.carona[1]))); visto.carona = null
+	if r.T.size() and not visto.has("T"): visto["T"] = 1; d.placares.append(r.T.map(func(q): return [q[0], snappedf(q[1], .001), q[4], q[5], q[6], q[7]])); d.saltos = r.saltos; evento("placar: " + ", ".join(r.T.map(func(q): return "%s %s" % [q[5], q[4]]))); d.meu_lugar = c.eu.lugar; d.rtt = Rede.rtt; d.era = Rede.era; if Rede.dono() and a.has("servico"): evento("caminhos: " + ", ".join(Rede._aqui().map(func(q): return "%s %s %d ms" % [Rede.gente[q].nome, Rede.gente[q].via, roundi(Rede.gente[q].rtt * 1000.0)])))
 	if c.mostrou and not visto.has("fim"): visto["fim"] = 1; _acabou()
 # ------------------------------------------------------------------ fotos do painel: o 3D só desenha na hora do clique, para o relógio da corrida não esperar
 var _clic := false; var _tirou := {}
@@ -67,8 +99,10 @@ func _acabou() -> void:
 	while _clic: await get_tree().process_frame
 	fechou += 1; d.pontos = Jogo.copa_pontos.duplicate(); evento("resultado na tela")
 	if a.has("menu"): _depois_da_corrida(); return
-	if fechou >= etapas: await get_tree().create_timer(1.5 if a.papel == "dono" else 1.0).timeout; fim(); return
-	if a.papel == "dono":
+	if a.has("fim_larga"): evento("saiu com o placar na tela"); await get_tree().create_timer(1.0).timeout; c.hud._larga_sala(); await get_tree().create_timer(1.0).timeout; fim(); return
+	if fechou >= etapas: await get_tree().create_timer(1.5 if Rede.dono() else 1.0).timeout; fim(); return
+	if a.has("herdeiro"): while not Rede.dono() or Rede._aqui().size() < int(a.herdeiro): await get_tree().process_frame; if Rede.corrida == null or Rede.corrida.T.is_empty(): return
+	if Rede.dono():
 		await get_tree().create_timer(1.0).timeout
 		if Jogo.modo == "copa": Rede.leva("etapa")
 		else: Rede.comeca()
@@ -87,7 +121,13 @@ func _pelo_menu() -> void:
 	await get_tree().process_frame; reparent(get_tree().root); get_tree().current_scene = null; Jogo.modo = a.get("modo", "rapida"); Jogo.pista = a.get("corre", "santo_amaro"); Jogo.classe = 2; get_tree().change_scene_to_file("res://cenas/menu.tscn"); await _quadros(12)
 	for b in get_tree().current_scene.find_children("*", "Button", true, false): if b.text == "Jogar em rede": b.pressed.emit()
 	var r := await _espera("TelaRede") as TelaRede; if r == null: return
-	if a.papel == "dono": r.aperta("abre", Vector2.ZERO)
+	if a.papel == "dono": r.aperta("abre", Vector2.ZERO); _escreve_codigo()
+	elif a.has("codigo_em"):      # pela internet: digita o código, letra por letra
+		while not FileAccess.file_exists(a.codigo_em) and seg() < 40.0: await get_tree().process_frame
+		await _quadros(6); r.aperta("codigo", Vector2.ZERO); await _quadros(6)
+		for l in FileAccess.get_file_as_string(a.codigo_em).to_lower():
+			var e := InputEventKey.new(); e.unicode = l.unicode_at(0); e.keycode = l.to_upper().unicode_at(0) as Key; e.pressed = true; Input.parse_input_event(e); await _quadros(2); e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await _quadros(2)
+		evento("digitou %s" % (r._tec.texto if r._tec else "nada")); if r._tec: r._tec._faz("ok")
 	else:
 		while Rede.salas.is_empty() and seg() < 40.0: await get_tree().process_frame
 		evento("achou %d sala" % Rede.salas.size()); r.aperta("sala0", Vector2.ZERO)

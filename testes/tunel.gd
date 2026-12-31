@@ -30,4 +30,4 @@ func _process(_d: float) -> bool:
 		if p.size() and p.erro != "" and not r.has("erro"): r["erro"] = p.erro
 	OS.delay_msec(8)
 	if ag < fim: return false
-	r.rtt = snappedf(t.volta * 1000, .1); r["nome"] = nome; r["gente"] = pares.size(); r["mandou"] = falou; t.close(); print("\n#", JSON.stringify(r)); return true
+	r.rtt = snappedf(t.volta * 1000, .1); r["nome"] = nome; r["gente"] = pares.size(); r["mandou"] = falou; t.close(); Porteiro.varre(true); print("\n#", JSON.stringify(r)); return true

@@ -19,11 +19,12 @@ class Nuvem:
         if turn:
             e["TURN_URLS"] = f"turn:{NS[1]}:3478?transport=udp,turn:{NS[1]}:3478?transport=tcp"; e["TURN_SEGREDO"] = "frevo"
             self.poe(["turnserver", "-n", f"--listening-ip={NS[1]}", f"--relay-ip={NS[1]}", "--listening-port=3478", "--use-auth-secret", "--static-auth-secret=frevo", "--realm=casa", "--no-tls", "--no-dtls", "--no-cli", "--log-file=stdout", "--simple-log", f"--userdb={self.dir}/u.db", "--pidfile="], "turn", e)
-        self.poe(["node", RAIZ + "/servico/em_casa.mjs", "8787"], "servico", e); self.e = e
+        self.e = e; self.sobe()
         for _ in range(100):
             if "no ar" in open(self.dir + "/servico.txt").read(): return
             time.sleep(.05)
         raise SystemExit("o serviço não subiu: " + open(self.dir + "/servico.txt").read())
+    def sobe(self): return self.poe(["node", RAIZ + "/servico/em_casa.mjs", "8787"], "servico", self.e)
     def poe(self, cmd, nome, e): p = subprocess.Popen(self.ap.dentro(cmd), stdout=open(f"{self.dir}/{nome}.txt", "w"), stderr=subprocess.STDOUT, env=e, cwd="/"); self.ps.append(p); return p
     def fecha(self):
         for p in self.ps: p.terminate()
@@ -82,6 +83,18 @@ def muda(a, dono=False):
         le(d)
     finally: nuv.fecha(); net.fecha()
     return ruim
+def upnp(a):
+    """O roteador que abre a porta a pedido (UPnP) faz passar direto o que sem ele daria a volta; o que recusa, ou que está atrás de uma operadora, não atrapalha."""
+    net = Internet(); nuv = Nuvem(net, True); net.liga(); ruim = 0; T = [("porta+upnp", "simetrico", "direta"), ("simetrico+upnp", "cgnat", "direta"), ("simetrico", "porta+upnp", "direta"), ("porta+nega", "simetrico", "turno"), ("cgnat+upnp", "cgnat_mau", "turno")]; L = []
+    try:
+        for i, (d, c, q) in enumerate(T):
+            sala = f"{nuv.dir}/u{i}.txt"; cd = net.casa("fibra", d); cc = net.casa("fibra", c); L.append((d, c, q, cd, cc, fio(net.aparelho(f"d{i}", cd), "dono", sala, a.tempo + 4, True), fio(net.aparelho(f"c{i}", cc), "convidado", sala, a.tempo + 1)))
+        for d, c, q, cd, cc, pd, pc in L:
+            r = le(pc); le(pd); f = [x for x in (cd, cc) if hasattr(x, "pedidos")]; ped = [y for x in f for y in x.pedidos[1:]]; abriu = sum(y.startswith("abre") for y in ped); fechou = sum(y.startswith("fecha") for y in ped); ok = r["por"] == q and r["saiu"] == 0 and r["vieram"] > 60 and abriu == fechou and (abriu > 0) == (q == "direta"); ruim += not ok
+            print("ok    " if ok else "FALHOU", f"dono {d:15} convidado {c:12} esperado {q:7} veio {r['por'] or 'nada':7} caminhos {r['vai']}; no roteador: {'; '.join(ped) or 'nenhum pedido'}", flush=True)
+            if not ok and a.log: print("\n".join(r["log"].splitlines()[-25:]))
+    finally: nuv.fecha(); net.fecha()
+    return ruim
 if __name__ == "__main__":
     p = argparse.ArgumentParser(); p.add_argument("--so", default=""); p.add_argument("--caso", default="pares"); p.add_argument("--acesso", default="fibra"); p.add_argument("--tempo", type=float, default=9); p.add_argument("--lote", type=int, default=2); p.add_argument("--sem_turn", action="store_true"); p.add_argument("--sem_carona", action="store_true"); p.add_argument("--diz", action="store_true"); p.add_argument("--log", action="store_true"); a = p.parse_args()
-    t = time.time(); r = {"pares": pares, "muda": muda, "muda_dono": muda_dono}[a.caso](a); print(f"TÚNEL ({a.caso}): {'PASSOU' if not r else f'FALHOU ({r})'} em {time.time() - t:.0f} s"); sys.exit(r > 0)
+    t = time.time(); r = {"pares": pares, "muda": muda, "muda_dono": muda_dono, "upnp": upnp}[a.caso](a); print(f"TÚNEL ({a.caso}): {'PASSOU' if not r else f'FALHOU ({r})'} em {time.time() - t:.0f} s"); sys.exit(r > 0)

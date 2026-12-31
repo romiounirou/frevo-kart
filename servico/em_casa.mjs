@@ -3,7 +3,7 @@
 // Ele imita o pedacinho da Cloudflare de que o src/index.js precisa e ainda responde ao STUN (UDP 3478), que diz a cada aparelho qual é o endereço dele visto de fora.
 // Para o mundo alcançar esta máquina, a porta escolhida (TCP) e a 3478 (UDP) têm de estar abertas no roteador, e o endereço dela tem de ser público.
 // Variáveis: PORTA_STUN, IP_STUN, STUN, TURN_URLS, TURN_SEGREDO (coturn com static-auth-secret), CARONA=nao, CERTIFICADO e CHAVE (arquivos, para https).
-import http from "node:http"; import https from "node:https"; import dgram from "node:dgram"; import { createHash } from "node:crypto"; import { readFileSync } from "node:fs";
+import http from "node:http"; import https from "node:https"; import dgram from "node:dgram"; import { createHash } from "node:crypto"; import { readFileSync, realpathSync } from "node:fs"; import { pathToFileURL } from "node:url";
 
 // ---------------------------------------------------------------- WebSocket (RFC 6455): o bastante para o jogo e para navegadores
 class Tomada {
@@ -76,7 +76,7 @@ export function stun(porta = 3478, ip = "0.0.0.0") {
   s.on("message", (b, d) => { if (b.length < 20 || b.readUInt16BE(0) !== 1 || b.readUInt32BE(4) !== 0x2112A442) return; const r = Buffer.alloc(32); r.writeUInt16BE(0x0101, 0); r.writeUInt16BE(12, 2); b.copy(r, 4, 4, 20); r.writeUInt16BE(0x0020, 20); r.writeUInt16BE(8, 22); r[25] = 1; r.writeUInt16BE(d.port ^ 0x2112, 26); d.address.split(".").forEach((x, i) => { r[28 + i] = x ^ r[4 + i]; }); s.send(r, d.port, d.address); });
   s.bind(porta, ip); return s;
 }
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const porta = +(process.argv[2] || process.env.PORTA || 8787); const ps = +(process.env.PORTA_STUN || 3478); await serve(porta); if (ps) stun(ps, process.env.IP_STUN || "0.0.0.0");
   console.log(`Serviço de códigos do Frevo Kart no ar: porta ${porta} (TCP)${ps ? ` e ${ps} (UDP)` : ""}`);
 }

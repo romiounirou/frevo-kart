@@ -306,7 +306,7 @@ func _tira(k: Kart, frase: String) -> void:
 	k.fora_jogo = true; k.t_fora = t; Som.narra("eliminado", 1); _ordem_fora += 1; k.set_meta("ordem", _ordem_fora); k.item = ""; k.vel = 0.0; efe.estoura("fumo", k.global_position + Vector3.UP * .5); efe.estoura("fogos", k.global_position + Vector3.UP * .8); k.visible = false; k.silencia(); Som.toca("batida", .8)
 	for q in jogs: q.hud.aviso(frase % nome(k) if q.k != k else "Você está fora!")
 	if rd:      # quem saiu assiste aos outros; só o dono encerra, quando sobra um kart ou nenhuma pessoa
-		if Rede.dono() and (_vivos().size() <= 1 or not _vivos().any(func(v): return v.pessoa)): _encerra()
+		if Rede.dono() and (_vivos().size() <= 1 or not Rede.volta_ja() and not _vivos().any(func(v): return v.pessoa)): _encerra()
 		return
 	var hv := humanos.filter(func(h): return not h.fora_jogo)
 	if _vivos().size() <= 1 or hv.is_empty(): _encerra()

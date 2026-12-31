@@ -13,6 +13,7 @@ func _rot(txt: String, tam: int, x: float, y: float, r: Rect2, al := HORIZONTAL_
 	var l := Visual.rotulo(txt, tam, cor, tit, cont); l.horizontal_alignment = al; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; _jogo.add_child(l); _anc(l, x, y, r); return l
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; theme = Visual.tema(); process_mode = PROCESS_MODE_ALWAYS
+	if corrida.rd: Rede.virou.connect(_virou)
 	_jogo = Control.new(); _jogo.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _jogo.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_jogo); _jogo.visible = false
 	for i in ITENS: _icones[i] = _icone(i)
 	_pn = Control.new(); _pn.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _pn.mouse_filter = MOUSE_FILTER_IGNORE; _jogo.add_child(_pn); _pn.draw.connect(_des_painel)
@@ -46,8 +47,10 @@ func _des_painel() -> void:
 	if corrida.rd: _des_rede(z)
 ## Em rede: quem a câmera acompanha, quem falta chegar e se a sala parou de responder.
 func _des_rede(z: Vector2) -> void:
-	var rd: CorridaRede = corrida.rd; var L := []; var f := rd.fecha_em(); var mu := Rede.mudo(1)
-	if mu > 1.5: L.append(["Sem sinal da sala há %d s" % int(mu), 30, Color("#ff8a7a")])
+	var rd: CorridaRede = corrida.rd; var L := []; var f := rd.fecha_em(); var mu := Rede.mudo(1); var g := Rede.resgate
+	if g and not g.dono: L.append(["Procurando a sala" + ".".repeat(int(Time.get_ticks_msec() * .002) % 4), 28, Color("#ff8a7a")]); L.append(["A corrida continua, e seu lugar está guardado.", 21, Color.WHITE])
+	elif g and g.seg() < 60.0: L.append(["Sem sinal dos outros. A corrida continua.", 22, Color("#ff8a7a")])
+	elif mu > 1.5: L.append(["Sem sinal da sala há %d s" % int(mu), 30, Color("#ff8a7a")])
 	if eu.fim or eu.fora_jogo:
 		if rd.vendo and rd.vendo != eu: L.append(["Assistindo a " + corrida.nome(rd.vendo), 32, Des.OURO])
 		var n := rd.na_pista().map(func(k): return corrida.nome(k)); if n.size() and Jogo.modo in ["rapida", "copa"]: L.append(["Ainda na rua: " + ", ".join(n), 22, Color.WHITE])
@@ -229,8 +232,13 @@ func _pausa_rede() -> void:
 	corrida.menu = true; var p := _painel(430); _pausa = p[0]; var v: VBoxContainer = p[1]; _letreiro(v, "Menu", 62, Des.OURO); var s := Visual.rotulo("A corrida continua para todo mundo.", 21, Color.WHITE, false, 7); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(s)
 	var b := _botao("Continuar", pausa); v.add_child(b); v.add_child(_botao("Opções", _abre_opcoes))
 	if Rede.dono(): v.add_child(_botao("Todos para a sala", func(): Rede.leva("sala")))
-	v.add_child(_botao("Fechar a sala" if Rede.dono() else "Sair da sala", _larga_sala)); b.grab_focus()
+	v.add_child(_botao("Sair da sala", _larga_sala)); b.grab_focus()
 func _larga_sala() -> void: Rede.sai(); Jogo.ir_menu()
+## A sala mudou de mãos, ou a ligação caiu ou voltou: o recado aparece e os botões do dono mudam de aparelho.
+func _virou(x: String) -> void:
+	if x != "" and not corrida.mostrou: aviso(x); _ta = 3.4
+	if _pausa and not _opc: _pausa.queue_free(); _pausa = null; _pausa_rede()
+	if _fr.size(): _monta_fim().grab_focus()
 ## O meio da pausa: na corrida, recomeçar; no mundo aberto, o mapa e a volta para a rua.
 func _meio(v: VBoxContainer) -> void:
 	var mu: Mundo = corrida.pista.mundo
@@ -294,13 +302,17 @@ func resultado(T: Array) -> void:
 	else: b = _botao("Correr de novo", func(): Jogo.ir_corrida())
 	hb.add_child(b); hb.add_child(_botao("Menu", func(): Jogo.ir_menu())); b.grab_focus(); _novidades(G.get("novos", []), b)
 ## Em rede quem escolhe o que vem depois é o dono da sala.
+var _fr := []                   # [fila de botões, linha de texto, é copa?]
 func _fim_rede(v: VBoxContainer, hb: HBoxContainer, copa: bool, G: Dictionary) -> void:
-	var b: Button
+	var s := Visual.rotulo("", 23, Color.WHITE, false, 7); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(s); v.move_child(s, hb.get_index()); _fr = [hb, s, copa]
+	var b := _monta_fim(); b.grab_focus(); _novidades(G.get("novos", []), b)
+func _monta_fim() -> Button:
+	var hb: HBoxContainer = _fr[0]; var s: Label = _fr[1]; var b: Button; s.visible = not Rede.dono()
+	for x in hb.get_children(): hb.remove_child(x); x.queue_free()
 	if Rede.dono():
-		b = _botao("Correr de novo", func(): Rede.comeca()) if not copa else _botao("Próxima etapa" if Jogo.copa_etapa < Jogo.copa_pistas().size() - 1 else "Ver o pódio", func(): Rede.leva("etapa")); hb.add_child(b); hb.add_child(_botao("Voltar para a sala", func(): Rede.leva("sala")))
-	else:
-		var s := Visual.rotulo("%s escolhe o que vem agora." % Rede.nome_de(1), 23, Color.WHITE, false, 7); s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(s); v.move_child(s, hb.get_index()); b = _botao("Sair da sala", _larga_sala); hb.add_child(b)
-	b.grab_focus(); _novidades(G.get("novos", []), b)
+		b = _botao("Correr de novo", func(): Rede.comeca()) if not _fr[2] else _botao("Próxima etapa" if Jogo.copa_etapa < Jogo.copa_pistas().size() - 1 else "Ver o pódio", func(): Rede.leva("etapa")); hb.add_child(b); hb.add_child(_botao("Voltar para a sala", func(): Rede.leva("sala")))
+	else: s.text = "%s escolhe o que vem agora." % Rede.nome_de(1) if Rede.resgate == null else "Procurando a sala..."; b = _botao("Sair da sala", _larga_sala); hb.add_child(b)
+	return b
 func _segue_carreira(p: Vector2i) -> void:      # dentro do capítulo segue direto; capítulo novo passa pelo mapa
 	if p.x != Jogo.carreira.x: Jogo.carreira = p; Jogo.na_carreira = true; Jogo.ir_menu(); return
 	Carreira.prepara(p.x, p.y); Jogo.ir_corrida()

@@ -90,7 +90,7 @@ func copa_pistas() -> Array: return COPAS[copa_qual][1]
 var copa_pontos := {}
 var copa_vit := {}              # etapas vencidas por cada um
 var copa_ult := {}              # lugar de cada um na última etapa
-var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "apelido": "", "sala_ip": "", "kart": {}, "tudo": false, "viu_abertura": false, "livre": {}, "conquistas": {}}
+var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "apelido": "", "sala_ip": "", "sala_acesso": "codigo", "servico": "", "servico_visto": "", "kart": {}, "tudo": false, "viu_abertura": false, "livre": {}, "conquistas": {}}
 var args := {}
 var _tela: CanvasLayer
 const LIVRES := ["recife_antigo", "treze_maio"]      # bairros do mundo aberto

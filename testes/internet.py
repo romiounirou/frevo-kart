@@ -9,7 +9,7 @@ o roteador com NAT, a operadora que divide um endereço entre várias casas (CGN
 
 Sozinho ele confere a si mesmo: python3 testes/internet.py
 """
-import os, sys, fcntl, struct, socket, select, heapq, time, random, threading, subprocess, itertools
+import os, sys, atexit, fcntl, struct, socket, select, heapq, time, random, threading, subprocess, itertools
 
 # ---------------------------------------------------------------- os caminhos: ida e volta de cada tipo de acesso, em ms, %, kbit/s
 # atraso: só de ida; treme: quanto varia; perde: % de pacotes; rajada: quantos somem juntos; engasgo: (de quantos em quantos segundos, por quantos ms) tudo para e depois chega de uma vez
@@ -121,42 +121,56 @@ class Casa:
         self.rede = f"192.168.{n}" if len(R["nats"]) else publico.rsplit(".", 1)[0]; self.nats = []
         for i, q in enumerate(R["nats"]): self.nats.append(Nat(publico if i == len(R["nats"]) - 1 else f"100.64.{n}.2", **q))      # de dentro para fora
         self.publico = publico
+    def fecha_porta(self, proto, de_fora): self.nats[0].fixas.pop((proto, de_fora), None)
     def abre_porta(self, proto, de_fora, ip, porta):
         """A porta aberta na mão (ou por UPnP) no roteador da casa. Com a operadora no meio, não adianta."""
         self.nats[0].fixas[(proto, de_fora)] = (ip, porta)
 
 class Aparelho:
-    def __init__(self, net, nome, casa=None, ips=()):
+    def __init__(self, net, nome, casa=None, ips=(), k=0):
         self.net = net; self.nome = nome; self.ns = f"fk{net.id}_{nome}"; self.casa = None; self.ip = ""; self.ips = list(ips); self.cortado = 0.0
         subprocess.run(["ip", "netns", "add", self.ns], check=True); self.fd = self._tun()
         for c in (["link", "set", "lo", "up"], ["link", "set", "placa", "up"]): subprocess.run(["ip", "-n", self.ns, *c], check=True)
-        if casa: self.muda(casa)
+        if casa: self.muda(casa, k)
         for x in self.ips: subprocess.run(["ip", "-n", self.ns, "addr", "add", x + "/32", "dev", "placa"], check=True)
         if self.ips: subprocess.run(["ip", "-n", self.ns, "route", "add", "default", "dev", "placa"], check=True)
     def _tun(self):
         eu = os.open("/proc/self/ns/net", os.O_RDONLY); la = os.open("/run/netns/" + self.ns, os.O_RDONLY); os.setns(la, os.CLONE_NEWNET)
         try: f = os.open("/dev/net/tun", os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC); fcntl.ioctl(f, 0x400454ca, struct.pack("16sH22x", b"placa", 0x0001 | 0x1000)); return f
         finally: os.setns(eu, os.CLONE_NEWNET); os.close(eu); os.close(la)
-    def muda(self, casa):
+    def muda(self, casa, k=0):
         """Sai de uma rede e entra em outra, como o celular que perde o Wi-Fi e passa para o 4G: o endereço muda e o que estava aberto fica para trás."""
         with self.net.trava:
             if self.casa: self.casa.gente.pop(self.ip, None)
-            self.casa = casa; k = 10 + len(casa.gente)
+            self.casa = casa; k = k or 10 + len(casa.gente)
             while f"{casa.rede}.{k}" in casa.gente: k += 1
             self.ip = casa.publico if not casa.nats else f"{casa.rede}.{k}"; casa.gente[self.ip] = self
         i = ["ip", "-n", self.ns]; subprocess.run([*i, "addr", "flush", "dev", "placa"], check=True)
-        subprocess.run([*i, "addr", "add", self.ip + "/24", "brd", "+", "dev", "placa"], check=True); subprocess.run([*i, "link", "set", "placa", "mtu", str(casa.sobe.mtu)], check=True); subprocess.run([*i, "route", "replace", "default", "dev", "placa"], check=True)
+        subprocess.run([*i, "addr", "add", self.ip + "/24", "brd", "+", "dev", "placa"], check=True); subprocess.run([*i, "link", "set", "placa", "multicast", "on", "mtu", str(casa.sobe.mtu)], check=True); subprocess.run([*i, "route", "replace", "default", "dev", "placa"], check=True)
     def corta(self, s): self.cortado = time.monotonic() + s
     def dentro(self, cmd): return ["ip", "netns", "exec", self.ns, *cmd]
 
 class Internet:
     _ids = itertools.count(1)
     def __init__(self, diz=False):
-        self.id = f"{os.getpid() % 10000}{next(self._ids)}"; self.trava = threading.RLock(); self.aps = {}; self.publicos = {}; self.fila = []; self.seq = itertools.count(); self.vai = False; self.diz = diz; self.n = 0; self.ep = select.epoll(); self.por_fd = {}; self.acorda = os.pipe(); self.ep.register(self.acorda[0], select.EPOLLIN); self.nuv = None; self.estorno = 0
+        self.id = f"{os.getpid() % 10000}{next(self._ids)}"; self.trava = threading.RLock(); self.aps = {}; self.publicos = {}; self.fila = []; self.seq = itertools.count(); self.vai = False; self.diz = diz; self.n = 0; self.ep = select.epoll(); self.por_fd = {}; self.acorda = os.pipe(); self.ep.register(self.acorda[0], select.EPOLLIN); self.nuv = None; self.estorno = 0; atexit.register(self.fecha)      # mesmo que o teste quebre no meio, nada fica para trás
     def nuvem(self, *ips): self.nuv = self._poe(Aparelho(self, "nuvem", ips=ips)); return self.nuv
     def _poe(self, a): self.aps[a.nome] = a; self.por_fd[a.fd] = a; self.ep.register(a.fd, select.EPOLLIN); return a
     def casa(self, acesso="fibra", roteador="porta", **k):
-        self.n += 1; p = f"203.0.{112 + self.n // 250}.{self.n % 250 + 1}"; c = Casa(self, self.n, acesso, roteador, p, **k); self.publicos[p] = c; return c
+        """roteador: um dos ROTEADORES; com "+upnp" no fim, ele abre portas a pedido; com "+nega", responde e recusa."""
+        self.n += 1; p = f"203.0.{112 + self.n // 250}.{self.n % 250 + 1}"; tipo, _, extra = roteador.partition("+"); c = Casa(self, self.n, acesso, tipo, p, **k); self.publicos[p] = c
+        if extra: self._upnp(c, extra == "nega")
+        return c
+    def _upnp(self, c, nega):
+        r = self._poe(Aparelho(self, f"rot{c.n}", c, k=1)); c.pedidos = []; pr = subprocess.Popen(r.dentro([sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/roteador.py", r.ip, c.nats[0].fora] + ["recusa"] * nega), stdout=subprocess.PIPE, text=True)
+        def le():
+            for l in pr.stdout:
+                x = l.split(); c.pedidos.append(l.strip())
+                with self.trava:
+                    if x[0] == "abre": c.abre_porta(17 if x[1] == "UDP" else 6, int(x[2]), x[3], int(x[4]))
+                    elif x[0] == "fecha": c.fecha_porta(17 if x[1] == "UDP" else 6, int(x[2]))
+        threading.Thread(target=le, daemon=True).start()
+        while not c.pedidos: time.sleep(.02)
     def aparelho(self, nome, casa): return self._poe(Aparelho(self, nome, casa))
     def liga(self): self.vai = True; self.fio = threading.Thread(target=self._roda, daemon=True); self.fio.start()
     def fecha(self):
@@ -193,10 +207,10 @@ class Internet:
         proto = p[9]; dst = socket.inet_ntoa(p[16:20]); c = a.casa
         if ag < a.cortado: return
         if a is self.nuv: return self._chega(p, ag, None)
-        if dst == "255.255.255.255" or dst == c.rede + ".255" or dst.startswith(c.rede + ".") and c.nats:      # na própria casa
+        if dst == "255.255.255.255" or dst == c.rede + ".255" or dst == "239.255.255.250" or dst.startswith(c.rede + ".") and c.nats:      # na própria casa
             if c.isolada: return
             for ip, b in list(c.gente.items()):
-                if b is not a and (dst.endswith(".255") or ip == dst): self._marca(ag + random.uniform(.001, .004), self._escreve, b, bytes(p))
+                if b is not a and (dst.endswith(".255") or dst[:4] == "239." or ip == dst): self._marca(ag + random.uniform(.001, .004), self._escreve, b, bytes(p))
             return
         if proto not in (6, 17) or ag < c.cortada or proto == 17 and not c.udp: return
         ihl = (p[0] & 15) * 4; sport, dport = struct.unpack("!HH", p[ihl:ihl + 4]); src = socket.inet_ntoa(p[12:16])

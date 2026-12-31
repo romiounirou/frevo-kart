@@ -1,12 +1,14 @@
 class_name Posto extends RefCounted
 ## A conversa com o serviço de códigos (pasta servico/). Ele dá um código à sala, apresenta os aparelhos uns aos outros e sai do caminho.
 ## Se nem o repassador servir, os próprios dados da corrida pegam carona aqui: é mais lento, mas passa em qualquer rede que abra uma página de internet.
+const NAO_ACHEI := 4404; const ENCERRADA := 4410; const TROCOU := 4412; const DONO_VIVO := 4423
 var estado := "ligando"         # "ligando", "dentro", "caiu" (tenta de novo) ou "fim" (não adianta insistir)
 var porque := ""                # o recado de quando acabou
+var fim := 0                    # e o número dele: 4404 não achei, 4410 encerrada, 4412 outra pessoa assumiu, 4423 o dono continua lá…
 var vem := []                   # mensagens: Dictionary (recado) ou [de, bytes] (carona)
 var codigo := ""; var segredo := ""; var eu := 0
 var nasceu := 0                 # quando a sala foi aceita pela última vez
-var _s: WebSocketPeer; var _url := ""; var _q := {}; var _dono := false; var _ini := 0; var _tenta := 0; var _pausa := 0; var _tping := 0; var _ouvi := 0; var _lote := PackedByteArray(); var _guarda := []
+var _s: WebSocketPeer; var _url := ""; var _q := {}; var _dono := false; var _ini := 0; var _tenta := 0; var _pausa := 0; var _tping := 0; var _ouvi := 0; var _lote := PackedByteArray(); var _guarda := []; var _foi_lote := 0; var lotes := 0      # lotes: quantas mensagens de carona já mandou; cada uma conta na cota do serviço
 
 ## url: "https://servico.exemplo" ou "http://" na rede de teste; dono abre sala nova, os outros dizem o código.
 func _init(url: String, dono: bool, cod: String, dados: Dictionary) -> void:
@@ -21,6 +23,7 @@ func _cai(m: String) -> void:
 ## A rede deste aparelho mudou: a ligação antiga já não vale, mesmo que ainda não se saiba.
 func religa() -> void: if estado in ["dentro", "caiu"]: _tenta = 0; _cai("mudou de rede"); _pausa = 0
 func fecha(recado := {}) -> void:
+	_foi_lote = 0; despacha(Time.get_ticks_msec())
 	if _s and estado == "dentro" and recado.size(): _s.send_text(JSON.stringify(recado)); _s.poll()
 	if _s: _s.close(1000)
 	var fim := Time.get_ticks_msec() + 120
@@ -33,10 +36,11 @@ func manda(d: Dictionary) -> void:
 func carga(para: int, b: PackedByteArray) -> void:
 	if estado != "dentro" or _lote.size() > 60000: return
 	var i := _lote.size(); _lote.resize(i + 4); _lote.encode_u16(i, para); _lote.encode_u16(i + 2, b.size()); _lote.append_array(b)
-func despacha() -> void:
-	if _lote.is_empty(): return
-	if estado == "dentro" and _s and _s.get_current_outbound_buffered_amount() < 40000: _s.send(_lote)      # fio entupido: perder um retrato antigo é melhor do que atrasar os novos
-	_lote.clear()
+const JUNTA := 24               # ms: o que sai neste intervalo vai numa mensagem só
+func despacha(ag: int) -> void:
+	if _lote.is_empty() or ag - _foi_lote < JUNTA and _lote.size() < 4000: return
+	if estado == "dentro" and _s and _s.get_current_outbound_buffered_amount() < 40000: _s.send(_lote); lotes += 1      # fio entupido: perder um retrato antigo é melhor do que atrasar os novos
+	_lote.clear(); _foi_lote = ag
 func gira(ag: int) -> void:
 	if estado == "fim": return
 	if estado == "caiu": if ag > _pausa: _liga()
@@ -49,7 +53,7 @@ func gira(ag: int) -> void:
 	if _s == null: return
 	if r == WebSocketPeer.STATE_CLOSED:
 		var c := _s.get_close_code(); var m := _s.get_close_reason()
-		if c >= 4400 and c < 4500: estado = "fim"; porque = m if m != "" else "erro %d" % c; _s = null
+		if c >= 4400 and c < 4500: estado = "fim"; fim = c; porque = m if m != "" else "erro %d" % c; _s = null
 		else: _cai("o serviço não respondeu")
 		return
 	if r == WebSocketPeer.STATE_CONNECTING and ag - _ini > 8000: _cai("o serviço não respondeu")
@@ -58,9 +62,9 @@ func gira(ag: int) -> void:
 		if ag - _ouvi > 50000: _cai("o serviço se calou")
 func _recado(x: String, ag: int) -> void:
 	if x == "q" or x.length() > 20000: return
-	var d = JSON.parse_string(x); if not d is Dictionary: return
-	if d.get("t") == "sala":      # a sala me aceitou
-		codigo = str(d.get("c", "")).left(12); segredo = str(d.get("s", "")).left(80); eu = int(d.get("id", 0)); estado = "dentro"; nasceu = ag; _tenta = 0; porque = ""
+	var d = Crivo.json(x); if not d is Dictionary: return
+	if Crivo.txt(d.get("t")) == "sala":      # a sala me aceitou
+		codigo = Crivo.txt(d.get("c"), 12); segredo = Crivo.txt(d.get("s"), 80); eu = Crivo.num(d.get("id"), 0, 0, 65535); estado = "dentro"; nasceu = ag; _tenta = 0; porque = ""
 		for q in _guarda: _s.send_text(JSON.stringify(q))
 		_guarda.clear()
 	vem.append(d)
