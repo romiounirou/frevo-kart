@@ -21,7 +21,7 @@ var dormiu := false             # este aparelho ficou parado mais tempo do que o
 var sono := 90000               # por quantos milissegundos o jogo pode ficar sem olhar o fio antes de este aparelho se calar
 var _polou := Time.get_ticks_msec()      # a última vez em que olhou
 var segue := false              # ao fechar: a sala continua com outra pessoa, e o código dela também
-var _c: ENetConnection; var _t: Thread; var _m := Mutex.new(); var _vai := false; var _dono := false; var _id := 1; var _estado := CONNECTION_DISCONNECTED; var _pac := 20000
+var _c: ENetConnection; var _t: Thread; var _m := Mutex.new(); var _vai := false; var _dono := false; var _id := 1; var _estado := CONNECTION_DISCONNECTED; var _pac := 20000; var _deles := 7000; var _prova := 2000
 var despediu := {}              # quem saiu porque quis: os outros caíram, e podem voltar
 var _pares := {}                # número → ENetPacketPeer
 var _ouvi := {}                 # número → quando deu sinal pela última vez, em ms
@@ -51,9 +51,9 @@ func bate_tunel(t: Tunel) -> bool:
 func poe_tunel(t: Tunel) -> void:
 	_m.lock(); var a := tunel; tunel = t; _m.unlock(); if a and a != t: var f := Thread.new(); f.start(func(): a.fecha()); _velhos.append(f)      # despedir-se do serviço leva um instante, e a tela não espera
 func _liga() -> void: _vai = true; _t = Thread.new(); _t.start(_atende)
-## Quanto silêncio ainda não é queda, em milissegundos.
-func paciencia(ms: int) -> void:
-	_m.lock(); _pac = ms
+## Quanto silêncio ainda não é queda, em milissegundos. deles: a menor espera que os outros podem estar usando com este aparelho; prova: quanto ele espera, ao acordar, por um sinal de que ainda há alguém.
+func paciencia(ms: int, deles := 7000, prova := 2000) -> void:
+	_m.lock(); _pac = ms; _deles = mini(ms, deles); _prova = mini(ms, prova)
 	for q in _pares: _ajeita(_pares[q])
 	_m.unlock()
 ## O ENet conta as tentativas perdidas e, depois de um apagão de cinco segundos, desistia justo quando a rede voltava. Quem decide é o relógio daqui: _vigia().
@@ -100,14 +100,14 @@ func demora(q: int) -> float: _m.lock(); var r: float = _pares[q].get_statistic(
 var _olhou := 0; var _surdo := 0; var _parede := 0.0      # _parede: a hora do sistema na última olhada. Com a tela apagada o relógio do jogo para, e só ela diz quanto tempo passou
 var _acordei := -1.0            # a hora em que este convidado acordou: até o dono responder a uma pergunta feita depois dela, o que chega é correspondência velha e não prova que ele ainda o tem na sala
 ## Silêncio passado da conta é queda. O tempo em que este aparelho é que dormiu (outro aplicativo na frente, tampa fechada) não conta contra ninguém.
-## Mas, se dormiu mais do que os outros esperam, eles já o deram como perdido: bastam uns segundos para saber se ainda há alguém.
+## Mas, se dormiu mais do que os outros esperam, eles já o deram como perdido: bastam uns segundos para saber se ainda há alguém. A espera deles pode ter encurtado enquanto ele dormia: a corrida largou.
 func _vigia() -> void:
 	var ag := Time.get_ticks_msec(); var dormi := ag - _olhou if _olhou > 0 else 0; var h := Time.get_unix_time_from_system(); var parede := int(clampf(h - _parede, 0.0, 86400.0) * 1000.0) if _olhou > 0 else 0; _parede = h
 	if parede - dormi > 2500: dormi = parede
 	if dormi > 5000 and tunel: tunel.acorda(ag, dormi)
 	if dormi > 1000:
-		dormiu = dormi >= _pac; _acordei = _hora() if dormiu and not _dono else -1.0; _tping = 0.0; _surdo = ag + 400 if dormiu and _dono else 0      # o que se acumulou enquanto este aparelho dormia foi dito há muito tempo: não prova que alguém ainda está aqui. O convidado sabe pela resposta do relógio
-		for q in _ouvi: _ouvi[q] = mini(ag, int(_ouvi[q]) + dormi) if not dormiu else ag - maxi(0, _pac - (3000 if _dono else 2000))
+		dormiu = dormi >= _deles; _acordei = _hora() if dormiu and not _dono else -1.0; _tping = 0.0; _surdo = ag + 400 if dormiu and _dono else 0      # o que se acumulou enquanto este aparelho dormia foi dito há muito tempo: não prova que alguém ainda está aqui. O convidado sabe pela resposta do relógio
+		for q in _ouvi: _ouvi[q] = mini(ag, int(_ouvi[q]) + dormi) if not dormiu else ag - (_pac - _prova)
 	_olhou = ag
 	for q: int in _ouvi.keys():
 		if ag - int(_ouvi[q]) > _pac or q == 1 and not _dono and _morreu(ag, ag - int(_ouvi[q])): _corta(_pares[q]); _pares.erase(q); _ouvi.erase(q); _vem.append([q, false])

@@ -41,6 +41,7 @@ var ultimo := ""                # por que a última sala acabou, para o menu con
 var salas := {}                 # salas achadas por perto: id → {nome, ip, porta, gente, modo, pista, fase, era, quem, v, visto}
 var resgate: Resgate            # procurando a sala perdida, ou as pessoas dela
 var _eu := 1; var _dentro := false; var _longe := {}; var _barrados := []; var _marcas := {}; var _id_sala := ""; var _c := {}; var _ja := false; var _guardado := {}      # _longe: quem caiu, e quando; _c: a última corrida que o dono mandou montar; _ja: a rua daqui já apareceu
+var meu_kart := -1; var _disse := false; var _devo := {}; var _mudo := false      # meu_kart: o lugar deste aparelho na grade, que não muda durante a corrida; _disse: quem cuida da sala já sabe que a rua daqui apareceu; _devo: o que mudou aqui depois da apresentação e antes da resposta; _mudo: voltei à sala, e ainda não sei onde está o meu kart
 
 func ativa() -> bool: return papel != ""
 func dono() -> bool: return papel == "dono"
@@ -88,7 +89,7 @@ func _notification(q: int) -> void:
 	elif q == NOTIFICATION_APPLICATION_RESUMED:
 		if _saiu_em > 0.0: Diario.anota("saí da tela por %d s" % roundi(clampf(Time.get_unix_time_from_system() - _saiu_em, 0.0, 86400.0))); _saiu_em = 0.0
 		_acerta_sono(); if _longe_da_tela: _longe_da_tela = false; muda_eu({"ausente": false})
-func _paciencia(qual: String) -> void: if _tom: _tom.sono = SONO[qual]; _tom.paciencia(PACIENCIA[qual]); _tom.passo = (5 if Jogo.movel() else 3) if qual == "corrida" else 16 if Jogo.movel() else 8      # no celular, menos olhadas: cada uma acorda o processador
+func _paciencia(qual: String) -> void: if _tom: _tom.sono = SONO[qual]; _tom.paciencia(PACIENCIA[qual], PACIENCIA.sala if qual == "sala" and dono() else PACIENCIA.corrida, 3000 if dono() else 8000 if qual == "sala" else 2000); _tom.passo = (5 if Jogo.movel() else 3) if qual == "corrida" else 16 if Jogo.movel() else 8      # no celular, menos olhadas: cada uma acorda o processador
 ## Há quantos segundos o aparelho não dá sinal de vida.
 func mudo(q: int) -> float: return _tom.mudo(q) if _tom and q != eu() else 0.0
 var _saindo := []               # fios antigos se despedindo, cada um na sua linha de execução: a tela de quem corre não espera por eles
@@ -144,7 +145,7 @@ func sai(guarda := false) -> void:
 	_buscando = false; avulsa = false; _srv = ""; _ouve(false); if resgate: fim_do_resgate()
 	if papel == "": return
 	if _dentro: Diario.anota("saí da sala")
-	_dz = {}; var segue := _aqui().size() > 0; papel = ""; _eu = 1; era = 0; _entrando = 0.0; sala = {}; gente = {}; grade = []; t0 = INF; corrida = null; _espera = -1.0; _c = {}; _ja = false; _longe = {}; _barrados = []; _guardado = {}; _dentro = false
+	_dz = {}; var segue := _aqui().size() > 0; papel = ""; _eu = 1; era = 0; _entrando = 0.0; sala = {}; gente = {}; grade = []; t0 = INF; corrida = null; _espera = -1.0; _c = {}; _ja = false; _longe = {}; _barrados = []; _guardado = {}; _mudo = false; _devo = {}; _dentro = false
 	_fecha_portao(); _chave = -1; _marcas = {}; _tfala = {}; _npres = 0; _tplacar = 0.0; if _tom: _tom.segue = segue; _larga_fio()
 	_calados = {}; _erradas = {}; pergunta_porta = false; _sem_servico = 0; _longe_da_tela = false; _ficou = {}; if not guarda and FileAccess.file_exists(GUARDADA): DirAccess.remove_absolute(GUARDADA)
 func _exit_tree() -> void: sai(); _varre(true)
@@ -195,8 +196,8 @@ func assume() -> void:
 	for q in gente: if q != velho and q != 1: g[q] = gente[q]
 	if velho != 1 and not foi: g[-1 - era] = gente[1]      # quem cuidava da sala também pode voltar, como qualquer pessoa
 	for q in g: if q != 1: g[q].longe = true; _longe[q] = ag
-	gente = g; gente[1].longe = false; gente[1].pronto = false; gente[1].ausente = false; _ficou = {}; era += 1; papel = "dono"; _eu = 1; x.base = _dif; _liga(x); _dentro = true; _ouve(true); _carregou = {1: true} if _ja and grade.size() else {}
-	for q in grade: q.dono = 1; q.pessoa = q.pessoa and q.selo == selo()
+	gente = g; gente[1].longe = false; gente[1].pronto = false; gente[1].ausente = false; _ficou = {}; era += 1; papel = "dono"; _eu = 1; _mudo = false; x.base = _dif; _liga(x); _dentro = true; _ouve(true); _carregou = {1: true} if _ja and grade.size() else {}
+	for q in grade: q.dono = 1; q.pessoa = q.selo != "" and q.selo == selo()      # o daqui volta a ser daqui, mesmo se a máquina o segurava
 	if grade.is_empty(): sala.fase = "sala"
 	elif t0 == INF and _ja: _espera = 12.0; esperando = _longe.keys().filter(func(q): return gente[q].corre).map(func(q): return nome_de(q))      # quem caiu durante a carga tem este tempo para voltar; depois a corrida larga sem ele
 	_barrados = Crivo.lista(sala.get("fora"), 32).duplicate(); if direta(): _chave = Porteiro.le(sala.codigo).chave; sala.codigo = gente[1].porta      # o código passa a ser o da porta daqui
@@ -219,20 +220,26 @@ func _de_volta(q: int, antes: int, d: Dictionary) -> void:
 ## Cada um no seu lugar: na corrida, se há um kart esperando por ele; na sala, se não há.
 func _situa(q: int, v: Dictionary) -> void:
 	var i := _kart_de(gente[q].selo); var la: bool = v.get("n") is int; var mesma: bool = la and v.n == numero and grade.size() > 0
-	if mesma and i >= 0 and era > 0 and t0 == INF and v.get("t0") is float and is_finite(v.t0) and absf(v.t0 - agora()) < 120.0: t0 = v.t0; esperando = []; _espera = -1.0; _paciencia("corrida")      # a largada foi dada enquanto este aparelho ainda carregava
+	if mesma and i >= 0 and era > 0 and t0 == INF and v.get("t0") is float and is_finite(v.t0) and absf(v.t0 - agora()) < 120.0:      # a largada foi dada enquanto este aparelho ainda carregava
+		t0 = v.t0; esperando = []; _espera = -1.0; _paciencia("corrida"); for x in _carregou: if x != 1: _larga.rpc_id(x, numero, t0)
 	if sala.fase != "corrida" or i < 0:
 		if la: _leva.rpc_id(q, "sala")
-	elif mesma:
-		_entrega(q, i, Crivo.sim(v.get("dormi"))); if Crivo.sim(v.get("ja")): _carregou[q] = true; if t0 == INF: _confere_carga()
+	elif mesma and t0 != INF and not Crivo.sim(v.get("ja")): _segura(i); _poe_a_par(q, -1)      # todos já correm, e a rua dele ainda está sendo montada: recebe o kart quando avisar que ela apareceu
+	elif mesma:      # quem dormiu, ou não estava aqui na hora desta largada, tem o kart no lugar errado
+		_entrega(q, i, Crivo.sim(v.get("dormi")) or t0 != INF and not (v.get("t0") is float and absf(v.t0 - t0) < .01)); if Crivo.sim(v.get("ja")): _carregou[q] = true; if t0 == INF: _confere_carga()
 	else:      # o jogo fechou e abriu de novo: monta a rua e só então recebe o kart. Até lá, quem guia é a máquina
-		if grade[i].pessoa: var f := ["segura", i]; _na_grade(f); fatos([f]); if corrida: corrida.fato(f, 1)
-		var c := _c.duplicate(true); c.grade[i].dono = q; c.grade[i].pessoa = true; _comeca.rpc_id(q, Crivo.espreme(c))
-## O kart volta para as mãos de quem é dele. do_zero: o aparelho não tem a corrida na memória, e recebe junto onde o kart está.
+		_segura(i); var c := _c.duplicate(true); c.grade[i].dono = q; c.grade[i].pessoa = true; _comeca.rpc_id(q, Crivo.espreme(c))
+## A máquina guia o kart até a pessoa voltar.
+func _segura(i: int) -> void: if grade[i].pessoa: var f := ["segura", i]; _na_grade(f); fatos([f]); if corrida: corrida.fato(f, 1)
+## O kart volta para as mãos de quem é dele. do_zero: o que o aparelho tem na memória não vale, e ele recebe junto onde o kart está.
 func _entrega(q: int, i: int, do_zero: bool) -> void:
 	grade[i].dono = q; grade[i].pessoa = true; gente[q].corre = true; var f := ["volta", i, q]
 	for x in _outros(q): _fatos.rpc_id(x, numero, [f])
 	if corrida: corrida.fato(f, 1)
-	var r := {"quem": grade.map(func(g): return [g.dono, g.pessoa]), "t0": t0}; if corrida: r.merge(corrida.resumo(i if do_zero else -1))
+	_poe_a_par(q, i if do_zero else -1)
+## Conta a alguém como está a corrida. i: o kart que vai junto, inteiro, no lugar em que está agora; -1, nenhum.
+func _poe_a_par(q: int, i: int) -> void:
+	var r := {"quem": grade.map(func(g): return [g.dono, g.pessoa]), "t0": t0}; if corrida: r.merge(corrida.resumo(i))
 	_retoma.rpc_id(q, numero, Crivo.espreme(r))
 @rpc("authority", "call_remote", "reliable")
 func _retoma(n: int, b: PackedByteArray) -> void:
@@ -240,6 +247,7 @@ func _retoma(n: int, b: PackedByteArray) -> void:
 	var l = r.get("quem"); if n != numero or grade.is_empty() or not (l is Array and l.size() == grade.size()): return
 	for i in l.size(): if l[i] is Array and l[i].size() == 2 and l[i][0] is int and l[i][1] is bool: grade[i].dono = l[i][0]; grade[i].pessoa = l[i][1]
 	if r.get("t0") is float and is_finite(r.t0): t0 = r.t0; esperando = []; _paciencia("corrida")
+	_mudo = false
 	if corrida: corrida.retoma(r)
 	else: _guardado = r
 ## O que o dono conta sobre quem dirige cada kart vale também para a grade: é dela que sai a próxima sala, se ele sumir.
@@ -385,7 +393,7 @@ func _sem_repetir(q: int) -> void:
 func _cheguei() -> void:
 	if str(Jogo.cfg.aparelho).length() != 32: Jogo.cfg.aparelho = _novo_segredo(); Jogo.salva()
 	_gasto = mini(_gasto + 1, ELOS); _guarda_sala(); var v := {"elo": _corrente[ELOS - _gasto], "gasto": _gasto, "aparelho": (str(Jogo.cfg.aparelho) + _id_sala).sha256_text().left(32)}; if grade.size(): v.merge({"n": numero, "ja": _ja, "t0": t0, "dormi": corrida != null and corrida.dormi()})
-	_ola.rpc_id(1, _ficha(), v)
+	_disse = _ja; _devo = {}; _ola.rpc_id(1, _ficha(), v)
 @rpc("any_peer", "call_remote", "reliable")
 func _ola(d: Dictionary, v: Dictionary) -> void:
 	var q := multiplayer.get_remote_sender_id(); if not dono() or gente.has(q): return
@@ -439,6 +447,8 @@ func _sala(b: PackedByteArray) -> void:
 	for q in g: if q is int: gente[q] = _confere(g[q], {}, true); if g[q] is Dictionary and gente[q].selo != "": _elos[gente[q].selo] = Crivo.txt(g[q].get("elo"), 32)
 	if novo or sala.codigo != cod or _pguarda != gente[_eu].piloto: _guarda_sala()
 	if novo and resgate: fim_do_resgate()
+	if novo and _devo.size(): gente[_eu] = _confere(_devo, gente[_eu]); _muda.rpc_id(1, _devo); _devo = {}
+	if novo and grade.size(): _mudo = perdido; if _ja and not _disse: _disse = true; _carreguei.rpc_id(1, numero)      # a rua apareceu entre a apresentação e a resposta: sem este aviso, os karts dos outros nunca chegariam aqui
 	if grade.size() and t0 == INF and _tom: _tom.paciencia(PACIENCIA.corrida if gente[1].ausente else PACIENCIA.carga)      # quem cuida da sala saiu da tela com a rua carregando: não se espera por ele como por um celular lento
 	_buscando = false; if novo and not perdido: entrou.emit()
 	if novo: Diario.anota("entrei numa sala" if not perdido else "voltei para a sala em %.1f s; cuida dela %s" % [(Time.get_ticks_msec() - _tcaiu) * .001, "a mesma pessoa" if era == velha else "outra pessoa"])
@@ -449,7 +459,7 @@ func muda_eu(d: Dictionary) -> void:
 	if d.has("pede"): _pedi = d.pede
 	if dono(): _muda_de(1, d)
 	elif _dentro: _muda.rpc_id(1, d)
-	elif gente.has(_eu): gente[_eu] = _confere(d, gente[_eu]); mudou.emit()      # sem ligação: vai junto com a apresentação, na volta
+	elif gente.has(_eu): _devo.merge(d, true); gente[_eu] = _confere(d, gente[_eu]); mudou.emit()      # sem ligação: vai junto com a apresentação, na volta, ou logo depois dela
 @rpc("any_peer", "call_remote", "reliable")
 func _muda(d: Dictionary) -> void: var q := multiplayer.get_remote_sender_id(); if dono() and gente.has(q) and not gente[q].longe: _muda_de(q, d)
 func _muda_de(q: int, d: Dictionary) -> void:
@@ -459,7 +469,7 @@ func _muda_de(q: int, d: Dictionary) -> void:
 func _saiu_ou_voltou(q: int) -> void:
 	var i := _kart_de(gente[q].selo); if sala.fase != "corrida" or i < 0: return
 	if gente[q].ausente:
-		if t0 == INF and grade[i].dono == q: var f := ["segura", i]; _na_grade(f); fatos([f]); if corrida: corrida.fato(f, 1)
+		if t0 == INF and grade[i].dono == q: _segura(i); _fatos.rpc_id(q, numero, [["segura", i]])      # ele também precisa saber: senão, na volta, largaria do grid até ser corrigido
 		_confere_carga()
 	elif _ficou.erase(q): _situa(q, {})
 	elif not grade[i].pessoa and _carregou.has(q): _entrega(q, i, true)
@@ -538,8 +548,8 @@ func _acerta_copa() -> void:
 @rpc("authority", "call_remote", "reliable")
 func _comeca(b: PackedByteArray) -> void: var c = Crivo.abre(b); if papel == "convidado" and c is Dictionary and _confere_corrida(c): _vai(c)
 func _vai(c: Dictionary) -> void:
-	_c = c; numero = c.n; pediu = c.get("pediu", ""); _pedi = ""; grade = c.grade; t0 = INF; corrida = null; _fila.clear(); _carregou = {}; _espera = -1.0; _ja = false; _guardado = {}
-	var meu := grade.filter(func(q): return q.dono == eu() and q.pessoa)
+	_c = c; numero = c.n; pediu = c.get("pediu", ""); _pedi = ""; grade = c.grade; t0 = INF; corrida = null; _fila.clear(); _carregou = {}; _espera = -1.0; _ja = false; _guardado = {}; _disse = false; _mudo = false
+	var meu := grade.filter(func(q): return q.dono == eu() and q.pessoa); meu_kart = grade.find(meu[0]) if meu.size() else -1
 	if meu.is_empty(): grade = []; mudou.emit(); return      # chegou com a corrida andando: espera a próxima na sala
 	_tcarga = Time.get_ticks_msec(); Diario.anota("corrida: %s, %s, %d na sala" % [Jogo.INFO[c.pista][0], Jogo.MODOS[c.modo][0], gente.size()])
 	_paciencia("carga"); Jogo.dois = false; Jogo.carreira = Vector2i(-1, -1); Jogo.na_carreira = false
@@ -554,11 +564,13 @@ func pronta(r: CorridaRede) -> void:
 func carreguei() -> void:
 	_ja = true; Diario.anota("rua pronta em %.1f s" % ((Time.get_ticks_msec() - _tcarga) * .001))
 	if dono(): _carregou[1] = true; _espera = ESPERA_CARGA; _confere_carga()
-	elif _dentro: _carreguei.rpc_id(1, numero)
+	elif _dentro: _disse = true; _carreguei.rpc_id(1, numero)
 @rpc("any_peer", "call_remote", "reliable")
 func _carreguei(n: int) -> void:
 	var q := multiplayer.get_remote_sender_id(); if not dono() or n != numero or not gente.has(q) or gente[q].longe: return
-	_carregou[q] = true; var i := _kart_de(gente[q].selo); if i >= 0 and not grade[i].pessoa: _entrega(q, i, true)
+	var antes := _carregou.has(q); _carregou[q] = true; var i := _kart_de(gente[q].selo)
+	if i >= 0 and not grade[i].pessoa: _entrega(q, i, true)
+	elif i >= 0 and t0 != INF and not antes: _poe_a_par(q, i)      # a corrida largou sem ele: segue de onde a máquina levou o kart
 	if t0 != INF: _larga.rpc_id(q, numero, t0)      # chegou atrasado: entra andando
 	else: _confere_carga(); _falta.rpc_id(q, numero, faltam())
 func faltam() -> Array: return grade.filter(func(q): return q.pessoa and not _carregou.has(q.dono)).map(func(q): return q.nome if q.nome != "" else Jogo.PILOTOS[q.id][0])
@@ -589,7 +601,7 @@ func leva(para: String) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _leva(para: String) -> void: _vai_para(para)
 func _vai_para(para: String) -> void:
-	grade = []; corrida = null; t0 = INF; _paciencia("sala")
+	grade = []; corrida = null; t0 = INF; _mudo = false; _paciencia("sala")
 	var c := get_tree().current_scene; if c and c.get("karts") == null and not Jogo.indo_correr: return      # já estava na sala
 	if para == "podio": Jogo.args["podio"] = 1
 	Jogo.ir_menu()
@@ -613,7 +625,7 @@ func _fatos(n: int, l: Array) -> void:
 		for f in l: _na_grade(f)
 	if corrida: for f in l: corrida.fato(f, de)
 	elif _fila.size() < 4000: for f in l: _fila.append([f, de])      # ainda carregando: guarda para quando a rua aparecer
-func estados(q: int, b: PackedByteArray) -> void: if _dentro: _estados.rpc_id(q, numero, b)
+func estados(q: int, b: PackedByteArray) -> void: if _dentro and not _mudo: _estados.rpc_id(q, numero, b)
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
 func _estados(n: int, b: PackedByteArray) -> void: if n == numero and corrida and b.size() < 1300: corrida.recebe(b, multiplayer.get_remote_sender_id())
 func na_rua() -> Array: return _carregou.keys().filter(func(q): return q != 1 and gente.has(q))

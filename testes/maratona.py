@@ -4,10 +4,11 @@
     python3 testes/maratona.py                     # seis pessoas, dez minutos
     python3 testes/maratona.py --gente 8 --min 20 --semente 7
     python3 testes/maratona.py --so cala,rede      # só estes tropeços
+    python3 testes/maratona.py --carga             # celulares lentos: os tropeços acontecem com a rua ainda montando
     python3 testes/maratona.py --varia             # e ainda os modos, os pilotos, as frases, quem sai pelo menu, quem muda o acesso, celular engasgado e lixo nas portas
 
 A cada rodada: um a três tropeços sorteados, e depois sossego até todo mundo estar de novo na mesma sala e ver o placar de uma corrida inteira.
-Se isso não acontece em --prazo segundos, a rodada falhou, e o que cada um via sai na tela.
+Se isso não acontece em --prazo segundos, a rodada falhou, e o que cada um via sai na tela. O tempo todo, três coisas não podem durar: vigia().
 """
 import sys, os, json, time, random, signal, argparse, tempfile, subprocess, statistics
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, RAIZ + "/testes"); sys.dont_write_bytecode = True
@@ -25,12 +26,12 @@ for i in range(6000):
 OUTRAS = [("4g", "cgnat"), ("fibra", "cone"), ("wifi_ruim", "porta"), ("4g_fraco", "cgnat"), ("fibra", "linux"), ("adsl", "porta")]
 
 class Pessoa:
-    def __init__(s, m, i): s.m = m; s.i = i; s.nome = NOME[i]; s.casa = m.net.casa(*CASAS[i]); s.ap = m.net.aparelho(f"p{i}", s.casa); s.p = None; s.log = None; s.pos = 0; s.v = {}; s.quando = 0; s.vez = 0; s.erros = []; s.calado = False; s.mem = []; s.placares = {}; s.hist = []
+    def __init__(s, m, i): s.m = m; s.i = i; s.nome = NOME[i]; s.casa = m.net.casa(*CASAS[i]); s.ap = m.net.aparelho(f"p{i}", s.casa); s.p = None; s.log = None; s.pos = 0; s.v = {}; s.quando = 0; s.vez = 0; s.erros = []; s.calado = False; s.mem = []; s.placares = {}; s.hist = []; s.mal = {}
     def abre(s, *mais):
         s.vez += 1; s.arq = f"{s.m.dir}/{s.nome}_{s.vez}.txt"; s.pos = 0; s.v = {}; s.quando = time.time(); s.mem = []; e = {**os.environ, "XDG_DATA_HOME": f"{s.m.dir}/casa{s.i}"}
         for v in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"): e.pop(v, None)
         cmd = ([s.m.a.pronto + "/teste.x86_64"] if s.m.a.pronto else ["godot", "--path", RAIZ, "res://testes/maratona.tscn"]) + ["--headless", "--audio-driver", "Dummy", "--"] + (["--cena=maratona"] if s.m.a.pronto else [])
-        s.p = subprocess.Popen(s.ap.dentro(cmd + [f"--papel={'dono' if s.i == 0 and s.vez == 1 else 'convidado'}", f"--servico={SERVICO}", f"--codigo_em={s.m.dir}/codigo.txt", f"--quem={QUEM[s.i]}", f"--nome={s.nome}", f"--metros={s.m.a.metros}", *(["--movel"] if CASAS[s.i][0].startswith("4g") else []), *(["--varia"] if s.m.a.varia else []), *mais]), stdout=open(s.arq, "w"), stderr=subprocess.STDOUT, env=e, start_new_session=True)
+        s.p = subprocess.Popen(s.ap.dentro(cmd + [f"--papel={'dono' if s.i == 0 and s.vez == 1 else 'convidado'}", f"--servico={SERVICO}", f"--codigo_em={s.m.dir}/codigo.txt", f"--quem={QUEM[s.i]}", f"--nome={s.nome}", f"--metros={s.m.a.metros}", *(["--movel"] if CASAS[s.i][0].startswith("4g") else []), *(["--varia"] if s.m.a.varia else []), *(["--carga"] if s.m.a.carga else []), *mais]), stdout=open(s.arq, "w"), stderr=subprocess.STDOUT, env=e, start_new_session=True)
     def vivo(s): return s.p is not None and s.p.poll() is None
     def le(s):
         if not s.p: return
@@ -58,6 +59,15 @@ class Maratona:
         for p in s.P: p.le()
         for p in s.P:
             for k, T in p.placares.items(): s.vistas.setdefault(k, {}).setdefault(T, set()).add(p.nome)
+        s.vigia()
+    def vigia(s):
+        """Correndo, com a ligação de pé e ninguém parado: a rua pronta de alguém que quem cuida da sala não conhece, um kart que a máquina não devolve e alguém que não conta onde está são defeitos, e não azar."""
+        ag = time.time(); bom = lambda x: x.vivo() and not x.calado and not getattr(x, "engasga", 0) and ag - x.quando < 2.5; d = next((p for p in s.P if bom(p) and p.v.get("dono")), None)
+        for p in s.P:
+            v = p.v; ok = d and p is not d and bom(p) and v.get("fala") and v.get("ja") and v.get("correndo") and v.get("tj", -1) > 0 and not v.get("T") and all(v.get(k) == d.v.get(k) for k in ("sala", "era", "n"))
+            for k, mal in (("tem a rua pronta, e quem cuida da sala não sabe", ok and p.nome not in d.v.get("ruas", [])), ("não recebeu o kart de volta da máquina", ok and v.get("maquina")), ("não conta aos outros onde está", ok and v.get("mudo"))):
+                if not mal: p.mal.pop(k, None); continue
+                if ag - p.mal.setdefault(k, ag) > 6 and ag - p.mal[k] < 1e6: p.mal[k] = -1e9; s.ruim.append(f"{p.nome} {k}"); s.conta(f"FALHOU  {p.nome} {k}, na corrida {v['n']}, com {d.nome} cuidando da sala")
     # ---- os tropeços. Cada um devolve quando acaba
     def t_rede(s):
         p = random.choice(s.P); q = random.uniform(1.5, 14); s.conta(f"{p.nome} fica {q:.1f} s sem sinal"); p.ap.corta(q); return time.time() + q
@@ -156,7 +166,7 @@ class Maratona:
             if p.vivo(): os.kill(p.p.pid, signal.SIGCONT); os.killpg(p.p.pid, signal.SIGKILL); p.p.wait()
         s.nuv.fecha(); s.net.fecha()
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(); A = p.add_argument; A("--gente", type=int, default=6); A("--min", type=float, default=10); A("--semente", type=int, default=0); A("--metros", default="250"); A("--prazo", type=float, default=90); A("--so", default=""); A("--sem_turn", action="store_true"); A("--varia", action="store_true"); A("--pronto", default="")
+    p = argparse.ArgumentParser(); A = p.add_argument; A("--gente", type=int, default=6); A("--min", type=float, default=10); A("--semente", type=int, default=0); A("--metros", default="250"); A("--prazo", type=float, default=90); A("--so", default=""); A("--sem_turn", action="store_true"); A("--varia", action="store_true"); A("--carga", action="store_true"); A("--pronto", default="")
     a = p.parse_args(); a.semente = a.semente or random.randrange(1, 9999); random.seed(a.semente); print(f"semente {a.semente}"); m = Maratona(a)
     try: m.corre()
     finally: m.fecha()

@@ -335,7 +335,9 @@ func fato(f: Array, _de: int) -> void:
 		"fora": c._tira(k, c.frase_fora()); k.t_fora = f[2]
 		"tabela": _placar(f[2])
 		"assume": _assume(k, f[2])
-		"segura": c.avisa_todos("%s ficou sem sinal. A máquina segura o kart." % c.nome(k)); _toma(k)
+		"segura":
+			if k != c.eu: c.avisa_todos("%s ficou sem sinal. A máquina segura o kart." % c.nome(k))
+			_toma(k)
 		"volta": _devolve(k, f[2])
 ## Um jogo mexido poderia usar cem itens de uma vez. Dez em quatro segundos já é mais do que qualquer mão consegue, e o toró de cada kart tem de esperar o anterior passar.
 func _pode_usar(k: Kart, it: String) -> bool:
@@ -369,7 +371,9 @@ func _reparte() -> void:
 	for k: Kart in c.karts:
 		var q: Dictionary = Rede.grade[k.n]; var antes := k.remoto; k.pessoa = q.pessoa; k.remoto = q.dono != Rede.eu(); if k.remoto == antes: continue
 		k.r_err = Vector3.ZERO; k.r_yaw = 0.0; k.r_mov = 0.0; k.r_mudo = 0.0; k.r_t = -INF
-		if not k.remoto and not k.humano: k.auto = true; k.hab = .94; k.sorteio = 0.0
+		if k.remoto: continue
+		if k.humano: k.auto = Jogo.args.has("auto") or k.fim      # a máquina podia estar segurando o kart daqui
+		else: k.auto = true; k.hab = .94; k.sorteio = 0.0
 ## Este aparelho virou o juiz: retoma a conta de onde a de quem saiu parou.
 func virou() -> void:
 	_reparte(); _novo.clear(); _foi.clear(); _vez.clear(); _num.clear(); _fil.clear(); _mar.clear(); _seq = -1; _perde = 0.0; _demora = 0xFFFF; _pend.clear(); _n_cheg()

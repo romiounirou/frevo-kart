@@ -59,7 +59,7 @@ func _ready() -> void:
 	efe = Efeitos.new(); add_child(efe); efe.prepara(pista.noite)
 	if Jogo.modo == "copa" and Jogo.copa_etapa > 0 and rd == null: var cl := Jogo.copa_ordem(); ids.sort_custom(func(a, b): return cl.find(a) < cl.find(b))
 	for i in ids.size():
-		var k := Kart.new(); add_child(k); var hum: bool = Rede.grade[i].pessoa and Rede.grade[i].dono == Rede.eu() if rd else ids[i] == Jogo.piloto or (Jogo.dois and ids[i] == Jogo.piloto2); k.pecas = Rede.grade[i].pecas if rd else (Jogo.cfg.kart if ids[i] == Jogo.piloto else Jogo.kart2) if hum else et[7] if duelo else Garagem.sorteia(ids[i], Jogo.pista) if int(Jogo.cfg.qualidade) > 0 else {}; k.prepara(pista, self, ids[i], hum, Jogo.classe)
+		var k := Kart.new(); add_child(k); var hum: bool = i == Rede.meu_kart if rd else ids[i] == Jogo.piloto or (Jogo.dois and ids[i] == Jogo.piloto2); k.pecas = Rede.grade[i].pecas if rd else (Jogo.cfg.kart if ids[i] == Jogo.piloto else Jogo.kart2) if hum else et[7] if duelo else Garagem.sorteia(ids[i], Jogo.pista) if int(Jogo.cfg.qualidade) > 0 else {}; k.prepara(pista, self, ids[i], hum, Jogo.classe)
 		if rd: rd.veste(k, i, Rede.grade[i])
 		if duelo and not hum: k.hab = lerpf(.93, .99, Jogo.carreira.x / 9.0)
 		if hum and Jogo.args.has("auto"): k.auto = true; k.hab = .97

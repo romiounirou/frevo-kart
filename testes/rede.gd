@@ -47,7 +47,8 @@ func _congela(s: float) -> void: a.erase("congela"); evento("congelou por %.0f s
 ## Outro aplicativo tomou a tela, como num celular: o jogo é avisado, para e, na volta, é avisado de novo. --pausa=Nome:quando:segundos; quando: "pronto" (na sala, logo depois de confirmar), "carga" (a rua começou a carregar) ou "montada" (e já está de pé, esperando os outros).
 func _pausa(quando: String) -> void:
 	var p := String(a.get("pausa", "")).split(":"); if p.size() < 3 or p[0] != a.nome or p[1] != quando: return
-	a.erase("pausa"); evento("saiu da tela (%s)" % quando); get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED); OS.delay_msec(int(float(p[2]) * 1000.0)); get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_RESUMED); evento("voltou à tela")
+	a.erase("pausa"); _g0 = Rede._gasto; _solta = 1; Jogo.args.erase("auto"); if c: c.eu.auto = false
+	evento("saiu da tela (%s)" % quando); get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED); OS.delay_msec(int(float(p[2]) * 1000.0)); get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_RESUMED); evento("voltou à tela")
 ## Bate na sala: pelo código, pela lista das salas abertas a qualquer pessoa ou pelo endereço.
 func _bate() -> bool:
 	if not a.has("codigo_em"): return Rede.entra(a.get("ip", "127.0.0.1"), int(a.get("porta", str(Rede.PORTA))))
@@ -96,6 +97,22 @@ func _de_volta() -> void:
 	while Rede.fase_atual() == "entrando": await get_tree().process_frame
 	if Rede.ativa(): evento("de volta à sala como %s" % Rede.gente[Rede.eu()].piloto)
 	else: evento("ficou de fora: " + Rede.ultimo); fim()
+## Quanto a rua deste aparelho ainda demora para aparecer, com o jogo vivo. --demora=Nome:9: nove segundos a mais. --justo=Nome: aparece logo depois de ele se apresentar de novo à sala, antes da resposta.
+## --tarda=10: ninguém além de quem abriu a sala termina de carregar até ela mudar de mãos; aí o convidado termina logo, e quem passou a cuidar da sala, dez segundos depois.
+var _g0 := 0; var _solta := 0; var _tsolta := 0.0; var _montou := 0.0; var _virou := 0.0
+func _atrasa(r: CorridaRede) -> void:
+	if r._avisou: return
+	var x := String(a.get("demora", "")).split(":"); if x[0] == a.nome and seg() - _montou < float(x[1]): r._quadros = -9999; return
+	if a.get("justo", "") == a.nome and Rede._gasto <= _g0: r._quadros = -9999; return
+	if a.has("tarda") and a.papel != "dono" and Rede.t0 == INF:
+		if Rede.era > 0 and _virou == 0.0: _virou = seg()
+		if _virou == 0.0 or Rede.dono() and seg() - _virou < float(a.tarda): r._quadros = -9999; return
+	if r._quadros < 0: r._quadros = 4
+## Quem saiu da tela e voltou tem de receber o volante: a máquina só guiava enquanto a pessoa não estava.
+func _volante(r: CorridaRede, dt: float) -> void:
+	if _solta == 0 or not r._avisou or Rede.t0 == INF or not Rede._dentro or Rede.resgate or c.eu.remoto or r.tj < .5: _tsolta = 0.0; return
+	_tsolta += dt; if _tsolta < .3: return
+	evento("a máquina não largou o volante" if c.eu.auto else "o volante é meu"); _solta = 0; Jogo.args["auto"] = "conta"; c.eu.auto = true
 var _tdiz := 8.0
 func _process(_d: float) -> void:
 	if _tom_calado(): _tdiz = seg() + 5.0; evento("entrando há muito: fio %d, internet %s, por apresentar %s" % [Rede._tom.get_connection_status(), Rede._tom.na_internet(), multiplayer.get_authenticating_peers()])
@@ -109,10 +126,11 @@ func _process(_d: float) -> void:
 	if r == null: return
 	if r.c != c:
 		if _rd and _rd.T.size() and not visto.has("T"): _anota(_rd); fechou += 1      # com pressa, o placar e a corrida seguinte chegam juntos
-		_rd = r; c = r.c; visto = {}; evento("rua montada, %d karts" % c.karts.size()); d.ruas.append([Jogo.pista, Rede.pediu]); if a.has("metros"): c.total = float(a.metros)
+		_rd = r; c = r.c; visto = {}; _montou = seg(); evento("rua montada, %d karts" % c.karts.size()); d.ruas.append([Jogo.pista, Rede.pediu]); if a.has("metros"): c.total = float(a.metros)
 		if a.has("trava") and fechou == 0: evento("travou"); OS.delay_msec(int(float(a.trava) * 1000.0)); evento("destravou")      # o aparelho que leva uma eternidade montando a rua
 		if a.has("some"): evento("sumiu com a rua carregando"); grava(); OS.kill(OS.get_process_id())
 		if a.has("vez"): c.vez_elim = float(a.vez); c.dura = float(a.vez)
+	_atrasa(r); _volante(r, _d)
 	if a.has("fotos"): _fotos(r)
 	if a.has("congela") and r.tj > float(String(a.congela).get_slice(":", 1)) and String(a.congela).get_slice(":", 0) == a.nome: _congela(float(String(a.congela).get_slice(":", 2)))
 	if a.has("marca") and r.tj > float(a.marca): a.erase("marca"); evento("marca")      # quem abriu este jogo espera por isto para mexer na rede dele
