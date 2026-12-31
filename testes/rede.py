@@ -129,6 +129,7 @@ LONGE = {
     "sai_do_wifi": "--gente 3 --metros 800 --casas fibra:porta,fibra:cone,cabo:linux --mexe 1:muda:4g:cgnat --limite 110",
     "dono_sai_do_wifi": "--gente 3 --metros 800 --casas fibra:porta,fibra:cone,cabo:linux --mexe 0:muda:4g:cgnat --limite 110",
     "l_queda": "--gente 3 --metros 900 --casas fibra:porta,fibra:cone,4g:cgnat --caso queda --mexe 1:corta:9;2:corta:9 --limite 120",
+    "l_pisca": "--gente 4 --metros 900 --casas fibra:porta,4g:cgnat_mau,fibra:simetrico,wifi_ruim:cone --caso pisca --mexe 1:corta:5;2:corta:3.5 --limite 120",      # elevador, túnel: menos tempo do que a sala espera, então ninguém pode cair
     "l_reabre": "--gente 3 --metros 900 --casas fibra:porta,fibra:cone,4g:cgnat --caso reabre --limite 120",
     "l_atrasado": "--gente 2 --metros 450 --casas fibra:porta,fibra:cone --caso atrasado --limite 110",
     "cheia": "--gente 8 --metros 500 --etapas 2 --casas fibra:porta,4g:cgnat,wifi_ruim:cone,cabo:linux,fibra:simetrico,4g:cgnat,fibra:aberto,cabo:sem_udp --limite 170",
@@ -256,6 +257,7 @@ async def main():
         diz(ev(quem[0], ("saiu" if a.caso in ("fecha", "dono_sala", "dono_fim") else "caiu") + ". Agora a sala é sua") if quem else False, "quem assumiu soube por quê"); diz(all(ev(i, "cuida da sala agora") or i in quem for i in vivos), "os outros souberam quem cuida da sala agora")
         if a.caso == "dono_morre" and quem and D[0]: h = lambda i, x: D[i]["hora"] + next(e[0] for e in D[i]["eventos"] if x in e[1]); q = h(quem[0], "cuido da sala") - h(0, "o jogo fechou"); diz(q < 15, f"a sala ficou {q:.1f} s sem ninguém cuidando dela")
     elif a.caso == "queda": diz(all(ev(i, "Você voltou para a sala") for i in range(1, a.gente)), "os que caíram voltaram para a mesma sala")
+    elif a.caso == "pisca": diz(not any(ev(i, "caiu") or ev(i, "virou: ") for i in range(a.gente)), "a rede piscou e ninguém caiu")
     elif a.caso == "reabre": 
         diz(ev(a.gente - 1, "de volta à sala como " + (D[0] or {}).get("eu_era", {}).get(NOME[a.gente - 1], "")), "o jogo que fechou voltou para a sala, com o mesmo piloto"); diz(all((D[i] or {}).get("lugares") == a.gente for i in range(a.gente)), f"e ocupa um lugar só ({[(x or {}).get('lugares') for x in D]})")
     elif a.caso == "versao":
@@ -287,7 +289,7 @@ async def main():
         for n in range(a.etapas): x, y = erro_de_posicao([D[i] for i in vivos], n); e += x; el += y
         e.sort(); lug = sum(el) / len(el) if el else 1
         if e: print(f"        erro de posição: mediana {e[len(e) // 2]:.2f} m, 95% abaixo de {e[int(len(e) * .95)]:.2f} m, 99% de {e[int(len(e) * .99)]:.2f} m, pior {e[-1]:.2f} m; ordem igual em {lug * 100:.0f}% das vezes; saltos {[D[i].get('saltos') for i in vivos]}"); diz(e[len(e) // 2] < .6 * a.folga and e[int(len(e) * .95)] < 3.0 * a.folga, "os karts dos outros andam no lugar certo")
-        if (a.caso in ("queda", "reabre") or "pausa=" in a.todos) and vivos and D[vivos[0]]["placares"]: diz(sum(q[5] for q in D[vivos[0]]["placares"][0]) == a.gente, "no placar, quem voltou é gente de novo")
+        if (a.caso in ("queda", "reabre", "pisca") or "pausa=" in a.todos) and vivos and D[vivos[0]]["placares"]: diz(sum(q[5] for q in D[vivos[0]]["placares"][0]) == a.gente, "no placar, quem voltou é gente de novo")
         md = [D[i].get("medida", "") for i in vivos]
         if md and md[0]: print(f"        medidor de {nome(vivos[0])}: {md[0]}" + (f"\n        medidor de {nome(vivos[-1])}: {md[-1]}" if len(md) > 1 else ""))
         for i in vivos:

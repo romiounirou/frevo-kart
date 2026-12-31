@@ -124,7 +124,7 @@ Como serviço aberto ao público, não recomendo: ninguém acha sala quando falt
 
 ## O que foi testado e o que falta
 
-**Testado, em simulação.** Uma internet de mentira dentro de um computador, com uma casa para cada jogo, oito tipos de roteador e nenhum, fibra, cabo, 4G, 3G e Wi-Fi ruim: atraso, tremida, até um pacote perdido em cada seis, fila cheia, troca de rede no meio da corrida, serviço fora do ar e jogos fechando. Os 81 pares se ligaram. São 41 situações na rede local e 48 pela internet, além de horas de azar sorteado. À parte, foram simulados o repassador que reinicia ou só fala TLS, o roteador que abre porta a pedido, a linha entupida e a operadora que troca o endereço da casa. Cem pessoas de mentira também tocaram em **Jogar agora** dentro de dez segundos: metade teve companhia em 2 s e a última, em 8 s. Como rodar: [LEIA-ME.md](../LEIA-ME.md).
+**Testado, em simulação.** Uma internet de mentira dentro de um computador, com uma casa para cada jogo, oito tipos de roteador e nenhum, fibra, cabo, 4G, 3G e Wi-Fi ruim: atraso, tremida, até um pacote perdido em cada seis, fila cheia, troca de rede no meio da corrida, serviço fora do ar e jogos fechando. Os 81 pares se ligaram. São 41 situações na rede local e 49 pela internet, além de horas de azar sorteado. À parte, foram simulados o repassador que reinicia ou só fala TLS, o roteador que abre porta a pedido, a linha entupida e a operadora que troca o endereço da casa. Cem pessoas de mentira também tocaram em **Jogar agora** dentro de dez segundos: metade teve companhia em 2 s e a última, em 8 s. Como rodar: [LEIA-ME.md](../LEIA-ME.md).
 
 **Ainda não testado:**
 
