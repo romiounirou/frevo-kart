@@ -1,6 +1,7 @@
 """Som da abertura "A rua é da gente": música que ganha um instrumento por personagem, falas e ruídos, tudo numa faixa só, para nada sair do tempo.
 Uso: python3 tools/12_abertura.py /pasta/do/kokoro      grava sons/abertura.ogg e dados/abertura.json (planos e legendas, que o jogo lê).
-Precisa do mesmo que 05_sons.py e 09_narracao.py. Com uma voz anotada em dados/voz.json, o narrador fala com ela; os personagens continuam no Kokoro."""
+Precisa do mesmo que 05_sons.py e 09_narracao.py. Com uma voz anotada em dados/voz.json (tools/voz.py), a cena inteira fala com a ElevenLabs:
+o narrador e a La Ursa com a fala do Kokoro no timbre dela, que é como o sotaque do Recife se mantém, e os outros direto nas vozes prontas."""
 import importlib.util,json,os,subprocess,sys,numpy as np
 A=os.path.dirname(os.path.abspath(__file__)); R=os.path.dirname(A)
 def mod(n): s=importlib.util.spec_from_file_location('m_'+n[:2],f'{A}/{n}.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
@@ -91,11 +92,16 @@ SN=P['taco']+4.75; tn=np.arange(int(3*SR))/SR; poe(sum(np.sin(2*np.pi*fr*tn)*a*n
 for a,p in((0,-.4),(.1,.3),(.22,0)): L=int(5.5*SR); y=np.interp(np.cumsum(np.interp(np.arange(L)/SR,[0,.4,2.2,5.5],[.8+a,1.5,2.2,1.6])*(1+a*.3))%(len(mo)-2),np.arange(len(mo)),mo); poe(y*np.interp(np.arange(L)/SR,[0,.1,2.4,5.5],[0,1,.8,0]),P['largada']+a*.6,.34,p)
 poe(som('largou'),P['largada'],.4); poe(som('turbo'),P['largada']+.15,.5); poe(som('rojao'),P['largada']+2.6,.35,-.4); poe(som('rojao'),P['largada']+3.7,.35,.4); poe(som('rojao'),P['titulo']+.1,.45); LT=P['titulo']+4.6; poe(lat[:int(.45*SR)] if len(lat)>SR*.45 else lat,LT,.9)
 # ------------------------------------------------ falas
-K=N.kokoro(sys.argv[1]); LEG=[]
-NARRA=['Tem dia que o Recife para.','Quarenta graus. Nem o vento quer trabalhar.','Só que no Recife, ninguém fica parado por muito tempo.','Frevo Kart!']
-NA=dict(zip(NARRA,N.narrador()(NARRA,1.))) if os.path.exists(f'{R}/dados/voz.json') else {}
+K=N.kokoro(sys.argv[1]); LEG=[]; EL={}
+if os.path.exists(f'{R}/dados/voz.json'):
+    sys.path.insert(0,A); import voz as V; nv=V.anotada()['voz']; rec='[strong Recife accent, Northeastern Brazil] '; E=V.ELENCO
+    T=[('Tem dia que o Recife para.',.90,1.15,-.5),('Quarenta graus. Nem o vento quer trabalhar.',.93,1.2,-.3),('Só que no Recife, ninguém fica parado por muito tempo.',1.0,1.3,1.2)]
+    EL=dict(zip([t[0] for t in T],V.troca(nv,[V.melodia(*K(t,'pm_alex',v),ab,sb) for t,v,ab,sb in T])))
+    EL['A La Ursa quer dinheiro.']=V.troca(E['ursa'],[K('A La Ursa quer dinheiro.','pm_santa',.95/.90)])[0]
+    for t,v,d in (('Frevo Kart!',nv,rec+'[shouting, excited carnival announcer] Frevo Kárti!'),('Só um pouquinho...',E['menino'],'[young boy whispering, hopeful] Só um pouquinho...'),('Simbora, que hoje a ladeira é nossa!',E['passista'],rec+'[joyful, calling the crowd] Simbora, que hoje a ladeira é nossa!')): EL[t]=(V.diz(v,d)[0],44100)
 def fala(quem,txt,t,voz='pm_alex',vel=1.0,k=1.0,v=.85,eco=.10,pan=0.,leg=None):
-    x,sr=NA[txt] if not quem and txt in NA else K(txt,voz,vel/k); y=N.trata(x,sr,eco); y=np.interp(np.arange(0,len(y)-1,k*sr/SR),np.arange(len(y)),y); a,b=int(t*SR),min(n,int(t*SR)+len(y))
+    if txt in EL: k={'Menino':1.18,'La Ursa':.90}.get(quem,k)      # as vozes prontas já nascem mais finas ou mais graves que as do Kokoro
+    x,sr=EL[txt] if txt in EL else K(txt,voz,vel/k); y=N.trata(x,sr,eco); y=np.interp(np.arange(0,len(y)-1,k*sr/SR),np.arange(len(y)),y); a,b=int(t*SR),min(n,int(t*SR)+len(y))
     X[a:b]*=(1-.45*np.minimum(1,np.minimum(np.arange(b-a),np.arange(b-a)[::-1])/(.12*SR)))[:,None]; poe(y,t,v,pan); LEG.append([round(t,2),round(t+max(1.5,len(y)/SR-.35),2),quem,leg or txt]); return len(y)/SR
 fala('','Tem dia que o Recife para.',1.3,vel=.92,leg='Tem dia que o Recife para.'); fala('','Quarenta graus. Nem o vento quer trabalhar.',3.7,vel=.95)
 fala('Menino','Só um pouquinho...',12.95,'pf_dora',.92,1.30,.62,.05)
@@ -103,8 +109,13 @@ fala('Passista','Simbora, que hoje a ladeira é nossa!',comp(13)+.55,'pf_dora',1
 fala('La Ursa','A La Ursa quer dinheiro.',P['pedagio']+1.0,'pm_santa',.95,.80,1.0,.16)
 LEG.append([round(Q,2),round(Q+.9,2),'Quackbo','Quack.'])
 PR=P['pedagio']+7.75
-for i,(voz,k,dt,pn_) in enumerate((('pm_alex',1.0,0,-.3),('pf_dora',1.0,.02,.4),('pm_santa',.86,.035,-.6),('pf_dora',1.22,.01,.6),('pm_alex',.9,.05,.2),('pf_dora',1.1,.045,-.5),('pm_alex',1.12,.03,.7),('pm_santa',1.05,.06,0))):
-    x,sr=K('Pirangueiro!',voz,1.05/k); y=N.trata(x,sr,.3); poe(np.interp(np.arange(0,len(y)-1,k*sr/SR),np.arange(len(y)),y),PR+dt,.36,pn_)
+if EL:      # quatro vozes, cada uma duas vezes, todas no mesmo compasso: a mais clara puxa o coro
+    Y=[N.trata(V.diz(v,'[shouting, mocking] Pirangueiro!')[0],44100,.12) for v in E['coro']]; Y=[y[:int(np.flatnonzero(np.abs(y)>.05)[-1])] for y in Y]; alvo=float(np.median([len(y) for y in Y]))
+    for i,(q,g,dt,pn_,v) in enumerate(((1,1.0,0,0,.62),(2,1.0,.015,.45,.34),(0,1.0,.02,-.45,.34),(3,1.0,.02,.7,.30),(1,.92,.03,-.7,.26),(2,1.07,.035,-.25,.24),(0,.94,.04,.3,.24),(3,1.06,.045,-.6,.24))):
+        y=Y[q]; k=float(np.clip(len(y)/alvo,.9,1.12))*g; poe(np.interp(np.arange(0,len(y)-1,k*44100/SR),np.arange(len(y)),y),PR+dt,v,pn_)
+else:
+    for i,(voz,k,dt,pn_) in enumerate((('pm_alex',1.0,0,-.3),('pf_dora',1.0,.02,.4),('pm_santa',.86,.035,-.6),('pf_dora',1.22,.01,.6),('pm_alex',.9,.05,.2),('pf_dora',1.1,.045,-.5),('pm_alex',1.12,.03,.7),('pm_santa',1.05,.06,0))):
+        x,sr=K('Pirangueiro!',voz,1.05/k); y=N.trata(x,sr,.3); poe(np.interp(np.arange(0,len(y)-1,k*sr/SR),np.arange(len(y)),y),PR+dt,.36,pn_)
 LEG.append([round(PR,2),round(PR+1.5,2),'Todo mundo','PIRANGUEIRO!'])
 fala('','Só que no Recife, ninguém fica parado por muito tempo.',P['largada']+2.2,vel=1.0,v=1.05,leg='Só que no Recife ninguém fica parado por muito tempo.')
 fala('','Frevo Kart!',P['titulo']+1.6,vel=1.0,v=1.0)

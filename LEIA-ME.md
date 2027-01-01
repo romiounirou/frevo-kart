@@ -441,7 +441,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `aperta_apk.py` | Roda na exportação para Android: comprime céus e texturas dentro do APK, sem mudar a imagem |
 | `simula_celular.sh` | Pacote do Linux com os ajustes do celular, para medir aqui o que o APK faz |
 | `confere_texturas.py` | Diz se alguma textura ficou sem versões menores ou sem compressão |
-| `voz.py` | Procura, cria e prova vozes da ElevenLabs para a narração |
+| `voz.py` | Procura, cria e prova vozes da ElevenLabs para a narração, em dois modos: a voz direta, ou só o timbre dela sobre a fala com sotaque do Recife |
 | `pacote_hd.gd` | Junta as texturas de 2K e 4K em `hd.pck`, que os pacotes de Windows e Linux levam |
 | `rotas.py`, `marcos.py`, `linha.py` | Percursos, monumentos e linha de corrida dos rivais |
 | `esculpe.py`, `pilotos.py` | Escultura dos pilotos (todos, menos o Quackbo) |

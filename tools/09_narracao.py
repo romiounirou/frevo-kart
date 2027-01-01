@@ -69,12 +69,15 @@ def kokoro(pasta):
     sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from sotaque import recife
     k=Kokoro(f'{pasta}/kokoro-v1.0.onnx',f'{pasta}/voices-v1.0.bin'); return lambda t,v,vel=1.,r='h':k.create(recife(k.tokenizer.phonemize(t,'pt-br')).replace('h',r),voice=v,speed=vel,is_phonemes=True)
 def narrador(pasta=''):
-    """função (frases, ritmo) -> [(som, taxa)] na voz do narrador: Kokoro se houver a pasta dele; senão, a voz anotada da ElevenLabs"""
+    """função (frases, ritmos) -> [(som, taxa)] na voz do narrador: Kokoro se houver a pasta dele; senão, a voz anotada da ElevenLabs.
+    Com a voz anotada no modo "sotaque", a fala do Kokoro passa pela troca de timbre da ElevenLabs. Ritmos: uma lista de (ritmo, R), uma por frase."""
+    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import voz; a=voz.anotada(); so=bool(a) and a.get('modo')=='sotaque'
+    if so and not pasta: sys.exit('A voz anotada só troca o timbre: passe também a pasta do Kokoro, de onde vêm a fala e o sotaque.')
     if pasta:
-        k=kokoro(pasta); return lambda L,vel:[k(t,os.environ.get('VOZ','pm_alex'),vel) for t in L]
-    sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import voz
-    if not voz.anotada(): sys.exit('Nenhuma voz anotada: escolha uma com tools/voz.py ou passe a pasta do Kokoro.')
-    n=voz.Narrador(); return lambda L,vel:n.falas(L)
+        k=kokoro(pasta); fala=lambda L,J:(k(t,os.environ.get('VOZ','pm_alex'),*j) for t,j in zip(L,J))
+        return (lambda L,J:voz.troca(a['voz'],[voz.melodia(*q) for q in fala(L,J)])) if so else fala
+    if not a: sys.exit('Nenhuma voz anotada: escolha uma com tools/voz.py ou passe a pasta do Kokoro.')
+    n=voz.Narrador(); return lambda L,J:n.falas(L)
 if __name__=='__main__':
     if '--rapidas' in sys.argv:
         sys.argv.remove('--rapidas'); sai=sys.argv[2] if len(sys.argv)>2 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sons','falas'); os.makedirs(sai,exist_ok=True); k=kokoro(sys.argv[1])
@@ -83,7 +86,6 @@ if __name__=='__main__':
         sys.exit()
     pa=sys.argv[1] if len(sys.argv)>1 and os.path.isdir(sys.argv[1]) else ''; resto=sys.argv[2:] if pa else sys.argv[1:]; sai=resto.pop(0) if pa and resto else os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','sons','narra'); os.makedirs(sai,exist_ok=True)
     F=[(f"{n}{'_%d'%(i+1) if len(l)>1 else ''}",t) for n,l in FALAS.items() if not resto or n in resto for i,t in enumerate(l)]; T=0
-    if pa: k=kokoro(pa); V=(k(t,os.environ.get('VOZ','pm_alex'),*JEITO.get(n,(1.12,'h'))) for n,t in F)
-    else: V=narrador()([t for _,t in F],1.)
+    V=narrador(pa)([t for _,t in F],[JEITO.get(n,(1.12,'h')) for n,_ in F])
     for (n,_),(x,sr) in zip(F,V): y=trata(x,sr); T+=len(y)/sr; sf.write(f'{sai}/{n}.ogg',y,sr,format='OGG',subtype='VORBIS')
     print('falas prontas:',len(F),'segundos:',round(T))
