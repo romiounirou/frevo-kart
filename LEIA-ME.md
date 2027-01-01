@@ -383,7 +383,7 @@ Para Android, além do modelo de exportação, são precisos o Java, um SDK com 
 SDK_ANDROID=/pasta/sdk CHAVE=/pasta/chave.keystore CHAVE_SENHA=senha tools/exporta_android.sh
 ```
 
-O Godot deixa céus e texturas soltos dentro do APK. O roteiro os comprime sem perder nada (`tools/aperta_apk.py`: 487 MB viraram 416 MB na versão 2.0), alinha e assina de novo.
+O Godot deixa céus e texturas soltos dentro do APK. O roteiro os comprime sem perder nada (`tools/aperta_apk.py`), alinha e assina de novo. Na versão 2.2, 456 MB viraram 382 MB; outros 42 MB já tinham saído antes, com as pistas em Brotli (`tools/comprime_cenas.py`).
 
 Windows, Linux e Android levam os shaders já montados no pacote (o "shader baker" do Godot): sem isso, a primeira corrida parava para montar um por um, e num celular a carga podia congelar. Por isso a exportação precisa de uma placa de vídeo com Vulkan, ou do `xvfb-run` com a de mentira do Mesa, que os roteiros já chamam. Três cuidados:
 
@@ -437,7 +437,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `09_narracao.py` | Falas do narrador e frases rápidas dos pilotos, com as vozes da ElevenLabs anotadas em `dados/voz.json` (ou com o Kokoro, de graça) |
 | `sotaque.py` | O sotaque do Recife para o Kokoro: S chiado, T e D secos em "noite" e "dia", R soprado, "ou" e "ei" curtos |
 | `10_sombras.py` | Modelos leves dos karts, usados só para a sombra |
-| `comprime_cenas.py` | Encolhe as pistas e os outros modelos na exportação, sem perda. Precisa de `pip install zstandard` |
+| `comprime_cenas.py` | Encolhe as pistas e os outros modelos na exportação, sem perda. Precisa de `pip install zstandard brotli`. Na primeira vez leva uns quinze minutos; depois, só refaz o que mudou |
 | `importa_pista.gd` | Roda sozinho ao importar uma pista: separa frisos, grades e letreiros dos prédios em pedaços, que somem de longe |
 | `ajustes_celular.py` | Roda na exportação para Android: grava no pacote os ajustes de imagem do celular, para os shaders prontos servirem |
 | `aperta_apk.py` | Roda na exportação para Android: comprime céus e texturas dentro do APK, sem mudar a imagem. Com `pip install deflate`, encolhe uns 2,5 MB a mais |
