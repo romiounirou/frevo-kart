@@ -6,7 +6,7 @@ Fotos de rua, só como referência: colaboradores do Mapillary (CC BY-SA 4.0) e 
 Céu da noite: estrelas do catálogo do d3-celestial (© Olaf Frohn, BSD), Via Láctea de ESO/S. Brunier (CC BY 4.0, adaptada), Lua da NASA/GSFC/ASU.
 Fontes: Lilita One e Barlow Semi Condensed (SIL OFL).
 
-Quackbo é personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D. Tung Tung Tung Sahur é um meme da internet, aqui como homenagem. Narração: voz sintética Kokoro (Apache 2.0).
+Quackbo é personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D. Tung Tung Tung Sahur é um meme da internet, aqui como homenagem. Vozes: sintéticas, da ElevenLabs. As do narrador, da Passista e da La Ursa foram criadas para este jogo; a do menino e parte do coro são do próprio serviço.
 
 Os demais modelos, texturas, sons e músicas foram criados para este jogo. O traçado das ruas é real. A altura dos prédios é a do mapa quando existe; nos demais casos, e nas fachadas, é uma estimativa. Na Ladeira da Sé, as fachadas foram medidas em fotos sempre que havia foto. Os monumentos são interpretações.
 
@@ -47,7 +47,9 @@ func _process(d: float) -> void:
 	if _tc < 1.0: _tc = minf(1.0, _tc + d * 2.6); _corte.queue_redraw()
 	for g: Gesto in _gestos: g.anima(d)
 	_tg = maxf(0.0, _tg - d); if _gestos.size() == 1: _gestos[0].quer = _tg > 0.0
+	if _dizer != "": _t_dizer -= d; if _t_dizer <= 0.0: Som.narra("piloto_" + _dizer, 3); _dizer = ""      # só o piloto em que a escolha parou: passar depressa por eles não vira uma fila de falas
 	if _prato: _prato.rotation.y = .62 + sin(_t * .5) * .75 + PI * _pr
+var _dizer := ""; var _t_dizer := 0.0
 ## Modo secreto: sete toques seguidos no nome do jogo abrem a senha.
 var _no_titulo := false; var _toques := 0; var _toque_t := -9.0; var senha: Senha = null
 func _segredo(p: Vector2) -> void:
@@ -321,7 +323,7 @@ func carreira() -> void:
 func _mostra(id: String) -> void:
 	_conf = Jogo.kart2 if _quem == 1 else Jogo.cfg.kart; var viz: Array = Jogo.PILOTOS.keys(); var eu := viz.find(id)
 	for d: int in [2, -1, 1]: var q: String = viz[posmod(eu + d, viz.size())]; if not _karts.has(q): _falta.erase(q); _falta.push_front(q)
-	if Jogo.piloto != id or _kart == null: Jogo.piloto = id; _poe_kart(id); _tg = 2.2; Som.narra("piloto_" + id, 2); _prato.scale = Vector3.ONE * .82; create_tween().tween_property(_prato, "scale", Vector3.ONE, .32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if Jogo.piloto != id or _kart == null: Jogo.piloto = id; _poe_kart(id); _tg = 2.2; Som.afasta(); _dizer = id; _t_dizer = .25; _prato.scale = Vector3.ONE * .82; create_tween().tween_property(_prato, "scale", Vector3.ONE, .32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 func _tela_pistas(copa: bool, ir: Callable) -> void:
 	_quem = 0; _limpa(garagem); _vitrine_visivel(false); _fundo = "nada"; var s := TelaPistas.new(); s.copa = copa; s.voltar.connect(garagem); s.correr.connect(ir); _pag.add_child(s)
 func classes() -> void: _tela_pistas(true, func(): Jogo.inicia_copa(); Jogo.ir_corrida())

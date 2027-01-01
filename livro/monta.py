@@ -361,6 +361,55 @@ pg(svg(0, 0, 300, 220, sombrinha(214, 116, 160, ['#ffffff'], 11, '#1f7f8f', .12)
    ''.join(bloco(16 + i * 35, 126, 31, 45, '#17626f') + f(MN(**a), 16 + i * 35, 126, 31, 45, fundo=True) + leg(16 + i * 35, 173, 31, b, st='color:#fff') for i, (a, b) in enumerate(((dict(partes=['cabeca'], giro=180, sobe=0, lado=700, enq=(0, 1.10, .42)), 'O dente que falta.'), (dict(partes=['cabeca'], giro=235, sobe=10, lado=700, enq=(-.14, 1.21, .86)), 'O corte de cuia.'), (dict(partes=corpo_, giro=215, sobe=24, lado=700, enq=(0.167, 0.212, .30)), 'A sandália de dedo.')))) +
    leg(16, 188, 98, 'Desenhado para este livro a partir do modelo do jogo.', st='color:#fff'), '#1f7f8f', 'escura', folio=False)
 
+# ================================================================== a voz (2.1). Figuras: espectrogramas das falas do jogo; tempos e medidas em livro/voz.json
+capitulo('A voz do Recife', 'cangaceira', NOITE, 'Uma letra basta para entregar de onde vem uma voz. Estes são os sons que escolheram quem narra o jogo.', 'A voz')
+VZ = json.load(open(AQ + '/voz.json', encoding='utf8'))
+def falado(q, w, y, tam, cor='#fff', junta=None, borda=''):
+    """as palavras embaixo do som, cada uma no instante em que é dita; afasta as vizinhas que se encostariam"""
+    P = [[(a + b) / 2 / VZ[q]['dur'] * w, len(s_) * tam * .5 + (tam * .38 if junta is None else junta), s_] for s_, a, b in VZ[q]['pal']]
+    for _ in range(60):
+        for u, v in zip(P, P[1:]):
+            d = (u[1] + v[1]) / 2 - (v[0] - u[0])
+            if d > 0: u[0] -= d / 2; v[0] += d / 2
+    return ''.join(f'<text x="{n2(min(max(x, l_ / 2), w - l_ / 2))}" y="{n2(y)}" font-size="{tam}" text-anchor="middle" fill="{cor}" {borda} style="font-family:Titulo;paint-order:stroke">{s_}</text>' for x, l_, s_ in P)
+eixo = lambda h: f'<text transform="translate(6.2 4) rotate(-90)" font-size="3.6" text-anchor="end" fill="#fff">agudo</text><text transform="translate(6.2 {n2(h - 3)}) rotate(-90)" font-size="3.6" fill="#fff">grave</text>'
+pg(f('voz_fala.jpg', 0, 0, 300, 140.2, fundo=True) + svg(0, 0, 300, 154, eixo(140.2) + falado('fala', 300, 149.4, 6, OURO)) + t(16, 164, larg(4), '<h2 style="color:#ffd21a">O retrato de uma frase</h2>', 'escura', sobre=True) +
+   t(col(4), 165, larg(4), ps('Esta é a primeira fala da abertura, do jeito que o jogo a toca. O tempo corre da esquerda para a direita. Embaixo ficam os sons graves, em cima os agudos. Quanto mais claro o dourado, mais forte o som.'), 'escura', sobre=True) +
+   t(col(8), 165, larg(4), ps('As linhas onduladas são a voz subindo e descendo. A coluna alta no meio de “Recife” é o sopro do C. Os vãos azuis são pausas, e a demora entre uma frase e outra faz parte da piada.'), 'escura', sobre=True), NOITE, 'escura')
+hv = larg(4) * 760 / 1180; wv = larg(4); xv = lambda q, s_: s_ / VZ[q]['dur'] * wv
+def par_voz(c, y, arq, q, marca, cap): return f(arq, col(c), y, wv, hv) + svg(col(c), y, wv, hv + 8, marca + falado(q, wv, hv + 6.2, 5.6, TINTA, 2)) + leg(col(c), y + hv + 9.5, wv, cap)
+def chia(q): a, b = (xv(q, v) for v in VZ[q]['chiado']); return f'<path d="M{n2(a)} 7v-3h{n2(b - a)}v3" fill="none" stroke="#fff" stroke-width=".8"/><text x="{n2(b + 2)}" y="6.6" font-size="4.6" fill="#fff" style="font-family:Titulo">75 milésimos de chiado</text>'
+def onde(q, tx): y = hv * (1 - VZ[q]['hz'] / 9000); return f'<path d="M0 {n2(y)}H{n2(wv)}" stroke="#fff" stroke-width=".6" stroke-dasharray="2 1.4"/><text x="{n2(wv - 2)}" y="{n2(y + 5)}" font-size="4.6" text-anchor="end" fill="#fff" style="font-family:Titulo;paint-order:stroke" stroke="{NOITE}" stroke-width="1.4">{tx}</text>'
+pg(t(16, 16, larg(4), '<h2>Duas letras entregam o sotaque</h2>') + t(16, 62, larg(4), '<h3>O D de “dia”</h3>' + ps('No Recife a língua bate e solta: o D é seco. As vozes prontas do serviço diziam “djia”. No desenho, esse chiado é a mancha dourada logo depois do D. Na voz que ficou, ela não aparece.')) +
+   t(16, 128, larg(4), '<h3>O S de “trás”</h3>' + ps('No fim da sílaba, o S do Recife chia, perto de um X. Chiar é descer na escala dos sons. No desenho, a mancha do S do narrador desce até 2.600 hertz. Numa candidata de S liso, ela para em 5 mil.\n\nAs medidas são de uma gravação de cada voz.')) +
+   par_voz(4, 18, 'voz_dia_pronta.jpg', 'dia_pronta', chia('dia_pronta'), 'Uma voz pronta do serviço.') + par_voz(8, 18, 'voz_dia_nossa.jpg', 'dia_nossa', '', 'A voz do narrador. O D estala e a vogal entra limpa.') +
+   par_voz(4, 110, 'voz_s_lisa.jpg', 's_lisa', onde('s_lisa', 'o S para aqui'), 'Uma candidata nordestina de S liso.') + par_voz(8, 110, 'voz_s_nossa.jpg', 's_nossa', onde('s_nossa', 'o S desce até aqui'), 'A voz do narrador.'))
+o = t(16, 14, larg(4), '<h2 style="color:#ffd21a">Oito vozes, uma frase</h2>' + ps('Três foram criadas para o jogo, a partir de uma descrição escrita. Cinco são de locutores nordestinos da biblioteca do serviço.\n\nEmbaixo, quantos milésimos de segundo (ms) o D e o T chiaram em seis palavras, e quantos S soaram como X. O autor ouviu três e ficou com a primeira.'), 'escura', 'font-size:3.9mm;line-height:5.3mm', sobre=True); hb_ = wv * 500 / 1180
+for i, b in enumerate(VZ['banca']):
+    c, r = (i + 1) % 3, (i + 1) // 3; x, y = col(c * 4), 16 + r * 62
+    o += f(f'voz_banca_{i + 1}.jpg', x, y, wv, hb_) + svg(x - 2, y - 2, wv + 4, hb_ + 4, (f'<rect x="1.2" y="1.2" width="{n2(wv + 1.6)}" height="{n2(hb_ + 1.6)}" fill="none" stroke="{OURO}" stroke-width="1.6"/>' if i == 0 else f'<rect x="1.8" y="1.8" width="{n2(wv + .4)}" height="{n2(hb_ + .4)}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width=".4"/>') + f'<g transform="translate(2 0)">' + falado(f'banca_{i + 1}', wv, hb_ - 1.2, 4.2, borda=f'stroke="{NOITE}" stroke-width="1.3"') + '</g>')
+    o += t(x, y + hb_ + 2.5, wv, f'<b style="font-family:Titulo;font-weight:400;font-size:4.6mm;color:{OURO if i == 0 else "#fff"}">{i + 1}. {"A escolhida, criada para o jogo" if i == 0 else b["origem"]}</b><br>D e T: {b["dt"]} ms de chiado. S puxado: {b["s"]} de {b["de"]}.', 'leg escura', 'color:#fff', sobre=True)
+pg(o + t(16, 78, 1, '', 'escura'), NOITE, 'escura')
+FL_ = [('narrador', 'O narrador', 'Só que no Recife ninguém fica parado por muito tempo.', 'Voz criada para o jogo. É a mesma das corridas.'), ('menino', 'O menino', 'Só um pouquinho...', 'Uma voz pronta do serviço, de pessoa adulta, afinada para cima.'), ('passista', 'A Passista', 'Simbora, que hoje a ladeira é nossa!', 'Criada para o jogo, pedida com alegria de quem chama para dançar.'),
+       ('ursa', 'La Ursa', 'A La Ursa quer dinheiro.', 'Criada para o jogo, rouca e sem pressa nenhuma.'), ('quack', 'O Quackbo', 'Quack.', 'Nenhuma voz. O quack é feito por código, como na primeira versão da cena.'), ('coro', 'A rua inteira', 'Pirangueiro!', 'Oito vozes. O programa acha o começo de cada sílaba e encaixa todas na primeira.')]
+CF = [OURO, '#1fa34a', VERM, '#8a4b1f', AZUL, BRASA]; qm = {'': 0, 'Menino': 1, 'Passista': 2, 'La Ursa': 3, 'Quackbo': 4, 'Todo mundo': 5}; g = f'<rect x="0" y="9" width="268" height="1.2" fill="{TINTA}"/>'
+for s_ in range(0, 84, 10): g += f'<rect x="{n2(X_(s_))}" y="7.6" width=".5" height="4" fill="{TINTA}"/><text x="{n2(X_(s_))}" y="19" font-size="3.3" text-anchor="{"start" if s_ == 0 else "middle"}" fill="{TINTA}">{mm(s_)}</text>'
+for a, b, q, _ in AT['falas']: g += f'<rect x="{n2(X_(a))}" y="5.2" width="{n2(max(2.4, X_(b) - X_(a)))}" height="8.8" rx="1" fill="{CF[qm[q]]}" stroke="#fff" stroke-width=".5"/>'
+o = titulo('Quem fala na abertura', w=larg(7)) + t(col(7), 17, larg(5), 'Cada bloco é uma fala, na cor de quem a diz. O narrador ainda grita o nome do jogo no fim.', 'leg') + svg(16, 30, 268, 20, g)
+for i, (q, nm_, fr_, tx) in enumerate(FL_):
+    c, r = i % 3, i // 3; x, y = col(c * 4), 56 + r * 74; hc = wv * 420 / 1180; q_ = f'voz_cena_{q}.jpg'
+    o += f(q_, x, y, wv, hc) + bloco(x, y + hc, wv, 1.6, CF[i])
+    if q == 'narrador': o += svg(x, y + hc - 30.4, 32, 32, sombrinha(16, 16, 14.5, FREVO, 11))
+    elif q == 'menino': o += f(MN(partes=['cabeca'], giro=200, sobe=3, lado=900), x + 1, y + hc - 29.4, 31, 31, fundo=True)
+    elif q == 'coro': o += ''.join(f(f'texturas/retratos/{r_}.png', x + k_ * 12, y + hc - 23.4 - 3 * (k_ == 1), 25, 25, fundo=True) for k_, r_ in enumerate(('papangu', 'boi', 'caboclo')))
+    else: o += f(f'texturas/retratos/{dict(quack="quackbo").get(q, q)}.png', x, y + hc - 33.4, 35, 35, fundo=True)
+    o += t(x, y + hc + 5, wv, f'<h3>{nm_}</h3><p style="margin-top:1mm"><i>“{fr_}”</i></p><p style="margin-top:1mm;font-size:3.7mm;line-height:5mm">{tx}</p>')
+pg(o)
+hq = 300 * 1150 / 2760
+pg(f('voz_conta.jpg', 0, 0, 300, hq, fundo=True) + svg(0, 0, 300, hq + 16, eixo(hq) + falado('conta', 300, hq + 11, 8.5, OURO)) + t(16, 149, larg(4), '<h2 style="color:#ffd21a">Cento e nove falas</h2>' + ps('Em cima, a contagem da largada. O rastro azul depois de cada palavra é o eco da rua, acrescentado na oficina.'), 'escura', sobre=True) +
+   t(col(4), 150, larg(4), ps('Tocadas de uma vez, as falas das corridas duram cinco minutos e 16 segundos. Cada uma foi pedida com um jeito: sem fôlego na última volta, segurando o riso quando alguém cai na água, em voz baixa nas alamedas de Santo Amaro.\n\nOs pilotos ganharam vozes novas para as frases rápidas, como “Oxe!” e “Arretado!”.'), 'escura', sobre=True) +
+   t(col(8), 150, larg(4), ps('Um programa que escreve o que ouve conferiu todas. Em 99, o texto voltou quase igual. As outras dez têm palavras que ele não conhece, como “visse” e “Oxente”, ou são um número sozinho.\n\nNuma gravação de “Assumiu a ponta!”, ele entendeu um palavrão. A frase virou “Assumiu a liderança!”.'), 'escura', sobre=True), NOITE, 'escura')
+
 # ================================================================== 9. interface
 capitulo('Placas tortas de propósito', 'quackbo', VERDE, 'A interface nova pegou emprestada a pressa: tudo inclinado para a frente, cor de sombrinha e letra gorda.', 'A interface', tam=23)
 def par(tt, a, b, la, tx): pg(f(b, 0, 0, 300, 168.75, fundo=True) + bloco(0, 168.75, 300, 52, NOITE) + t(16, 175, 62, f'<h2 style="font-size:9mm;line-height:9.6mm">{tt}</h2>', 'escura', sobre=True) + t(82, 175.5, 108, ps(tx), 'escura', 'font-size:3.8mm;line-height:5.2mm', sobre=True) + f(a, 200, 174, 58, 32.6) + t(261, 174, 27, la, 'escura leg', sobre=True), NOITE, 'escura')
@@ -419,7 +468,7 @@ for i in range(0, len(MU), 6):
     pg(o, idp=f'c{len(CAPS)}' if i == 0 else '')
 ATUAL = 'Créditos'
 pg(titulo('Créditos') + t(16, 40, larg(4), '<h3>Mapa e relevo</h3>' + ps('Ruas, rios, contornos dos prédios e pontes: © colaboradores do OpenStreetMap, licença ODbL, e Overture Maps Foundation.\n\nRelevo: AWS Terrain Tiles (Mapzen e Tilezen).\n\nFotos de rua, só como referência: colaboradores do Mapillary (CC BY-SA 4.0) e do Wikimedia Commons.\n\nCéu da noite: catálogo do d3-celestial (© Olaf Frohn, BSD), panorama ESO/S. Brunier (CC BY 4.0, adaptado) e Lua NASA/GSFC/Arizona State University.')) + t(col(4), 40, larg(4), '<h3>Letra e motor</h3>' + ps('Títulos em Lilita One. Textos em Barlow Semi Condensed. As duas sob a SIL Open Font License.\n\nFeito com Godot Engine, licença MIT.')) + t(col(8), 40, larg(4), '<h3>Personagens</h3>' + ps('Quackbo é personagem original do autor do jogo. Tung Tung Tung Sahur é um meme de terceiros. Os demais foram desenhados para este jogo a partir de figuras do Carnaval, do mar e do mangue pernambucanos.\n\nA foto da máscara de La Ursa foi enviada pelo autor; a autoria da fotografia não foi informada.')) +
-   t(16, 126, larg(8), '<h3>Som</h3>' + ps('Frevo, maracatu, ciranda e todos os efeitos são sintetizados por código. A voz do narrador é sintética, feita com o Kokoro, modelo aberto de licença Apache 2.0, e o sotaque do Recife foi escrito som a som. Nenhuma gravação foi usada.')) + t(16, 158, larg(8), '<h3>Este livro</h3>' + ps('É montado a partir do arquivo do jogo e refeito a cada mudança. Os mapas são desenhados com os mesmos dados que formam as pistas.')) + svg(col(8) - 10, 112, 100, 100, sombrinha(50, 50, 44, FREVO, 11)))
+   t(16, 126, larg(8), '<h3>Som</h3>' + ps('Frevo, maracatu, ciranda e todos os efeitos são sintetizados por código. As vozes são sintéticas, da ElevenLabs. A do narrador, a da Passista e a de La Ursa foram criadas para este jogo; a do menino e metade do coro são do próprio serviço. Ninguém foi gravado para o jogo.')) + t(16, 158, larg(8), '<h3>Este livro</h3>' + ps('É montado a partir do arquivo do jogo e refeito a cada mudança. Os mapas são desenhados com os mesmos dados que formam as pistas.')) + svg(col(8) - 10, 112, 100, 100, sombrinha(50, 50, 44, FREVO, 11)))
 pg(svg(0, 0, 300, 220, sombrinha(150, 110, 215, [VERM, OURO, '#2f7bea', VERDE], 11)), AZUL, folio=False)
 
 # ================================================================== sumário e saída

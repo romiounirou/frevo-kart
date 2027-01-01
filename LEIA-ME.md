@@ -432,7 +432,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `torre.py` | A Torre de Cristal, as esculturas e o molhe de pedra. Usado pelo gerador de pistas |
 | `formas.py` | Folha de discos e anéis dos painéis (`texturas/formas.png`). A de itens vem de `testes/icones_itens.tscn` |
 | `08_mapa_geral.py` | Mapa das duas cidades na seleção de pistas |
-| `09_narracao.py` | Falas do narrador: Kokoro com sotaque do Recife ou, se houver uma escolhida, a voz da ElevenLabs |
+| `09_narracao.py` | Falas do narrador e frases rápidas dos pilotos, com as vozes da ElevenLabs anotadas em `dados/voz.json` (ou com o Kokoro, de graça) |
 | `sotaque.py` | O sotaque do Recife para o Kokoro: S chiado, T e D secos em "noite" e "dia", R soprado, "ou" e "ei" curtos |
 | `10_sombras.py` | Modelos leves dos karts, usados só para a sombra |
 | `comprime_cenas.py` | Encolhe as pistas na exportação, sem perda. Precisa de `pip install zstandard` |
@@ -583,6 +583,7 @@ python3 testes/rede.py --tudo --pronto /tmp/teste
 | `controles` | Toque, pausa, opções no meio da corrida, controle externo, inclinação e os quatro níveis de qualidade. Rode com `--rendering-method mobile` e `-- --toque` |
 | `especiais` | Solta o golpe de cada piloto e confere o efeito de cada um. Termina em PASSOU ou FALHOU |
 | `carreira` | Capítulos, estrelas, moedas, cadeados e montagem de cada peça. Termina em PASSOU ou FALHOU |
+| `fala` | Toda fala pedida tem som, a contagem da largada sai inteira, e as falas importantes esperam a vez em vez de sumir. Termina em PASSOU ou FALHOU |
 | `rede.py` | Abre de duas a quatro cópias numa sala e compara o que cada uma viu: posição dos karts, ordem, placar e pontos. Inclui rede ruim, apagão, aparelho travado, quem cai na corrida ou durante a carga, quem sai, quem chega atrasado, quem volta com a rua ainda montando, quem manda mensagens tortas e o caminho inteiro pelos botões. Na tela de quem ficou, nenhum kart pode pular |
 | `rede.py --internet` | O mesmo com cada aparelho numa casa: roteadores de oito tipos, 4G, Wi-Fi ruim, troca de rede no meio da corrida, celular que sai da tela, queda do serviço e de quem cuida da sala |
 | `casas.py` | Um dono e um convidado para cada par de roteadores: por qual caminho a conversa passa, e se nada se perde. Com `--caso`: troca de rede, rede que some por seis segundos, porta aberta no roteador, repassador que reinicia ou só fala TLS, linha entupida e operadora que troca o endereço da casa |
@@ -615,5 +616,5 @@ Dá para acrescentar imagens no fim do comando.
 - **Quackbo:** personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D.
 - **Tung Tung Tung Sahur:** personagem de um meme da internet, criado por terceiros. **Verifique os direitos antes de vender ou publicar o jogo comercialmente**, ou retire o personagem.
 - **Demais modelos, texturas, sons e músicas:** criados para este jogo.
-- **Narração:** voz sintética Kokoro (modelo aberto, licença Apache 2.0), gerada por `tools/09_narracao.py`, com o sotaque do Recife escrito som a som em `tools/sotaque.py`.
+- **Vozes:** sintéticas, da ElevenLabs, geradas em plano pago por `tools/09_narracao.py` e `tools/12_abertura.py`. O narrador, a Passista e a La Ursa têm vozes criadas para este jogo, com sotaque do Recife. O menino usa uma voz pronta do serviço. No coro do "Pirangueiro!", metade das vozes foi criada para o jogo e metade vem da biblioteca da ElevenLabs. Até a versão 2.0 a narração era do Kokoro (modelo aberto, licença Apache 2.0), que continua como alternativa gratuita nas ferramentas.
 - **Motor:** Godot Engine, licença MIT.

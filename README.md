@@ -88,6 +88,6 @@ Traçado, nomes de rua, rios, relevo e contorno dos prédios vêm do mapa. Facha
 
 ## Créditos
 
-Mapa © colaboradores do OpenStreetMap (ODbL), via Overture Maps. Referências de rua: colaboradores do Mapillary e do Wikimedia Commons. Motor: Godot Engine (MIT). Narração: Kokoro (Apache 2.0). A lista completa está no [LEIA-ME](LEIA-ME.md#créditos).
+Mapa © colaboradores do OpenStreetMap (ODbL), via Overture Maps. Referências de rua: colaboradores do Mapillary e do Wikimedia Commons. Motor: Godot Engine (MIT). Vozes: ElevenLabs. A lista completa está no [LEIA-ME](LEIA-ME.md#créditos).
 
 Frevo Kart é um projeto independente, sem ligação com as marcas, os lugares ou as empresas que aparecem no caminho. Tung Tung Tung Sahur é um meme criado por terceiros.

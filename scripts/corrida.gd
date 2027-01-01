@@ -192,13 +192,13 @@ func _physics_process(dt: float) -> void:
 	if rd: rd.antes(dt)
 	if estado == "intro":
 		_tc = maxf(0.0, _tc - dt); _voo(dt)
-		if rd.conta() if rd else _tc <= 0.0 or Input.is_action_just_pressed("acelerar") or Input.is_action_just_pressed("item"): estado = "contagem"; _tc = 3.6; for q in jogs: q.cam.set_process(true); q.cam.ini = true; q.hud.modo_corrida()
+		if rd.conta() if rd else _tc <= 0.0 or Input.is_action_just_pressed("acelerar") or Input.is_action_just_pressed("item"): estado = "contagem"; Som.afasta(_tc); _tc = 3.6; for q in jogs: q.cam.set_process(true); q.cam.ini = true; q.hud.modo_corrida()
 	elif estado == "contagem":
 		_tc = _tc - dt if rd == null else -rd.tj; var n := maxi(0, ceili(_tc))
 		if n != _ult and n <= 3: 
 			_ult = n
 			for q in jogs: q.hud.contagem(n)
-			Som.toca("bipe" if n > 0 else "largou", 1.0, -2.0); Som.narra(["vai", "um", "dois", "tres"][n], 2)
+			Som.toca("bipe" if n > 0 else "largou", 1.0, -2.0); Som.narra(["vai", "um", "dois", "tres"][n], 3)
 		for q in jogs: q.larg = (q.get("larg", -1.0) if q.get("larg", -1.0) >= 0 else _tc) if Input.is_action_pressed("acelerar" + q.k.suf) else -1.0
 		if _tc <= 0.0:
 			valendo = true; estado = "corrida"; t = maxf(0.0, rd.tj) if rd else 0.0
@@ -221,7 +221,7 @@ func _physics_process(dt: float) -> void:
 	if rd: rd.depois(dt)
 var _molha := 0.0
 ## Fala com um pequeno atraso, para não atropelar a anterior.
-func _depois(x: float, n: String, p := 0) -> void: await get_tree().create_timer(x, false).timeout; Som.narra(n, p)
+func _depois(x: float, n: String, p := 0) -> void: await get_tree().create_timer(x, false).timeout; Som.narra(n, p, true)
 ## Mundo aberto: sem voo de abertura nem contagem, já se começa andando.
 func _solta() -> void:
 	estado = "corrida"; valendo = true; _tc = 0.0

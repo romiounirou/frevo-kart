@@ -15,7 +15,7 @@ import base64,hashlib,json,os,subprocess,sys
 import numpy as np
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'); ANOTA=os.path.join(R,'dados','voz.json')
 MODELO='eleven_v4'; DESENHO='eleven_ttv_v4'; TROCA='eleven_voice_changer_v2'
-# vozes prontas da ElevenLabs, que todo plano tem, para os personagens da abertura
+# vozes prontas da ElevenLabs, que todo plano tem, para os personagens da abertura; o "elenco" de dados/voz.json troca as que quiser
 ELENCO=dict(menino='FGY2WhTYpPnrIDTdsKH5',passista='cgSgspJ2msm6clMCkdW9',ursa='N2lVS1w4EtoT3dr4eOWO',coro=('pqHfZKP75CvOlQylNhV4','SOYHLrjzK2X1ezoPC6cr','cgSgspJ2msm6clMCkdW9','FGY2WhTYpPnrIDTdsKH5'))
 # o que marca a fala do Recife: vogal aberta antes da sílaba forte, S chiado no fim da sílaba, T e D secos antes de I
 SOTAQUE=("Native Brazilian Portuguese speaker, born and raised in Recife, Pernambuco, Northeast Brazil, with a strong and unmistakable Recife accent (sotaque pernambucano, recifense): "
@@ -34,8 +34,9 @@ def cliente():
     from elevenlabs import ElevenLabs
     return ElevenLabs()
 def anotada(): return json.load(open(ANOTA,encoding='utf-8')) if os.path.exists(ANOTA) else None
-def anota(voz,nome,modo='direto'): json.dump(dict(voz=voz,nome=nome,modelo=MODELO,modo=modo),open(ANOTA,'w',encoding='utf-8'),ensure_ascii=False,indent=1); print('voz anotada:',nome,'(modo %s)'%modo)
-TOM='[strong Recife accent, Northeastern Brazil] [excited carnival announcer] '
+def elenco(): return {**ELENCO,**((anotada() or {}).get('elenco') or {})}
+def anota(voz,nome,modo='direto'): json.dump({**(anotada() or {}),**dict(voz=voz,nome=nome,modelo=MODELO,modo=modo)},open(ANOTA,'w',encoding='utf-8'),ensure_ascii=False,indent=1); print('voz anotada:',nome,'(modo %s)'%modo)
+REC='[strong Recife accent, Northeastern Brazil] '; TOM='[excited carnival announcer] '      # o sotaque vai em todo pedido; o jeito muda com a fala
 _C=None
 def _guarda(*k):
     """o som bruto fica guardado fora do projeto: gerar de novo a mesma fala não gasta a cota"""
@@ -43,12 +44,12 @@ def _guarda(*k):
 def _c():
     global _C; _C=_C or cliente(); return _C
 def _le(a): return np.frombuffer(subprocess.run(['ffmpeg','-loglevel','error','-i',a,'-ac','1','-ar','44100','-f','f32le','-'],capture_output=True,check=True).stdout,'f4').astype(float)
-def diz(voz,txt,modelo=MODELO):
+def diz(voz,txt,modelo=MODELO,tomada=0):
     """a ElevenLabs fala o texto: (som a 44100, letras, começo e fim de cada letra)"""
-    a=_guarda(voz,modelo,txt)
+    a=_guarda(voz,modelo,txt,*([tomada] if tomada else []))
     if not os.path.exists(a+'.json'):
         from elevenlabs import VoiceSettings
-        r=_c().text_to_speech.convert_with_timestamps(voice_id=voz,text=txt,model_id=modelo,language_code='pt',output_format='mp3_44100_128',voice_settings=VoiceSettings(stability=.4,similarity_boost=.75))
+        r=_c().text_to_speech.convert_with_timestamps(voice_id=voz,text=txt,model_id=modelo,language_code='pt',output_format='mp3_44100_128',voice_settings=VoiceSettings(stability=.4,similarity_boost=.75),**(dict(seed=tomada) if tomada else {}))
         with open(a+'.mp3','wb') as f: f.write(base64.b64decode(r.audio_base_64))
         q=r.alignment; json.dump([q.characters,q.character_start_times_seconds,q.character_end_times_seconds],open(a+'.json','w'))
     return _le(a+'.mp3'),*json.load(open(a+'.json'))
@@ -78,25 +79,48 @@ def troca(voz,L,pausa=.7,ate=55.):
             with open(a+'.mp3','wb') as h: h.write(b)
         z=_le(a+'.mp3'); R+=[(z[max(0,int((u-.12)*44100)):int((v+.3)*44100)],44100) for u,v in P]
     return R
+def pausas(x,curta=.06,sr=44100):
+    """os silêncios de dentro de uma fala, [(começo, fim)] em segundos, e a força do som a cada 10 ms"""
+    q=sr//100; e=np.sqrt(np.maximum(np.convolve(x**2,np.ones(q)/q,'same'),0))[::q]; c=np.r_[0,(e<np.sort(e)[int(len(e)*.95)]*.026).astype(int),0]; d=np.diff(c); P=[[-.3,.02]]
+    for a,b in zip(np.flatnonzero(d==1)*.01,np.flatnonzero(d==-1)*.01):
+        if a-P[-1][1]<.10: P[-1][1]=max(P[-1][1],b)      # um estalo no meio do silêncio não o divide
+        else: P.append([a,b])
+    return [q for q in P if q[1]-q[0]>=curta],e
+def cortes(P,e,U):
+    """onde cada frase começa: uma pausa para cada começo marcado em U, na ordem, preferindo as longas e próximas; se não houver pausa por perto, o ponto mais quieto.
+    As marcas de tempo das letras chegam atrasadas, todas quase pelo mesmo tanto: por isso testa o atraso do pedido inteiro e fica com o que encaixa melhor."""
+    m=None
+    for lag in np.arange(-.1,.501,.05):
+        B=[]
+        for u in U:
+            v=u-lag; k=int(max(0,v-.12)*100); w=e[k:int((v+.12)*100)+1]; livre=(k+int(np.argmin(w)))*.01 if len(w) else max(0,v)
+            B.append([(min(z-y,.6)-1.2*abs(z-v),(y+z)/2) for y,z in P if abs(z-v)<.6]+[(-.35,livre)])
+        M=[[(q,t,None) for q,t in B[0]]]
+        for L in B[1:]: M.append([max(((a[0]+q,t,k) for k,a in enumerate(M[-1]) if t-a[1]>.3),default=(-1e9,t,0)) for q,t in L])
+        k=max(range(len(M[-1])),key=lambda k:M[-1][k][0]); t=M[-1][k][0]-.15*abs(lag)
+        if m is None or t>m[0]:
+            C=[]
+            for L in M[::-1]: C.append(L[k][1]); k=L[k][2]
+            m=(t,C[::-1])
+    return m[1]
 class Narrador:
-    """Fala com a voz anotada em dados/voz.json, no modo direto. As frases curtas vão juntas no mesmo pedido, porque sozinhas saem sem embalo, e são separadas
-    pelo tempo de cada letra, que a ElevenLabs devolve."""
-    def __init__(s,tom=TOM): s.v=anotada(); s.tom=tom
-    def _pede(s,txt): return diz(s.v['voz'],txt,s.v['modelo'])
-    def falas(s,L,junto=420):
-        """L = frases, na ordem; devolve [(som, taxa)] na mesma ordem"""
-        G=[[]]
-        for f in L:
-            if G[-1] and len(s.tom)+sum(len(q)+2 for q in G[-1])+len(f)>junto: G.append([])
-            G[-1].append(f)
-        R=[]
-        for g in G:
-            x,c,a,b=s._pede(s.tom+'\n\n'.join(g)); tudo=''.join(c); i=np.cumsum([0]+[len(q) for q in c]); p=0; T=[]
-            for f in g:
-                p=tudo.index(f,p); u=int(np.searchsorted(i,p,'right'))-1; w=int(np.searchsorted(i,p+len(f)-1,'right'))-1; T.append((a[u],b[w])); p+=len(f)
-            q=882; e=np.convolve(x**2,np.ones(q)/q,'same'); C=[max(0,int((T[0][0]-.12)*44100))]      # corta no ponto mais quieto entre uma frase e a seguinte
-            for (_,w),(u,_) in zip(T[:-1],T[1:]): i0=int((min(w,u)-.12)*44100); C.append(i0+int(np.argmin(e[i0:int((max(w,u)+.12)*44100)])))
-            C.append(min(len(x),int((T[-1][1]+.35)*44100))); R+=[(x[i0:i1],44100) for i0,i1 in zip(C[:-1],C[1:])]
+    """Fala com a voz anotada em dados/voz.json, no modo direto. As frases do mesmo jeito vão juntas no mesmo pedido, porque sozinhas saem com menos embalo, e são
+    separadas pelo tempo de cada letra, que a ElevenLabs devolve."""
+    def __init__(s,voz=None,modelo=None): v=anotada() or {}; s.voz=voz or v.get('voz'); s.modelo=modelo or v.get('modelo',MODELO)
+    def falas(s,L,jeitos=None,junto=420,sotaque=REC,tomadas=None):
+        """L = frases, na ordem; jeitos = a marca de cada uma ("[whispering] "), ou nada; tomadas = o número da tomada escolhida para as que vão sozinhas, ou 0; devolve [(som, taxa)] na mesma ordem"""
+        G=[]; aberto={}; R=[None]*len(L)
+        for i,f in enumerate(L):
+            j=jeitos[i] if jeitos else TOM; n=tomadas[i] if tomadas else 0; g=aberto.get(j)
+            if n: G.append((j,[i],n)); continue
+            if g is None or sum(len(L[k])+2 for k in g[1])+len(f)>junto: g=aberto[j]=(j,[],0); G.append(g)
+            g[1].append(i)
+        for j,g,n in G:
+            tom=sotaque+j; x,c,a,b=diz(s.voz,tom+'\n\n'.join(L[k] for k in g),s.modelo,n); tudo=''.join(c); i=np.cumsum([0]+[len(q) for q in c]); p=len(tom); T=[]
+            for k in g:
+                f=L[k]; p=tudo.index(f,p); u=int(np.searchsorted(i,p,'right'))-1; w=int(np.searchsorted(i,p+len(f)-1,'right'))-1; T.append((a[u],b[w])); p+=len(f)
+            C=[max(0,int(q*44100)) for q in cortes(*pausas(x),[u for u,_ in T])]+[len(x)]      # a primeira também: em texto curto o modelo às vezes lê a marca em voz alta
+            for k,i0,i1 in zip(g,C[:-1],C[1:]): R[k]=(x[i0:i1],44100)
         return R
 def procura(c,termo):
     r=c.voices.get_shared(search=termo,language='pt',page_size=40)
@@ -118,5 +142,5 @@ if __name__=='__main__':
     elif a[:1]==['--procura']: procura(c,a[1])
     elif a[:1] in(['--usa'],['--sotaque']): anota(c.voices.share(a[3],a[1],new_name=a[2]).voice_id if len(a)>3 else a[1],a[2],'sotaque' if a[0]=='--sotaque' else 'direto')
     elif a[:1]==['--prova']:
-        x,*_=Narrador()._pede(TOM+AMOSTRA); subprocess.run(['ffmpeg','-loglevel','error','-y','-f','f32le','-ar','44100','-ac','1','-i','-','-b:a','128k',a[1]],input=x.astype('f4').tobytes(),check=True); print('amostra em',a[1])
+        n=Narrador(); x,*_=diz(n.voz,REC+TOM+AMOSTRA,n.modelo); subprocess.run(['ffmpeg','-loglevel','error','-y','-f','f32le','-ar','44100','-ac','1','-i','-','-b:a','128k',a[1]],input=x.astype('f4').tobytes(),check=True); print('amostra em',a[1])
     else: print('plano %s: %d de %d caracteres usados no mês'%saldo(c))

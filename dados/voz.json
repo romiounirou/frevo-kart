@@ -1,0 +1,24 @@
+{
+ "voz": "DggtXvRixJyoTuPRe6wo",
+ "nome": "Locutor do Recife (voz criada para o jogo)",
+ "modelo": "eleven_v4",
+ "modo": "direto",
+ "elenco": {
+  "passista": "UuBeClI496FzM2B0gjsr",
+  "menino": "FGY2WhTYpPnrIDTdsKH5",
+  "ursa": "iVo4y1TZziwI26Y0TfnN",
+  "coro": [
+   "ayYrbBNyU2wTmmghVfuE",
+   "vBwSwRzGOFWOCgcmqWAd",
+   "jZ1uFUCh5oVe0vvJzEif",
+   "l3xlKz0lmS0afjUCMoPB",
+   "bOfmGBubwU6YlrKXeRkh",
+   "m1j6yq6dYXwwEE8Sw4bP",
+   "r8HSMCtN8enikEaw40jM",
+   "83Nae6GFQiNslSbuzmE7"
+  ],
+  "dora": "UuBeClI496FzM2B0gjsr",
+  "alex": "vBwSwRzGOFWOCgcmqWAd",
+  "santa": "cr3NcHocd3hkhNqGMr43"
+ }
+}

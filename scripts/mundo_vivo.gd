@@ -180,7 +180,7 @@ func _anda_racha(dt: float) -> void:
 	var eu: Kart = c.eu; var k: Kart = racha.k
 	if racha.fase == "conta":
 		racha.t -= dt; var q := ceili(racha.t)
-		if q != _ncont and q <= 3: _ncont = q; c.hud.contagem(q); Som.toca("bipe" if q > 0 else "largou", 1.0, -2.0); Som.narra(["vai", "um", "dois", "tres"][maxi(0, q)], 2)
+		if q != _ncont and q <= 3: _ncont = q; c.hud.contagem(q); Som.toca("bipe" if q > 0 else "largou", 1.0, -2.0); Som.narra(["vai", "um", "dois", "tres"][maxi(0, q)], 3)
 		if racha.t <= 0.0: segura = false; racha.fase = "vale"; racha.t = 0.0
 		return
 	if racha.fase != "vale": return

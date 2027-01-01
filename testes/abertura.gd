@@ -15,16 +15,18 @@ func _vai() -> void:
 			print("  pronto ", T); a.mostra(T, 1.0 / 30.0); a._tela.queue_redraw(); for i in 5: await get_tree().process_frame
 			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/abre_%05.1f.jpg" % [Jogo.args.get("saida", "."), T], .9); print("foto ", q, " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " desenhos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 		get_tree().quit(); return
-	if Jogo.args.has("filme"):      # --filme=30 --de=0 --ate=2490 (quadros) --saida=pasta, sempre com --fixed-fps igual
-		var fps := float(Jogo.args.filme); var n := int(Jogo.args.get("de", "0")); var ate := mini(int(Jogo.args.get("ate", "999999")), int(P.fim * fps)); var d := 1.0 / fps; var t0 := Time.get_ticks_msec(); var ini := 0.0
-		for k in P: if P[k] <= n * d + .0001 and k != "fim": ini = maxf(ini, P[k])
-		var m := maxi(int(ceil(ini * fps)), n - int(4.0 * fps)); RenderingServer.render_loop_enabled = false      # refaz calado o começo do plano; os últimos quadros já valem para a fumaça e o borrão
-		while m < ate:
-			if m >= n - 12: RenderingServer.render_loop_enabled = true
-			a.mostra(m * d, d); a._tela.queue_redraw(); await get_tree().process_frame
-			if m >= n: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/q_%05d.jpg" % [Jogo.args.get("saida", "."), m], .96)
-			if m % 30 == 0: print("quadro ", m, " ", (Time.get_ticks_msec() - t0) / 1000.0, "s")
-			m += 1
+	if Jogo.args.has("filme"):      # --filme=30 --de=0 --ate=2490 (quadros), ou --trechos=30-210,380-440, e --saida=pasta, sempre com --fixed-fps igual
+		var fps := float(Jogo.args.filme); var d := 1.0 / fps; var t0 := Time.get_ticks_msec(); var ate := 0
+		for tr: String in String(Jogo.args.get("trechos", "%s-%s" % [Jogo.args.get("de", "0"), Jogo.args.get("ate", "999999")])).split(","):
+			var n := int(tr.get_slice("-", 0)); ate = mini(int(tr.get_slice("-", 1)), int(P.fim * fps)); var ini := 0.0
+			for k in P: if P[k] <= n * d + .0001 and k != "fim": ini = maxf(ini, P[k])
+			var m := maxi(int(ceil(ini * fps)), n - int(4.0 * fps)); RenderingServer.render_loop_enabled = false; if m > 0: a.t = m * d - .001      # refaz calado o começo do plano; os últimos quadros já valem para a fumaça e o borrão
+			while m < ate:
+				if m >= n - 12: RenderingServer.render_loop_enabled = true
+				a.mostra(m * d, d); a._tela.queue_redraw(); await get_tree().process_frame
+				if m >= n: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/q_%05d.jpg" % [Jogo.args.get("saida", "."), m], .96)
+				if m % 30 == 0: print("quadro ", m, " ", (Time.get_ticks_msec() - t0) / 1000.0, "s")
+				m += 1
 		print("FILME ate ", ate); get_tree().quit(); return
 	var ruim := 0; var x := 0.0; var visto := {}; var baixo := []; var plano := ""
 	var pano := PackedVector3Array(); var folga := [9.0, -9.0]      # a sombrinha do primeiro plano encosta no piso, sem entrar nele nem flutuar

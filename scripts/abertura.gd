@@ -65,6 +65,9 @@ func _kart(id: String) -> void:
 	if ps > 0.0: var f := Efeitos.jato("pneu", int(26 * ps)); f.position = Vector3(0, .12, .95); n.add_child(f); j.append(f)
 	karts[id] = {"n": n, "g": Gesto.new(n, id), "r": r, "a": 0.0, "j": j, "on": false}
 func _pe(id: String) -> void: var h := Node3D.new(); add_child(h); var d := Dancarino.new(id); d.set_process(false); h.add_child(d); h.visible = false; pes[id] = {"h": h, "d": d, "on": false}
+func _em_pe(id: String) -> Dictionary:      # no filme cada um é carregado na hora em que aparece
+	if not pes.has(id): _pe(id)
+	return pes[id]
 ## Kart em cena: posição, direção (frente é -z girado de yaw), velocidade para girar as rodas e o que o piloto faz
 func kart(id: String, p: Vector3, yaw: float, vel := 0.0, o := {}) -> Node3D:
 	if not karts.has(id): _kart(id)
@@ -214,13 +217,13 @@ func _bando(o: Vector3, d: Vector3) -> void:
 func _p_boa_vista() -> void:
 	_vai_para("aurora"); var m: float = P.boa_vista + 2.0 * C; var s0 := 30.0; var b := aqui().base_em(s0); var fr := -b.basis.z; var lado := b.basis.x; var y0 := virado(Vector3.ZERO, -lado)
 	if t < m:      # Amandinha: prepara, gira na ponta e termina o giro já sentada no kart
-		var g: Dancarino = pes.amandinha.d; var o := rs(s0, 6.9, .16); _barra.visible = true; _barra.transform = Transform3D(Basis(b.basis.x, Vector3.UP, b.basis.z) * Basis(Vector3.UP, PI / 2), rs(s0, 7.75, .16)); var tr: float = P.boa_vista + 2.35
+		var g: Dancarino = _em_pe("amandinha").d; var o := rs(s0, 6.9, .16); _barra.visible = true; _barra.transform = Transform3D(Basis(b.basis.x, Vector3.UP, b.basis.z) * Basis(Vector3.UP, PI / 2), rs(s0, 7.75, .16)); var tr: float = P.boa_vista + 2.35
 		if uma(P.boa_vista): g.gesto.t = .72
 		if t < tr: pe("amandinha", o, y0, {"anda": -1.0})
 		else: var f := 1.0 - pow(1.0 - clampf((t - tr) / .75, 0, 1), 2.0); kart("amandinha", o.lerp(rs(s0, 4.6, .03), f), y0 + PI * 2.6 * (1.0 - f) - f * .55, 3.0, {"vol": .3}); if uma(tr): fx.estoura("petalas", o + Vector3.UP * .8)
 		var an: float = (t - P.boa_vista) * -.30 + .32; olha(o + (-lado * cos(an) + fr * sin(an)) * 4.3 + Vector3.UP * (.75 + .1 * (t - P.boa_vista)), o + Vector3.UP * .92, 38.0, .5)
 	else:
-		var o := rs(s0 + 16.0, 6.6, .16); if uma(m): pes.passinho.d.gesto.t = 0.0
+		var o := rs(s0 + 16.0, 6.6, .16); if uma(m): _em_pe("passinho").d.gesto.t = 0.0
 		pe("passinho", o, y0, {"anda": -1.0}); _caixa_som.visible = true; var gr := 1.0 + .06 * pow(absf(cos((t - m) / C * TAU)), 6.0); _caixa_som.transform = Transform3D(Basis(Vector3.UP, y0 + PI + .35).scaled(Vector3(1, gr, 1)), rs(s0 + 17.5, 7.2, .16)); kart("passinho", rs(s0 + 13.4, 5.0, .04), y0 + 1.1); _so_carro("passinho")
 		var a := onda(m, m + 3.2); olha(o - lado * (3.7 - .5 * a) + fr * (1.3 - 1.9 * a) + Vector3.UP * .42, o + Vector3.UP * .86, 42.0, .8)
 func _p_jaqueira() -> void:
@@ -238,7 +241,7 @@ func _p_olinda() -> void:
 	if a < 3.35:      # o Boneco dorme encostado na parede; a Passista bate com a sombrinha
 		var yb := virado(Vector3.ZERO, -lado); pe("boneco", o + lado * .25, yb, {"esc": 1.95, "base": Basis(fr, .06 * (1.0 - ac)), "pulo": .18 * sin(clampf((a - 2.05) / .35, 0, 1) * PI), "pose": {"me": Vector3(.16, -.86, -.1).lerp(Vector3(.8, .55, -.2), ac), "md": Vector3(.16, -.86, -.1).lerp(Vector3(.8, .55, -.2), ac), "cab": Vector3(-.42 + .05 * sin(a * 2.2), .15, .25).lerp(Vector3(.18, -.25, 0), ac)}})
 		var pp := o - lado * 1.0 - fr * 1.35; var ch := smoothstep(0.0, 1.0, a); var bt := sin(clampf((a - 1.75) / .5, 0, 1) * PI); pe("passista", pp - fr * 2.4 * (1.0 - ch), lerp_angle(virado(Vector3.ZERO, fr), virado(pp, o), ch), {"anda": 2.2 * float(ch < .98), "pose": {"me": Vector3(.5, -.5, -.2), "md": Vector3(.3, .55, -.35).lerp(Vector3(.05, -.35, -.85), bt), "cab": Vector3(.25 * ch, 0, 0)}})
-		_somb.visible = true; var mz := pes.passista.d.get("_corpo").find_child("mao_d", true, false) as Node3D; _somb.global_transform = Transform3D(Basis(lado, -.5 - 1.4 * bt) * Basis.from_scale(Vector3.ONE * .95), mz.global_position + Vector3.UP * .28); if uma(P.olinda + 2.03): fx.estoura("batida", o - lado * .7 + Vector3.UP * .5)
+		_somb.visible = true; var mz := _em_pe("passista").d.get("_corpo").find_child("mao_d", true, false) as Node3D; _somb.global_transform = Transform3D(Basis(lado, -.5 - 1.4 * bt) * Basis.from_scale(Vector3.ONE * .95), mz.global_position + Vector3.UP * .28); if uma(P.olinda + 2.03): fx.estoura("batida", o - lado * .7 + Vector3.UP * .5)
 		olha(o - lado * 5.4 + fr * (1.6 - .5 * a) - fr * .4 + Vector3.UP * .8, o + Vector3.UP * (1.10 + .42 * ac) - lado * .5, 50.0, .5 + 3.0 * float(a > 2.03 and a < 2.4))
 	elif a < 5.55:
 		var kp := rs(s0 + 5.0, .6, .04); kart("passista", kp, virado(Vector3.ZERO, fr), 2.0, {"pose": {"me": Vector3(.35, .55, -.35), "md": Vector3(.40, .80 + .1 * sin(t * 9.0), -.15), "tor": Vector3(0, .2 * sin(t * 4.0), .08 * sin(t * 8.0)), "cab": Vector3(.1, 0, .12 * sin(t * 8.0))}})
@@ -325,7 +328,7 @@ var _neb := 1.0      # no voo a névoa rareia: do alto ela apagaria a cidade
 var _pano: MeshInstance3D
 func _capa(p: Vector3, yaw: float, pu: float) -> void:      # a lona nas costas, feito capa
 	if _pano == null: _pano = MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(.62, .85); pm.subdivide_depth = 8; pm.subdivide_width = 4; _pano.mesh = pm; var m := ShaderMaterial.new(); m.shader = load("res://shaders/capa.gdshader"); _pano.material_override = m; pes.menino.h.add_child(_pano)
-	_pano.transform = Transform3D(Basis(Vector3.RIGHT, 1.86 - .25 * pu), Vector3(0, .57 + pes.menino.d.pulo_, .27 + .05 * pu))
+	_pano.transform = Transform3D(Basis(Vector3.RIGHT, 1.86 - .25 * pu), Vector3(0, .57 + _em_pe("menino").d.pulo_, .27 + .05 * pu))
 func _p_titulo() -> void:
 	_vai_para(""); var a := t - float(P.titulo); var u := minf(a / 7.0, 1.0); var ce := Vector3(-95, 0, 20).lerp(Vector3(-60, 0, 30), u); _neb = .25; olha(ce + Vector3(205, 215.0 + 15.0 * u, 95).rotated(Vector3.UP, .55 - .13 * a), ce + Vector3(0, -8, 0), 46.0, 0.0)
 	# hora azul: o sol se vai e as janelas acendem

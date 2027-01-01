@@ -44,5 +44,5 @@ ol.marcos i{position:absolute;left:0;top:.1mm;font-style:normal;font-weight:600;
 .barra{display:flex;gap:1mm}.barra i{width:9mm;height:4mm;transform:skewX(-14deg);background:currentColor;opacity:.2}.barra i.s{opacity:1}
 svg text{font-family:Texto;font-weight:600}
 .cit{font-family:Titulo;font-size:7.2mm;line-height:9mm}
-.sum{list-style:none}.sum li{display:flex;align-items:baseline;gap:5mm;padding:1.05mm 0;border-top:.3mm solid rgba(255,255,255,.35)}.sum b{font-family:Titulo;font-weight:400;font-size:6.1mm;line-height:7.3mm;flex:1}.sum a{color:inherit;text-decoration:none;display:contents}.sum span{font-weight:600;font-size:4.4mm}
+.sum{list-style:none}.sum li{display:flex;align-items:baseline;gap:5mm;padding:.8mm 0;border-top:.3mm solid rgba(255,255,255,.35)}.sum b{font-family:Titulo;font-weight:400;font-size:5.9mm;line-height:6.95mm;flex:1}.sum a{color:inherit;text-decoration:none;display:contents}.sum span{font-weight:600;font-size:4.4mm}
 .item{font-size:3.7mm;line-height:4.9mm}.item b{display:block;font-family:Titulo;font-weight:400;font-size:5mm;line-height:6mm}
