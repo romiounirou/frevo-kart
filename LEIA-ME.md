@@ -230,6 +230,7 @@ Um mapa com as ruas do Recife e de Olinda, e a corrida onde você quiser. Não p
 
 - **Rua sem saída:** em vez de voltas, a corrida vai de ponta a ponta. Larga no fundo da rua e chega um quilômetro e meio depois, mais ou menos.
 - **Pontos famosos:** quem corre perto deles encontra o monumento feito para as pistas prontas, no lugar certo: a Sé, a Misericórdia, o Marco Zero, o Teatro de Santa Isabel e dezenas de outros. A tela diz quais ficam no caminho.
+- **Ladeiras:** trinta metros antes de cada subida ou descida forte há uma placa amarela de cada lado, com a inclinação daquela rua. Nas corridas com mais de doze metros de desnível, o perfil da volta aparece no alto da tela.
 - **Com amigos:** quem cuida da sala abre **Pista**, **Corra na sua rua** e escolhe no mapa. Todos montam a mesma rua, cada um no seu aparelho. Nas salas abertas a qualquer pessoa, essa opção não aparece.
 - **Recorde:** cada volta guarda o seu tempo e o seu fantasma.
 
@@ -625,8 +626,8 @@ python3 testes/rede.py --tudo --pronto /tmp/teste
 | `maratona.py` | Várias pessoas correndo sem parar enquanto tudo falha em volta; a cada rodada, todos têm de estar de novo na mesma sala. Com `--carga`, a rua demora como num celular lento |
 | `lixo` e `fio` | Milhares de mensagens tortas contra a sala e contra o fio: nada pode quebrar, nem fazer o motor reclamar |
 | `telas_rede` | Sala, lista, endereço, código, convite, frases, apelido, escolha de piloto e pista |
-| `cidade`, `mapa`, `rua` | Corra na sua rua: a busca, a tela e a montagem. `rua` mede o tempo, conta os triângulos, procura degraus na pista e compara a mesma rua erguida em aparelhos diferentes. Com `--ver=rua --rua="rua do futuro"`, o teste `volta` corre a prova inteira |
-| `todas_ruas` | Cada rua da busca, uma por uma, tem de render uma volta. Os comandos estão no alto de `testes/todas_ruas.gd` |
+| `cidade`, `mapa`, `rua` | Corra na sua rua: a busca, a tela e a montagem. `rua` mede o tempo, conta os triângulos, procura degraus na pista e compara a mesma rua erguida em aparelhos diferentes; monumento em cima da rua ou ladeira de mais de 25% é erro. Com tela e `--s=marcos`, fotografa cada monumento do caminho. Com `--ver=rua --rua="rua do futuro"`, o teste `volta` corre a prova inteira |
+| `todas_ruas` | Cada rua da busca, uma por uma, tem de render uma corrida, em volta ou de ponta a ponta. Os comandos estão no alto de `testes/todas_ruas.gd` |
 | `volta` | Oito rivais correm uma prova inteira na pista de `--ver` |
 
 `foto`, `vitrine`, `gestos`, `retratos`, `miniaturas` e `itens` não são testes: servem para fotografar pistas, modelos e comemorações. `desempenho` mede o custo de desenho de uma pista (precisa de tela).

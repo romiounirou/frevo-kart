@@ -72,7 +72,7 @@ func prepara() -> void:
 		st[q] = e; quem[q] = w; vao[q] = v
 	_postes()
 func tarefas() -> Array:
-	var t := [_beira.bind(0), _beira.bind(1), _pontas, _fios, _festa, _arvores, _carros, _placas]; var g := {}; var l := {}
+	var t := [_beira.bind(0), _beira.bind(1), _pontas, _fios, _festa, _arvores, _carros, _placas, _ladeiras]; var g := {}; var l := {}
 	for k in o.casas: g.get_or_add(Vector2i((k.c / 85.0).floor()), []).append(k)
 	for k in o.longe: l.get_or_add(Vector2i((k.c / 300.0).floor()), []).append(k)
 	for k in g: t.append(_casas.bind(k, g[k]))
@@ -281,7 +281,7 @@ func _fios() -> void:
 func _festa() -> void:
 	var m := Molde.new(); var meu := int(o.receita.get("nome", -1)); var rg := RandomNumberGenerator.new(); rg.seed = 9; var ult := -99
 	for i in range(8, n - 6, 9):      # bandeirinhas de lado a lado na rua escolhida
-		if o.nome[i] != meu or o.nap[i] or i - ult < 9: continue
+		if o.nome[i] != meu or o.nap[i] or i - ult < 9 or _tampa(i, o.il) or o.aberta and _tampa(i, o.ic): continue
 		ult = i; var W := o.hw[i] + Obra.CALC + .2; var A := o.borda(i, -W); var B := o.borda(i, W); const N := 24; var h := 6.3; var p := PackedVector3Array(); m.no("enfeite_%d" % (i / 48))
 		for t in N + 1: var u := float(t) / N; var v := A.lerp(B, u); p.append(Vector3(v.x, o.yt[i] + h - .9 * 4.0 * u * (1.0 - u), v.y))
 		m.tubo("ferro", p, .018, Color("#333333"), 3)
@@ -291,6 +291,8 @@ func _festa() -> void:
 			m.saco("bandeirinha").tres(a, c, b, -nn, (b - a).normalized(), cor, Vector2.ZERO, Vector2(.5, 1), Vector2(1, 0))
 	_portico(m, o.il, String(o.receita.get("titulo", "")).to_upper()); if o.aberta: _portico(m, o.ic, "CHEGADA")
 	o.guarda(m)
+## Bandeirinha logo antes do pórtico esconderia o nome da rua.
+func _tampa(j: int, i: int) -> bool: var d := j - i if o.aberta else posmod(j - i + n / 2, n) - n / 2; return d > -11 and d < 3
 func _portico(m: Molde, i: int, t: String) -> void:
 	var w := o.hw[i] + Obra.CALC - .35; var f := Vector3(-o.D[i].x, 0, -o.D[i].y); var x := Vector3(o.NR[i].x, 0, o.NR[i].y); m.no("portico_%d" % i); m.T = Transform3D(Basis(x, Vector3.UP, f), Vector3(o.C[i].x, o.yt[i], o.C[i].y)); var az := Color("#1d4fb8"); var am := Color("#ffd21a")
 	for s: float in [-1.0, 1.0]: for q in 6: m.torno("tecido_pop", PackedVector2Array([Vector2(.42, 0), Vector2(.5, .1), Vector2(.5, 1.05), Vector2(.42, 1.15)]), Vector3(s * w, q * 1.15, 0), Color(FITAS[q % 5]), 16)
@@ -315,6 +317,47 @@ func _placas() -> void:
 				var nm := o.c.rua(r[0])
 				if nm != "" and nm != o.c.nomes[o.nome[k]] and not visto.any(func(v): return absi(v[1] - i) < 6 or v[0] == nm and absi(v[1] - i) < 25): visto.append([nm, i]); var p := o.borda(k, s * (o.hw[k] + Obra.CALC - .4)); d.placas.append([nm, p.x, o.yt[k] + .16, p.y, atan2(-o.D[k].x, -o.D[k].y)])
 			i = j
+
+## Sinais de aclive e declive acentuado com a inclinação da rua, um de cada lado, uns 30 m antes da ladeira; nas longas, mais um no meio.
+const INCLINA := .06
+func _ladeiras() -> void:
+	var g := PackedFloat32Array(); g.resize(n); var m := Molde.new(); var i0 := 0
+	for k in n: g[k] = (o.yt[o.vz(k + 3)] - o.yt[o.vz(k - 3)]) / 12.0
+	g = Tracado.borra(g, 4.0, o.aberta)
+	while not o.aberta and i0 < n - 1 and absf(g[i0]) >= INCLINA: i0 += 1      # começa num trecho plano: a ladeira que passa pela largada não se parte em duas
+	var i := i0
+	while i < i0 + n:
+		var ga := g[o.vz(i)]; if absf(ga) < INCLINA: i += 1; continue
+		var a := i; var f := i; var pior := 0.0
+		while i < i0 + n and (g[o.vz(i)] * ga > 0.0 or absf(g[o.vz(i)]) < INCLINA) and i - f < 13:      # um respiro curto no meio não parte a ladeira em duas
+			var gi := g[o.vz(i)]; if absf(gi) >= INCLINA and gi * ga > 0.0: f = i; pior = maxf(pior, absf(gi))
+			i += 1
+		i = f + 1; if f - a < 23: continue
+		o.rampas.append([a, f, roundi(pior * 100.0) * (-1 if ga < 0.0 else 1)])
+		for onde: int in [a - 15] + ([(a + f) / 2] if f - a > 130 else []):
+			for q in 2:
+				for v: int in [0, -1, -2, -3, -4, 1, 2, -5, -6]:
+					var k := o.vz(onde + v); if st[q][k] in [BOCA, AGUA] or o.nap[k] or postes.any(func(e): return e[1] == q and absi(e[0] - k) < 2): continue
+					_placa_ladeira(m, k, -1.0 if q == 0 else 1.0, ga < 0.0, roundi(pior * 100.0)); break
+	o.guarda(m)
+## O losango amarelo de 75 cm com o carro na rampa, e a plaquinha com a inclinação embaixo. O desenho exagera a rampa, como na placa de verdade.
+func _placa_ladeira(m: Molde, k: int, s: float, desce: bool, pct: int) -> void:
+	var p := o.borda(k, s * (o.hw[k] + Obra.CALC - .42)); var am := Color("#f6b81c"); var pt := Color("#16130f"); var cz := Color("#8d9294"); var c := Vector3(0, 2.72, 0); var los := func(r: float) -> PackedVector2Array: return PackedVector2Array([Vector2(0, -r), Vector2(r, 0), Vector2(0, r), Vector2(-r, 0)])
+	m.predio(p.x, p.y); m.T = Transform3D(Basis(Vector3.UP, atan2(-o.D[k].x, -o.D[k].y) - s * .10), Vector3(p.x, o.yt[k] + .17, p.y)); m.tubo("metal", PackedVector3Array([Vector3(0, -.4, -.05), Vector3(0, 3.0, -.05)]), .036, Color("#b9bfc2"), 6)
+	m.perfil("metal", los.call(.53), c - Vector3(0, 0, .02), .02, cz); m.perfil("plastico", los.call(.526), c, .006, am, false)
+	for b in 4: var u: Vector2 = los.call(.50)[b]; var v: Vector2 = los.call(.50)[(b + 1) % 4]; var x := u * .94; var y := v * .94; m.perfil("plastico", PackedVector2Array([u, v, y, x]), c + Vector3(0, 0, .007), .002, pt, false)
+	var w := .29; var sb := -1.0 if desce else 1.0; var alto := .05 + w * .84; var y0 := -.16 + w * .42; var inc := atan(.42) * sb
+	m.perfil("plastico", PackedVector2Array([Vector2(-w, -.21), Vector2(w, -.21), Vector2(w, -.21 + (.05 if desce else alto)), Vector2(-w, -.21 + (alto if desce else .05))]), c + Vector3(0, 0, .007), .002, pt, false)
+	var carro := [[Vector2(-.155, .05), Vector2(.155, .05), Vector2(.155, .105), Vector2(.095, .115), Vector2(.05, .172), Vector2(-.075, .172), Vector2(-.12, .115), Vector2(-.155, .108)]]
+	for r: float in [-.088, .088]: carro.append(range(8).map(func(j): return Vector2(r, .05) + Vector2.from_angle(j * TAU / 8.0) * .04))
+	for q: Array in carro: m.perfil("plastico", PackedVector2Array(q.map(func(v): return v.rotated(inc) + Vector2(0, y0))), c + Vector3(0, 0, .007), .002, pt, false)
+	m.perfil("plastico", PackedVector2Array([Vector2(-.055, .124), Vector2(.064, .124), Vector2(.036, .158), Vector2(-.055, .158)].map(func(v): return v.rotated(inc) + Vector2(0, y0))), c + Vector3(0, 0, .010), .002, am, false)
+	m.caixa("plastico", Vector3(0, 1.99, -.004), Vector3(.56, .30, .02), am); for q: Array in [[-.265, 1.855, .265, 1.87], [-.265, 2.11, .265, 2.125], [-.265, 1.87, -.25, 2.11], [.25, 1.87, .265, 2.11]]: m.perfil("plastico", PackedVector2Array([Vector2(q[0], q[1]), Vector2(q[2], q[1]), Vector2(q[2], q[3]), Vector2(q[0], q[3])]), Vector3(0, 0, .007), .002, pt, false)
+	var tx := "%d%%" % pct; var larg := 0.0; var e: float = .17 / Fachadas.letras["0"][2]
+	for h in tx: larg += Fachadas.letras[h][1] * e + .012
+	var x0 := -larg * .5
+	for h in tx: var l: Array = Fachadas.letras[h]; x0 += l[1] * e * .5; m.copia("plastico", l[0], Transform3D(Basis.from_scale(Vector3(e, e, e * .12)), Vector3(x0, 1.99, .010)), pt); x0 += l[1] * e * .5 + .012
+	m.T.basis = m.T.basis * Basis(Vector3.UP, PI); m.perfil("metal", los.call(.53), c + Vector3(0, 0, .02), .001, cz, false); m.solta()
 
 # ---------------------------------------------------------------- árvores, carros e trânsito
 func _arvores() -> void:

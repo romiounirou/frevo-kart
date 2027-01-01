@@ -38,12 +38,13 @@ func _uma(c: Cidade, t: int) -> void:
 		for s in m.mesh.get_surface_count(): n += m.mesh.surface_get_array_index_len(s) / 3; sup += 1
 		tri += n; var f: Array = fam.get_or_add(k, [0, 0]); f[0] += n; f[1] += 1
 	print("%s: volta %d m (pedida %d) em %d ms, obra em %d ms, entrega em %d ms (%d partes, %d superfícies, %d mil triângulos)" % [nm, int(o.L), int(q.m), t1 - t0, t2 - t1, t3 - t2, cen.get_child_count(), sup, tri / 1000])
-	print("   tempos ", o.tempos, "  casas ", o.casas.size(), " longe ", o.longe.size(), " árvores e postes ", o.inst.size(), " gente ", o.publico.size(), " placas ", o.placas.size(), " pontes ", o.pontes.size(), " trânsito ", o.vida.transito.size()); var s := ""
+	print("   tempos ", o.tempos, "  casas ", o.casas.size(), " longe ", o.longe.size(), " árvores e postes ", o.inst.size(), " gente ", o.publico.size(), " placas ", o.placas.size(), " pontes ", o.pontes.size(), " trânsito ", o.vida.transito.size(), " ladeiras ", o.rampas.map(func(r): return "%d a %d m: %d%%" % [r[0] * 2, r[1] * 2, r[2]])); var s := ""
 	for k: String in fam: s += "%s %dk/%d  " % [k, fam[k][0] / 1000, fam[k][1]]
 	print("   ", s); _confere(o, nm); _marcos(o, cen, nm)
 	cen.free(); if not a.has("s"): return
 	RenderingServer.render_loop_enabled = false; var p: Pista = load("res://cenas/pista_rua.tscn").instantiate(); add_child(p); var cam := Camera3D.new(); cam.far = 5000; cam.fov = 72; add_child(cam); cam.make_current(); RenderingServer.render_loop_enabled = true; var nf := 0
 	var pontos := String(a.s).split(",")
+	if a.s == "ladeiras": pontos = o.rampas.map(func(r): return "%.0f:0:2.2:0:-1" % fposmod(r[0] * 2.0 - 41.0, o.L))      # de frente para cada par de placas de ladeira
 	if a.s == "marcos":      # uma foto de cada monumento, de onde ele aparece inteiro
 		pontos = []; for m: Dictionary in o.J.marcos:
 			var c0 := Vector2(m.x, m.z); var melhor := 0; var nota := INF; var alto := 12.0; for w in o.marcos: if w.nome == m.nome: alto = w.alto

@@ -18,12 +18,14 @@ func _input(e: InputEvent) -> void: if not e is InputEventMouse: get_viewport().
 func _process(d: float) -> void:
 	_t += d; _p = lerpf(_p, progresso, 1.0 - exp(-6.0 * d)); queue_redraw(); if primeira: _passa(d)
 ## Cartões-postais das pistas, um a cada cinco segundos, cada um sumindo por cima do seguinte.
-var _foto := -1; var _tf := 9.0; var _ordem := []; const TROCA := 5.0
+var _foto := -1; var _tf := 9.0; var _ordem := []; var _ritmo := []; const TROCA := 5.0
 func _passa(d: float) -> void:
 	_tf += minf(d, .1)
 	if _ordem.is_empty(): _ordem = Array(Jogo.PISTAS).duplicate(); _ordem.shuffle()
 	if _tf >= TROCA: _tf = 0.0; _foto += 1
-	var falta := _t / maxf(progresso, .01) - _t; etapa = "Só nesta primeira vez" + ("" if _t < 4.0 or progresso < .12 else ": falta pouco" if falta < 8.0 else ": faltam uns %d segundos" % (ceili(falta / 10.0) * 10) if falta < 100.0 else ": faltam uns %d minutos" % roundi(falta / 60.0))
+	_ritmo.append([_t, progresso])      # quanto falta sai do ritmo dos últimos segundos: cada parte do preparo anda num passo diferente
+	while _ritmo.size() > 2 and _t - _ritmo[0][0] > 14.0: _ritmo.pop_front()
+	var falta: float = (1.0 - progresso) * (_t - _ritmo[0][0]) / maxf(progresso - _ritmo[0][1], .002); etapa = "Só nesta primeira vez" + ("" if _t < 5.0 or progresso < .12 else ": falta pouco" if falta < 8.0 else ": faltam uns %d segundos" % (ceili(falta / 10.0) * 10) if falta < 100.0 else ": faltam uns %d minutos" % roundi(falta / 60.0))
 func _draw() -> void:
 	if size.y < 60.0: return
 	var z := size; var k := z.y / 720.0; draw_rect(Rect2(Vector2.ZERO, z), Des.NOITE)

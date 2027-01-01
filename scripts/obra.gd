@@ -40,7 +40,8 @@ var _linha_propria: Thread; var _t0 := 0
 # ---------------------------------------------------------------- começo, fila de trabalho e entrega
 ## Chame na linha principal. receita: {arcos, nome (índice da rua escolhida), semente}.
 static func comeca(r: Dictionary) -> Obra:
-	var o := Obra.new(); o.receita = r; Fachadas.prepara_letras(); Fachadas.letra(String(r.get("titulo", "")).to_upper()); Fachadas.letra("LARGADA"); Fachadas.letra("CHEGADA"); o.longe_r = r.get("longe", 700.0 if Jogo.avancado() else 420.0); o.muitas = Jogo.avancado(); o._linha_propria = Thread.new(); o._linha_propria.start(o._conta); return o
+	var o := Obra.new(); o.receita = r; Fachadas.prepara_letras(); Fachadas.letra(String(r.get("titulo", "")).to_upper()); Fachadas.letra("LARGADA"); Fachadas.letra("CHEGADA"); for q in "0123456789%": Fachadas.letra(q)
+	o.longe_r = r.get("longe", 700.0 if Jogo.avancado() else 420.0); o.muitas = Jogo.avancado(); o._linha_propria = Thread.new(); o._linha_propria.start(o._conta); return o
 func espera() -> void:
 	if _linha_propria and _linha_propria.is_started(): _linha_propria.wait_to_finish()
 	_linha_propria = null
@@ -459,7 +460,7 @@ func _perfil() -> void:
 				i = j
 			i += 1
 	yt = y
-var pontes: Array = []
+var pontes: Array = []; var rampas: Array = []      # ladeiras com placa: [começo, fim, inclinação em %, negativa quando desce]
 ## Altura do chão num ponto qualquer: o relevo do mapa, que perto da pista se ajusta a ela.
 func alt(x: float, z: float) -> float:
 	var h := c.altura(x + O.x, z + O.y) - base; if _pm.is_empty(): return h
