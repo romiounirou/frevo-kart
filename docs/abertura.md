@@ -4,6 +4,7 @@
 **Pular:** segurar qualquer botão, tecla ou o dedo na tela por meio segundo. O aviso só aparece depois do primeiro toque.
 **Como é feita:** em tempo real, com os karts, os pilotos e as ruas do próprio jogo. Nada de vídeo gravado: ela roda na resolução de cada aparelho.
 **Onde está:** cena em `scripts/abertura.gd`, som e tempos em `tools/12_abertura.py`, lugares em `tools/13_palcos.py`.
+**Quem fala:** o narrador, a Passista e La Ursa têm vozes criadas para o jogo; o menino usa uma voz pronta; o coro soma oito. Todas são da ElevenLabs e estão em `dados/voz.json`. O "quack" é feito por código.
 
 ## A ideia
 
