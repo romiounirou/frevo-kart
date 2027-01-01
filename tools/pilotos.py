@@ -371,21 +371,42 @@ def caboclo(m):
     m.no='cabeca'; tiras(m,Q,C6,rr,larg=.054,mat='tecido_fita',cai=.85,ff=ca,folga=.030)
 def boneco(m):
     """gigante de Olinda: cabeção de papel machê, cartola, bigode e dente de ouro"""
-    PE='#eab58a'; VE='#0f6b3c'; cn=no_corpo(m); f=tronco(VE,1.06,1.06).r(vinco()); 
+    cn=no_corpo(m); peito_boneco(cn); pernas(cn,'tecido_gala','#f3f1ea','#15161a','#0b0b0d',1.0,cadarco=None); cn.faz()
+    braco(m,'tecido_gala','#0f6b3c',(.084,.068,.052),(.178,.335,0),punho='#fbfaf5',mao='#fbfaf5',mat_mao='tecido_gala',dobras=.0026); cn=no_cabeca(m,.51,.17,.0074); cabeca_boneco(cn); cn.faz()
+def peito_boneco(cn,PE='#eab58a',VE='#0f6b3c'):
+    """o fraque por cima da camisa: lapela, botões, gravata e colarinho"""
+    f=tronco(VE,1.06,1.06).r(vinco())
     f.t(lambda P,C:mistura(C,np.tile(lin('#fbfaf5'),(len(P),1)),(P[:,2]<-.02)*(1-passo(np.abs(P[:,0])-(P[:,1]-.06)*.24,-.004,.004))*passo(P[:,1],.05,.056)))
-    cn.p('tecido_pop',f); g=Vol(f.o[0][1],VE); g.o=list(f.o)
-    lp=cola(g,curva([(.030,.10,0),(.070,.24,0),(.100,.36,0),(.080,.43,0)],16)[:,:2],.004); cn.p('tecido_pop',ambos(tubo(lp,raios([.012,.024,.026,.018],16))),'#128049',.0070)
+    f.t(lambda P,C:mistura(C,np.tile(lin(PE),(len(P),1)),passo(P[:,1],.424,.430)*(1-passo(np.hypot(P[:,0],P[:,2]),.098,.103))))      # o pescoço é de papel machê, não do pano do fraque; por fora do colarinho já é ombro
+    cn.p('tecido_gala',f,ao=.35); g=Vol(f.o[0][1],VE); g.o=list(f.o)
+    lp=cola(g,curva([(.030,.10,0),(.070,.24,0),(.100,.36,0),(.080,.43,0)],16)[:,:2],.004); cn.p('tecido_gala',ambos(tubo(lp,raios([.012,.024,.026,.018],16))),'#128049',.0070)
     for y in(.13,.20,.27): q=cola(g,[(0,y)],.004)[0]; cn.p('brilho',elip(q,(.011,.011,.007)),'#f2c230',.0045,0)
-    cn.p('tecido_pop',Vol(esp(elip((.050,.415,-.125),(.052,.034,.022),rotZ(.18))),'#e4262c').u(elip((0,.415,-.132),(.020,.020,.018)),.004),None,.0055); cn.p('tecido_pop',toro((0,.440,0),.098,.020,1,(1,.92)),'#fbfaf5')
-    pernas(cn,'tecido_pop','#f3f1ea','#15161a','#0b0b0d',1.0,cadarco=None); cn.faz()
-    braco(m,'tecido_pop',VE,(.084,.068,.052),(.178,.335,0),punho='#fbfaf5',mao='#fbfaf5',mat_mao='tecido_pop')
-    cn=no_cabeca(m,.51,.17,.0074); f=cranio(PE,1.22,1.05,1.12,(.040,.040),1.05); f.u(elip((0,.035,-.165),(.085,.050,.060)),.05).u(esp(elip((.150,.125,-.150),(.080,.066,.066))),.06); f.t(corado('#e0604a',(.155,.125,-.205),.090,.62)); f.r(lambda P:.0016*fbm(P,24,2)); orelha(f,.288,.19,.02,1.25)
+    cn.p('tecido_gala',Vol(esp(elip((.050,.415,-.125),(.052,.034,.022),rotZ(.18))),'#e4262c').u(elip((0,.415,-.132),(.020,.020,.018)),.004),None,.0055); cn.p('tecido_gala',toro((0,.440,0),.098,.020,1,(1,.92)),'#fbfaf5')
+def cabeca_boneco(cn,PE='#eab58a',VE='#0f6b3c'):
+    f=cranio(PE,1.22,1.05,1.12,(.040,.040),1.05); f.u(elip((0,.035,-.165),(.085,.050,.060)),.05).u(esp(elip((.150,.125,-.150),(.080,.066,.066))),.06); f.t(corado('#e0604a',(.155,.125,-.205),.090,.62)); f.r(lambda P:.0016*fbm(P,24,2)); orelha(f,.288,.19,.02,1.25)
     olhos_h(cn,f,.108,.244,-.146,.088,'#2f6a42',.70,.90,0); la,L1,L2=sorriso(cn,f,.112,.076,.040,.056,'#c0564a',alt=.028,grosso=.0070,mat='louca'); cn.p('louca',la)
     b=Vol(f.o[0][1],PE); b.o=[o for o in f.o if o[0]=='+']; q=cola(b,[(.030,.058)],-.010)[0]; cn.p('brilho',caixa(q+[0,.010,-.004],(.026,.026,.012),.005),'#ffc91a',.0040)
     sobrancelha(cn,f,[(.048,.352),(.112,.376),(.185,.346)],[.008,.0135,.004],'#17100e'); bg=cola(b,curva([(.0,.122,0),(.060,.126,0),(.120,.122,0),(.165,.160,0)],20)[:,:2],.012); bg[-5:]+=np.linspace(0,1,5)[:,None]*V(.018,.012,-.012); cn.p('pelo',desl(ambos(tubo(bg,raios([.017,.022,.015,.004],20))),lambda P:.0012*np.sin(P[:,1]*620+np.abs(P[:,0])*90)),'#17100e',.0052); cn.p('louca',f)
     cabelo_cachos(cn,'#1b120f',[((.235,.270,.045),(.055,.110,.130)),((-.235,.270,.045),(.055,.110,.130)),((0,.250,.150),(.235,.160,.130))],.0085,.006,60)
     # cartola com aba curvada e fita dourada
-    aba=lambda P:(lambda q,a:np.maximum(np.abs(P[:,1]-(.402+.030*np.cos(2*a+math.pi)*0+.034*(np.abs(P[:,0])/.40)**2*1.6))-.010,q-.405)*.85)(np.hypot(P[:,0],(P[:,2]-.02)/.92),np.arctan2(P[:,0],P[:,2])); cn.p('tecido_pop',Vol(aba,VE).u(torno([(.262,.40),(.248,.50),(.252,.62),(.276,.735),(.268,.752)],(0,0,.02),(1,.95)),.018),None,.0088); cn.p('brilho',torno([(.268,.418),(.262,.470)],(0,0,.02),(1,.95)),'#f2c230',.0085); cn.p('tecido_pop',Vol(elip((.250,.500,-.060),(.018,.075,.030),rotX(.4)),'#e4262c').u(elip((.258,.490,-.035),(.014,.060,.022),rotX(-.3)),.01),None,.0065); cn.faz()
+    aba=lambda P:(lambda q,a:np.maximum(np.abs(P[:,1]-(.402+.030*np.cos(2*a+math.pi)*0+.034*(np.abs(P[:,0])/.40)**2*1.6))-.010,q-.405)*.85)(np.hypot(P[:,0],(P[:,2]-.02)/.92),np.arctan2(P[:,0],P[:,2])); cn.p('tecido_gala',Vol(aba,VE).u(torno([(.262,.40),(.248,.50),(.252,.62),(.276,.735),(.268,.752)],(0,0,.02),(1,.95)),.018),None,.0088); cn.p('brilho',torno([(.268,.418),(.262,.470)],(0,0,.02),(1,.95)),'#f2c230',.0085); cn.p('tecido_gala',Vol(elip((.250,.500,-.060),(.018,.075,.030),rotX(.4)),'#e4262c').u(elip((.258,.490,-.035),(.014,.060,.022),rotX(-.3)),.01),None,.0065)
+def traje_boneco(m):
+    """o que o Boneco só mostra em pé (scripts/dancarino.gd): o cós e o fundo da calça, que fecham o vão entre as coxas, e o fraque de verdade, cortado na cintura, com as duas abas até a curva do joelho"""
+    m.no='traje'; cn=cena(m,.0105)
+    cn.p('tecido_gala',Vol(elip((0,.045,0),(.212,.120,.158)),'#f3f1ea').u(esp(tubo([(.100,.03,0),(.110,-.045,-.012)],[.100,.097])),.055)); cn.faz(); fraque(m)
+def fraque(m,VE='#0f6b3c'):
+    # pano em volta do quadril, em malha própria; w: 0 no umbigo, pi no meio das costas; v: 0 na costura da cintura, 1 na barra
+    A=lambda y:.214+.036*passo(-y,-.125,-.045)+.15*np.clip((.05-y)/.40,0,1)**1.15; Z=lambda y:.168+.032*passo(-y,-.125,-.045)+.19*np.clip((.05-y)/.40,0,1)**1.1
+    def barra(w): k=passo(w,1.45,2.25); return .014-.010*np.cos(np.clip(w,0,1.3)*2.4)-.335*k+.030*passo(w,2.55,3.14)*k      # bico na frente, sobe no quadril e cai nas abas
+    def pano(u,v,e):
+        w=u*math.pi; y=.125+(barra(w)-.125)*v; w=w-passo(u,.8,1)*(.012+.05*np.clip(-.02-y,0,1))/A(y)*passo(-y,-.02,.04); f=passo(-y,.0,.20); g=1+e+f*(.030*np.sin(w*9.0+y*5)+.012*np.sin(w*23+1.3)); return np.stack([A(y)*g*np.sin(w),y-.010*f*np.abs(np.sin(w*9.0)),-Z(y)*g*np.cos(w)],-1)
+    nu,nv=44,10; U,V_=np.meshgrid(np.linspace(0,1,nu+1),np.linspace(0,1,nv+1)**.9,indexing='ij'); ix=lambda a,b:a*(nv+1)+b; Q=np.array([q for a in range(nu) for b in range(nv) for q in((ix(a,b),ix(a+1,b),ix(a+1,b+1)),(ix(a,b),ix(a+1,b+1),ix(a,b+1)))])
+    for s in(-1,1):
+        for e,lado,esc in((0.,1,1.),(-.045,-1,.42)):      # por fora e por dentro (mais escuro)
+            P=pano(U,V_,e); N=np.cross(np.gradient(P,axis=0),np.gradient(P,axis=1)); N/=np.linalg.norm(N,axis=-1,keepdims=True)+1e-9; fora=np.sign((N*P*[1,0,1]).sum()); N=N*fora*lado; P=(P*[s,1,1]).reshape(-1,3); N=(N*[s,1,1]).reshape(-1,3); I=Q; n=np.cross(P[I[:,1]]-P[I[:,0]],P[I[:,2]]-P[I[:,0]]); I=np.where(((n*N[I[:,0]]).sum(1)<0)[:,None],I[:,[0,2,1]],I)
+            som=(1-.28*passo(V_,.55,0)*(V_>.0)).reshape(-1,1)*esc; m.add('tecido_gala',P,N,np.c_[U.ravel()*.9*s,V_.ravel()*.45],np.c_[np.tile(lin(VE),(len(P),1))*som],I)
+    w=np.linspace(0,1,64); p=(pano(w,np.ones(64),0.)+pano(w,np.ones(64),-.045))/2; u=np.linspace(1,.25,8); q=(pano(np.ones(8),u,0.)+pano(np.ones(8),u,-.045))/2; m.tubo('brilho',np.r_[p[::-1]*[-1,1,1],p[1:]],.0062,'#f2c230',6)      # vivo dourado na barra e na fenda
+    for s in(-1,1): m.tubo('brilho',q*[s,1,1],.0050,'#f2c230',6); m.esfera('brilho',(s*.050,.072,float(Z(.072))*.985),(.0135,.0135,.008),'#f2c230',10,6)
 
 # ================================================================== bichos
 def penas(f,am=.010,e=(16,30),y0=0.0):

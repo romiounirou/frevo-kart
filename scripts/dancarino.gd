@@ -89,6 +89,8 @@ func _init(quem: String) -> void:
 	if not _pernas: _alt = .10; return      # caranguejo: as patas já chegam ao chão
 	_esq = Skeleton3D.new(); var pele := Skin.new()
 	for i in 7: _esq.add_bone("o%d" % i); pele.add_bind(i, Transform3D())
+	var traje := "res://modelos/traje_%s.glb" % quem      # o que só existe em pé: as abas do fraque e o cós da calça do Boneco
+	if ResourceLoader.exists(traje): var tr := (load(traje) as PackedScene).instantiate(); Visual.veste(tr); _tronco.add_child(tr)
 	_tronco.add_child(_esq); _esq.add_child(mi); mi.mesh = am; mi.skin = pele; mi.skeleton = mi.get_path_to(_esq) if mi.is_inside_tree() else NodePath(".."); mi.custom_aabb = AABB(Vector3(-.8, -.9, -.9), Vector3(1.6, 2.0, 1.8)); (_tronco as MeshInstance3D).mesh = null; _alt = .615
 ## Passo de cada um: [joelho, abre, cruza, chuta, giro, compasso]
 const PASSOS := {"passista": [.17, .05, .10, .20, .0, 2.0], "amandinha": [.20, .02, .06, .10, 1.0, 1.0], "mel": [.10, .06, .0, .06, .0, 2.0], "passinho": [.10, .10, .16, .14, .0, 2.0], "governo": [.08, .12, .0, .04, .0, 1.0], "caboclo": [.14, .12, .08, .06, .5, 1.0], "boneco": [.09, .08, .0, .10, .6, 1.0], "ursa": [.12, .14, .0, .05, .0, 1.0],

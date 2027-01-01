@@ -345,6 +345,8 @@ São estimativa, nessa pista:
 
 As ruas mais estreitas ganharam largura para a corrida. De fachada a fachada, a São Bento tem uns 8 m e a Misericórdia uns 11; no jogo, as duas têm de 12 a 13, e por isso alguns prédios recuaram de 1 a 4,5 m.
 
+**Ladeiras de Olinda e Travessia:** as duas passam pelo Alto da Sé e usam os mesmos modelos da Ladeira da Sé. São comuns às duas a Sé, a Caixa d'Água, o Museu de Arte Sacra, o Observatório e o Carmo; nas Ladeiras entram também São Pedro, a Misericórdia e a Academia, e na Travessia, o Mercado Eufrásio Barbosa. Para a rua alargada caber, saíram do lugar a Misericórdia (6,8 m), a Caixa d'Água (5,4), o Museu e a Academia (4,4), o Eufrásio (2,6) e a Sé (2,5). Onde a rua é a mesma, o casario, os muros, as barracas e o mirante também são os medidos nas fotos: 328 m no Alto da Sé e 198 m na Avenida Liberdade, nas Ladeiras; 154 m no Alto da Sé e 724 m na Avenida Sigismundo Gonçalves, na Travessia. No resto dessas duas pistas, o casario segue o contorno do mapa, com fachadas e cores estimadas.
+
 **Torre de Cristal, de Francisco Brennand:** a forma, as cores, os azulejos e as aberturas seguem duas fotos de licença livre, uma do lado norte e outra do lado oeste, e a altura de 32 metros é a [publicada](https://pt.wikipedia.org/wiki/Parque_das_Esculturas_Francisco_Brennand). São estimativa o lado que dá para o mar aberto, as portas do sul e do leste, a beirada da coroa, o tamanho e o lugar das esculturas em volta e as pedras do molhe, uma a uma.
 
 **Novo Cais:** o projeto ainda não existe na rua. As duas avenidas, a praça cívica no eixo da Dantas Barreto, o Parque da Orla e o térreo aberto seguem o que foi publicado; o número de torres, as alturas, as posições e as cores são estimativa. Uma torre aparece em obras por escolha do jogo.
@@ -435,16 +437,19 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `09_narracao.py` | Falas do narrador e frases rápidas dos pilotos, com as vozes da ElevenLabs anotadas em `dados/voz.json` (ou com o Kokoro, de graça) |
 | `sotaque.py` | O sotaque do Recife para o Kokoro: S chiado, T e D secos em "noite" e "dia", R soprado, "ou" e "ei" curtos |
 | `10_sombras.py` | Modelos leves dos karts, usados só para a sombra |
-| `comprime_cenas.py` | Encolhe as pistas na exportação, sem perda. Precisa de `pip install zstandard` |
+| `comprime_cenas.py` | Encolhe as pistas e os outros modelos na exportação, sem perda. Precisa de `pip install zstandard` |
 | `importa_pista.gd` | Roda sozinho ao importar uma pista: separa frisos, grades e letreiros dos prédios em pedaços, que somem de longe |
 | `ajustes_celular.py` | Roda na exportação para Android: grava no pacote os ajustes de imagem do celular, para os shaders prontos servirem |
-| `aperta_apk.py` | Roda na exportação para Android: comprime céus e texturas dentro do APK, sem mudar a imagem |
+| `aperta_apk.py` | Roda na exportação para Android: comprime céus e texturas dentro do APK, sem mudar a imagem. Com `pip install deflate`, encolhe uns 2,5 MB a mais |
 | `simula_celular.sh` | Pacote do Linux com os ajustes do celular, para medir aqui o que o APK faz |
 | `confere_texturas.py` | Diz se alguma textura ficou sem versões menores ou sem compressão |
+| `confere_soltos.py` | Procura o que flutua: tudo o que está esculpido na pista tem de encostar em algo que toca o chão |
+| `elenco.py` | Monta a foto do elenco deste arquivo (`docs/pilotos.jpg`) com os retratos da interface |
 | `voz.py` | Procura, cria e prova vozes da ElevenLabs para a narração, em dois modos: a voz direta, ou só o timbre dela sobre a fala com sotaque do Recife |
 | `pacote_hd.gd` | Junta as texturas de 2K e 4K em `hd.pck`, que os pacotes de Windows e Linux levam |
 | `rotas.py`, `marcos.py`, `linha.py` | Percursos, monumentos e linha de corrida dos rivais |
-| `esculpe.py`, `pilotos.py` | Escultura dos pilotos (todos, menos o Quackbo) |
+| `esculpe.py`, `pilotos.py` | Escultura dos pilotos (todos, menos o Quackbo) e do fraque que o Boneco só mostra em pé (`modelos/traje_boneco.glb`) |
+| `gigantes.py` | Os bonecos gigantes que atravessam a rua em Olinda, o de fraque e a moça de saia rodada (`python3 tools/03_modelos.py so=gigantes`) |
 | `malha.py` | Grava os modelos em `.glb` |
 
 O que instalar (além do `ffmpeg`, usado pelos sons):
@@ -477,6 +482,12 @@ Mudou a aparência de um piloto? Refaça também os retratos da interface (este 
 
 ```bash
 godot res://testes/retratos.tscn -- --saida="$PWD/texturas/retratos"
+```
+
+E a foto do elenco, que sai deles:
+
+```bash
+python3 tools/elenco.py
 ```
 
 **Ícone.** O primeiro comando fotografa a Passista na derrapada, o segundo fotografa o pneu, e o terceiro monta e grava o ícone de cada sistema (os dois primeiros precisam de tela). Para usar a proposta com o nome do jogo e o pneu, acrescente `--qual pneu` ao terceiro.
@@ -523,6 +534,7 @@ godot --headless res://testes/abertura.tscn                                     
 godot --headless --fixed-fps 60 res://testes/sumico.tscn -- --ver=olinda      # alguém some ou pisca?
 godot --headless res://testes/ceu_mar.tscn -- --ver=novo_cais                 # helicópteros, lanchas e varandas
 python3 tools/confere_rua.py                                                  # nada pode estar no meio da rua
+python3 tools/confere_soltos.py                                               # nada pode estar solto no ar; de dez a trinta segundos por pista
 godot --headless res://testes/aparelho.tscn                                   # o teste do aparelho mede, escolhe e devolve tudo como estava
 godot --headless res://testes/projeta.tscn                                    # a conta rápida do lugar do kart na rua dá o mesmo que a completa, em todas as pistas
 python3 testes/saida.py                                                       # fechar o jogo em qualquer momento, também no meio de uma carga, encerra o programa

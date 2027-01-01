@@ -1,5 +1,5 @@
 extends Node3D
-## Mostruário dos dezoito pilotos dançando em pé, ou das motos (--motos).  -- --saida=/pasta/arquivo [--t=1.2] [--so=mel,boi]
+## Mostruário dos dezoito pilotos dançando em pé, ou das motos (--motos).  -- --saida=/pasta/arquivo [--t=1.2] [--so=mel,boi] [--gira=180]
 func _ready() -> void:
 	var L: Array = String(Jogo.args.get("so", "")).split(",") if Jogo.args.has("so") else Jogo.PILOTOS.keys(); var moto: bool = Jogo.args.has("motos"); if moto: L = ["50", "100", "150", "300"]
 	var W := 6 if L.size() > 6 else L.size(); var vp := get_viewport(); vp.msaa_3d = Viewport.MSAA_4X; var c := Camera3D.new(); add_child(c); var sol := DirectionalLight3D.new(); sol.rotation = Vector3(-.85, .7, 0) if not moto else Vector3(-.9, 2.6, 0); sol.shadow_enabled = true; add_child(sol)
@@ -8,7 +8,7 @@ func _ready() -> void:
 	for i in L.size():
 		var x := (i % W - (W - 1) * .5) * px
 		if moto: var k: Node3D = (load("res://modelos/moto_%s.glb" % L[i]) as PackedScene).instantiate(); Visual.veste(k); add_child(k); k.position = Vector3(x, 0, 0); k.rotation.y = float(Jogo.args.get("giro", "2.3")); continue
-		var t0 := Time.get_ticks_msec(); Dancarino.prepara(L[i]); var t1 := Time.get_ticks_msec(); var d := Dancarino.new(L[i]); var n := Node3D.new(); add_child(n); n.add_child(d); n.position = Vector3(x, 0, int(i / float(W)) * -2.3); n.rotation.y = PI; d.set_process(false); ds.append(d); print(L[i], " preparo ", t1 - t0, " ms")
+		var t0 := Time.get_ticks_msec(); Dancarino.prepara(L[i]); var t1 := Time.get_ticks_msec(); var d := Dancarino.new(L[i]); var n := Node3D.new(); add_child(n); n.add_child(d); n.position = Vector3(x, 0, int(i / float(W)) * -2.3); n.rotation.y = PI + deg_to_rad(float(Jogo.args.get("gira", "0"))); d.set_process(false); ds.append(d); print(L[i], " preparo ", t1 - t0, " ms")
 	var t := 0.0
 	c.fov = 30; var dist := maxf(W * px * 1.12, 4.3) if not moto else 6.6; c.look_at_from_position(Vector3(0, 1.1 + dist * .22, dist) if not moto else Vector3(0, 1.5, dist), Vector3(0, (.62 if L.size() > 1 else .80) if not moto else .55, -(lin - 1) * 1.1))
 	var T := String(Jogo.args.get("t", "1.2")).split(","); var im: Image      # vários instantes lado a lado na mesma imagem

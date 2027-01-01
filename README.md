@@ -36,6 +36,8 @@ Do Marco Zero ao Alto da Sé, o traçado de cada pista sai do mapa: rua, esquina
 <table>
 <tr><td><img src="docs/ladeira_se.jpg" alt="A subida da Ladeira da Sé"></td><td><img src="docs/misericordia.jpg" alt="O salto na ladeira da Misericórdia"></td></tr>
 <tr><td align="center">Ladeira da Sé: a subida, com o mar atrás</td><td align="center">Ladeira da Sé: o salto na Misericórdia</td></tr>
+<tr><td><img src="docs/travessia.jpg" alt="A Travessia chega à Sé no fim da tarde"></td><td><img src="docs/olinda.jpg" alt="Rua do Amparo, em Olinda"></td></tr>
+<tr><td align="center">Travessia Recife–Olinda: a Sé no fim da tarde</td><td align="center">Ladeiras de Olinda: a Rua do Amparo</td></tr>
 <tr><td><img src="docs/ilha.jpg" alt="Ilha do Porto Digital"></td><td><img src="docs/novo_cais.jpg" alt="Novo Cais"></td></tr>
 <tr><td align="center">Ilha do Porto Digital</td><td align="center">Novo Cais, com o projeto já pronto</td></tr>
 <tr><td><img src="docs/rosa_silva.jpg" alt="Rosa e Silva"></td><td><img src="docs/santo_amaro.jpg" alt="Alamedas de Santo Amaro"></td></tr>

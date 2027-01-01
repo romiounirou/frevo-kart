@@ -265,10 +265,15 @@ def fim(m,n): R.append((n,m.grava(f'{DEST}/{n}.glb')))
 import pilotos      # os nove pilotos esculpidos; o Quackbo continua com o modelo original
 pilotos.H.update(VC=VC,VM_=VM_,PULSO=PULSO,VR=VR,sombrinha=sombrinha); SO=[a for a in sys.argv[1:] if a in PIL]; pilotos.DET=1.5 if '--rascunho' in sys.argv else 1.0
 if SO_PECAS: sys.exit()
+if 'so=gigantes' in sys.argv:      # só os bonecos gigantes que atravessam a rua em Olinda
+    import gigantes
+    def so_um(n): return lambda f:(lambda m:(setattr(m,'no',n),f(m),fim(m,'obj_'+n)))(novo())
+    gigantes.monta(so_um); print(R); sys.exit()
 SO_CEM='so=cemiterio' in sys.argv; SO_VEG='so=vegetacao' in sys.argv; SV=SV or SO_CEM or SO_VEG
 for n,(fn,c1,c2) in PIL.items():
     if SV or SO and n not in SO: continue
     m=novo(); kart(m,c1,c2); t0=time.time(); pilotos.PIL.get(n,fn)(m); fim(m,f'kart_{n}'); print(n,sum(len(np.concatenate(b[4]))//3 for b in m.b.values()),'triângulos',round(time.time()-t0,1),'s',flush=True)
+if not SV and (not SO or 'boneco' in SO): m=novo(); pilotos.traje_boneco(m); fim(m,'traje_boneco'); print('traje_boneco',sum(len(np.concatenate(b[4]))//3 for b in m.b.values()),'triângulos',flush=True)
 if SO: sys.exit()
 # os itens da corrida saem de itens.py
 # ---- vegetação ----
@@ -428,16 +433,7 @@ GENTE=[dict(roupa='#e4262c',baixo='s#ffffff',pele=PELE[0],pose='frevo',cabelo='c
  dict(roupa='#f26a1b',baixo='#27408b',pele=PELE[3],pose='celular',cabelo='longo',fem=True,k=.96),dict(roupa='#ff5fa2',baixo='#ffffff',pele=PELE[0],pose='aceno',cabelo='black',saia=True,fem=True,k=.95),dict(roupa='#ffffff',baixo='s#c0392b',pele=PELE[1],pose='soco',cabelo='curto',chapeu='oculos',estampa='#1f64d6'),
  dict(roupa='#8e2fc4',baixo='#4a4a52',pele=PELE[2],pose='bandeira',cabelo='curto',k=1.02),dict(roupa='#17b6c4',baixo='s#6b7280',pele=PELE[1],pose='viva',cabelo='coque',fem=True,k=.94),dict(roupa='#f4efe2',baixo='#8a7455',pele=PELE[3],pose='palmas',cabelo='grisalho',k=.97),dict(roupa='#ffc713',baixo='s#1f64d6',pele=PELE[0],pose='aceno',cabelo='curto',k=.70)]
 for i,d in enumerate(GENTE): prop(f'publico_{i}')(lambda m:pessoa(m,**d))
-def bgig(m,roupa,pele,cab_,chapeu):
-    m.torno('tecido_pop',[(.95,.35),(.9,.8),(.7,2.0),(.55,2.6),(.28,2.85)],(0,0,0),roupa,20,esc=(1,.75),duro=60); m.torno('couro',[(.14,0),(.12,.5)],(-.25,0,0),'#222222',8); m.torno('couro',[(.14,0),(.12,.5)],(.25,0,0),'#222222',8)
-    for s in(-1,1): m.tubo('tecido_pop',[(s*.5,2.55,0),(s*.95,1.9,-.05),(s*1.05,1.1,-.1)],[.2,.18,.16],roupa,9); m.esfera('louca',(s*1.06,.95,-.1),(.15,.2,.12),pele,10,8)
-    m.esfera('louca',(0,3.4,0),(.55,.62,.5),pele,22,16,.85)
-    with m.com(I3*2.0,(0,2.88,.06)): olhos(m,.11,.3,-.24,.08); m.esfera('louca',(0,.2,-.27),(.055,.08,.07),cor(pele,.95),10,8); boca(m,.08,-.25,.1,'#a3201c')
-    if chapeu: m.torno('tecido_pop',[(.78,0),(.8,.05),(.5,.08),(.46,.75),(0,.77)],(0,3.8,0),chapeu,22)
-    else:
-        for i in range(16): a=i*.3927; m.esfera('pelo',(math.cos(a)*.45,3.75-.25*math.sin(a)*(1 if math.sin(a)>0 else 0)*0,math.sin(a)*.3+.12),(.24,.3,.24),cab_,9,7)
-        m.esfera('pelo',(0,3.85,.06),(.52,.35,.46),cab_,14,10); m.esfera('tecido_pop',(.42,3.95,-.3),(.16,.16,.1),'#ff5fa2',9,7)
-prop('boneco_a')(lambda m:bgig(m,'#137a43','#e9b48c','#17100e','#137a43')); prop('boneco_b')(lambda m:bgig(m,'#e4262c','#c68a5c','#2a1710',None))
+import gigantes; gigantes.monta(prop) if not SV else None      # os bonecos gigantes de Olinda
 import objetos,soltos,cemiterio,vegetacao; VIDA=True; vegetacao.monta(prop) if SO_VEG or not SV else None; cemiterio.monta(prop) if SO_CEM or SO_VEG is False and not SV else None
 if not SO_CEM and not SO_VEG: objetos.monta(prop,pessoa,loft,PELE) if not SO_SOLTOS else None; soltos.monta(prop,PELE)
 print(len(R),'modelos',sum(q for _,q in R),'triângulos'); [print(' ',a,b) for a,b in R[-32:]]

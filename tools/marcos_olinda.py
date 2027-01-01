@@ -301,7 +301,7 @@ def torre_sineira(m,tx,tz,tw,y0,y1,BR_,PE,ES,arco=(1.1,.9,2.6),cup=(1.0,1.5),dc=
                 v=vao(0,arco[0],y0+arco[1],y0+arco[2],'c','n',em=0); pano(m,ret(-tw/2,y0-.5,tw/2,y1),[v],BR_,E=.42); moldura_pedra(m,v['c'],.20,-.02,.10,PE); m.caixa('pedra',(0,v['a']-.08,.07),(arco[0]+.6,.15,.22),PE,faces='xXYyZ')
                 for s in(-1,1): m.caixa('pedra',(s*(tw/2-quina/2),(y0+y1)/2,.04),(quina,y1-y0,.10),PE,faces='xXYZ')
                 cornija_curva(m,[(-tw/2-.26,y1-.22),(tw/2+.26,y1-.22)],.0,ES,.70)
-    y=y1+.29; m.caixa('pedra',(tx,y,tz),(tw+.4,.1,tw+.4),ES,faces='Y'); m.torno('metal',[(0,.95),(.18,.9),(.28,.5),(.35,.16),(.46,0)],(tx,y0+arco[2]-1.05,tz),'#6d5a34',12)
+    y=y1+.29; m.caixa('pedra',(tx,y,tz),(tw+.4,.1,tw+.4),ES,faces='Y'); m.torno('metal',[(0,.95),(.18,.9),(.28,.5),(.35,.16),(.46,0)],(tx,y0+arco[2]-1.05,tz),'#6d5a34',12); yv=y0+arco[2]+.10; m.caixa('madeira',(tx,yv,tz),(tw-.3,.16,.16),'#4a3426',faces='yYzZ'); m.tubo('ferro',[(tx,yv,tz),(tx,yv-.24,tz)],.035,'#2a2523',6,False)      # o sino pende de uma viga, de parede a parede
     if fin:
         for sx in(-1,1):
             for sz in(-1,1): finial(m,tx+sx*(tw/2-.14),y,tz+sz*(tw/2-.14),fin,ES)

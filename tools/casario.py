@@ -322,7 +322,11 @@ def muro(m,d,L,rua,XS,rng,yb=-3.0):
         elif f=='e': folha(m,c,-.12,lf,.75,w,b-a)
         elif f!='n': folha(m,c,-.12,lf,.35 if f=='v' else 1.,max(1,round(w/.55)) if f!='t' else max(2,round(w/.17)),3 if f!='t' else 1)
         if v['t']=='P' and r(x)<a-.02: degrau(m,x-w/2,x+w/2,min(r(x-w/2),r(x+w/2)),a)
-    for q in d['extras']: extra(m,q,d,L,H,p,r,XS,fr,cw,fo)
+    for q in d['extras']:
+        if q[0]=='lampiao':      # lampião mais alto que o muro: sobe num ferro fino preso à parede
+            x,yr=XS(float(q[1])); x=min(max(x,.1),L-.1); y=float(q[2])-p+yr; t=alto(x)
+            if y-.05>t: m.tubo('ferro',[(x,t-.55,.09),(x,y+.06,.09)],.028,'#1d2124',6)
+        extra(m,q,d,L,H,p,r,XS,fr,cw,fo)
     if d.get('gradil') and d.get('tubos'):      # guarda-corpo de canos: montantes e travessas que acompanham a ladeira
         hg=float(d['gradil']); c=hexa(d.get('gra','a9b0b2')); k=max(1,int(round(L/1.9))); nt=int(d['tubos'])
         for i in range(k+1): x=min(max(L*i/k,.04),L-.04); m.tubo('metal',[(x,alto(x)-.05,-E/2),(x,alto(x)+hg,-E/2)],.028,c,6,True)
