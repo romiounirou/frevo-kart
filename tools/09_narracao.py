@@ -30,6 +30,7 @@ FALAS={
 'pista_novo_cais':["Novo Cais! De um lado as torres, do outro a maré. Quem chega primeiro na praça?"],
 'pista_treze_maio':["Parque Treze de Maio! Hoje o passeio no parque é de kart!"],
 'pista_ilha':["Ilha do Porto Digital! Tem ponte, tem porto e tem casarão. Conexão rápida é a nossa!"],
+'pista_ladeira_se':["Ladeira da Sé! Sobe com fé, que a descida da Misericórdia não tem misericórdia!"],
 'piloto_passista':["Passista! Ferveu!"],'piloto_amandinha':["Amandinha! É na ponta do pé e no fundo do pedal!"],'piloto_passinho':["Eme cê Passinho! Solta o brega funk, dê jota!"],'piloto_governo':["Zé do Governo! Ganhou a camisa e nunca mais tirou!"],'passinho':["Olha o passinho!","Todo mundo dançando!"],'gazeou':["Tocou a sineta! Gazeou a aula!","Sumiu! Ninguém pega!"],
 'piloto_mel':["Mel Cabrita! Língua pra fora e pé na tábua!"],'pirueta':["Olha a pirueta!","Rodopiou bonito!"],
 'piloto_capivara':["Capivara do Capibaribe! Essa não se estressa com nada!"],'piloto_maestro':["Maestro! A orquestra já começou!"],'piloto_boi':["Bumba Meu Boi! Abre a roda!"],'piloto_cangaceira':["Cangaceira! Quem viu, sai da frente!"],

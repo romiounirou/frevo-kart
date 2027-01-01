@@ -9,8 +9,6 @@ mkdir -p "$COPIA" "$(dirname "$SAIDA")"; (cd "$COPIA" && for x in *; do [ "$x" =
 sed -i 's|^textures/vram_compression/import_s3tc_bptc=true|&\ntextures/vram_compression/import_etc2_astc=true|' "$COPIA/project.godot"
 C="${XDG_CONFIG_HOME:-$HOME/.config}/godot"; mkdir -p "$C"; E="$C/editor_settings-4.6.tres"; [ -f "$E" ] || printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n' > "$E"
 sed -i '/^export\/android\/\(java_sdk_path\|android_sdk_path\)/d' "$E"; printf 'export/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA" "$SDK_ANDROID" >> "$E"
-python3 "$RAIZ/tools/reduz_ceus.py" "$COPIA/texturas/ceus" 2048      # céus na metade do tamanho; o size_limit do Godot deixa RGBE preto
-sed -i 's|^process/size_limit=0|process/size_limit=512|' "$COPIA"/texturas/micro_*.png.import      # o grão fino dos karts do tamanho que a tela do celular mostra: 22 MB a menos no pacote e na placa
 godot --headless --path "$COPIA" --import > "$COPIA/../frevo-kart-android-import.txt" 2>&1
 python3 "$RAIZ/tools/comprime_cenas.py" "$COPIA"
 python3 -B "$RAIZ/tools/ajustes_celular.py" "$COPIA"      # sem isto o aparelho não reconhece os shaders prontos e compila tudo de novo

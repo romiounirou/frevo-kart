@@ -172,7 +172,7 @@ func _cria_objetos(J: Dictionary) -> void:
 	var mp := ShaderMaterial.new(); mp.shader = load("res://shaders/poca.gdshader"); mp.set_shader_parameter("ondas", load("res://texturas/agua_nor.png")); mp.set_shader_parameter("ruido", load("res://texturas/ruido.png"))
 	for c in J.pocas: pocas.append([float(c[0]), float(c[1])]); _fita(c[0], c[1], 4.4, 6.0, mp, .05)
 	for c in J.lombadas: lombadas.append(float(c[0])); _lombada(c[0])
-	if Jogo.pista == "olinda" or Jogo.pista == "travessia":
+	if Jogo.pista in ["olinda", "travessia", "ladeira_se"]:
 		for i in 3:
 			var s: float = float(J.largada) + pista.L * [.40, .62, .80][i] if J.fechado else 7560.0 + i * 95.0; bonecos.append({"s": s, "f": i * 2.1, "no": _mesh(Visual.malha("obj_boneco_a" if i % 2 == 0 else "obj_boneco_b"), Transform3D()), "lat": 0.0})
 func _lombada(s: float) -> void:
@@ -440,7 +440,7 @@ func _efeito(k: Kart, it: String) -> void:
 				if o == k or o.remoto or o.forte() or o.fim or o.fora_jogo: continue
 				if o.escudo > 0.0: o.escudo = 0.0
 				else: o.molhado = 5.0; o.vel *= .7
-			avisa_todos("Toró no Recife!" if not Jogo.pista in ["olinda", "bairro_novo"] else "Toró em Olinda!")
+			avisa_todos("Toró no Recife!" if not Jogo.pista in ["olinda", "bairro_novo", "ladeira_se"] else "Toró em Olinda!")
 		"bolo": _arma(k, "bolo", -1.9); if meu: Som.toca("solta")
 		"coco": _arma(k, "coco", 2.0); if meu: Som.toca("lanca")
 		"manga": _arma(k, "manga", 2.0); if meu: Som.toca("lanca", 1.2)
@@ -763,6 +763,7 @@ func _evento(k: Kart, tp: String) -> void:
 		"turbo": Som.toca("turbo", 1.0, -3.0); Jogo.treme_mao(.5, .15, .2, k.suf)
 		"manobra": Som.toca("manobra", 1.0, -4.0); Som.narra("tapete")
 		"pouso": Som.toca("pouso", 1.0, -8.0); treme(k, .18)
+		"crista": Som.toca("pulo", .92, -6.0); Jogo.treme_mao(.2, .1, .08, k.suf)
 		"escudo": Som.toca("escudo_quebra"); Som.narra("escudo")
 func _faz_chuva() -> void:
 	_chuva = GPUParticles3D.new(); _chuva.amount = 1400; _chuva.lifetime = .75; _chuva.emitting = false; _chuva.visibility_aabb = AABB(Vector3(-22, -22, -22), Vector3(44, 44, 44)); var m := ParticleProcessMaterial.new(); m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents = Vector3(16, .5, 16); m.direction = Vector3(.12, -1, 0); m.initial_velocity_min = 20; m.initial_velocity_max = 26; m.spread = 2; _chuva.process_material = m
@@ -813,8 +814,8 @@ func _tira_vitoria() -> void:      # --vitoria=.8,3,5: um retrato em cada instan
 	_nv = 0; get_viewport().get_texture().get_image().save_jpg("%s/vitoria_%s.jpg" % [Jogo.args.saida, str(_vit[0])], .9); _vit.pop_front(); if _vit.is_empty(): Jogo.sai()
 func _tira_foto() -> void:   # modo de teste: --foto=5,20,40 --saida=/pasta (adianta a simulação sem desenhar)
 	if Jogo.args.has("pos") and not _posto and t > _fotos[0] - 1.0:      # junta o pelotão num ponto da pista para o retrato
-		_posto = true; var ps := String(Jogo.args.pos).split(";"); var s0 := float(ps[mini(_ft, ps.size() - 1)])
-		for i in karts.size(): var k: Kart = karts[(i + karts.find(eu)) % karts.size()]; k.posiciona(pista.L + s0 - i * float(Jogo.args.get("passo", "4.6")) if pista.fechado else s0 - i * float(Jogo.args.get("passo", "4.6")), [0.0, 2.3, -2.2, 1.2, -1.4, 2.6, -2.6, .6][i % 8]); k.vel = k.vmax * .8; k.turbo = .6 if i < 2 else 0.0
+		_posto = true; var fl := int(Jogo.args.get("fila", "0")); var ps := String(Jogo.args.pos).split(";"); var s0 := float(ps[mini(_ft, ps.size() - 1)])
+		for i in karts.size(): var k: Kart = karts[(i + karts.find(eu)) % karts.size()]; var at := i - fl if i > fl else -i; k.posiciona(pista.L + s0 - at * float(Jogo.args.get("passo", "4.6")) if pista.fechado else s0 - at * float(Jogo.args.get("passo", "4.6")), [0.0, 2.3, -2.2, 1.2, -1.4, 2.6, -2.6, .6][i % 8]); k.vel = k.vmax * .8; k.turbo = .6 if i < 2 else 0.0
 	var p := 0
 	while t < (_fotos[0] - .95 if Jogo.args.has("pos") and not _posto else _fotos[0]) and p < 2400: p += 1; _physics_process(1.0 / 120.0); cam._process(1.0 / 120.0)
 	if t < _fotos[0]: return

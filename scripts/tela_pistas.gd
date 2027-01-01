@@ -31,6 +31,7 @@ const TEXTOS := {
 	"novo_cais": "O cais como vai ficar: torres de vidro, a praça na beira da água e a última obra ainda com o guindaste girando.",
 	"treze_maio": "Em volta do parque mais antigo do Recife: gradil azul, palmeiras-imperiais e a Faculdade de Direito na esquina.",
 	"ilha": "Cais do Apolo, pontes, armazéns do porto e os casarões do polo de tecnologia, até o Marco Zero.",
+	"ladeira_se": "Do Carmo ao Alto da Sé são quarenta metros de subida. Depois a Misericórdia despenca, a Prefeitura passa voando e o Varadouro devolve o fôlego.",
 }
 func ids() -> Array: return Jogo.copa_pistas() if copa else Jogo.PISTAS + ["?"]
 var _bas: Control; var _viv: Control; var _ass := []      # camada parada e camada viva: a parada só se refaz quando algo muda
@@ -154,6 +155,7 @@ func _des_base() -> void:
 	for s in Des.linhas(Des.g(), "Deixe a sorte escolher uma das %d pistas." % Jogo.PISTAS.size() if sorte else TEXTOS[id], 24, 500 if L.size() == 1 else 610): y += 30; Des.texto(_bas, Des.g(), Vector2(60, y - 4), s, 24, Color(1, 1, 1, clampf(_ts * 4.0, 0, 1) if not sorte else 1.0), {ow = 8})
 	if not sorte:
 		var ch := id + ("_t" if Jogo.modo == "tempo" else ""); var ls := ["%d voltas" % I[3] if I[3] > 1 else "Ponta a ponta", str(I[4]).replace(".", ",") + " km"]
+		if _mapa.get("ladeiras", {}).has(id): var ld: Array = _mapa.ladeiras[id]; ls.append("%d m de ladeira, rampa de %d%%" % [int(ld[0]), int(ld[1])])
 		if Jogo.modo in ["rapida", "tempo"] and Jogo.cfg.recordes.has(ch): ls.append("Recorde " + Jogo.tempo(float(Jogo.cfg.recordes[ch])))
 		var px := 66.0
 		for s: String in ls: var w := Des.larg(Des.g(), s, 20) + 30; Des.placa(_bas, Rect2(px, y + 14, w, 32).grow(3), T); Des.placa(_bas, Rect2(px, y + 14, w, 32), Des.OURO); Des.texto(_bas, Des.g(), Vector2(px + w * .5, y + 37), s, 20, T, {al = 1}); px += w + 14

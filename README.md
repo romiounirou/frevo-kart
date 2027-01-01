@@ -3,7 +3,7 @@
 <h1 align="center">Frevo Kart</h1>
 
 <p align="center"><b>Corrida de kart pelas ruas de verdade do Recife e de Olinda.</b><br>
-21 pistas · 18 pilotos · carreira · tela dividida · Windows, Mac, Linux e Android · Godot 4.6</p>
+22 pistas · 18 pilotos · carreira · tela dividida · Windows, Mac, Linux e Android · Godot 4.6</p>
 
 ---
 
@@ -11,7 +11,7 @@ Do Marco Zero ao Alto da Sé, o traçado de cada pista sai do mapa: rua, esquina
 
 ## O que tem no jogo
 
-- **21 pistas em ruas reais**, com quatro horários: manhã, sol a pino, pôr do sol e noite estrelada.
+- **22 pistas em ruas reais**, com quatro horários: manhã, sol a pino, pôr do sol e noite estrelada.
 - **18 pilotos** com jeito próprio, do Passista ao Tung Tung Tung Sahur, cada um com o seu golpe especial.
 - **Nove modos:** carreira, corrida, copa, contra o relógio, eliminação, batalha de balões, caça às moedas, passeio e mundo aberto.
 - **Mundo aberto:** sem contenções, por todas as ruas do Recife Antigo e do entorno do Parque 13 de Maio, com entregas, sombrinhas escondidas e uma passagem entre os dois bairros.
@@ -29,11 +29,13 @@ Do Marco Zero ao Alto da Sé, o traçado de cada pista sai do mapa: rua, esquina
 | | Pistas |
 |---|---|
 | **Pernambuco** | Marco Zero · Pontes do Capibaribe · Via Mangue · Orla de Boa Viagem · Ladeiras de Olinda · Travessia Recife–Olinda |
-| **Bairros** | Volta do Mangue · Volta da Jaqueira · Casa Forte e Poço · Boa Vista ao Derby · Bairro Novo e Casa Caiada |
+| **Bairros** | Volta do Mangue · Volta da Jaqueira · Casa Forte e Poço · Boa Vista ao Derby · Bairro Novo e Casa Caiada · Ladeira da Sé |
 | **Reta Grande** | Avenida Caxangá · Avenida Agamenon · Cidade Universitária · Açude de Apipucos · Brasília Teimosa |
 | **Coração do Recife** | Ilha do Porto Digital · Parque 13 de Maio · Rosa e Silva · Novo Cais · Alamedas de Santo Amaro |
 
 <table>
+<tr><td><img src="docs/ladeira_se.jpg" alt="A subida da Ladeira da Sé"></td><td><img src="docs/misericordia.jpg" alt="O salto na ladeira da Misericórdia"></td></tr>
+<tr><td align="center">Ladeira da Sé: a subida, com o mar atrás</td><td align="center">Ladeira da Sé: o salto na Misericórdia</td></tr>
 <tr><td><img src="docs/ilha.jpg" alt="Ilha do Porto Digital"></td><td><img src="docs/novo_cais.jpg" alt="Novo Cais"></td></tr>
 <tr><td align="center">Ilha do Porto Digital</td><td align="center">Novo Cais, com o projeto já pronto</td></tr>
 <tr><td><img src="docs/rosa_silva.jpg" alt="Rosa e Silva"></td><td><img src="docs/santo_amaro.jpg" alt="Alamedas de Santo Amaro"></td></tr>
@@ -73,7 +75,7 @@ git clone https://github.com/romiounirou/frevo-kart
 
 ## Real ou inventado?
 
-Traçado, nomes de rua, rios, relevo e contorno dos prédios vêm do mapa. Fachadas, cores e boa parte das alturas são estimativa, feita com fotos de rua como referência. O Novo Cais segue o que foi publicado do projeto, com torres e alturas estimadas. O [LEIA-ME](LEIA-ME.md) conta tudo em detalhe.
+Traçado, nomes de rua, rios, relevo e contorno dos prédios vêm do mapa. Fachadas, cores e boa parte das alturas são estimativa, feita com fotos de rua como referência. Na Ladeira da Sé, as fachadas foram levantadas uma a uma nessas fotos. O Novo Cais segue o que foi publicado do projeto, com torres e alturas estimadas. O [LEIA-ME](LEIA-ME.md) conta tudo em detalhe.
 
 ## Livro de arte
 

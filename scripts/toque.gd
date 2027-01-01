@@ -10,7 +10,7 @@ func _cheio() -> bool: var c = get_tree().current_scene; return c != null and c.
 func _modo() -> int: return int(Jogo.cfg.dirige)
 ## chave, centro, raio, nome
 func _bt() -> Array:
-	var z := size; var r := [["de", Vector2(z.x - 118, z.y - 330), 72.0, "Derrapar"], ["it", Vector2(z.x - 268, z.y - 250), 62.0, "Item"], ["es", Vector2(z.x - 268, z.y - 398), 62.0, "Golpe"], ["fr", Vector2(z.x - 436, z.y - 130), 54.0, "Freio"], ["pa", Vector2(z.x * .5, 46), 36.0, "II"]]
+	var z := size; var r := [["de", Vector2(z.x - 118, z.y - 330), 72.0, "Derrapar"], ["it", Vector2(z.x - 268, z.y - 250), 62.0, "Item"], ["es", Vector2(z.x - 268, z.y - 398), 62.0, "Golpe"], ["fr", Vector2(z.x - 436, z.y - 130), 54.0, "Freio"], ["pa", Vector2(z.x - 262, 46), 36.0, "II"]]
 	if not Jogo.cfg.acelera: r.append(["ac", Vector2(z.x - 142, z.y - 136), 106.0, ""])      # o velocímetro vira pedal
 	if _hud.corrida.rd: r.append(["fa", Vector2(z.x - 400, z.y - 332), 44.0, ""])      # em rede: falar com a sala
 	if _modo() == 1: r.append(["ve", Vector2(330, z.y - 190), 78.0, "‹"]); r.append(["vd", Vector2(520, z.y - 190), 78.0, "›"])

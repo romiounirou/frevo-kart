@@ -1,6 +1,6 @@
 # Jogo pela internet
 
-Situação em 31/12/2026, na versão 1.9.
+Situação em 01/01/2027, na versão 2.0. A bateria da rede local (43 situações) passou nela. A da internet (51 situações) e as maratonas são da 1.9, e os arquivos da rede não mudaram desde então.
 
 ## Resumo
 

@@ -40,7 +40,7 @@ func _pol(a: Array, cx: Rect2, c: Color) -> void:
 	for z in Geometry2D.intersect_polygons(q, PackedVector2Array([cx.position, Vector2(cx.end.x, cx.position.y), cx.end, Vector2(cx.position.x, cx.end.y)])):
 		if not Geometry2D.is_polygon_clockwise(z) and Geometry2D.triangulate_polygon(z).size(): _tudo.draw_colored_polygon(z, c)
 func _na_tela(o: Vector3) -> Vector2: return size * Vector2(.5, .62) + ((Vector2(o.x, o.z) - _meu) * esc).rotated(_gi)
-var _meu := Vector2.ZERO
+var _meu := Vector2.ZERO; var viz := [null, null]
 func _process(_d: float) -> void:
 	if not is_visible_in_tree(): return
 	var e: Kart = eu; var o3 := e.get_global_transform_interpolated().origin; _meu = Vector2(o3.x, o3.z); var mu = corrida.pista.mundo; var ng: int = mu.vivo.gps.size() * 7 + int(mu.vivo._gps_i) / 6 if mu else 0
@@ -54,7 +54,8 @@ func _marcas(c: Control) -> void:
 	for k: Kart in corrida.karts:
 		if k == eu or k.fora_jogo: continue
 		var q := _na_tela(k.get_global_transform_interpolated().origin); if q.distance_to(o0) > r: continue      # fora do círculo
-		if k.pessoa: Des.disco(c, q, 10.0, Color("#0b1c40")); Des.disco(c, q, 8.4, Color.WHITE)      # gente ganha um anel branco
+		if k == viz[0] or k == viz[1]: Des.disco(c, q, 11.0, Color("#0b1c40")); Des.disco(c, q, 9.4, Color("#5f94ff") if k == viz[0] else Color("#ff5d6c"))      # quem está logo à frente, em azul; logo atrás, em vermelho
+		elif k.pessoa: Des.disco(c, q, 10.0, Color("#0b1c40")); Des.disco(c, q, 8.4, Color.WHITE)      # gente ganha um anel branco
 		Des.disco(c, q, 6.5, Color("#0b1c40")); Des.disco(c, q, 5, cor(k.id))
 	if corrida.pista.mundo: _des_livre(c)
 	var m := size * Vector2(.5, .62); Des.tri(c, PackedVector2Array([m + Vector2(0, -15.5), m + Vector2(12, 12), m + Vector2(0, 6.4), m + Vector2(-12, 12)]), Color.WHITE); Des.tri(c, PackedVector2Array([m + Vector2(0, -12), m + Vector2(9, 9), m + Vector2(0, 4), m + Vector2(-9, 9)]), Visual.VM)

@@ -1,12 +1,12 @@
 extends Node
 ## Estado global: escolhas do jogador, copa, recordes, qualidade gráfica e troca de cenas.
 
-const PISTAS: Array[String] = ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia", "jaqueira", "casa_forte", "derby", "bairro_novo", "retornos", "caxanga", "agamenon", "universitaria", "apipucos", "teimosa", "santo_amaro", "rosa_silva", "novo_cais", "treze_maio", "ilha"]
+const PISTAS: Array[String] = ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia", "jaqueira", "casa_forte", "derby", "bairro_novo", "retornos", "caxanga", "agamenon", "universitaria", "apipucos", "teimosa", "santo_amaro", "rosa_silva", "novo_cais", "treze_maio", "ilha", "ladeira_se"]
 ## pistas que usam o cenário de outra
 const MODELO := {"retornos": "via_mangue"}
 const COPAS := [
 	["Copa Pernambuco", ["recife_antigo", "pontes", "via_mangue", "boa_viagem", "olinda", "travessia"]],
-	["Copa dos Bairros", ["retornos", "jaqueira", "casa_forte", "derby", "bairro_novo"]],
+	["Copa dos Bairros", ["retornos", "jaqueira", "casa_forte", "derby", "bairro_novo", "ladeira_se"]],
 	["Copa Reta Grande", ["caxanga", "agamenon", "universitaria", "apipucos", "teimosa"]],
 	["Copa Coração do Recife", ["ilha", "treze_maio", "rosa_silva", "novo_cais", "santo_amaro"]],
 ]
@@ -32,6 +32,7 @@ const INFO := {
 	"novo_cais": ["Novo Cais", "Cais José Estelita", "A orla da Bacia do Pina e as torres novas, com os velhos galpões ao lado.", 3, 1.4],
 	"treze_maio": ["Parque 13 de Maio", "Santo Amaro e Boa Vista", "Por dentro do parque e em volta da Faculdade de Direito.", 2, 1.5],
 	"ilha": ["Ilha do Porto Digital", "Recife Antigo", "Duas pontes, os armazéns do porto e os casarões que viraram tecnologia.", 2, 2.8],
+	"ladeira_se": ["Ladeira da Sé", "Carmo, Sé e Varadouro", "Sobe do Carmo ao Alto da Sé, despenca na Misericórdia e volta pelo Varadouro.", 2, 2.8],
 }
 ## nome, descrição, velocidade, aceleração, manobra, peso (1 a 5)
 const PILOTOS := {

@@ -32,6 +32,7 @@ const CLIMA := {
 	"pontes": {"cb": 1.0, "cs": 1.15, "luz": [Color(.92,.98,1.12), Color(1.08,1.0,.90), 1.03, 1.16], "gr": 0.0, "el": 32.0, "az": -120.0, "sol": Color(.55, .68, 1.0), "e": .62, "topo": Color(.012, .022, .075), "hor": Color(.13, .11, .22), "nuv": Color(.16, .16, .27), "snuv": Color(.05, .055, .12), "cob": .40, "amb": 2.6, "fog": Color(.10, .09, .17), "fd": .0014, "noite": 1.0, "raso": Color(.05, .12, .13), "fundo": Color(.01, .03, .05), "cl": 1.2, "onda": .55, "estrelas": 1.0},
 	"boa_viagem": {"cb": 1.12, "cs": 1.12, "luz": [Color(.95,1.0,1.05), Color(1.03,1.005,.95), 1.07, 1.12], "gr": .32, "el": 57.0, "az": 60.0, "sol": Color(1, .965, .88), "e": 1.95, "topo": Color(.07, .30, .72), "hor": Color(.66, .85, .95), "nuv": Color(1, 1, 1), "snuv": Color(.62, .71, .82), "cob": .42, "amb": 1.0, "fog": Color(.72, .86, .94), "fd": .0008, "noite": 0.0, "raso": Color(.22, .74, .68), "fundo": Color(.015, .23, .36), "cl": .75, "onda": 1.15},
 	"olinda": {"cb": 1.02, "cs": 1.10, "luz": [Color(.96,.99,1.05), Color(1.05,1.0,.93), 1.07, 1.12], "gr": .40, "el": 43.0, "az": 72.0, "sol": Color(1, .93, .80), "e": 1.9, "topo": Color(.09, .32, .70), "hor": Color(.74, .87, .94), "nuv": Color(1, .99, .96), "snuv": Color(.62, .69, .80), "cob": .47, "amb": 1.0, "fog": Color(.78, .86, .90), "fd": .0008, "noite": 0.0, "raso": Color(.18, .62, .58), "fundo": Color(.015, .20, .32), "cl": .8, "onda": 1.1},
+	"ladeira_se": {"cb": .92, "cs": 1.35, "luz": [Color(.96,.98,1.06), Color(1.06,1.0,.90), 1.06, 1.12], "gr": .55, "el": 24.0, "az": 100.0, "sol": Color(1, .80, .55), "e": 1.75, "topo": Color(.13, .31, .62), "hor": Color(.98, .80, .60), "nuv": Color(1, .90, .78), "snuv": Color(.60, .55, .66), "cob": .50, "amb": .95, "fog": Color(.93, .76, .62), "fd": .00055, "noite": .0, "raso": Color(.18, .62, .58), "fundo": Color(.015, .20, .32), "cl": .8, "onda": 1.1},
 	"via_mangue": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .55},
 	"travessia": {"cb": .72, "cs": 1.75, "luz": [Color(.95,.95,1.10), Color(1.10,.99,.86), 1.07, 1.12], "gr": .80, "el": 9.5, "az": 104.0, "sol": Color(1, .58, .30), "e": 1.75, "topo": Color(.13, .17, .42), "hor": Color(1, .56, .33), "nuv": Color(1, .66, .48), "snuv": Color(.42, .30, .45), "cob": .52, "amb": 1.05, "fog": Color(.86, .52, .42), "fd": .0013, "noite": .55, "raso": Color(.14, .30, .32), "fundo": Color(.03, .09, .14), "cl": .8, "onda": .9},
 	"jaqueira": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .5},
@@ -59,7 +60,7 @@ const HORAS := {
 	"por": {"nome": "Pôr do sol", "rel": "17:15", "ar": 28.5, "asf": 39.0, "de": "travessia", "az": 104.0},
 	"noite": {"nome": "Noite", "rel": "20:30", "ar": 26.5, "asf": 29.0, "de": "pontes", "az": -120.0},
 }
-const HORA_PADRAO := {"recife_antigo": "por", "pontes": "noite", "boa_viagem": "meio", "olinda": "manha", "via_mangue": "manha", "travessia": "por", "jaqueira": "manha", "casa_forte": "tarde", "derby": "manha", "bairro_novo": "meio", "retornos": "tarde", "caxanga": "manha", "agamenon": "noite", "universitaria": "manha", "apipucos": "por", "teimosa": "manha", "santo_amaro": "noite", "rosa_silva": "manha", "novo_cais": "por", "treze_maio": "manha", "ilha": "tarde"}
+const HORA_PADRAO := {"recife_antigo": "por", "pontes": "noite", "boa_viagem": "meio", "olinda": "manha", "via_mangue": "manha", "travessia": "por", "jaqueira": "manha", "casa_forte": "tarde", "derby": "manha", "bairro_novo": "meio", "retornos": "tarde", "caxanga": "manha", "agamenon": "noite", "universitaria": "manha", "apipucos": "por", "teimosa": "manha", "santo_amaro": "noite", "rosa_silva": "manha", "novo_cais": "por", "treze_maio": "manha", "ilha": "tarde", "ladeira_se": "tarde"}
 var hora := "tarde"
 var ar := 30.0
 var asf := 45.0
@@ -110,7 +111,24 @@ func carrega() -> void:
 	for i in n:
 		var a := pts[viz(i - 1)]; var b := pts[viz(i + 1)]
 		dir[i] = (b - a).normalized(); nrm[i] = Vector3(-(b - a).z, 0, (b - a).x).normalized()
+	_mede_ladeiras()
 
+## Aclives e declives, tirados do próprio traçado. cristas: onde a rua cai de repente e o kart salta. desnivel e rampa: altura total e a maior inclinação de verdade.
+var cristas := PackedFloat32Array(); var desnivel := 0.0; var rampa := 0.0; var fundo := 0.0
+func _mede_ladeiras() -> void:
+	cristas.clear(); rampa = 0.0; var a := INF; var b := -INF; var q := maxi(1, roundi(4.0 / passo)); var pior := 0.0; var onde := -1
+	for i in n:
+		a = minf(a, pts[i].y); b = maxf(b, pts[i].y); var g := _grau(i, q); rampa = maxf(rampa, absf(g))
+		if not fechado and (i < 6 * q or i > n - 6 * q): continue
+		var c := _grau(i + 2 * q, q) - _grau(i - 2 * q, q)
+		if c < -.11 and g <= .02:
+			if c < pior: pior = c; onde = i
+		elif onde >= 0: cristas.append(onde * passo); onde = -1; pior = 0.0
+	fundo = a; desnivel = b - a
+func _grau(i: int, q: int) -> float: return (pts[viz(i + q)].y - pts[viz(i - q)].y) / (2.0 * q * passo)
+func crista_em(s0: float, s1: float) -> bool:
+	for c in cristas: if s0 < c and c <= s1: return true
+	return false
 func viz(i: int) -> int: return posmod(i, n) if fechado else clampi(i, 0, n - 1)
 func ind(s: float) -> int: return viz(int(floor(s / passo)))
 func enrola(s: float) -> float: return fposmod(s, L) if fechado else clampf(s, 0.0, L)
@@ -304,6 +322,7 @@ func _instancias() -> void:
 			"poste": _lamp.append(o + b * Vector3(1.9, 7.6, 0))
 			"poste_colonial": _lamp.append(o + Vector3(0, 3.6, 0))
 			"poste_ponte": _lamp.append(o + Vector3(0, 4.6, 0))
+			"poste_duplo": _lamp.append(o + b * Vector3(1.9, 8.7, 0))
 	var arv := ["mangue_a", "mangue_b", "baoba"]
 	for k: String in g.keys():
 		if ResourceLoader.exists("res://modelos/obj_%s_l.glb" % k): _planta(k, g[k]); g.erase(k)
@@ -352,7 +371,7 @@ func plateia(v: bool) -> void: for q in _plateia: if is_instance_valid(q): q.vis
 ## Capim no pé das barreiras, folhas debaixo das árvores, papel picado nas ladeiras e tampas de bueiro.
 const VERDES := ["arvore", "mangueira", "coqueiro", "imperial", "baoba", "mangue_a", "mangue_b"]
 func _chao_vivo() -> void:
-	var r := RandomNumberGenerator.new(); r.seed = 21; var q := _q(); var verde := {}; var festa := id in ["olinda", "recife_antigo", "casa_forte"]; var cap := [[], []]; var fol := [[], []]; var bu := []; var dens: float = [.30, .55, .9, 1.2][q]
+	var r := RandomNumberGenerator.new(); r.seed = 21; var q := _q(); var verde := {}; var festa := id in ["olinda", "ladeira_se", "recife_antigo", "casa_forte"]; var cap := [[], []]; var fol := [[], []]; var bu := []; var dens: float = [.30, .55, .9, 1.2][q]
 	for v in J.inst: if v[0] in VERDES: verde[Vector2i(floori(float(v[1]) / 12.0), floori(float(v[2]) / 12.0))] = v[0] != "coqueiro"
 	for i in n:
 		var c := Vector2i(floori(pts[i].x / 12.0), floori(pts[i].z / 12.0)); var tem := verde.has(c); var folhosa := false

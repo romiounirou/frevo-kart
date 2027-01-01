@@ -2,12 +2,13 @@ extends Control
 ## Menu: modos, escolha de piloto (com kart em 3D), pista, opções, ajuda, créditos e pódio da copa.
 const CREDITOS := """Ruas, rios, contornos dos prédios e pontes: © colaboradores do OpenStreetMap (licença ODbL), via Overture Maps Foundation.
 Relevo: AWS Terrain Tiles (Mapzen/Tilezen).
+Fotos de rua, só como referência: colaboradores do Mapillary (CC BY-SA 4.0) e do Wikimedia Commons.
 Céu da noite: estrelas do catálogo do d3-celestial (© Olaf Frohn, BSD), Via Láctea de ESO/S. Brunier (CC BY 4.0, adaptada), Lua da NASA/GSFC/ASU.
 Fontes: Lilita One e Barlow Semi Condensed (SIL OFL).
 
 Quackbo é personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D. Tung Tung Tung Sahur é um meme da internet, aqui como homenagem. Narração: voz sintética Kokoro (Apache 2.0).
 
-Os demais modelos, texturas, sons e músicas foram criados para este jogo. O traçado das ruas é real. A altura dos prédios é a do mapa quando existe; nos demais casos, e nas fachadas, é uma estimativa. Os monumentos são interpretações.
+Os demais modelos, texturas, sons e músicas foram criados para este jogo. O traçado das ruas é real. A altura dos prédios é a do mapa quando existe; nos demais casos, e nas fachadas, é uma estimativa. Na Ladeira da Sé, as fachadas foram medidas em fotos sempre que havia foto. Os monumentos são interpretações.
 
 Feito com Godot Engine (licença MIT)."""
 ## ação, teclado, teclado do jogador 2, controle
@@ -343,14 +344,14 @@ func ajuda() -> void:
 				var x: float = X[q]
 				for s: String in String(AJUDA[k][q]).split("  ", false): var w := maxf(34.0, Des.larg(Des.g(), s, 20) + 20); c.draw_style_box(Visual.caixa(Color("#aab4d6"), 6), Rect2(x, y + 4, w, 28)); c.draw_style_box(Visual.caixa(Color.WHITE, 6), Rect2(x, y + 3, w, 25)); Des.texto(c, Des.g(), Vector2(x + w * .5, y + 23), s, 20, Des.TINTA, {al = 1}); x += w + 8
 			Des.texto(c, Des.g(), Vector2(X[3], y + 26), AJUDA[k][3], 22, Color.WHITE, {ow = 6})
-		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada", "Pise no acelerador no momento em que o 1 aparecer."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Itens", "A sombrinha apara um ataque, o rojão atropela e o clarim afasta quem estiver perto."], ["Mundo aberto", "Luz azul é entrega, rosa é a passagem. Encoste num conhecido e aperte Item para um racha. O mapa abre com M ou na pausa."], ["Jogar em rede", "Uma pessoa abre a sala. No mesmo Wi-Fi ela aparece na lista; de outra casa, entre com o código ou cole o convite."], ["Dois na mesma tela", "Teclado dividido ou dois controles. Funciona em Corrida, Eliminação, Batalha e Caça às moedas."]]
+		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada e ladeira", "Pise no acelerador quando o 1 aparecer. Na subida o kart perde força; na descida, dispara."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Quem está perto", "No alto, a placa azul é de quem está à frente e a vermelha, de quem vem atrás, com a diferença em segundos."], ["Mundo aberto", "Luz azul é entrega, rosa é a passagem. Encoste num conhecido e aperte Item para um racha. O mapa abre com M ou na pausa."], ["Jogar em rede", "Uma pessoa abre a sala. No mesmo Wi-Fi ela aparece na lista; de outra casa, entre com o código ou cole o convite."], ["Dois na mesma tela", "Teclado dividido ou dois controles. Funciona em Corrida, Eliminação, Batalha e Caça às moedas."]]
 		if DisplayServer.is_touchscreen_available() or Jogo.args.has("toque"): D[7] = ["Na tela de toque", "Em Opções, Controles: vire deslizando, com setas ou inclinando o aparelho, e escolha se o kart acelera sozinho."]
 		for i in 8:
 			var p := Vector2(78 + (i % 4) * (z.x - 140) / 4.0, 516 + (i / 4) * 104); Des.texto(c, Des.t(), p, D[i][0], 25, Des.OURO, {ow = 9, inc = .12}); var L := Des.linhas(Des.g(), D[i][1], 18, (z.x - 140) / 4.0 - 22.0)
 			for q in L.size(): Des.texto(c, Des.g(), p + Vector2(0, 23 + q * 20), L[q], 18, Color.WHITE, {ow = 6}))
 	_poe(_botao("Rever a abertura", Jogo.ir_abertura, 280, 54), Rect2(-300, 16, 280, 54), 1); _botao_voltar(inicio).grab_focus()
 func creditos() -> void:
-	_limpa(inicio); _vitrine_visivel(false); _quadro_pag(Rect2(76, 102, 1010, 540)); _titulo("Créditos"); var l := Visual.rotulo(CREDITOS, 22); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _poe(l, Rect2(150, 120, 860, 500)); _botao_voltar(inicio).grab_focus()
+	_limpa(inicio); _vitrine_visivel(false); _quadro_pag(Rect2(76, 102, 1010, 540)); _titulo("Créditos"); var l := Visual.rotulo(CREDITOS, 20); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _poe(l, Rect2(150, 120, 860, 500)); _botao_voltar(inicio).grab_focus()
 
 func podio() -> void:
 	var gente := {}; for q in Rede.gente: gente[Rede.gente[q].piloto] = q      # em rede: de quem é cada piloto

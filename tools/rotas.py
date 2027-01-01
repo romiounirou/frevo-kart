@@ -45,6 +45,11 @@ PISTAS={
    pts=[(-34.88112,-8.05876),(-34.88030,-8.05740),(-34.87965,-8.05675),(-34.88030,-8.05655),(-34.88095,-8.05650),(-34.88140,-8.05600),(-34.88142,-8.05575),(-34.88200,-8.05542),(-34.88235,-8.05570),(-34.88256,-8.05660),(-34.88220,-8.05693),(-34.88200,-8.05720),(-34.88285,-8.05778),(-34.88335,-8.05900),(-34.88300,-8.05925),(-34.88260,-8.05958),(-34.88172,-8.05842)]),
  'ilha':dict(nome='Ilha do Porto Digital',bairro='Recife Antigo e Santo Antônio',voltas=2,fechado=True,origem=(-34.8740,-8.0628),
    pts=[(-34.87270,-8.05900),(-34.87330,-8.06080),(-34.87375,-8.06220),(-34.87500,-8.06205),(-34.87650,-8.06160),(-34.87640,-8.06300),(-34.87630,-8.06400),(-34.87615,-8.06550),(-34.87600,-8.06680),(-34.87480,-8.06800),(-34.87355,-8.06650),(-34.87250,-8.06540),(-34.87190,-8.06430),(-34.87145,-8.06300),(-34.87145,-8.06265),(-34.87200,-8.06235),(-34.87255,-8.06205),(-34.87245,-8.06170),(-34.87195,-8.06090),(-34.87190,-8.06030),(-34.87170,-8.05920)]),
+ # Carmo, São Pedro, ladeira da Sé, Alto da Sé, ladeira da Misericórdia, Ribeira, São Bento, 15 de Novembro, Varadouro e a avenida de volta. `desvio` leva o eixo do mapa para o meio das casas; `larg` é a largura por metro (ladeira_se.py)
+ 'ladeira_se':dict(nome='Ladeira da Sé',bairro='Carmo, Sé e Varadouro',voltas=2,fechado=True,origem=(-34.8510,-8.0165),
+   desvio=[(0,0),(1020,0),(1056,1.9),(1160,1.9),(1190,1.2),(1340,1.2),(1370,.2),(1410,.6),(1440,1.4),(1520,1.3),(1550,0),(1610,0),(1650,.6),(1700,1.6),(1790,1.6),(1830,0),(2752,0)],
+   larg=[(0,10.4),(230,10.4),(256,9.6),(300,9.4),(660,9.4),(690,10.2),(980,10.2),(1012,9.4),(1180,9.4),(1350,9.4),(1375,9.0),(1600,9.0),(1630,9.6),(1800,9.8),(1840,12.0),(1950,12.4),(1985,13.4),(2655,13.4),(2690,11.4),(2752,10.6)],
+   pts=[(-34.84895,-8.01705),(-34.84990,-8.01665),(-34.85095,-8.01665),(-34.85110,-8.01640),(-34.85040,-8.01530),(-34.84970,-8.01400),(-34.85080,-8.01330),(-34.85200,-8.01315),(-34.85240,-8.01400),(-34.85287,-8.01496),(-34.85278,-8.01568),(-34.85255,-8.01613),(-34.85229,-8.01749),(-34.85222,-8.01826),(-34.85290,-8.01880),(-34.85383,-8.01949),(-34.85300,-8.02010),(-34.85200,-8.02060),(-34.85080,-8.02010),(-34.84950,-8.01870),(-34.84860,-8.01760)]),
 }
 def proj(o):
     kx=111320*math.cos(math.radians(o[1])); ky=110574
@@ -87,7 +92,7 @@ def rota(k):
     L=s[-1]; n=int(round(L/2)); t=np.linspace(0,L,n,endpoint=not P['fechado'])
     C=np.c_[np.interp(t,s,X[:,0]),np.interp(t,s,X[:,1])]
     ei=np.clip(np.searchsorted(s,t,'right')-1,0,len(E)-1)
-    w=np.array([P.get('larg') or LARG[E[i]['cls']] for i in ei],float); mu=np.array([E[i]['mu'] for i in ei]); nm=[E[i]['nome'] for i in ei]; br=np.array([E[i]['ponte'] for i in ei])
+    lg=P.get('larg'); w=np.array([(0 if isinstance(lg,list) else lg) or LARG[E[i]['cls']] for i in ei],float); mu=np.array([E[i]['mu'] for i in ei]); nm=[E[i]['nome'] for i in ei]; br=np.array([E[i]['ponte'] for i in ei])
     md='wrap' if P['fechado'] else 'nearest'
     C=np.c_[gaussian_filter1d(C[:,0],3.6,mode=md),gaussian_filter1d(C[:,1],3.6,mode=md)]
     # reamostra com passo uniforme
@@ -114,7 +119,13 @@ def rota(k):
         for i in range(1,len(nm)):
             if nm[i]: break
             nm[i]=nm[0]
-    return dict(C=C2,w=w,nome=nm,ponte=br,mu=mu,L=L,f=f)
+    sref=np.arange(len(C2))*(L/(len(C2)-(0 if P['fechado'] else 1)))      # metro da rota antes do desvio: é nele que as tabelas de casas foram medidas
+    if 'desvio' in P:
+        q=np.r_[C2[-1:],C2,C2[:1]]; d=q[2:]-q[:-2]; d/=np.hypot(*d.T)[:,None]; C2=C2+np.c_[-d[:,1],d[:,0]]*gaussian_filter1d(np.interp(sref,*zip(*P['desvio'])),4,mode=md)[:,None]
+        Q=np.r_[C2,C2[:1]]; s4=np.r_[0,np.cumsum(np.hypot(*np.diff(Q,axis=0).T))]; velho=np.r_[sref,L]; L=s4[-1]; m4=int(round(L/2)); t4=np.linspace(0,L,m4,endpoint=False); C2=np.c_[np.interp(t4,s4,Q[:,0]),np.interp(t4,s4,Q[:,1])]; sref=np.interp(t4,s4,velho)
+        j=np.clip(np.searchsorted(s4,t4,'right')-1,0,len(nm)-1); nm=[nm[i] for i in j]; br=br[j]; mu=mu[j]; w=w[j]
+    if isinstance(lg,list): w=gaussian_filter1d(np.interp(sref,*zip(*lg)),4,mode=md)
+    return dict(C=C2,w=w,nome=nm,ponte=br,mu=mu,L=L,f=f,sref=sref)
 if __name__=='__main__':
     import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
     fig,ax=plt.subplots(1,len(PISTAS),figsize=(26,7))

@@ -7,12 +7,12 @@ from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter1d, gaussian_filter, map_coordinates
 from PIL import Image
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from malha import *; from marcos import *; from torre import torre_cristal, molhe, escultura; import rotas, marcos as MARCOS, bairros as BA, ruas_vivas, retornos, novas14, livre as MUNDO
+from malha import *; from marcos import *; from torre import torre_cristal, molhe, escultura; import rotas, marcos as MARCOS, bairros as BA, ruas_vivas, retornos, novas14, ladeira_se as LSE, livre as MUNDO
 k=sys.argv[1]; DEST=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); T0=time.time()
 P=rotas.PISTAS[k]; R=rotas.rota(k); f=R['f']; C=R['C']; n=len(C); hw=R['w']/2; fechado=P['fechado']; L=R['L']; nomes=R['nome']; ponte=R['ponte']
-NB=k in BA.NOVAS; OL=k=='olinda'; BV=k in('boa_viagem','bairro_novo','teimosa'); TR=k=='travessia'; RE=k in('recife_antigo','ilha','pontes','derby','caxanga','universitaria','agamenon'); RV=k=='apipucos'; N3=k in BA.CORRIDA or k in('rosa_silva','ilha'); VM=k=='via_mangue'; PRAIA=k=='boa_viagem'; MARCOS.NOMES=BA.LOJAS; mu=R['mu']
+NB=k in BA.NOVAS; LS=k==LSE.K; OL=k=='olinda' or LS; BV=k in('boa_viagem','bairro_novo','teimosa'); TR=k=='travessia'; RE=k in('recife_antigo','ilha','pontes','derby','caxanga','universitaria','agamenon'); RV=k=='apipucos'; N3=k in BA.CORRIDA or k in('rosa_silva','ilha'); VM=k=='via_mangue'; PRAIA=k=='boa_viagem'; MARCOS.NOMES=BA.LOJAS; mu=R['mu']
 R1=115 if TR else 165 if VM or N3 else 230; R2=520 if TR else 900 if VM or N3 else 1300
-CALC=2.2; CE,CD=(.45,2.2) if VM else (2.2,2.2); m=Malha()   # calçada: esquerda (CE) e direita (CD)
+CALC=LSE.CALC if LS else 2.2; CE,CD=(.45,2.2) if VM else (CALC,CALC); m=Malha()   # calçada: esquerda (CE) e direita (CD)
 md='wrap' if fechado else 'nearest'
 if VM:      # as duas pistas reais ficam a ~8 m uma da outra: o eixo jogável encosta na calçada e deixa a Pista Leste livre
     w_=gaussian_filter1d(np.array(['Pista Oeste' in q for q in nomes],float),14,mode='nearest'); d_=np.gradient(C,axis=0); d_/=np.hypot(*d_.T)[:,None]; C=C+np.c_[-d_[:,1],d_[:,0]]*(.9*w_)[:,None]
@@ -97,6 +97,7 @@ if OL or TR or RV:
         if np.abs(g).max()<.17: break
         yt=gaussian_filter1d(yt,2.5,mode=md)
 if BV: yt[:]=BASE
+if LS: MK=LSE.Marcos(globals()); yt=LSE.perfil(R['sref']); base=MK.terreno(LSE.corrige(base,C,yt,reg2))      # altura medida da rua; o terreno em volta acompanha
 if VM:      # greide: pontes sobre rio e mangue baixas; viadutos altos onde cruzam ruas (R. Manoel de Brito, R. Maria Carolina e R. Antônio Falcão)
     ks=[0,120,250,371,434,500,548,823,905,1000,1240,1300,2126,2190,2700,2760,2804,2860,4263,4470,4550,4665,4760,4850,L]; kh=[5.4,5.8,7.2,7.0,5.2,2.2,0,0,4.9,4.6,1.2,0,0,1.7,1.7,.2,.2,1.7,1.7,1.9,5.6,5.6,3.0,.1,0]
     yt=gaussian_filter1d(BASE+np.interp(np.arange(n)*2.,ks,kh),9,mode='nearest')
@@ -124,7 +125,7 @@ def H(x,z):
     if RE or NB and not BV and not RV: return b.reshape(s)
     if VM:
         d,i,lat,y=pertinho(x,z); w=(1-sm(hw[i]+CD+.8,hw[i]+CD+7,d))*~nap[i]; d2,i2=trL.query(np.c_[x,z]); w2=(1-sm(hwL[i2]+1.2,hwL[i2]+8,d2))*~ptL[i2]; h=b*(1-w)+y*w; return (h*(1-w2*(1-w))+yL[i2]*w2*(1-w)).reshape(s)
-    d,i,lat,y=pertinho(x,z); w=1-sm(hw[i]+CALC+1,hw[i]+CALC+(16 if OL or TR or RV else 6),d); return (b*(1-w)+y*w).reshape(s)
+    d,i,lat,y=pertinho(x,z); w=1-sm(hw[i]+CALC+1,hw[i]+CALC+(16 if OL or TR or RV else 6),d); h=b*(1-w)+y*w; return (MK.mirante(h,i,lat,y) if LS else h).reshape(s)
 # ---- drapeado adaptativo ----
 def celulas(rg,tam):
     a,b,c,d=rg.bounds; out=[]
@@ -161,7 +162,7 @@ for r,g in zip(rs,gs):
     ruas.append(b); 
     if r['class'] not in('service','unknown'): calc.append(g.buffer(w+1.9,quad_segs=3))
     if r['class']!='service': mapa.append([[round(float(v),1) for v in q] for q in np.asarray(g.simplify(3).coords)])
-ruas=shapely.union_all(ruas).intersection(reg); calc=shapely.union_all(calc).intersection(reg)
+ruas=shapely.union_all(ruas+([MK.largo] if LS else [])).intersection(reg); calc=shapely.union_all(calc+([MK.piso] if LS else [])).intersection(reg)
 cheio=corr
 if VM: cheio=shapely.union_all([tubo_pista[i] for i in range(n-1) if not nap[i]]+[Polygon([QL[i]-NL[i]*(hwL[i]+.45),QL[i]+NL[i]*(hwL[i]+.1),QL[i+1]+NL[i+1]*(hwL[i+1]+.1),QL[i+1]-NL[i+1]*(hwL[i+1]+.45)]).buffer(.03) for i in range(nl-1) if not ptL[i]]).buffer(.04)
 so_terra=terra.difference(cheio)
@@ -174,8 +175,8 @@ GR=resto.intersection(verde); CH=resto.difference(GR)
 ALA=Polygon()
 if k in('santo_amaro','treze_maio'): AR_,CAM_,ALA=novas14.alamedas(globals()); ALA=ALA.intersection(so_terra).difference(ruas); GR=GR.union(AR_.intersection(so_terra)).difference(ruas).difference(ALA) if k=='treze_maio' else GR.difference(ALA); CH=CH.difference(ALA).difference(GR); CA=CA.difference(ALA); shapely.prepare(ALA); drapeia('calcada',ALA,'#efe6d4',.06)
 paral=OL or k=='recife_antigo'
-drapeia('paralelo' if OL else 'asfalto_rua',RU,'#ffffff',.0); drapeia('calcada',CA,'#ffffff' if not OL else '#e9dccb',.1)
-drapeia('areia',PRA,'#ffffff',0.02); drapeia('grama',GR,'#ffffff',.04); drapeia('grama' if OL else 'cimento',CH,'#e6dcc0' if OL else '#ffffff',.03)
+BX=LSE.baixada(globals()) if LS else Polygon(); drapeia('paralelo' if OL else 'asfalto_rua',RU.difference(BX),'#ffffff',.0); drapeia('asfalto_velho',RU.intersection(BX),'#ffffff',.0) if LS else None; drapeia('calcada',CA,'#ffffff' if not OL else '#e9dccb',.1)
+drapeia('areia',PRA,'#ffffff',0.02); drapeia('grama',GR,'#ffffff',.04); drapeia('grama' if OL else 'cimento',CH.difference(BX),'#e6dcc0' if OL else '#ffffff',.03); drapeia('cimento',CH.intersection(BX),'#e9e4d8',.03) if LS else None
 # ---- terra distante ----
 if True:
     longe=reg2.difference(reg).difference(agua).simplify(6)
@@ -212,10 +213,10 @@ def _teste():
     global m,GI; mm=m; m=t_; fita('x',lambda i:[(-1,0),(1,0)],0,2,'#ffffff'); N=np.concatenate(t_.b[next(iter(t_.b))][1]); m=mm; GI=bool(N[:,1].mean()<0)
 _teste()
 PAR_RUAS=('Rua do Apolo','Observatório','Bom Jesus','São Jorge','Vital de Oliveira','Alfândega','Marquês de Olinda')
-par=np.array([1. if (OL or k=='santo_amaro' or (TR and C[i][1]<-2150) or (RE and any(q in nomes[i] for q in PAR_RUAS))) else 0. for i in range(n)]); par=gaussian_filter1d(par,2,mode=md)
+par=np.array([1. if (OL and not(LS and ('Joaquim Nabuco' in nomes[i] or 'Sigismundo' in nomes[i])) or k=='santo_amaro' or (TR and C[i][1]<-2150) or (RE and any(q in nomes[i] for q in PAR_RUAS))) else 0. for i in range(n)]); par=gaussian_filter1d(par,2,mode=md)
 kk=np.clip((np.abs(curv)-1/60)*60,0,1); kk=gaussian_filter1d(kk,3,mode=md)
 nc=9
-fita('pista',lambda i:[(t*hw[i],.03*(1-t*t)+.02) for t in np.linspace(-1,1,nc)],0,fim,lambda i:[(par[i],kk[i],hw[i]/20,0. if mu[i] else 1.)]*nc,lambda l,i,u:(l,i*2.0))
+fita('pista',lambda i:[(t*hw[i],.03*(1-t*t)+.02) for t in np.linspace(-1,1,nc)],0,fim,lambda i:[(max(par[i],.3) if LS else par[i],kk[i],hw[i]/20,0. if mu[i] else 1.)]*nc,lambda l,i,u:(l,i*2.0))
 for s in((-1,1) if not VM else (1,)):
     pf=lambda i,s=s:sorted([(s*hw[i],.0),(s*(hw[i]+.02),.15),(s*(hw[i]+.28),.16),(s*(hw[i]+.3),.16),(s*(hw[i]+CALC+.12),.17)],key=lambda q:q[0])
     fita('calcada_pista' if not VM else 'concreto',lambda i,s=s:sorted([(s*(hw[i]+.28),.16),(s*(hw[i]+CALC+.12),.17)],key=lambda q:q[0]),0,fim,'#d2ccc0' if not VM else '#cfcac0',lambda l,i,u:(abs(l)-0,i*2.0))
@@ -393,7 +394,7 @@ PAL_BV=['#f6f4ef','#efe9dc','#e4e6e6','#d9cbb5','#f3efe6','#c7b49a','#dfe5ea','#
 POR=['#2f6b4f','#1f4e8c','#7a2f25','#8a5a2b','#2b7f83','#3c3a5a','#a33a2a']; cent=shapely.centroid(gb); d_an=shapely.distance(gb,anel); ordem=np.argsort(d_an)
 VARD=[]       # varandas com gente: x, y, z, para onde olha, meia largura
 ALTOS=[]      # contorno e altura do topo, para a sombra na pista
-VAZIO=(corrT if VM else corr).buffer(.12 if not VM else .8); especiais={}; marcos=[]; tel=['#f3dccb','#e2c5b0','#fff0e2','#d6b8a2','#ecd0bc']
+VAZIO=(corrT if VM else corr).buffer(.12 if not VM else .8); CS=LSE.Casas(globals()) if LS else None; VAZIO=shapely.union_all([VAZIO,CS.vazio,MK.vazio]) if LS else VAZIO; especiais={}; marcos=[]; tel=['#f3dccb','#e2c5b0','#fff0e2','#d6b8a2','#ecd0bc']
 def rgn(i): return random.Random(i)
 def terra_de(c): lo,la=inv(*c); return lo,la
 def zona(c,A,d,rg):
@@ -514,6 +515,7 @@ if OL or TR:
     registra(-34.84919,-8.01742,'igreja2','Igreja do Carmo','Igreja carmelita do século XVI, no alto da praça.',18); registra(-34.84743,-8.0139,'igreja1','Convento de São Francisco','Primeiro convento franciscano do Brasil, de 1585.',20)
     registra(-34.84905,-8.0139,'igreja2s','Catedral da Sé','A igreja-mãe de Olinda, no topo da colina.',18); registra(-34.84999,-8.01348,'caixa',"Caixa d'Água da Sé",'Marco modernista dos anos 1930, com fachada de cobogós.',14)
     registra(-34.85224,-8.01301,'igreja1','Igreja da Misericórdia','Do adro se vê Recife inteiro ao fundo.',14); registra(-34.85357,-8.01192,'igreja1','Igreja do Amparo','Dá nome à rua mais colorida da Cidade Alta.',14); registra(-34.8513,-8.01688,'igreja2','Igreja de São Pedro','Na Praça João Alfredo, ao pé da ladeira.',14); registra(-34.84796,-8.01267,'igreja1','Igreja da Graça','Antigo colégio dos jesuítas.',25); registra(-34.85151,-8.01177,'igreja1','Igreja da Conceição','',16)
+if LS: ESP[:]=[e for e in ESP if e[2] not in LSE.PROPRIOS]      # estes têm modelo próprio
 if VM: registra(-34.89457,-8.08613,'riomar','Shopping do Pina','Aberto em 2012 à beira da Bacia do Pina, ao lado do manguezal.',40)
 if PRAIA: registra(-34.89812,-8.12348,'holiday','Edifício Holiday','Prédio em curva dos anos 1950, ícone de Boa Viagem.',14)
 if k=='jaqueira': registra(-34.90538,-8.03762,'capela','Capela da Jaqueira','Capela colonial do século XVIII, dentro do parque.',12)
@@ -551,6 +553,7 @@ for j in ordem:
     if p is None: continue
     p=Polygon(p.exterior)
     c=np.asarray(p.centroid.coords[0]); rg=rgn(rb[j]['id'])
+    if LS and MK.fora(p): continue
     if d<R1:
         q=[t for t in partes(p.difference(VAZIO)) if t.area>16]
         if not q: continue
@@ -605,7 +608,7 @@ for j in ordem:
     finais.append(p) if d<R1 else None
     cs14=novas14.caso(k,*inv(*c))
     if cs14 and len(cs14)!=6: m.no=f'marco_{cs14[0]}_{j}'; ALTOS.append((p,BASE+novas14.especial(m,cs14,p,BASE,rg))); cnt['det']+=1; continue
-    est,nf,Hh,cp,cd,rf=cs14 or real(rb[j],zona(c,A,d,rg)); ALTOS.append((p,float(H(*c))+Hh)) if d<220 else None
+    est,nf,Hh,cp,cd,rf=cs14 or real(rb[j],zona(c,A,d,rg)); en_=MK.encosta(c) if LS else None; nf,Hh=(1,min(Hh,3.3)) if en_ is not None and en_<75 else (nf,Hh); ALTOS.append((p,float(H(*c))+Hh)) if d<220 else None
     ps=p.simplify(.35 if d<40 else .9); ps=ps if ps.geom_type=='Polygon' and ps.is_valid and len(ps.exterior.coords)>3 else p
     cs=np.asarray(ps.exterior.coords)[:,:2]; hs=H(cs[:,0],cs[:,1]); y=float(hs.mean()); yb_=float(hs.min())-.6
     if RE and agua.contains(cent[j]): yb_=-3.
@@ -640,6 +643,7 @@ for j in ordem:
         if rg.random()<.6 and ps.area>40: q=ps.representative_point(); caixa_agua_azul(q,y+Hh+.5)
 print(k,'prédios',cnt,round(time.time()-T0),'s',flush=True)
 if k=='novo_cais': novas14.cais_antes(globals(),torre)
+if LS: CS.ergue(); MK.ergue(); LSE.placas_de_rampa(globals())
 F=STRtree(finais); 
 def livre(p,r): return len(F.query(Point(p),'dwithin',r))==0
 # ---- barreiras, público, postes ----
@@ -667,9 +671,10 @@ for q,s in enumerate((-1,1)):
             p=A+(B-A)*rr.random()+NR[i]*s*rr.uniform(.6,2.6)
             if livre(p,.45) and terra.contains(Point(p)): publico.append([round(float(p[0]),2),round(float(H(*p)) if not RE else BASE,2)+.08,round(float(p[1]),2),round(math.atan2(*( -NR[i]*s)),2)])
 inst2=[]
-passo=13
+passo=13; jatem=[(q[1],q[2]) for q in inst if q[0].startswith('poste')] if LS else []
 for i in range(6,n-6,passo):
     s=1 if (i//passo)%2 else -1; p=C[i]+NR[i]*s*(hw[i]+CALC+(-.45))
+    if any(math.hypot(a-p[0],b-p[1])<17 for a,b in jatem): continue      # a tabela já tem o poste de verdade ali
     if VM:
         if i%2==0 and not aberto[i]: p=C[i]-NR[i]*(hw[i]+.28); inst+=[['poste',float(p[0]),float(p[1]),float(yt[i]+.8),1,math.atan2(-NR[i][1]*q_,NR[i][0]*q_)] for q_ in(1,-1)]
         continue
@@ -719,7 +724,7 @@ visao=[]   # corredor sem árvores entre a pista e cada marco, para ele ser vist
 for j,e in especiais.items():
     d_,i_=tr.query(e[0]); 
     if d_<150: visao.append(shapely.MultiPoint([C[(i_+q)%n if fechado else min(max(i_+q,0),n-1)] for q in(-32,-14,0,6)]+[tuple(q) for q in np.asarray(gb[j].minimum_rotated_rectangle.exterior.coords)[:4]]).convex_hull.buffer(2))
-visao=shapely.union_all(visao); shapely.prepare(visao)
+visao=shapely.union_all(visao+([MK.visao] if LS else [])); shapely.prepare(visao)
 if k in('universitaria','agamenon','caxanga'):      # arborização das calçadas e, no campus, dos gramados
     pts=list(pts); ra_=random.Random(41)
     for i in range(0,n,9 if k=='universitaria' else 13):
@@ -737,7 +742,7 @@ for x,z,nn in pts:
     p=Point(x,z)
     if not reg.contains(p) or tr_ok.contains(p) or not livre((x,z),1.2 if nn!='mata' else 2) or agua.contains(p): continue
     if nn=='mata' and (ruas.contains(p)): continue
-    if nn!='Baobá' and visao.contains(p): continue
+    if nn!='Baobá' and visao.contains(p) or LS and MK.praca.contains(p): continue
     d=float(tr.query((x,z))[0]); lo,la=inv(x,z)
     if BV: t='coqueiro' if k=='teimosa' or nn=='coco' or lo>-34.8935-(abs(la)-8.118)*.5 or rr.random()<.35 else 'arvore'
     elif OL: t=rr.choice(['arvore','arvore','mangueira','coqueiro','coqueiro'])
@@ -745,6 +750,7 @@ for x,z,nn in pts:
     else: t=rr.choice(['arvore','arvore','mangueira','coqueiro'])
     if nn=='Baobá': t='baoba'; marca('Baobá','Árvore africana centenária, tombada na cidade.',(x,z)) if d<60 else None
     inst.append([t,x,z,float(H(x,z)),rr.uniform(.8,1.25),rr.uniform(0,6.28)])
+if LS: MK.mata()
 # ---- cenografia de cada pista ----
 def P_(s): return int(round(s/2))%n if fechado else min(max(int(round(s/2)),0),n-1)
 def fio(i,h,estilo,sag=.9):
@@ -758,7 +764,7 @@ def fio(i,h,estilo,sag=.9):
         for a_ in range(3,N_-1,5):
             q,y=p[a_]; 
             with m.com(rotY(rr.random()*6)@rotX(rr.uniform(-.25,.25)),(q[0],y-.85,q[1])): sombrinha(m,.62)
-FEST={'santo_amaro':(),'rosa_silva':(),'novo_cais':(),'treze_maio':('Hospício','Princesa Isabel'),'ilha':('Apolo','Barbosa','Brum'),'recife_antigo':('Bom Jesus','Marquês','Barbosa','São Jorge','Vital'),'pontes':('Guararapes','Bom Jesus','Barbosa','Marquês','Primeiro'),'olinda':('Amparo','Prudente','Bispo','Saldanha','Francisco'),'boa_viagem':(),'travessia':('Bispo','Francisco','Liberdade','Militar'),'via_mangue':(),'jaqueira':('Tito Rosas','Malaquias'),'casa_forte':('Casa Forte','Jerônimo','Poço','Araguaya','Bittencourt'),'derby':('Aurora','Derby'),'bairro_novo':('Tertuliano','Lundgren'),'caxanga':('Maurício de Nassau',),'universitaria':(),'apipucos':('Mandacaru','Apipucos'),'teimosa':('Badejo','Golfinho','Delfim','Dagoberto','Oficinas'),'agamenon':()}[k]
+FEST={'ladeira_se':('São Bento','Bernardo','Ladeira da Sé'),'santo_amaro':(),'rosa_silva':(),'novo_cais':(),'treze_maio':('Hospício','Princesa Isabel'),'ilha':('Apolo','Barbosa','Brum'),'recife_antigo':('Bom Jesus','Marquês','Barbosa','São Jorge','Vital'),'pontes':('Guararapes','Bom Jesus','Barbosa','Marquês','Primeiro'),'olinda':('Amparo','Prudente','Bispo','Saldanha','Francisco'),'boa_viagem':(),'travessia':('Bispo','Francisco','Liberdade','Militar'),'via_mangue':(),'jaqueira':('Tito Rosas','Malaquias'),'casa_forte':('Casa Forte','Jerônimo','Poço','Araguaya','Bittencourt'),'derby':('Aurora','Derby'),'bairro_novo':('Tertuliano','Lundgren'),'caxanga':('Maurício de Nassau',),'universitaria':(),'apipucos':('Mandacaru','Apipucos'),'teimosa':('Badejo','Golfinho','Delfim','Dagoberto','Oficinas'),'agamenon':()}[k]
 for i in range(8,n-8,9 if not TR else 12):
     if any(q in nomes[i] for q in FEST) and not naponte[i]: fio(i,6.6,'sombrinhas' if 'Bom Jesus' in nomes[i] or ('Amparo' in nomes[i] and i%2) else 'fitas')
 def portico(i,txt,cores,xadrez=True):

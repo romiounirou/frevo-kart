@@ -357,5 +357,30 @@
   "imagens": [
    "mudanca_43_sotaque_do_recife_1.png"
   ]
+ },
+ {
+  "quando": "31/12/2026",
+  "titulo": "Pista nova: Ladeira da Sé",
+  "texto": "São 22 circuitos agora. A volta sai do Carmo, sobe a ladeira da Sé, cruza o Alto da Sé, desce a Misericórdia e volta pelo Varadouro. Mais de 500 casas e muros foram levantados um a um em fotos de rua.",
+  "imagens": [
+   "mudanca_44_pista_nova_ladeira_da_se_1.jpg",
+   "mudanca_44_pista_nova_ladeira_da_se_2.jpg"
+  ]
+ },
+ {
+  "quando": "31/12/2026",
+  "titulo": "A ladeira pesa",
+  "texto": "Na subida da Sé o kart perde força e o embalo conta. Na Misericórdia, que cai 28 metros em 160, ele dispara e decola na quina. Placas, câmera e um perfil da volta no painel avisam cada rampa.",
+  "imagens": [
+   "mudanca_45_a_ladeira_pesa_1.jpg"
+  ]
+ },
+ {
+  "quando": "31/12/2026",
+  "titulo": "Quem vem na frente, quem vem atrás",
+  "texto": "Duas placas no alto da tela dizem quem está logo à frente e logo atrás, com retrato, lugar e a diferença em segundos. No minimapa, os dois ganham um anel da mesma cor.",
+  "imagens": [
+   "mudanca_46_quem_vem_na_frente_quem_vem_atras_1.jpg"
+  ]
  }
 ]

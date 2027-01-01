@@ -20,7 +20,7 @@ const CAPS := [
 	{"nome": "Ladeira acima", "pista": "olinda", "premio": "pil_boi", "tx": "Em Olinda a rua sobe, vira e desce sem avisar.", "e": [
 		["Alto da Sé", "rapida", "olinda", 1, "", "Sobe a São Francisco e despenca pela Rua do Amparo."],
 		["Balão na orla", "batalha", "bairro_novo", 1, "", "Três balões por kart e um desvio por dentro do shopping."],
-		["Descida cronometrada", "tempo", "olinda", 1, "por", "As mesmas ladeiras, agora contra o relógio."],
+		["Descida cronometrada", "tempo", "ladeira_se", 1, "por", "Sobe a ladeira da Sé, despenca na Misericórdia, tudo contra o relógio."],
 		["Duelo do Boi", "duelo", "olinda", 1, "noite", "O Bumba Meu Boi conhece cada pedra dessa ladeira.", "boi", {"corpo": "corpo_rolima", "roda": "roda_carroca", "asa": "asa_estandarte"}]]},
 	{"nome": "Maré cheia", "pista": "boa_viagem", "premio": "corpo_flecha", "tx": "Reta longa, vento de lado e um tubarão no retrovisor.", "e": [
 		["Beira-mar", "rapida", "boa_viagem", 1, "", "Da orla aos espigões da Conselheiro Aguiar."],

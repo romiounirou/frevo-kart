@@ -2,7 +2,7 @@ FREVO KART para Windows
 
 COMO ABRIR
 1. Extraia o zip inteiro para uma pasta. Não abra de dentro do zip.
-2. Abra FrevoKart.exe. O arquivo FrevoKart.pck precisa ficar na mesma pasta.
+2. Abra FrevoKart.exe. Os arquivos FrevoKart.pck e hd.pck precisam ficar na mesma pasta.
 3. O programa não tem assinatura paga. Se o Windows mostrar "O Windows protegeu o computador",
    clique em "Mais informações" e em "Executar assim mesmo".
 

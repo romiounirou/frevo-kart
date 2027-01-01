@@ -20,14 +20,16 @@ for p in sorted(pol_de(t),key=lambda p:-p.area):
     terra.append([[round(x),round(z)] for x,z in p.exterior.coords[:-1]])
 lagos=[[[round(x),round(z)] for x,z in p.exterior.coords[:-1]] for p in sorted(pol_de(a.simplify(14)),key=lambda p:-p.area) if 9000<p.area]
 furos=[[[round(x),round(z)] for x,z in i.coords[:-1]] for p in pol_de(t) for i in p.interiors if shapely.Polygon(i).area>9000]
-cir={}
+cir={}; lad={}      # ladeiras: [desnível em metros, maior inclinação em %], só onde a rua sobe de verdade
 for k in [*rotas.PISTAS,'retornos']:
     J=json.load(open(f'{R}/dados/pista_{k}.json')); o=rotas.PISTAS['via_mangue' if k=='retornos' else k]['origem']; k2=111320*math.cos(math.radians(o[1])); X=J['x'];Z=J['z']; s=10 if len(X)>2000 else 5
     c=[list(map(round,xy(o[0]+x/k2,o[1]-z/ky))) for x,z in zip(X[::s],Z[::s])]
     if J['fechado']: c.append(c[0])
+    y=np.array(J['y']); q_=max(1,round(4/J['passo'])); g_=np.abs(np.roll(y,-q_)-y)/(q_*J['passo']); g_=g_ if J['fechado'] else g_[:-q_]
+    if np.ptp(y)>12: lad[k]=[int(round(float(np.ptp(y)))),int(round(float(g_.max())*100))]
     cir[k]=c
-b=q.bounds; json.dump({'caixa':[round(v) for v in b],'terra':terra,'furos':furos,'circuitos':cir},open(f'{R}/dados/mapa_geral.json','w'),separators=(',',':'))
-print(len(terra),len(furos),sum(map(len,terra)),b)
+b=q.bounds; json.dump({'caixa':[round(v) for v in b],'terra':terra,'furos':furos,'circuitos':cir,'ladeiras':lad},open(f'{R}/dados/mapa_geral.json','w'),separators=(',',':'))
+print(lad); print(len(terra),len(furos),sum(map(len,terra)),b)
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as pl
 f=pl.figure(figsize=(6,8)); ax=f.gca(); ax.set_facecolor('#4af')
 for p in terra: ax.fill(*zip(*p),'#9c7')

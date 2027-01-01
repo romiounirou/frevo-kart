@@ -4,7 +4,7 @@ import json,sys,os,struct,collections,numpy as np
 from scipy.spatial import cKDTree
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); MODELO={'retornos':'via_mangue'}; FOLGA=.15
 # raio de cada peça no chão; o que pode ficar na rua fica fora da lista
-RAIO=dict(poste=.15,poste_colonial=.2,poste_ponte=.2,placa=.06,placa_tubarao=.1,banca=1.2,orelhao=.4,lixeira=.3,banco=.5,vaso=.4,coqueiro=.25,arvore=.35,mangueira=.4,imperial=.3,baoba=1.5,caramelo=.3,queijo=.7,coco=.7,milho=.7,sorvete=.7)
+RAIO=dict(poste=.15,poste_colonial=.2,poste_ponte=.2,poste_duplo=.2,jarro_amarelo=.6,placa=.06,placa_tubarao=.1,banca=1.2,orelhao=.4,lixeira=.3,banco=.5,vaso=.4,coqueiro=.25,arvore=.35,mangueira=.4,imperial=.3,baoba=1.5,caramelo=.3,queijo=.7,coco=.7,milho=.7,sorvete=.7,tenda_verde=1.35,tenda_verde_b=1.35,tenda_azul=1.35,tenda_clara=1.35,tenda_tapioca=1.2,mesa_sol=1.15)
 ALTO=('enfeite','fios','portico','largada','galeria')      # passa por cima de propósito
 def le(f):
     b=open(f,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+n]); d=b[28+n:]

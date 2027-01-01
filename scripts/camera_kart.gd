@@ -48,6 +48,7 @@ func _pos_fim(d: float) -> void:
 	_pos()
 func treme(v: float) -> void: _tr = maxf(_tr, v)
 var _sobe := 0.0
+var _lad := 0.0      # inclinação da rua, amaciada: a câmera acompanha pouco mais da metade dela, e o resto é o que faz a ladeira parecer ladeira
 func _process(d: float) -> void:
 	if alvo == null: return
 	if alvo.humano and Input.is_action_just_pressed("camera" + suf): modo = (modo + 1) % 4; ini = true; Jogo.cfg["camera"] = modo
@@ -55,6 +56,7 @@ func _process(d: float) -> void:
 	if ini: _y = alvo.yaw; _p = o; ini = false
 	var vk := clampf(absf(alvo.vel) / 30.0, 0, 1.35); var tb := 1.0 if alvo.turbo > 0 else 0.0
 	_y = lerp_angle(_y, alvo.mov if alvo.vel > 1.0 else alvo.yaw, 1.0 - exp(-7.5 * d)); _p.x = o.x; _p.z = o.z; _p.y = o.y if absf(_p.y - o.y) > 2.5 else lerpf(_p.y, o.y, 1.0 - exp(-14.0 * d)); _rec = lerpf(_rec, tb * .95 + vk * .35, 1.0 - exp(-(3.2 if tb > 0 else 2.0) * d)); _rol = lerpf(_rol, (alvo.der * .050 + alvo.e_vi * .022) * vk, 1.0 - exp(-4.5 * d))
+	var dr := alvo.pista.direcao(alvo.s) if alvo.pista.mundo == null else Vector3.FORWARD; _lad = lerpf(_lad, clampf(dr.y, -.34, .34) * (1.0 if -sin(_y) * dr.x - cos(_y) * dr.z >= 0.0 else -1.0), 1.0 - exp(-4.5 * d))
 	_tr = move_toward(_tr, 0.0, d * 1.6); var ms := Time.get_ticks_msec() * .001; var vib := (vk * vk * .010 + tb * .016 + (.022 if (alvo.fora_piso if alvo.pista.mundo else absf(alvo.lat) > alvo.pista.meia(alvo.s)) and alvo.vel > 6.0 else 0.0)) * (0.0 if alvo.ar else 1.0)
 	var sac := Vector3(sin(ms * 61.0) + sin(ms * 97.0), sin(ms * 73.0) + sin(ms * 113.0), 0) * vib * .5 + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _tr * .12
 	alvo.primeira_pessoa(dentro)
@@ -70,8 +72,8 @@ func _process(d: float) -> void:
 		var g := smoothstep(0.0, 1.0, _tf / 1.3); var y3 := _y + g * 2.62 + sin(_tf * .55) * .35 * g; var f3 := Vector3(-sin(y3), 0, -cos(y3)); var c3 := _p - f3 * lerpf(4.8, 3.5, g) + Vector3.UP * lerpf(1.9, 1.35, g); c3 = _segura(c3, .7); global_position = c3; look_at(_p + Vector3.UP * lerpf(1.0, 1.12, g)); _fov = lerpf(_fov, 50.0, 1.0 - exp(-2.5 * d)); fov = _fov
 	else:
 		var y := _y + (PI if tras else 0.0); var f := Vector3(-sin(y), 0, -cos(y)); var m2 := modo if modo < 3 else 0; var dist: float = [4.5, 6.4, 3.4][m2] + _rec * (.9 if m2 != 2 else .5); var alt: float = [1.90, 2.75, 1.0][m2] - vk * .10 + _sobe * [1.0, .5, 1.3][m2]
-		var c := _p - f * dist + Vector3.UP * alt; c = _segura(c, .75); global_position = c; look_at(_p + f * 5.0 + Vector3.UP * (.85 if m2 != 2 else .95)); global_basis = global_basis * Basis(Vector3.BACK, _rol); global_position += global_basis * sac
-		var fv := 63.0 + vk * 13.0 + tb * 12.0; _fov = lerpf(_fov, fv, 1.0 - exp(-(6.0 if tb > 0 else 3.5) * d)); fov = _fov
+		var ld := _lad * (-.56 if tras else .56); var c := _p - f * dist + Vector3.UP * (alt - ld * dist); c = _segura(c, .75); global_position = c; look_at(_p + f * 5.0 + Vector3.UP * ((.85 if m2 != 2 else .95) + ld * 5.0)); global_basis = global_basis * Basis(Vector3.BACK, _rol); global_position += global_basis * sac
+		var fv := 63.0 + vk * 13.0 + tb * 12.0 + maxf(0.0, -_lad) * 22.0 * vk; _fov = lerpf(_fov, fv, 1.0 - exp(-(6.0 if tb > 0 else 3.5) * d)); fov = _fov
 	# Rival entre a câmera e o jogador: ninguém é apagado. A câmera sobe um pouco e enxerga por cima; só some quem ficar praticamente dentro da lente.
 	var pede := 0.0
 	if alvo.corrida and get_viewport() == alvo.corrida.get_viewport():

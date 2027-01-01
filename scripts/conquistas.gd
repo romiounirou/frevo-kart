@@ -19,7 +19,7 @@ const LISTA := {
 	"carreira": ["Quarta-feira de glória", "Vença os dez duelos da carreira.", "duelos", 10, false],
 	"estrelas": ["Céu estrelado", "Junte as 120 estrelas da carreira.", "estrelas", 120, false],
 	"pilotos": ["Bloco completo", "Libere todos os pilotos.", "pilotos", 18, false],
-	"cidade": ["Conhece a cidade", "Termine uma corrida em cada circuito.", "pistas", 21, false],
+	"cidade": ["Conhece a cidade", "Termine uma corrida em cada circuito.", "pistas", 22, false],
 	"cofrinho": ["Cofrinho de barro", "Junte quinhentas moedas.", "moedas", 500, false],
 	"barro": ["Poeira na cara", "Vença uma corrida de Barro 300.", "vitoria_300", 1, false],
 	"eliminacao": ["Último de pé", "Vença uma eliminação.", "vitoria_eliminacao", 1, false],

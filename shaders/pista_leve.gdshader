@@ -11,7 +11,7 @@ void vertex(){ vc=COLOR; }
 void fragment(){
 	vec2 u=UV; float hw=vc.b*20.0; float par=smoothstep(.35,.65,vc.r); vec2 pu=u.yx/2.3;
 	vec4 r1=texture(ruido,u/43.0); vec4 r2=texture(ruido,u/9.0); float gr=r2.r;
-	vec3 a=texture(asf_cor,u/5.0).rgb*1.55*(.78+.45*r1.g)*(1.0-.16*exp(-pow((abs(u.x)-1.9)/.75,2.0))); vec3 p=texture(par_cor,pu).rgb*1.10*(.75+.5*r1.g);
+	vec3 a=texture(asf_cor,u/5.0).rgb*1.55*mix(vec3(1.0),vec3(2.7,2.9,3.1),min(vc.r,.3)/.3)*(.78+.45*r1.g)*(1.0-.16*exp(-pow((abs(u.x)-1.9)/.75,2.0))); vec3 p=texture(par_cor,pu).rgb*1.10*(.75+.5*r1.g);
 	float f=fwidth(u.x)*.7+.005; float gasto=smoothstep(.25,.6,gr);
 	float eixo=faixa_s(abs(u.x),-1.0,.08,f)*step(fract(u.y/8.0),.5); float borda=faixa_s(abs(u.x),hw-.62,hw-.48,f); float zeb=step(hw-.55,abs(u.x))*smoothstep(.25,.5,vc.g);
 	vec3 c=mix(a,mix(vec3(.80),vec3(.86,.58,.07),step(.5,vc.a)),eixo*gasto*.9); c=mix(c,vec3(.78),borda*gasto*.85*(1.0-zeb)); c=mix(c,p,par);

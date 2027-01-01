@@ -1,6 +1,6 @@
 # Frevo Kart
 
-Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São vinte e uma pistas, dezoito pilotos, modo carreira com kart para montar, mais sete modos, catorze itens, tela dividida para dois jogadores e corrida em rede para até oito aparelhos.
+Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São vinte e duas pistas, dezoito pilotos, modo carreira com kart para montar, mais sete modos, catorze itens, tela dividida para dois jogadores e corrida em rede para até oito aparelhos.
 
 ## Jogar
 
@@ -8,8 +8,8 @@ Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6
 - **Android (arm64):** copie o APK para o aparelho, abra e permita a instalação por fonte desconhecida.
 - **Windows:** extraia o zip e abra `FrevoKart.exe`. O programa não é assinado, então o Windows pode mostrar um aviso na primeira vez.
 - **Linux:** extraia o zip e rode `./FrevoKart.x86_64`.
-- Deixe o arquivo `.pck` na mesma pasta do executável. O jogo usa Vulkan e precisa de placa de vídeo compatível.
-- **Texturas em alta definição (opcional):** ponha o arquivo `hd.pck` ao lado do executável. Ele entra em ação nas qualidades Alta e Ultra. Sem ele, o jogo roda com as texturas normais, de 1K.
+- Deixe os arquivos `.pck` na mesma pasta do executável. O jogo usa Vulkan e precisa de placa de vídeo compatível.
+- **Texturas de 2K e 4K:** já vêm nas versões de computador e entram em ação nas qualidades Alta e Ultra. No Windows e no Linux ficam no arquivo `hd.pck`; no Mac, dentro do aplicativo. O celular usa as de 1K, que bastam para o tamanho da tela e poupam memória e bateria.
 - **Pelo projeto:** abra `project.godot` no Godot 4.6.3 e aperte F5. A primeira abertura importa os modelos e demora um pouco.
 
 Se o jogo engasgar, baixe os Gráficos em Opções.
@@ -61,7 +61,15 @@ O primeiro controle é do jogador 1 e o segundo, do jogador 2. Os dois não pode
 
 **Opções na pausa.** As mesmas opções do menu abrem na pausa e valem na hora, até a qualidade dos gráficos.
 
+## Painel da corrida
+
+- **À frente e atrás:** duas placas no alto da tela mostram quem está logo na sua frente (azul, seta para cima) e quem vem logo atrás (vermelha, seta para baixo), com rosto, posição, nome e a diferença em segundos. A placa ganha borda acesa quando a diferença cai para menos de um segundo. Os mesmos dois aparecem com um anel azul e um vermelho no mapa. Na Batalha a placa conta balões, e na Caça às moedas, moedas.
+- **Como a diferença é medida:** como na cronometragem de verdade. É o tempo desde que o kart da frente passou pelo ponto onde o de trás está agora.
+- **Perfil da volta:** nas pistas de ladeira (Ladeira da Sé, Ladeiras de Olinda, Travessia e Açude de Apipucos), um desenho no alto mostra onde a rua sobe, em laranja, e onde desce, em verde. No meio da rampa aparece a placa amarela com a inclinação do momento.
+
 ## Truques
+
+- **Ladeira:** na subida o kart perde força e o embalo conta; na descida ele dispara, até com o acelerador solto. Nas quinas da ladeira, quem vem rápido decola.
 
 - **Turbo:** derrape até a faísca mudar de cor e solte. São três níveis, cada um mais longo e mais forte. Com o volante solto o kart segue uma curva aberta; para dentro, fecha; para fora, endireita.
 - **Largada:** pise no acelerador quando o 1 aparecer.
@@ -83,6 +91,7 @@ O primeiro controle é do jogador 1 e o segundo, do jogador 2. Os dois não pode
 | Casa Forte e Poço | Casa Forte e Poço da Panela | 3,2 km, 2 voltas | Tarde |
 | Boa Vista ao Derby | Do Cinema São Luiz à Praça do Derby, pela Conde da Boa Vista | 2,8 km, ponta a ponta | Manhã |
 | Bairro Novo e Casa Caiada | Bairro Novo e Casa Caiada, em Olinda, por dentro do shopping | 2,9 km, 2 voltas | Meio-dia |
+| Ladeira da Sé | Do Carmo ao Alto da Sé, ladeira da Misericórdia, São Bento, Prefeitura e Varadouro, em Olinda | 2,8 km, 2 voltas | Tarde |
 | Avenida Caxangá | A reta da Caxangá por baixo do viaduto da BR-101, e volta pela Maurício de Nassau | 6,2 km, 1 volta | Manhã |
 | Avenida Agamenon | Os dois lados do canal, do Derby à João de Barros | 3,2 km, 2 voltas | Noite |
 | Cidade Universitária | Em volta do campus da UFPE, na Várzea | 3,6 km, 2 voltas | Manhã |
@@ -323,6 +332,19 @@ As árvores são de oito tipos: oitizeiro, mangueira, fícus, castanhola, flambo
 
 **É estimativa:** a altura dos demais prédios, as fachadas, as cores do casario e o desenho dos monumentos. Nas cinco pistas da Copa Coração do Recife, cores e formas dos prédios mais visíveis foram conferidas em fotos de rua abertas.
 
+**Ladeira da Sé:** a volta segue as ruas do mapa, e as fachadas foram levantadas uma a uma em fotos de rua abertas: lugar e largura de cada casa, portas, janelas, cores e platibandas, em mais de 500 casas e muros. A altura da rua também foi medida nessas fotos no Carmo, no Alto da Sé, na Misericórdia (28 m de queda em 160) e na Quinze de Novembro. O tom do asfalto da avenida segue o das fotos.
+
+São estimativa, nessa pista:
+
+- a forma da subida, do pé da ladeira ao largo da Sé: vem do relevo de satélite, preso às alturas medidas nas duas pontas;
+- o vale dos Quatro Cantos, lido numa foto só, com margem de 1,5 m;
+- as frentes de dois trechos da subida, logo depois do pé da ladeira e entre o cruzamento da Rua do Bonfim e o largo da Sé, que só aparecem numa vista aérea antiga (de lá vêm telhados, muros, cores e volumes);
+- as pinturas de parede: o lugar, o tamanho e o assunto são os das fotos, mas os desenhos são próprios;
+- os fundos, os lados e os telhados das igrejas e dos palácios, a encosta atrás do mirante e a mata atrás do museu;
+- a ruína do Senado da Câmara, na Ribeira: só encontramos foto da placa com a estrela.
+
+As ruas mais estreitas ganharam largura para a corrida. De fachada a fachada, a São Bento tem uns 8 m e a Misericórdia uns 11; no jogo, as duas têm de 12 a 13, e por isso alguns prédios recuaram de 1 a 4,5 m.
+
 **Torre de Cristal, de Francisco Brennand:** a forma, as cores, os azulejos e as aberturas seguem duas fotos de licença livre, uma do lado norte e outra do lado oeste, e a altura de 32 metros é a [publicada](https://pt.wikipedia.org/wiki/Parque_das_Esculturas_Francisco_Brennand). São estimativa o lado que dá para o mar aberto, as portas do sul e do leste, a beirada da coroa, o tamanho e o lugar das esculturas em volta e as pedras do molhe, uma a uma.
 
 **Novo Cais:** o projeto ainda não existe na rua. As duas avenidas, a praça cívica no eixo da Dantas Barreto, o Parque da Orla e o térreo aberto seguem o que foi publicado; o número de torres, as alturas, as posições e as cores são estimativa. Uma torre aparece em obras por escolha do jogo.
@@ -345,11 +367,7 @@ tools/exporta_pc.sh windows
 tools/exporta_pc.sh linux
 ```
 
-```bash
-godot --headless --script tools/pacote_hd.gd -- /pasta/hd.pck
-```
-
-Os dois primeiros gravam `FrevoKart-Windows.zip` e `FrevoKart-Linux.zip` em `../entrega/`. Para Mac (Apple Silicon e Intel):
+Eles gravam `FrevoKart-Windows.zip` e `FrevoKart-Linux.zip` em `../entrega/`, com as texturas de 2K e 4K em `hd.pck`, ao lado do jogo. O tamanho do pacote não limita a qualidade. Para Mac (Apple Silicon e Intel):
 
 ```bash
 tools/exporta_mac.sh
@@ -394,6 +412,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `01_baixar_mapa.py` | Baixa ruas, prédios, água e verde do Overture Maps |
 | `02_gerar_pistas.py` | Monta uma pista a partir do mapa. `gerar_tudo.sh` faz todas e a linha de corrida |
 | `retornos.py`, `bairros.py`, `ruas_vivas.py`, `objetos.py` | Usados pelo anterior: a volta fechada da Via Mangue, os marcos dos bairros, a vida das ruas e seus objetos |
+| `ladeira_se.py`, `casario.py`, `murais.py`, `alto_da_se.py`, `igrejas_olinda.py`, `marcos_olinda.py`, `ribeira_olinda.py`, `barracas.py` | Usados pelo gerador na Ladeira da Sé: a altura da rua, as casas uma a uma (descritas em `fontes/ladeira_se_casas.txt`, com o formato explicado no alto do `casario.py`), as pinturas de parede, os marcos e as barracas |
 | `livre.py` | Usado pelo gerador no Recife Antigo e no 13 de Maio: o bairro inteiro do mundo aberto e o mapa de colisão. Depois rode `linha.py` com o nome da pista |
 | `livre_vivo.py` | Depois do `livre.py`: calçadas por onde se anda, rodas de frevo, rampas e barracas do mundo aberto |
 | `12_abertura.py` | Trilha, falas e tempos da abertura |
@@ -420,7 +439,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `simula_celular.sh` | Pacote do Linux com os ajustes do celular, para medir aqui o que o APK faz |
 | `confere_texturas.py` | Diz se alguma textura ficou sem versões menores ou sem compressão |
 | `voz.py` | Procura, cria e prova vozes da ElevenLabs para a narração |
-| `pacote_hd.gd` | Junta as texturas em alta em `hd.pck` |
+| `pacote_hd.gd` | Junta as texturas de 2K e 4K em `hd.pck`, que os pacotes de Windows e Linux levam |
 | `rotas.py`, `marcos.py`, `linha.py` | Percursos, monumentos e linha de corrida dos rivais |
 | `esculpe.py`, `pilotos.py` | Escultura dos pilotos (todos, menos o Quackbo) |
 | `malha.py` | Grava os modelos em `.glb` |
@@ -584,7 +603,8 @@ Dá para acrescentar imagens no fim do comando.
 ## Créditos
 
 - **Mapa:** © OpenStreetMap contributors (licença ODbL), via Overture Maps Foundation.
-- **Fotos de rua usadas como referência (nenhuma está no jogo):** colaboradores do Mapillary (CC BY-SA 4.0) e do Wikimedia Commons, nas páginas do Parque 13 de Maio, da Faculdade de Direito, da Avenida Rosa e Silva e do Cemitério de Santo Amaro.
+- **Fotos de rua usadas como referência (nenhuma está no jogo):** colaboradores do Mapillary (CC BY-SA 4.0) e do Wikimedia Commons, nas páginas do Parque 13 de Maio, da Faculdade de Direito, da Avenida Rosa e Silva, do Cemitério de Santo Amaro e de Olinda (Carmo, São Pedro, Alto da Sé, Misericórdia, Ribeira, São Bento, Prefeitura e Mercado Eufrásio Barbosa). No Mapillary, a maior parte das fotos de Olinda é de kaart_4, Kaart_Local, jpguimas11, raphaelmirc, raphaelmirc2022, gweber e janvanbekkum.
+- **Mercado da Ribeira:** além das fotos, a descrição publicada pelo [Diario de Pernambuco](https://www.diariodepernambuco.com.br/vida-urbana/2026/04/11712870-mpf-investiga-risco-de-desabamento-no-mercado-da-ribeira-em-olinda-laudos-de-iphan-e-defesa-civil-apontam-irregularidades-ha-anos.html) e pela [Folha de Pernambuco](https://www.folhape.com.br/noticias/olinda-lanca-edital-para-restauracao-do-mercado-da-ribeira/486162/).
 - **Torre de Cristal:** fotos usadas como referência, nenhuma está no jogo: "Torre de Cristal - Parque de Esculturas Francisco Brennand", de A. Júnior (CC BY 2.0), e "Crystal column sculture in Recife, Brazil" (CC0), as duas do Wikimedia Commons.
 - **Relevo:** AWS Terrain Tiles (Mapzen/Tilezen).
 - **Céu da noite:** posições das estrelas do catálogo do d3-celestial (© Olaf Frohn, licença BSD de 3 cláusulas); Via Láctea a partir do panorama de ESO/S. Brunier (CC BY 4.0, recortado, projetado e recolorido); Lua da NASA/GSFC/Arizona State University (domínio público).

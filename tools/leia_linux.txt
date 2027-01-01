@@ -2,7 +2,7 @@ FREVO KART para Linux
 
 COMO ABRIR
 1. Extraia o zip inteiro para uma pasta.
-2. Abra FrevoKart.x86_64. O arquivo FrevoKart.pck precisa ficar na mesma pasta.
+2. Abra FrevoKart.x86_64. Os arquivos FrevoKart.pck e hd.pck precisam ficar na mesma pasta.
 3. Se ele não abrir com dois cliques, rode no terminal, dentro da pasta:
    chmod +x FrevoKart.x86_64
    ./FrevoKart.x86_64

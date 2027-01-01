@@ -13,4 +13,4 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s/%s_%d.jpg" % [a.saida, a.ver, int(float(v[0]))], .9)
 		print(a.ver, " s=", v[0], " rua=", p.rua(s), " prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " calls=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
-	get_tree().quit()
+	Jogo.sai()

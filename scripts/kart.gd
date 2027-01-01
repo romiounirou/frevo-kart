@@ -288,13 +288,14 @@ func passo(dt: float, livre: bool) -> void:
 	if turbo > 0.0: alvo *= forca_turbo
 	if vacuo > 1.0: alvo *= 1.07
 	var d := pista.direcao(s); var ladeira := d.y * signf(frente(mov).dot(d)) if not solto else pista.mundo.vivo.ladeira(self)
-	alvo *= clampf(1.0 - ladeira * .75, .82, 1.16)
+	# Ladeira: na subida o motor pena, na descida o kart embala mais do que o pedal pede. Em rua plana nada muda.
+	alvo *= clampf(1.0 - ladeira * 1.05, .72, 1.27)
 	if rodando > 0.0: vel = move_toward(vel, vel * .2, 26.0 * dt)
 	elif e_fr > .1: vel = move_toward(vel, -6.0, (30.0 if vel > 0 else 9.0) * e_fr * dt)
 	elif e_ac > .05:
-		if vel < alvo: vel += (acel * (1.0 - pow(clampf(vel / alvo, 0, 1), 2.2)) + (34.0 if turbo > 0.0 else .6)) * e_ac * dt; vel = minf(vel, alvo)
+		if vel < alvo: vel += ((acel * (1.0 - pow(clampf(vel / alvo, 0, 1), 2.2)) + (34.0 if turbo > 0.0 else .6)) * e_ac - ladeira * 8.0) * dt; vel = minf(vel, alvo)
 		else: vel = move_toward(vel, alvo, 9.0 * dt)
-	else: vel = move_toward(vel, 0.0, 6.5 * dt)
+	else: vel = move_toward(vel, vmax * clampf((-ladeira - .05) * 3.2, 0.0, .8) if vel > 1.0 else 0.0, 6.5 * dt)      # na banguela, a ladeira empurra
 	# --- direção ---
 	var k := clampf(absf(vel) / 7.0, 0, 1) * lerpf(1.12, .84, clampf(vel / 34.0, 0, 1)); var gy := 0.0
 	# Derrapando, o volante solto segue uma curva aberta, para dentro fecha um pouco mais que a curva normal e para fora endireita de verdade.
@@ -336,9 +337,11 @@ func passo(dt: float, livre: bool) -> void:
 			p.y = chao; ar = false; _dy = clampf(vy, -12, 0)
 			if tar > .18: evento.emit(self, "pouso")
 			if manobra: impulso(.9, 1.25); evento.emit(self, "turbo"); ferve(.14, "Manobra")
+			elif tar > .55 and not solto: ferve(.08, "Voo na ladeira")
 			manobra = false; tar = 0.0
 	else:
 		if _gv - gv > 4.6 and vel > 16.0 and _gv > .8: ar = true; tar = 0.0; vy = _gv; p.y = maxf(chao, global_position.y + vy * dt)
+		elif not solto and vel > 15.0 and pista.crista_em(s - ds, s): salta(1.4 + vel * .05); p.y = maxf(chao, global_position.y + vy * dt); evento.emit(self, "crista")      # a rua cai de repente: o kart sai do chão
 		else: p.y = chao
 	_gv = lerpf(_gv, gv, clampf(14 * dt, 0, 1))
 	global_position = p

@@ -26,7 +26,7 @@ void fragment(){
 		float dep=ha-hr0; float w=clamp(dep/max(dep-ant,1e-4),0.0,1.0); if(hr0<1.0) q-=passo*w; pu=q; }
 	vec3 a=sem_rep(asf_cor,u/5.0,smoothstep(.42,.58,texture(ruido,u/31.0+.2).b),dFdx(u/5.0),dFdy(u/5.0))*1.55; vec3 p=textureGrad(par_cor,pu,pdx,pdy).rgb*1.12;
 	p=mix(p,p*mix(vec3(.80,.77,.70),vec3(1.12,1.10,1.06),smoothstep(.3,.7,texture(ruido,u/17.0+.6).r)),.8);
-	a*=.78+.45*mac; p*=.75+.5*mac;
+	a*=(.78+.45*mac)*mix(vec3(1.0),vec3(2.7,2.9,3.1),min(vc.r,.3)/.3); p*=.75+.5*mac; // vermelho do vértice até .3: asfalto gasto, cinza-claro
 	float trilho=exp(-pow((abs(u.x)-1.9)/.75,2.0)); a*=1.0-.16*trilho; p*=1.0-.08*trilho;
 	float f=fwidth(u.x)*.7+.005; float gasto=smoothstep(.25,.6,gr);
 	float eixo=faixa_s(abs(u.x),-1.0,.08,f)*step(fract(u.y/8.0),.5);
