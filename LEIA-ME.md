@@ -381,6 +381,8 @@ Para Android, além do modelo de exportação, são precisos o Java, um SDK com 
 SDK_ANDROID=/pasta/sdk CHAVE=/pasta/chave.keystore CHAVE_SENHA=senha tools/exporta_android.sh
 ```
 
+O Godot deixa céus e texturas soltos dentro do APK. O roteiro os comprime sem perder nada (`tools/aperta_apk.py`: 487 MB viraram 416 MB na versão 2.0), alinha e assina de novo.
+
 Windows, Linux e Android levam os shaders já montados no pacote (o "shader baker" do Godot): sem isso, a primeira corrida parava para montar um por um, e num celular a carga podia congelar. Por isso a exportação precisa de uma placa de vídeo com Vulkan, ou do `xvfb-run` com a de mentira do Mesa, que os roteiros já chamam. Três cuidados:
 
 - O motor só leva prontos os shaders dos materiais que encontra em arquivo. Material novo, ainda mais se nasce em código? Rode os dois comandos de `materiais` da seção Testes e faça commit de `materiais/codigo/`.
@@ -436,6 +438,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `comprime_cenas.py` | Encolhe as pistas na exportação, sem perda. Precisa de `pip install zstandard` |
 | `importa_pista.gd` | Roda sozinho ao importar uma pista: separa frisos, grades e letreiros dos prédios em pedaços, que somem de longe |
 | `ajustes_celular.py` | Roda na exportação para Android: grava no pacote os ajustes de imagem do celular, para os shaders prontos servirem |
+| `aperta_apk.py` | Roda na exportação para Android: comprime céus e texturas dentro do APK, sem mudar a imagem |
 | `simula_celular.sh` | Pacote do Linux com os ajustes do celular, para medir aqui o que o APK faz |
 | `confere_texturas.py` | Diz se alguma textura ficou sem versões menores ou sem compressão |
 | `voz.py` | Procura, cria e prova vozes da ElevenLabs para a narração |

@@ -15,5 +15,9 @@ python3 -B "$RAIZ/tools/ajustes_celular.py" "$COPIA"      # sem isto o aparelho 
 rm -rf "$COPIA/.godot/exported"      # o que ficou de outra exportação faz o Godot pular materiais já vistos, e os shaders deles não entram
 # O Godot só leva os shaders prontos no pacote (shader_baker) quando exporta com um desenhista de verdade ligado, o mesmo do aparelho: por isso não é --headless
 GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$CHAVE" GODOT_ANDROID_KEYSTORE_RELEASE_USER=frevokart GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$CHAVE_SENHA" xvfb-run -a -s "-screen 0 640x360x24" godot --rendering-driver vulkan --rendering-method mobile --audio-driver Dummy --path "$COPIA" --export-release Android "$SAIDA"
+# O Godot deixa céus e texturas soltos no APK. Comprimidos, sem perda nenhuma, tiram uns 70 MB do pacote; mexer nele obriga a alinhar e assinar de novo
+B="$(ls -d "$SDK_ANDROID"/build-tools/*/ | tail -1)"; rm -f "$SAIDA.idsig"; python3 "$RAIZ/tools/aperta_apk.py" "$SAIDA"
+"${B}zipalign" -f -p 4 "$SAIDA" "$SAIDA.alinhado"; mv "$SAIDA.alinhado" "$SAIDA"
+"${B}apksigner" sign --ks "$CHAVE" --ks-key-alias frevokart --ks-pass env:CHAVE_SENHA --key-pass env:CHAVE_SENHA "$SAIDA"; "${B}apksigner" verify "$SAIDA"; "${B}zipalign" -c -p 4 "$SAIDA"
 python3 "$RAIZ/tools/confere_pacote.py" "$SAIDA"
 ls -la "$SAIDA"

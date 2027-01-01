@@ -7,7 +7,7 @@ CASOS={
 'olinda':'--pista=olinda --auto --q=0 --foto=25','via_mangue':'--pista=via_mangue --auto --q=1 --hora=noite --foto=25','santo_amaro':'--pista=santo_amaro --auto --q=0 --hora=noite --foto=20',
 'novo_cais':'--pista=novo_cais --auto --q=3 --hora=noite --foto=15','boa_viagem':'--pista=boa_viagem --auto --q=2 --foto=15','ilha':'--pista=ilha --auto --q=0 --foto=20','batalha':'--pista=recife_antigo --auto --modo=batalha --q=0 --foto=30',
 'livre':'--pista=recife_antigo --auto --modo=livre --q=0 --foto=15','livre_parque':'--pista=treze_maio --auto --modo=livre --q=1 --foto=15','dupla':'--pista=olinda --auto --dois --q=0 --foto=15',
-'menu':'--tela=pilotos --fotomenu=@/menu.png','garagem':'--tela=garagem --fotomenu=@/garagem.png'}
+'ladeira_se':'--pista=ladeira_se --auto --q=0 --foto=20','menu':'--tela=pilotos --fotomenu=@/menu.png','garagem':'--tela=garagem --fotomenu=@/garagem.png'}
 PESADOS=('novo_cais','boa_viagem')      # Ultra e Alta: cinco gigas cada um sem placa de vídeo, então um por vez
 def roda(pasta,nome,arg):
     d=tempfile.mkdtemp(prefix='shaders_'); u=f'{d}/godot/app_userdata/Frevo Kart'; os.makedirs(u); json.dump(dict(viu_abertura=True,qualidade=0,musica=0,efeitos=0,narracao=0),open(u+'/frevo_kart.json','w')); t0=time.time()
