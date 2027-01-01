@@ -85,6 +85,7 @@ TUDO = {
     "limpa": "--gente 3 --metros 350 --todos conversa",
     "coladas": "--gente 4 --metros 170 --etapas 4 --limite 150",
     "ruim": "--gente 3 --metros 350 --atraso 80 --treme 30 --perde 3 --movel",
+    "ladeira": "--gente 4 --pista ladeira_se --metros 1500 --atraso 40 --treme 15 --perde 1 --limite 260",      # sobe a Sé, salta na quina da Misericórdia e desce: no ar, todos têm de ver o kart no mesmo lugar
     "golpes": "--gente 2 --metros 900 --golpes --atraso 60 --treme 20 --perde 2",
     "copa": "--gente 2 --modo copa --metros 250 --etapas 2 --maquina 0",
     "eliminacao": "--gente 2 --modo eliminacao --vez 2.5",
