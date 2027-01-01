@@ -41,20 +41,20 @@ func _trabalha() -> void:
 	while not _fim:
 		_sinal.wait(); if _fim: return
 		_trava.lock(); var p := _pedido; _pedido = {}; _trava.unlock()
-		if p.has("nome"): var r := c.acha(p.nome, 7); _trava.lock(); _resposta.append(["lista", p.nome, r]); _trava.unlock()
+		if p.has("nome"): var r := c.acha_lugar(p.nome); r.append_array(c.acha(p.nome, 7 - r.size())); _trava.lock(); _resposta.append(["lista", p.nome, r]); _trava.unlock()
 		if p.has("t"):
 			var v := Tracado.new(c).acha(p.t)
-			for q: Dictionary in v: q["linha"] = _pontos(c, q.arcos); q["sobe"] = _sobe(c, q.linha)
+			for q: Dictionary in v: q["linha"] = _pontos(c, q.arcos); q["sobe"] = _sobe(c, q.linha); q["famosos"] = c.famosos(q.linha)
 			_trava.lock(); _resposta.append(["voltas", p.t, v]); _trava.unlock()
 static func _pontos(c: Cidade, arcos: Array) -> PackedVector2Array:
 	var r := PackedVector2Array()
 	for a: int in arcos:
 		r.append_array(_sentido(c, a))
-	if r.size(): r.append(r[0])
+	if r.size() and not Tracado.new(c).aberta(arcos): r.append(r[0])
 	return r
 static func _sobe(c: Cidade, l: PackedVector2Array) -> float:
 	var h := PackedFloat32Array(); for p in l: h.append(c.altura(p.x, p.y))
-	if h.size() > 12: h = Tracado.borra(h, 1.5)
+	if h.size() > 12: h = Tracado.borra(h, 1.5, l[0].distance_to(l[-1]) > 1.0)
 	var a := INF; var b := -INF; for y in h: a = minf(a, y); b = maxf(b, y)
 	return b - a
 func _pede(k: String, v: Variant) -> void: _trava.lock(); _pedido[k] = v; _trava.unlock(); _sinal.post()
@@ -66,8 +66,8 @@ func _recebe() -> void:
 			if e[1] == busca.text: lista = e[2]; marcada = 0 if lista.size() else -1; aviso = "" if lista.size() else "Não achei essa rua. Confira o nome ou toque nela no mapa."
 		elif esc.get("t", -1) == e[1]:
 			_pensa = false; voltas = e[2]; qual = 0; _ts = 0.0
-			if voltas.is_empty(): aviso = "Não cabe uma volta saindo dessa rua. Tente uma vizinha."; mapa.acende(PackedVector2Array(), PackedVector2Array(), Vector2.INF)
-			else: aviso = "%s não tem saída: a volta passa pela esquina." % esc.rua if voltas[0].has("desvio") else ""; _acende(true); if not _com_dedo: linha = CORRER
+			if voltas.is_empty(): aviso = "Não cabe uma corrida saindo dessa rua. Tente uma vizinha."; mapa.acende(PackedVector2Array(), PackedVector2Array(), Vector2.INF)
+			else: aviso = ""; _acende(true); if not _com_dedo: linha = CORRER
 	if l.size(): _ass = []
 
 # ---------------------------------------------------------------- escolha
@@ -76,14 +76,21 @@ func _tocou(p: Vector2) -> void: _com_dedo = true; busca.release_focus(); grab_f
 func _toca(p: Vector2) -> void:
 	var c := mapa.c; if c == null: return
 	if mapa.escala < .10: Som.toca("clique", 1.1, -10.0); mapa.voa(Rect2(p - Vector2(900, 900), Vector2(1800, 1800)), 1.0); aviso = ""; return      # de muito longe as ruas pequenas nem aparecem: o primeiro toque leva até o bairro
+	var e := mapa.estrela(p)
+	if e != "": _no_lugar(e); return
 	var r := c.perto(p, clampf(80.0 / mapa.escala, 30.0, 420.0)); if r.is_empty(): Som.toca("clique", .6, -12.0); return
 	_escolhe(r[0])
+## Tocar numa estrela escolhe a rua em que fica aquele ponto famoso.
+func _no_lugar(k: String) -> void:
+	var c := mapa.c; var t := c.rua_de(k); if t < 0: return
+	var p := Vector2(c.marcos[k].x, c.marcos[k].z); mapa.voa(Rect2(p - Vector2(260, 260), Vector2(520, 520))); _escolhe(t)
 func _escolhe(t: int) -> void:
 	var c := mapa.c; Som.toca("clique", 1.25, -8.0); esc = {"t": t, "rua": c.rua(t) if c.rua(t) != "" else "Ruas de " + c.bairro(t), "bairro": c.bairro(t), "cidade": c.municipio(t)}; _pensa = true; aviso = ""; voltas = []; lista = []; _ts = 0.0; _ass = []; mapa.acende(PackedVector2Array(), c.linha(t), c.meio(t)); _livre(); _pede("t", t)
 ## O pedaço da volta que fica na rua escolhida.
 static func minha(c: Cidade, q: Dictionary) -> PackedVector2Array:
 	var r := PackedVector2Array(); var l: Array = q.arcos; var n := l.size(); var e := func(a: int) -> bool: return (q.nome and c.nome_de[a >> 1] == q.nome) or a >> 1 == q.get("t", -1)
-	var i0 := 0; while i0 < n and e.call(l[i0]): i0 += 1      # começa a olhar fora dela, para não partir em dois o que passa pela emenda
+	var i0 := 0
+	if not Tracado.new(c).aberta(l): while i0 < n and e.call(l[i0]): i0 += 1      # começa a olhar fora dela, para não partir em dois o que passa pela emenda
 	var melhor := 0.0; var m := 0.0; var p := PackedVector2Array()
 	for k in range(i0 % n, i0 % n + n + 1):
 		var a: int = l[k % n]
@@ -122,22 +129,26 @@ func _mostra_lista() -> void:
 		var r := mapa.c.perto(Vector2(q.x, q.z), 90.0); if r.size(): lista.append({"rua": q.rua, "bairro": q.bairro, "cidade": q.cidade, "t": r[0], "m": 0})
 	marcada = 0 if lista.size() else -1; _ass = []
 static func quantas(m: float) -> int: return 3 if m < 950.0 else 2
+## Metros de corrida: a de ponta a ponta desconta a grade e a freada.
+static func metros(v: Dictionary) -> float: return v.m - Obra.ANTES - Obra.DEPOIS if v.has("ponta") else v.m
 ## Tudo o que define uma corrida numa rua qualquer: com isto, qualquer aparelho ergue exatamente o mesmo lugar.
 static func faz_receita(c: Cidade, t: int, v: Dictionary) -> Dictionary:
 	var nm := c.nome_de[t]; var tem := false; var l: PackedVector2Array = v.linha if v.has("linha") else _pontos(c, v.arcos)
 	for a: int in v.arcos: if c.nome_de[a >> 1] == nm: tem = true
-	return {"t": t, "arcos": v.arcos, "nome": nm if tem else c.nome_de[int(v.arcos[0]) >> 1], "titulo": c.rua(t) if c.rua(t) != "" else "Ruas de " + c.bairro(t), "bairro": c.bairro(t), "cidade": c.municipio(t), "semente": absi(hash(v.arcos)) % 100000, "voltas": quantas(v.m), "chave": "%x" % absi(hash(v.arcos)), "onde": c.meio(t), "m": v.m, "linha": l}
+	var ab := Tracado.new(c).aberta(v.arcos)
+	return {"t": t, "arcos": v.arcos, "nome": nm if tem else c.nome_de[int(v.arcos[0]) >> 1], "titulo": c.rua(t) if c.rua(t) != "" else "Ruas de " + c.bairro(t), "bairro": c.bairro(t), "cidade": c.municipio(t), "semente": absi(hash(v.arcos)) % 100000, "voltas": 1 if ab else quantas(v.m), "aberta": ab, "chave": "%x" % absi(hash(v.arcos)), "onde": c.meio(t), "m": v.m, "linha": l}
 ## O que viaja pela rede: só números. Cada aparelho tem a cidade inteira e ergue a sua cópia, igual à dos outros.
 static func ficha(r: Dictionary) -> Dictionary: return {"t": r.t, "arcos": r.arcos} if r.has("arcos") else {}
-## A ficha que chegou vira receita, ou {} se não descrever uma volta que exista no mapa.
+## A ficha que chegou vira receita, ou {} se não descrever um caminho que exista no mapa: cada trecho emenda no seguinte, sem passar duas vezes na mesma esquina.
 static func le_ficha(x: Dictionary) -> Dictionary:
 	var c := Cidade.eu(); if c == null or not x.has("arcos"): return {}
 	var l: Array = x.arcos; var t: int = x.t; var q := Tracado.new(c); var m := 0.0; var passou := {}
-	if l.size() < 3 or t < 0 or t >= c.de.size(): return {}
+	if l.size() < 1 or t < 0 or t >= c.de.size(): return {}
 	for a: int in l: if a < 0 or a >= c.de.size() * 2: return {}
 	for i in l.size():
-		var a: int = l[i]; if not c.corre(a >> 1) or q.cabeca(a) != q.cauda(l[(i + 1) % l.size()]) or passou.has(q.cauda(a)): return {}
+		var a: int = l[i]; if c.marca[a >> 1] & Cidade.DENTRO == 0 or c.classe[a >> 1] > 13 or c.classe[a >> 1] == 11 or i < l.size() - 1 and q.cabeca(a) != q.cauda(l[i + 1]) or passou.has(q.cauda(a)): return {}
 		passou[q.cauda(a)] = true; m += c.comp[a >> 1]
+	if q.aberta(l) and (passou.has(q.cabeca(l[-1])) or m < 400.0): return {}
 	return faz_receita(c, t, {"arcos": l, "m": m}) if m > 250.0 and m < 6000.0 else {}
 ## Direto pelo nome, sem tela (testes e fotos).
 static func por_nome(nome: String, qual := 0) -> Dictionary:
@@ -251,14 +262,23 @@ func _des_base() -> void:
 	Des.letreiro(b, Vector2(x, y + 92), esc.rua, tam); var yb := y + 112.0
 	if _pensa: Des.texto(b, Des.g(), Vector2(60, yb + 24), "Desenhando a volta…", 23, Color.WHITE, {ow = 7}); return
 	if voltas.is_empty(): Des.texto(b, Des.g(), Vector2(60, yb + 24), aviso, 23, Color.WHITE, {ow = 7}); return
-	var v: Dictionary = voltas[qual]; var nv := quantas(v.m); var ls := [("%.1f km" % (v.m / 1000.0)).replace(".", ","), "%d voltas" % nv, "%d %s" % [v.esquinas, "esquinas" if v.esquinas != 1 else "esquina"]]; if v.sobe > 3.0: ls.append("%d m de ladeira" % roundi(v.sobe))
+	var v: Dictionary = voltas[qual]; var ls := [("%.1f km" % (metros(v) / 1000.0)).replace(".", ","), "De ponta a ponta" if v.has("ponta") else "%d voltas" % quantas(v.m), "%d %s" % [v.esquinas, "esquinas" if v.esquinas != 1 else "esquina"]]; if v.sobe > 3.0: ls.append("%d m de ladeira" % roundi(v.sobe))
 	var ch := "rua_%x" % absi(hash(v.arcos)) + ("_t" if Jogo.modo == "tempo" else ""); if Jogo.modo in ["rapida", "tempo"] and Jogo.cfg.recordes.has(ch): ls.append("Recorde " + Jogo.tempo(float(Jogo.cfg.recordes[ch])))
 	var px := 62.0
 	for s: String in ls: var w := Des.larg(Des.g(), s, 19) + 28; Des.placa(b, Rect2(px, yb, w, 30).grow(3), T); Des.placa(b, Rect2(px, yb, w, 30), Des.OURO); Des.texto(b, Des.g(), Vector2(px + w * .5, yb + 22), s, 19, T, {al = 1}); px += w + 13
-	var rs2: Array = v.ruas.filter(func(s): return s != "" and s != esc.rua); var tx: String = aviso if aviso != "" else "Passa também por " + ", ".join(rs2) + "." if rs2.size() else "A volta inteira fica nesta rua."; var yy := yb + 56.0; var lx := Des.linhas(Des.g(), tx, 19, lw - 10.0)
+	var rs2: Array = v.ruas.filter(func(s): return s != "" and s != esc.rua); var tx: String = aviso if aviso != "" else _no_caminho(v.get("famosos", [])) + _recado(v, rs2); var yy := yb + 56.0; var lx := Des.linhas(Des.g(), tx, 19, lw - 10.0)
 	for i in mini(lx.size(), 3): Des.texto(b, Des.g(), Vector2(60, yy), lx[i] + ("…" if i == 2 and lx.size() > 3 else ""), 19, Color(1, 1, 1, .92), {ow = 5}); yy += 24
 	var H: Dictionary = Pista.HORAS[Jogo.hora if Jogo.hora != "" else Pista.HORA_PADRAO["rua"]]
 	for q in [[TRACADO, "Traçado %d de %d" % [qual + 1, voltas.size()]], [MODO, Jogo.MODOS[Jogo.modo][0] if not sala else ""], [HORA, "%s %s" % [H.nome, H.rel]], [MOTO, "Moto: " + Jogo.CLASSES[Jogo.classe]]]: if q[1] != "": _seletor(_r_sel(q[0]), q[1], linha == q[0])
+static func _no_caminho(l: Array) -> String:
+	if l.is_empty(): return ""
+	return "No caminho: " + (l[0] if l.size() == 1 else ", ".join(l.slice(0, mini(l.size() - 1, 3))) + " e " + (l[-1] if l.size() < 5 else "mais %d pontos famosos" % (l.size() - 3))) + ". "
+## Por onde passa o traçado que está no mapa.
+func _recado(v: Dictionary, rs: Array) -> String:
+	var l := ", ".join(rs)
+	if v.has("desvio"): return ("%s não aceita corrida. Esta fica perto dela: " if v.has("ponta") or not v.ruas.has(esc.rua) and mapa.c.meio(esc.t).distance_to(Obra.caixa(v.linha).get_center()) > 900.0 else "%s não fecha uma volta. Esta passa pela esquina: ") % esc.rua + l + "."
+	if v.has("ponta"): return "Rua sem saída: a corrida larga no fundo dela e vai embora" + (" por " + l if rs.size() else "") + "."
+	return "Passa também por " + l + "." if rs.size() else "A volta inteira fica nesta rua."
 func _seletor(r: Rect2, s: String, on: bool) -> void:
 	Des.quadro(_bas, r, Color("#33429c") if on else Color("#232f78"), Des.NOITE, Des.OURO if on else Color(1, 1, 1, .35), 3.0 if on else 1.5, false); var tam := 21
 	while Des.larg(Des.g(), s, tam) > r.size.x - 78: tam -= 1

@@ -1,9 +1,9 @@
 [gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Shader" path="res://shaders/velocidade_leve.gdshader" id="1_kku3k"]
+[ext_resource type="Shader" path="res://shaders/velocidade_leve.gdshader" id="1_kqld1"]
 
 [resource]
-shader = ExtResource("1_kku3k")
+shader = ExtResource("1_kqld1")
 shader_parameter/vel = null
 shader_parameter/turbo = null
 shader_parameter/mela = null

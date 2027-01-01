@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/mapa_linha.gdshader" id="1_22t4b"]
+
+[resource]
+shader = ExtResource("1_22t4b")
+shader_parameter/escala = null
+shader_parameter/minimo = null
+shader_parameter/extra = null
+shader_parameter/cor = null

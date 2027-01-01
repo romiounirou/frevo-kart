@@ -86,7 +86,8 @@ func _ready() -> void:
 	if A.has("confere"): print("MATERIAIS: ", "PASSOU (%d)" % tem.size() if falta.is_empty() and _nomes_certos() else "FALHOU: %d fora da pasta; rode sem --confere" % falta.size()); get_tree().quit(); return
 	DirAccess.make_dir_recursive_absolute(PASTA)
 	if A.has("do_zero"): for k in tem: if not _achei.has(k): DirAccess.remove_absolute(PASTA + tem[k])
-	for k: String in falta: ResourceSaver.save(_achei[k], PASTA + _nome(_achei[k]) + "_" + k.md5_text().left(8) + ".tres")
+	if A.has("do_zero"): for k: String in tem: if _achei.has(k) and String(tem[k]).begins_with("cel_") != _de_celular(_achei[k]): DirAccess.remove_absolute(PASTA + tem[k]); falta.append(k)
+	for k: String in falta: ResourceSaver.save(_achei[k], PASTA + ("cel_" if _de_celular(_achei[k]) else "") + _nome(_achei[k]) + "_" + k.md5_text().left(8) + ".tres")
 	print("gravados: ", falta.size(), " novos; na pasta: ", DirAccess.get_files_at(PASTA).size()); print("MATERIAIS: ", "PASSOU" if _nomes_certos() else "FALHOU"); get_tree().quit()
 ## O nome de cada arquivo sai do que ele guarda: se não bate, o exemplar foi gravado no estado errado.
 func _nomes_certos() -> bool:
@@ -94,6 +95,8 @@ func _nomes_certos() -> bool:
 	for a in DirAccess.get_files_at(PASTA):
 		if a.ends_with(".tres") and a.get_basename().right(8) != chave(ResourceLoader.load(PASTA + a, "", ResourceLoader.CACHE_MODE_IGNORE)).md5_text().left(8): ok = false; print("  nome não bate com o conteúdo: ", a)
 	return ok
+## O que só o desenhista do celular usa leva cel_ na frente: na primeira abertura, o computador pula esses (Jogo.monta_shaders).
+func _de_celular(m: Material) -> bool: return not Jogo.avancado() or m is ShaderMaterial and m.shader.resource_path.contains("_leve")
 func _nome(m: Material) -> String:
 	if m is ShaderMaterial: return m.shader.resource_path.get_file().get_basename() if m.shader.resource_path != "" else "shader"
 	return "particula" if m is ParticleProcessMaterial else "tela" if m is CanvasItemMaterial else "comum"

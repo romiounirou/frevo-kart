@@ -131,7 +131,7 @@ func _process(_d: float) -> void:
 	if r == null: return
 	if r.c != c:
 		if _rd and _rd.T.size() and not visto.has("T"): _anota(_rd); fechou += 1      # com pressa, o placar e a corrida seguinte chegam juntos
-		_rd = r; c = r.c; visto = {}; _montou = seg(); evento("rua montada, %d karts" % c.karts.size()); d.ruas.append([Jogo.pista, Rede.pediu] + _marca_da_rua()); if a.has("metros"): c.total = float(a.metros)
+		_rd = r; c = r.c; visto = {}; _montou = seg(); evento("rua montada, %d karts" % c.karts.size()); d.ruas.append([Jogo.pista, Rede.pediu] + _marca_da_rua()); if float(a.get("metros", "0")) > 0.0: c.total = float(a.metros)      # --metros=0: a corrida inteira
 		if a.has("trava") and fechou == 0: evento("travou"); OS.delay_msec(int(float(a.trava) * 1000.0)); evento("destravou")      # o aparelho que leva uma eternidade montando a rua
 		if a.has("some"): evento("sumiu com a rua carregando"); grava(); OS.kill(OS.get_process_id())
 		if a.has("vez"): c.vez_elim = float(a.vez); c.dura = float(a.vez)

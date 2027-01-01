@@ -13,8 +13,8 @@ func _initialize() -> void:
 		var t: int = ok[rng.randi() % ok.size()]; t0 = Time.get_ticks_usec(); var tr := Tracado.new(c); var v := tr.acha(t); tempos.append((Time.get_ticks_usec() - t0) / 1000.0)
 		if v.is_empty(): sem += 1; print("  sem volta: ", c.rua(t), ", ", c.bairro(t)); continue
 		if v[0].has("desvio"): desv += 1
-		notas.append(v[0].nota); metros.append(v[0].m); var f := tr.fita(v[0].arcos); var C: PackedVector2Array = f.C; var kmax := 0.0
-		for i in C.size(): var d1 := (C[(i + 1) % C.size()] - C[i - 1]) * .25; var dd := (C[(i + 1) % C.size()] - C[i] * 2.0 + C[i - 1]) * .25; kmax = maxf(kmax, absf(d1.cross(dd)) / maxf(pow(d1.length(), 3), 1e-6))
+		notas.append(v[0].nota); metros.append(v[0].m); var f := tr.fita(v[0].arcos); var C: PackedVector2Array = f.C; var kmax := 0.0; var ab: bool = f.aberta
+		for i in range(1 if ab else 0, C.size() - (1 if ab else 0)): var d1 := (C[(i + 1) % C.size()] - C[i - 1]) * .25; var dd := (C[(i + 1) % C.size()] - C[i] * 2.0 + C[i - 1]) * .25; kmax = maxf(kmax, absf(d1.cross(dd)) / maxf(pow(d1.length(), 3), 1e-6))
 		raio.append(1.0 / kmax); dese.append([c.rua(t), c.bairro(t), v])
 		if k < 8: print("  ", c.rua(t), ", ", c.bairro(t), ": ", v.size(), " voltas; a melhor tem ", int(v[0].m), " m, ", v[0].esquinas, " esquinas, nota ", snappedf(v[0].nota, .01), " ", v[0].ruas)
 	tempos.sort(); metros.sort(); raio.sort(); notas.sort(); print("busca: mediana %.0f ms, pior %.0f ms; volta: mediana %d m (%d a %d); raio mínimo %.1f m; nota mediana %.2f; sem volta %d, por rua vizinha %d de %d" % [tempos[n / 2], tempos[-1], metros[metros.size() / 2], metros[0], metros[-1], raio[0], notas[notas.size() / 2], sem, desv, n])

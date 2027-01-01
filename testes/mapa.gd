@@ -52,6 +52,13 @@ func roda() -> void:
 		for i in 90: var u := Time.get_ticks_usec(); m.anda(Vector2(-9, -2)); m._process(.016); l.append((Time.get_ticks_usec() - u) / 1000.0); await get_tree().process_frame
 		l.sort(); print("    a %.2f pontos por metro: metade dos quadros abaixo de %.2f ms, 95%% abaixo de %.2f, pior %.2f" % [z, l[45], l[85], l[89]]); q0 += 1
 		if a.has("saida"): await espera(func(): return m._fila.is_empty(), 8.0); await quadros(12); await foto("passeio_%d" % q0)
+	# pontos famosos: pelo nome e pela estrela
+	T.busca.grab_focus(); T.busca.text = "catedral da sé"; T.busca.text_changed.emit(T.busca.text); await espera(func(): return T.lista.size() > 0 and T.lista[0].get("lugar", "") == "se", 5.0); confere(T.lista.size() > 0 and T.lista[0].get("lugar", "") == "se", "a busca acha o ponto famoso: " + str(T.lista.slice(0, 2)))
+	if T.lista.size(): T._abre(0); await espera(func(): return not T._pensa, 20.0); confere(T.voltas.size() > 0 and T.voltas[T.qual].famosos.has("Catedral da Sé"), "e a volta diz por onde passa: " + (TelaRua._no_caminho(T.voltas[T.qual].famosos) if T.voltas.size() else ""))
+	await espera(func(): return m._alvo.is_empty(), 6.0); await quadros(20); confere(m._estrelas.size() > 3, "%d estrelas no mapa" % m._estrelas.size()); await foto("estrelas")
+	var meio := Rect2(m.livre.position * m.size, m.livre.size * m.size).grow(-60); var vis: Array = m._estrelas.filter(func(e): return meio.has_point(m.na_tela(e[1])) and not T._sobre(m.na_tela(e[1])))
+	if vis.size(): var e: Array = vis[-1]; await clique(m.na_tela(e[1])); confere(T.esc.t == m.c.rua_de(e[0]), "tocar na estrela (%s) escolhe %s" % [m.c.marcos[e[0]].nome, T.esc.rua]); await espera(func(): return not T._pensa, 20.0)
+	m.voa(Rect2(3600, -1400, 2600, 4600)); await espera(func(): return m._alvo.is_empty(), 6.0); await quadros(25); await foto("estrelas_longe")
 	# sorteio e confirmação
 	T._sorteia(); await espera(func(): return not T._pensa, 20.0); confere(T.esc.size() > 0, "o sorteio traz uma rua: %s, %s" % [T.esc.rua, T.esc.bairro]); await espera(func(): return m._alvo.is_empty(), 6.0); await quadros(30); await foto("sorteio")
 	if T.voltas.is_empty(): T._escolhe(m.c.acha("rua do futuro", 1)[0].t); await espera(func(): return not T._pensa, 20.0)

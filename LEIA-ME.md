@@ -224,11 +224,12 @@ Na copa, o empate de pontos vai para quem venceu mais etapas e, depois, para que
 
 Um mapa com as ruas do Recife e de Olinda, e a corrida onde você quiser. Não precisa de internet.
 
-1. Escreva o nome da rua ou toque nela no mapa. Dá para juntar o bairro: `rua do amparo olinda`.
+1. Escreva o nome da rua ou toque nela no mapa. Dá para juntar o bairro: `rua do amparo olinda`. As estrelas são os pontos famosos: toque numa delas, ou escreva o nome do lugar, e a corrida passa por ele.
 2. O jogo procura as voltas que passam por ali, de uns 1.200 metros, e mostra a melhor. As setas trocam por outras.
-3. Escolha o que correr (corrida, contra o relógio, eliminação, balões, moedas ou passeio), o horário e a moto, e aperte **Correr aqui**. A rua fica pronta enquanto a tela de carga passa.
+3. Escolha o que correr (corrida, contra o relógio, eliminação, balões, moedas ou passeio), o horário e a moto, e aperte **Correr!**. A rua fica pronta enquanto a tela de carga passa.
 
-- **Rua sem saída:** a volta passa pela esquina mais próxima, e a tela avisa.
+- **Rua sem saída:** em vez de voltas, a corrida vai de ponta a ponta. Larga no fundo da rua e chega um quilômetro e meio depois, mais ou menos.
+- **Pontos famosos:** quem corre perto deles encontra o monumento feito para as pistas prontas, no lugar certo: a Sé, a Misericórdia, o Marco Zero, o Teatro de Santa Isabel e dezenas de outros. A tela diz quais ficam no caminho.
 - **Com amigos:** quem cuida da sala abre **Pista**, **Corra na sua rua** e escolhe no mapa. Todos montam a mesma rua, cada um no seu aparelho. Nas salas abertas a qualquer pessoa, essa opção não aparece.
 - **Recorde:** cada volta guarda o seu tempo e o seu fantasma.
 
@@ -362,7 +363,7 @@ As ruas mais estreitas ganharam largura para a corrida. De fachada a fachada, a 
 
 **Ladeiras de Olinda e Travessia:** as duas passam pelo Alto da Sé e usam os mesmos modelos da Ladeira da Sé. São comuns às duas a Sé, a Caixa d'Água, o Museu de Arte Sacra, o Observatório e o Carmo; nas Ladeiras entram também São Pedro, a Misericórdia e a Academia, e na Travessia, o Mercado Eufrásio Barbosa. Para a rua alargada caber, saíram do lugar a Misericórdia (6,8 m), a Caixa d'Água (5,4), o Museu e a Academia (4,4), o Eufrásio (2,6) e a Sé (2,5). Onde a rua é a mesma, o casario, os muros, as barracas e o mirante também são os medidos nas fotos: 328 m no Alto da Sé e 198 m na Avenida Liberdade, nas Ladeiras; 154 m no Alto da Sé e 724 m na Avenida Sigismundo Gonçalves, na Travessia. No resto dessas duas pistas, o casario segue o contorno do mapa, com fachadas e cores estimadas.
 
-**Corra na sua rua:** vêm de mapas e de satélites abertos as ruas com nome e mão, o contorno dos prédios, a água, as praças, as árvores (lugar e altura) e o relevo. A altura dos prédios é a do mapa quando existe e, nos outros, uma estimativa por satélite, de quatro em quatro metros. São **inventados** as fachadas, as cores, os muros, os postes, os carros e as pessoas, sorteados conforme o bairro: sobrado colorido no sítio histórico, prédio na orla, casa com muro no subúrbio. Igreja, mercado e outros prédios conhecidos ainda não têm a forma verdadeira: para isso, existem as vinte e duas pistas prontas. A rua ganha largura quando é estreita demais para os karts.
+**Corra na sua rua:** vêm de mapas e de satélites abertos as ruas com nome e mão, o contorno dos prédios, a água, as praças, as árvores (lugar e altura) e o relevo. A altura dos prédios é a do mapa quando existe e, nos outros, uma estimativa por satélite, de quatro em quatro metros. São **inventados** as fachadas, as cores, os muros, os postes, os carros e as pessoas, sorteados conforme o bairro: sobrado colorido no sítio histórico, prédio na orla, casa com muro no subúrbio. Os monumentos das pistas prontas entram com o modelo deles, no ponto do mapa em que ficam; igreja ou mercado que não está em nenhuma pista sai inventado. As ladeiras vêm do relevo por satélite, acertado no sítio histórico de Olinda pelas alturas medidas em fotos. A rua ganha largura quando é estreita demais para os karts.
 
 **Torre de Cristal, de Francisco Brennand:** a forma, as cores, os azulejos e as aberturas seguem duas fotos de licença livre, uma do lado norte e outra do lado oeste, e a altura de 32 metros é a [publicada](https://pt.wikipedia.org/wiki/Parque_das_Esculturas_Francisco_Brennand). São estimativa o lado que dá para o mar aberto, as portas do sul e do leste, a beirada da coroa, o tamanho e o lugar das esculturas em volta e as pedras do molhe, uma a uma.
 
@@ -408,7 +409,7 @@ Windows, Linux e Android levam os shaders já montados no pacote (o "shader bake
 - O nome de cada shader depende de ajustes que no celular têm outro valor. `tools/ajustes_celular.py` põe esses valores na cópia que vira APK; sem ele, o aparelho procura outros nomes e monta tudo de novo.
 - Confira com `tools/simula_celular.sh pasta`, que faz um pacote de Linux que pensa ser um celular, e `python3 testes/shaders_prontos.py pasta`: nenhum shader pode ser montado na hora.
 
-O Mac não aceita shaders montados fora de um Mac. Lá, na primeira abertura de cada versão, o jogo monta todos de uma vez, com uma barra, antes do menu (`Jogo.monta_shaders()`).
+O Mac não aceita shaders montados fora de um Mac. Lá, na primeira abertura de cada versão, o jogo os monta antes do menu, com as pistas passando na tela e uma barra (`Jogo.monta_shaders()`). Todos os núcleos trabalham juntos, e os de celular (`cel_*`) ficam de fora. O tempo gasto sai no registro do jogo. O motor do Mac ainda compilaria todas as versões de cada shader, mesmo as que nunca aparecem: a variável `GODOT_MTL_SHADER_LOAD_STRATEGY=lazy`, que vai no `Info.plist` do aplicativo (`export_presets.cfg`), deixa só as usadas.
 
 O jogo em rede pede duas permissões no Android (internet e receber difusão no Wi-Fi) e, no Mac, o texto que explica o uso da rede local. As três estão em `export_presets.cfg`.
 
@@ -432,6 +433,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 |---|---|
 | `01_baixar_mapa.py` | Baixa ruas, prédios, água e verde do Overture Maps |
 | `14_cidade.py` | As duas cidades inteiras num arquivo só, `dados/cidade.bin`, para o Corra na sua rua. Antes dele: `01_baixar_mapa.py pasta --cidade` e `14_cidade_fontes.py` (alturas, copas e relevo; precisa de rasterio, pyproj e scipy) |
+| `15_marcos.py` | Tira os monumentos das pistas prontas para o Corra na sua rua: um modelo de cada em `modelos/marcos/`, e o lugar, o contorno e o chão em volta em `dados/marcos.json`. Mudou um monumento numa pista? Rode de novo |
 | `02_gerar_pistas.py` | Monta uma pista a partir do mapa. `gerar_tudo.sh` faz todas e a linha de corrida |
 | `retornos.py`, `bairros.py`, `ruas_vivas.py`, `objetos.py` | Usados pelo anterior: a volta fechada da Via Mangue, os marcos dos bairros, a vida das ruas e seus objetos |
 | `ladeira_se.py`, `casario.py`, `murais.py`, `alto_da_se.py`, `igrejas_olinda.py`, `marcos_olinda.py`, `ribeira_olinda.py`, `barracas.py` | Usados pelo gerador na Ladeira da Sé: a altura da rua, as casas uma a uma (descritas em `fontes/ladeira_se_casas.txt`, com o formato explicado no alto do `casario.py`), as pinturas de parede, os marcos e as barracas |

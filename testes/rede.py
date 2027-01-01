@@ -88,6 +88,7 @@ TUDO = {
     "ladeira": "--gente 4 --pista ladeira_se --metros 1500 --atraso 40 --treme 15 --perde 1 --limite 260",      # sobe a Sé, salta na quina da Misericórdia e desce: no ar, todos têm de ver o kart no mesmo lugar
     "rua": "--gente 3 --metros 600 --todos rua=rua_do_futuro --limite 120",      # a rua escolhida no mapa: cada aparelho recebe só os números das esquinas e ergue a sua
     "rua_volta": "--gente 3 --metros 900 --caso reabre --todos rua=rua_do_amparo_olinda,traco=1 --limite 130",      # o jogo que fechou volta e tem de achar a mesma rua
+    "rua_ponta": "--gente 3 --metros 0 --todos rua=rua_beethoven --atraso 50 --treme 20 --perde 1 --limite 200",      # rua sem saída: larga no fundo dela, corre uma vez só e chega do outro lado do bairro
     "rua_menu": "--gente 3 --metros 250 --caso menu --todos mapa=rua_do_futuro --etapas 2 --limite 130",      # escolhida pelo mapa, a partir da sala
     "golpes": "--gente 2 --metros 900 --golpes --atraso 60 --treme 20 --perde 2",
     "copa": "--gente 2 --modo copa --metros 250 --etapas 2 --maquina 0",

@@ -198,25 +198,47 @@ func falta_montar() -> bool:
 	if not args.is_empty() and not args.has("monta") or DisplayServer.get_name() == "headless" or RenderingServer.get_rendering_device() == null: return false
 	if RenderingServer.get_current_rendering_driver_name() == "vulkan" and DirAccess.dir_exists_absolute("res://.godot/shader_cache"): return false
 	return not FileAccess.file_exists(MONTADOS) or FileAccess.get_file_as_string(MONTADOS) != _marca_shaders()
+## Em dois tempos. Primeiro os materiais são abertos sem desenhar nada: cada um põe as suas versões na fila, e todos os núcleos trabalham nelas ao mesmo tempo. Com a fila vazia,
+## eles são desenhados num cantinho, oito por vez, com os efeitos da qualidade escolhida: é o desenho que monta a parte da placa de vídeo e guarda tudo no disco. Como nenhum shader
+## está mais por montar quando o desenho começa, a linha principal não espera por ninguém. Os de celular (cel_*) ficam de fora no computador.
 func monta_shaders(volta := true) -> void:
-	var t0 := Time.get_ticks_msec()
-	var cl := CanvasLayer.new(); cl.layer = 60; add_child(cl); var c: Control = preload("res://scripts/tela_carga.gd").new(); c.titulo = "Frevo Kart"; c.sub = "Pintando a rua: só na primeira vez"; cl.add_child(c)
-	while not _acordado: await get_tree().process_frame
-	var l := DirAccess.get_files_at("res://materiais/codigo"); var g := []; var v := SubViewport.new(); v.size = Vector2i(16, 16); v.own_world_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	var ca := Camera3D.new(); var am := Environment.new(); am.background_mode = Environment.BG_SKY; am.sky = Sky.new(); ca.environment = am; v.add_child(ca); ca.current = true; var cubo := MeshInstance3D.new(); cubo.mesh = BoxMesh.new(); cubo.position.z = -2.0; v.add_child(cubo)
-	var po := GPUParticles3D.new(); po.amount = 1; po.draw_pass_1 = QuadMesh.new(); po.position.z = -2.0; v.add_child(po); var pano := ColorRect.new(); pano.size = Vector2(16, 16); v.add_child(pano); add_child(v)
-	for i in l.size():      # um por vez, e cada um desenhado num cantinho: é o desenho que espera o shader ficar pronto. Todos juntos na fila poderiam travar o motor
-		var m: Material = load("res://materiais/codigo/" + l[i].trim_suffix(".remap")); g.append(m); var modo: int = m.shader.get_mode() if m is ShaderMaterial else -1
-		if m is ParticleProcessMaterial or modo == Shader.MODE_PARTICLES: po.process_material = m
-		elif modo == Shader.MODE_SKY: am.sky.sky_material = m
-		elif modo == Shader.MODE_CANVAS_ITEM or m is CanvasItemMaterial: pano.material = m
-		else: cubo.material_override = m
-		c.progresso = float(i + 1) / l.size(); for k in 2: await get_tree().process_frame
-	v.queue_free()
+	var t0 := Time.get_ticks_msec(); var arv := get_tree(); var nada := func() -> void: pass
+	var cl := CanvasLayer.new(); cl.layer = 60; add_child(cl); var c: Control = preload("res://scripts/tela_carga.gd").new(); c.titulo = "Frevo Kart"; c.sub = "Preparando os desenhos"; c.primeira = true; cl.add_child(c)
+	while not _acordado: await arv.process_frame
+	for i in 3: await arv.process_frame      # a própria tela aparece antes de a fila encher
+	if volta: Som.musica("menu")
+	var l := Array(DirAccess.get_files_at("res://materiais/codigo")).filter(func(a: String) -> bool: return not (avancado() and a.begins_with("cel_"))); var g := []; var fila := []; var n := float(l.size())
+	for a: String in l:
+		g.append(load("res://materiais/codigo/" + a.trim_suffix(".remap"))); await arv.process_frame
+		fila.append(WorkerThreadPool.add_task(nada, true)); c.progresso = .2 * g.size() / n      # a marca entra atrás das versões deste material: quando ela passa, elas passaram
+	await arv.process_frame; for i in OS.get_processor_count(): fila.append(WorkerThreadPool.add_task(nada, true))
+	while fila.size():
+		while fila.size() and WorkerThreadPool.is_task_completed(fila[0]): WorkerThreadPool.wait_for_task_completion(fila.pop_front())
+		c.progresso = maxf(c.progresso, .2 + .3 * (1.0 - fila.size() / n)); await arv.process_frame
+	var t1 := Time.get_ticks_msec(); var q := int(cfg.qualidade); var v := SubViewport.new(); v.size = Vector2i(32, 32); v.own_world_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; v.msaa_3d = arv.root.msaa_3d
+	var ca := Camera3D.new(); var am := Environment.new(); am.background_mode = Environment.BG_SKY; am.sky = Sky.new(); am.ssao_enabled = q > 0; am.ssil_enabled = q > 2; am.ssr_enabled = q > 2; ca.environment = am; v.add_child(ca); ca.current = true
+	if avancado() and q > 0: var co := Compositor.new(); co.compositor_effects = [EfeitoDesfoque.new()]; ca.compositor = co
+	var so := DirectionalLight3D.new(); so.shadow_enabled = true; so.rotation = Vector3(-.9, .4, 0); v.add_child(so); var cubos: Array[MeshInstance3D] = []; var caixa := BoxMesh.new(); caixa.size = Vector3.ONE * .5
+	for i in 8: var cu := MeshInstance3D.new(); cu.mesh = caixa; cu.position = Vector3(-.9 + .6 * (i % 4), .3 - .6 * (i / 4), -2.0); v.add_child(cu); cubos.append(cu)
+	var po := GPUParticles3D.new(); po.amount = 1; po.draw_pass_1 = QuadMesh.new(); po.position.z = -2.0; v.add_child(po); var pano := ColorRect.new(); pano.size = Vector2(16, 16); v.add_child(pano); add_child(v); var usados := {}; var k := 0
+	for m: Material in g + [null]:
+		var modo: int = m.shader.get_mode() if m is ShaderMaterial else -1; var lugar: Variant = "fim" if m == null else "po" if m is ParticleProcessMaterial or modo == Shader.MODE_PARTICLES else "ceu" if modo == Shader.MODE_SKY else "pano" if modo == Shader.MODE_CANVAS_ITEM or m is CanvasItemMaterial else k % 8
+		if usados.has(lugar) or m == null:
+			for x in 2: await arv.process_frame
+			usados.clear(); c.progresso = .5 + .5 * minf(1.0, float(g.find(m) if m else g.size()) / n)
+		if m == null: break
+		usados[lugar] = true
+		match lugar:
+			"po": po.process_material = m
+			"ceu": am.sky.sky_material = m
+			"pano": pano.material = m
+			_: cubos[lugar].material_override = m; k += 1
+	v.queue_free(); montagem = [l.size(), (t1 - t0) / 1000.0, (Time.get_ticks_msec() - t1) / 1000.0]
 	var f := FileAccess.open(MONTADOS, FileAccess.WRITE); if f: f.store_string(_marca_shaders()); f.close()
-	if args.has("monta"): print("shaders montados: %d em %.1f s" % [l.size(), (Time.get_ticks_msec() - t0) / 1000.0]); args.erase("monta")
-	if volta: get_tree().reload_current_scene(); await get_tree().process_frame; await get_tree().process_frame
+	print("Primeira abertura: %d desenhos preparados em %.1f s (%.1f nos núcleos, %.1f na placa de vídeo)" % [montagem[0], montagem[1] + montagem[2], montagem[1], montagem[2]]); args.erase("monta")
+	if volta: arv.reload_current_scene(); await arv.process_frame; await arv.process_frame
 	cl.queue_free()
+var montagem := []
 
 func salva() -> void:
 	if args.has("pista") or medindo: return

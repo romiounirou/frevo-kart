@@ -64,8 +64,8 @@ func _ready() -> void:
 		if rd: rd.veste(k, i, Rede.grade[i])
 		if duelo and not hum: k.hab = lerpf(.93, .99, Jogo.carreira.x / 9.0)
 		if hum and Jogo.args.has("auto"): k.auto = true; k.hab = .97
-		var h := pista.meia(float(J.largada)); k.posiciona(float(J.largada) - 6.0 - i * 3.4, (h * .42) * (1 if i % 2 else -1))
-		k.prog = -6.0 - i * 3.4; k.lugar = i + 1; k.evento.connect(_evento); k.cheio.connect(_cheio); karts.append(k)
+		var h := pista.meia(float(J.largada)); var ps := 3.4 if J.fechado else minf(3.4, (float(J.largada) - 7.5) / maxi(1, ids.size() - 1)); k.posiciona(float(J.largada) - 6.0 - i * ps, (h * .42) * (1 if i % 2 else -1))      # na pista de ponta a ponta a grade inteira cabe antes da faixa
+		k.prog = -6.0 - i * ps; k.lugar = i + 1; k.evento.connect(_evento); k.cheio.connect(_cheio); karts.append(k)
 		if hum: humanos.insert(0 if ids[i] == Jogo.piloto or rd else humanos.size(), k)
 		if Jogo.modo == "batalha": k.poe_vidas(3)
 	eu = humanos[0]

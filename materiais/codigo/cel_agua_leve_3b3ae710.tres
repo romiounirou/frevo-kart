@@ -1,10 +1,10 @@
 [gd_resource type="ShaderMaterial" format=3]
 
-[ext_resource type="Shader" path="res://shaders/agua_leve.gdshader" id="1_lfam7"]
+[ext_resource type="Shader" path="res://shaders/agua_leve.gdshader" id="1_tbdux"]
 
 [resource]
 render_priority = 0
-shader = ExtResource("1_lfam7")
+shader = ExtResource("1_tbdux")
 shader_parameter/raso = null
 shader_parameter/fundo = null
 shader_parameter/onda = null

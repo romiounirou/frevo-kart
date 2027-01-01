@@ -90,10 +90,32 @@ def ruas(cid, area, bairros):
     nomes = sorted({e[4] for e in E if e[4]}); ni = {n: i + 1 for i, n in enumerate(nomes)}
     return dict(N=N, E=E, idx=idx, eb=eb, dentro=dentro, olinda=olinda, nomes=nomes, ni=ni, bairros=bn, meio=meio)
 
+def ramos(a, b, serve):
+    """Trechos que não fazem parte de volta nenhuma: tirando um deles, um pedaço da cidade se solta do resto. Busca em profundidade, sem recursão."""
+    viz = collections.defaultdict(list); r = np.zeros(len(a), bool)
+    for j in np.flatnonzero(serve):
+        if a[j] != b[j]: viz[a[j]].append((b[j], j)); viz[b[j]].append((a[j], j))
+    ordem = {}; baixo = {}
+    for ini in list(viz):
+        if ini in ordem: continue
+        ordem[ini] = baixo[ini] = len(ordem); pilha = [(ini, -1, iter(viz[ini]))]
+        while pilha:
+            v, veio, it = pilha[-1]; w = next(it, None)
+            if w is None:
+                pilha.pop()
+                if pilha:
+                    u = pilha[-1][0]; baixo[u] = min(baixo[u], baixo[v])
+                    if baixo[v] > ordem[u]: r[veio] = True
+            elif w[1] != veio:
+                if w[0] in ordem: baixo[v] = min(baixo[v], ordem[w[0]])
+                else: ordem[w[0]] = baixo[w[0]] = len(ordem); pilha.append((w[0], w[1], iter(viz[w[0]])))
+    return r
+
 def grava_ruas(R):
     N, E, idx = R['N'], R['E'], R['idx']; q = lambda a: np.round(np.asarray(a) * 8) / 8      # oitavos de metro: o bastante, e comprime bem
     ini = np.r_[0, np.cumsum([len(e[2]) for e in E])]; V = np.concatenate([e[2] for e in E])
     cls = np.array([e[3] for e in E], 'u1'); flg = np.array([e[5] | (8 if d else 0) | (16 if o else 0) for e, d, o in zip(E, R['dentro'], R['olinda'])], 'u1')
+    ra = ramos([idx[e[0]] for e in E], [idx[e[1]] for e in E], (cls < CORRE)); flg = flg | (ra * 32).astype('u1'); diz('trechos fora de qualquer volta:', int((ra & R['dentro']).sum()), 'de', int(((cls < CORRE) & R['dentro']).sum()))
     S = {'nos': q(N).astype('<f4').tobytes(), 'vertices': q(V).astype('<f4').tobytes(), 'trecho_ini': ini.astype('<i4').tobytes(), 'trecho_a': np.array([idx[e[0]] for e in E], '<i4').tobytes(), 'trecho_b': np.array([idx[e[1]] for e in E], '<i4').tobytes(),
          'trecho_nome': np.array([R['ni'].get(e[4], 0) for e in E], '<i4').tobytes(), 'trecho_bairro': R['eb'].astype('u1').tobytes(), 'trecho_classe': cls.tobytes(), 'trecho_marca': flg.tobytes()}
     # procura: uma linha por rua e bairro, com o trecho mais comprido dela como porta de entrada; numa avenida de quilômetros, o que está no meio dela
@@ -143,13 +165,35 @@ def chao(area):
         if k != 'agua': u = u.difference(antes)
         U[k] = u; antes = shapely.union_all([antes, u]); diz('chão', k, len(partes(u)), 'pedaços', round(u.area / 1e6, 2), 'km2')
     return U
+def _ajusta(t):
+    """em cada ponto, um plano (ou uma superfície curva) que passa pelo chão em volta: o que fica acima dele, telhado ou árvore, pesa pouco"""
+    V, M, r, peso, tau, esc, curvo, vezes, passo, i0, i1 = t; yy, xx = np.mgrid[-r:r + 1, -r:r + 1]; xx = xx.ravel(); yy = yy.ravel(); w0 = np.exp(-(xx ** 2 + yy ** 2) / (2 * peso ** 2))
+    A = np.stack([np.ones(xx.size), xx, yy] + ([xx ** 2, xx * yy, yy ** 2] if curvo else []), 1).astype('f8'); reg = np.diag([1e-4, .02, .02] + ([.02] * 3 if curvo else []))
+    I, J = np.meshgrid(np.arange(i0, i1, passo) + r, np.arange(0, V.shape[1] - 2 * r, passo) + r, indexing='ij'); fo = I.shape; I = I.ravel()[:, None] + yy; J = J.ravel()[:, None] + xx
+    v = V[I, J].astype('f8'); m = M[I, J] * w0; w = m; med = (v * m).sum(1) / np.maximum(m.sum(1), 1e-9); v = v - med[:, None]
+    for _ in range(vezes):
+        N = np.einsum('ni,ia,ib->nab', w, A, A, optimize=True) + reg; c = np.linalg.solve(N, np.einsum('ni,ia,ni->na', w, A, v, optimize=True)[..., None])[..., 0]; e = v - c @ A.T; w = m * np.where(e > 0, tau / (1 + np.maximum(e, 0) / esc), 1.)
+    return (c[:, 0] + med).reshape(fo)
+def medido(h, x0, z0, rs):
+    """a altura da rua medida nas fotos de Olinda (tools/ladeira_se.py) manda no terreno: a diferença se desfaz entre 90 e 420 m da rua"""
+    J = json.load(open(f'{DEST}/dados/pista_ladeira_se.json')); lo, la = -34.8510, -8.0165      # origem da pista, em tools/rotas.py
+    P = np.c_[((lo + np.array(J['x']) / (111320 * math.cos(math.radians(la)))) - O[0]) * KX, -((la - np.array(J['z']) / 110574) - O[1]) * KY]; y = np.array(J['y']); from scipy.ndimage import map_coordinates
+    am = lambda a: map_coordinates(a, [(P[:, 1] - z0) / rs - .5, (P[:, 0] - x0) / rs - .5], order=1, mode='nearest'); antes = am(h) - y
+    i0, i1, j0, j1 = [int(v) for v in ((P[:, 1].min() - 450 - z0) / rs, (P[:, 1].max() + 450 - z0) / rs, (P[:, 0].min() - 450 - x0) / rs, (P[:, 0].max() + 450 - x0) / rs)]; X, Z = np.meshgrid(x0 + (np.arange(j0, j1) + .5) * rs, z0 + (np.arange(i0, i1) + .5) * rs)
+    d2 = (X[..., None] - P[::3, 0]) ** 2 + (Z[..., None] - P[::3, 1]) ** 2; w = 1 / (d2 + 15. ** 2) ** 1.6; t = np.clip((np.sqrt(d2.min(-1)) - 90) / 330, 0, 1)
+    for _ in range(4): h[i0:i1, j0:j1] += (w * (y - am(h))[::3]).sum(-1) / w.sum(-1) * (1 - t * t * (3 - 2 * t))
+    d = am(h) - y; diz(f'altura contra a medida em Olinda: {np.sqrt((antes ** 2).mean()):.1f} m de desvio antes, {np.sqrt((d ** 2).mean()):.1f} m depois'); return h
 def relevo(agua):
-    """o terreno nu de tools/14_cidade_fontes.py, achatado na planície e rebaixado perto da água"""
+    """O terreno, a partir da superfície sem casas nem copas (nu.npy). No morro, a superfície curva que melhor acompanha o chão, para a ladeira não perder altura nem inclinação; na planície, onde o radar se confunde com os prédios, uma média larga."""
     from scipy.ndimage import gaussian_filter, percentile_filter, distance_transform_edt
-    nu = np.load(f'{RAW}/nu.npy').astype('f4'); x0, z0, rs = -12000, -14400, 30.
-    faixa = gaussian_filter(percentile_filter(nu, 92, size=13) - percentile_filter(nu, 8, size=13), 3); w = np.clip((faixa - 7) / 12, 0, 1); w = w * w * (3 - 2 * w); plano = 2.2 + .45 * np.maximum(gaussian_filter(nu, 6) - 2.5, 0); h = plano * (1 - w) + np.maximum(nu, 2.2) * w
-    xs = x0 + (np.arange(nu.shape[1]) + .5) * rs; zs = z0 + (np.arange(nu.shape[0]) + .5) * rs; X, Z = np.meshgrid(xs, zs); g = shapely.union_all([p for p in partes(agua) if p.area > 1500]); shapely.prepare(g); m = shapely.contains_xy(g, X, Z); d = distance_transform_edt(~m) * rs
-    h = np.minimum(h, 2.2 + .085 * np.maximum(d - 25, 0)); h = gaussian_filter(h, .7); h = np.maximum(h, 2.2); diz('relevo', h.shape, 'percentis', np.percentile(h, [10, 50, 90, 99]).round(1)); return h, (x0, z0, rs)
+    sm = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); nu = np.load(f'{RAW}/nu.npy').astype('f4'); x0, z0, rs = -12000, -14400, 30.
+    xs = x0 + (np.arange(nu.shape[1]) + .5) * rs; zs = z0 + (np.arange(nu.shape[0]) + .5) * rs; X, Z = np.meshgrid(xs, zs); g = shapely.union_all([p for p in partes(agua) if p.area > 1500]); shapely.prepare(g); m = shapely.contains_xy(g, X, Z)
+    r = 2; V = np.pad(nu, r, mode='edge'); M = np.maximum(np.pad((~m).astype('f4'), r, mode='edge'), 1e-4)
+    with mp.Pool(4) as P: morro = np.concatenate(P.map(_ajusta, [(V, M, r, 1.2, .2, 1.2, True, 10, 1, i, min(i + 24, nu.shape[0])) for i in range(0, nu.shape[0], 24)], chunksize=2))
+    baixo = gaussian_filter(percentile_filter(nu, 30, size=5), 1.6); w = sm(6, 15, gaussian_filter(percentile_filter(baixo, 92, size=13) - percentile_filter(baixo, 8, size=13), 3)); u = (1 - w) * ~m + 1e-3; plano = gaussian_filter(baixo * u, 4) / gaussian_filter(u, 4); h = plano * (1 - w) + morro * w
+    # perto do mar e dos rios da planície a terra baixa até a margem; no morro a água corre na altura em que está o vale
+    d, (pi, pj) = distance_transform_edt(~m, return_indices=True); nv = gaussian_filter(baixo, 1.5)[pi, pj]; t = sm(4.5, 9, nv); h = np.minimum(h, 2.2 + (nv + .5 - 2.2) * t + (.085 + .4 * t) * np.maximum(d * rs - 25, 0)); h = np.maximum(gaussian_filter(h, .45), 2.2)
+    h = np.maximum(medido(h, x0, z0, rs), 2.2); diz('relevo', h.shape, 'percentis', np.percentile(h, [10, 50, 90, 99]).round(1)); return h.astype('f4'), (x0, z0, rs)
 
 TIPO = dict(church=1, chapel=1, cathedral=1, religious=1, temple=1, school=2, university=2, college=2, kindergarten=2, warehouse=3, industrial=3, hangar=3, factory=3, hospital=4, clinic=4, public=4, government=4, civic=4, stadium=5, grandstand=5, roof=6, carport=6)
 def _prepara(a):

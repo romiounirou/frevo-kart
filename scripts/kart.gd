@@ -328,6 +328,12 @@ func passo(dt: float, livre: bool) -> void:
 		else: vel *= 1.0 - .55 * dt
 		if imp > 8.0: der = 0; carga = 0.0
 		mov = lerp_angle(mov, ty, .45); yaw = lerp_angle(yaw, ty, clampf(6.0 * dt, 0, 1))
+	if not solto and not pista.fechado and (s < 1.4 or s > pista.L - 1.4):      # as pontas da pista aberta: barreira de lado a lado
+		var td := pista.direcao(s); var fora_ := (p - pista.ponto(0.0 if s < 1.4 else pista.L)).dot(td) * (-1.0 if s < 1.4 else 1.0) + 1.4
+		if fora_ > 0.0:
+			var sn := -1.0 if s < 1.4 else 1.0; p -= td * sn * fora_; var bate := frente(mov).dot(td) * sn * vel
+			if bate > 2.5: evento.emit(self, "parede"); emp -= td * sn * minf(bate * .28, 4.0); vel *= clampf(1.0 - bate / 26.0, .1, 1.0)
+			elif bate > 0.0: vel *= 1.0 - minf(1.0, 4.0 * dt)
 	contramao = contramao + dt if not solto and vel > 4.0 and frente(yaw).dot(pista.dir[idx]) < -.35 else 0.0
 	# --- altura e saltos ---
 	var chao := q.y if solto else q.z + (.15 if fora else 0.0); var gv := (chao - _chao_ant) / dt; _chao_ant = chao; gv = clampf(gv, -14, 14)

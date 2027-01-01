@@ -181,6 +181,9 @@ func _des_volta(k: Control) -> void:
 			var p := v[i - 1].lerp(v[i], s / maxf(d, .01)); var g := 17.0 if j == 0 else w * .7 + 2.0; Des.disco(k, p, g + 3.0, Des.TINTA); Des.disco(k, p, g + .5, vez[j] if j else Color.WHITE)
 			if j == 0: Des.disco(k, p, g - 2.0, Des.AZUL); Des.rosto(k, Jogo.piloto, Rect2(p - Vector2(16, 17), Vector2(32, 32)), Color.WHITE, 0.0)
 			break
+	if volta[0].distance_to(volta[-1]) > 1.0:      # de ponta a ponta: a bandeira da chegada
+		var p := v[-1]; var g := clampf(w * .62 + 4.0, 9.0, 15.0); Des.disco(k, p, g + 4.0, Des.TINTA); Des.disco(k, p, g + 1.5, Color.WHITE); var q := g * .62
+		for i in 3: for j in 3: if (i + j) % 2 == 0: k.draw_rect(Rect2(p + Vector2(i - 1.5, j - 1.5) * q, Vector2(q, q)), Des.TINTA)
 	if largada != Vector2.INF:
 		var p := na_tela(largada) + Vector2(0, -4.0 - absf(sin(_t * 3.0)) * 5.0)
 		for q in [[3.0, Des.TINTA], [0.0, Des.VERM]]: var g: float = q[0]; k.draw_colored_polygon(PackedVector2Array([p + Vector2(0, g * 1.6), p + Vector2(-9.5 - g, -17), p + Vector2(9.5 + g, -17)]), q[1]); Des.disco(k, p + Vector2(0, -21), 12.0 + g, q[1])
@@ -191,6 +194,15 @@ func _escolhe_nomes() -> void:
 	var l := []; var ja: Array[Rect2] = []; var w := janela(); var f := Des.g(); var cabe := func(r: Rect2) -> bool:
 		for q in ja: if q.intersects(r): return false
 		return true
+	var es := []
+	if escala > .062:      # os pontos famosos vêm primeiro: uma estrela e, se couber, o nome
+		var tam := int(clampf(12.0 + escala * 9.0, 14.0, 21.0))
+		for k: String in _famosos():
+			var m: Dictionary = c.marcos[k]; var q := Vector2(m.x, m.z); if not w.has_point(q): continue
+			var p := na_tela(q); var r := Rect2(p - Vector2(12, 12), Vector2(24, 24)); if not cabe.call(r): continue
+			ja.append(r); es.append([k, q])
+			if escala > .16: var lg := Des.larg(f, m.nome, tam); var rn := Rect2(p.x - lg * .5 - 4, p.y + 12, lg + 8, tam * 1.15); if cabe.call(rn): ja.append(rn); l.append([m.nome, q + Vector2(0, 14.0 + tam * .48) / escala, 0.0, tam, Des.OURO])
+	if es != _estrelas: _estrelas = es; _cam[6].queue_redraw()
 	if escala < .55:
 		var tam := int(clampf(13.0 + escala * 24.0, 14.0, 24.0))
 		for b in _bairros:
@@ -217,7 +229,22 @@ func _escolhe_nomes() -> void:
 			var h := Vector2(absf(cos(a)) * lg + absf(sin(a)) * tam, absf(sin(a)) * lg + absf(cos(a)) * tam); var r := Rect2(na_tela(m) - h * .5, h)
 			if cabe.call(r): ja.append(r); l.append([s, m, a, tam, Des.OURO if nm == _minha and ac else Color.WHITE])
 	if l != _nomes: _nomes = l; _cam[6].queue_redraw()
+var _estrelas := []; var _ordem := []
+## Na ordem do arquivo, que é a de importância: quando duas estrelas caem no mesmo lugar, fica a primeira.
+func _famosos() -> Array:
+	if _ordem.is_empty() and c: _ordem = c.marcos.keys().filter(func(k): return c.marcos[k].nome)
+	return _ordem
+## A estrela debaixo do dedo, ou "".
+func estrela(p: Vector2) -> String:
+	var q := na_tela(p); var m := 24.0; var r := ""
+	for e: Array in _estrelas: var d := na_tela(e[1]).distance_to(q); if d < m: m = d; r = e[0]
+	return r
 func _des_nomes(k: Control) -> void:
+	for e: Array in _estrelas:
+		var p := na_tela(e[1])
+		for z: Array in [[13.5, Color("#0d1c49")], [9.5, Des.OURO]]:
+			var v := PackedVector2Array(); for i in 10: v.append(p + Vector2.from_angle((i - 1) * TAU / 10.0 - PI * .5) * (z[0] * (.47 if i % 2 == 0 else 1.0)))
+			Des.leque(k, p, v, z[1])
 	for e in _nomes: Des.texto(k, Des.g(), na_tela(e[1]) + Vector2(-sin(e[2]), cos(e[2])) * e[3] * .34, e[0], e[3], e[4], {al = 1, ow = 7, giro = e[2], oc = Color("#0d1c49")})
 
 # ---------------------------------------------------------------- dedos, mouse

@@ -40,7 +40,7 @@ def copas():
 
 def relevo():
     import pyproj
-    from scipy.ndimage import gaussian_filter, map_coordinates, percentile_filter
+    from scipy.ndimage import map_coordinates
     xs = np.arange(-12000, 12600, 30.) + 15; zs = np.arange(-14400, 13200, 30.) + 15; X, Z = np.meshgrid(xs, zs); LO = O[0] + X / KX; LA = O[1] - Z / KY; sup = np.zeros(X.shape, 'f4')
     for la, a in (('S09', -9), ('S08', -8)):
         for lo, b in (('W036', -36), ('W035', -35)):
@@ -52,10 +52,8 @@ def relevo():
     al = media(np.load(RAW + 'altura.npy', mmap_mode='r'), 15) / 200.; ux, uy = pyproj.Transformer.from_crs(4326, 32725, always_xy=True).transform(LO.ravel(), LA.ravel())
     predio = map_coordinates(al, [((Y1 - uy) / 30 - .5).reshape(X.shape), ((ux - X0) / 30 - .5).reshape(X.shape)], order=1, mode='constant')
     cx, cy, cp = np.load(RAW + 'copas_ref.npy'); copa = map_coordinates(media(np.load(RAW + 'copas.npy', mmap_mode='r'), 25), [(cy - my(LA)) / cp / 25 - .5, (mx(LO) - cx) / cp / 25 - .5], order=1, mode='nearest')
-    # na planície, onde o envelope de baixo fica a menos de 6 m, quanto da altura de prédio e de copa o radar enxerga?
-    env = gaussian_filter(percentile_filter(sup, 12, size=9), 2); k = (env < 6) & (sup > -3) & (predio + copa > .5)
-    v = np.linalg.lstsq(np.c_[predio[k], copa[k], np.ones(k.sum())], (sup - env)[k], rcond=None)[0]
-    nu = gaussian_filter(percentile_filter(sup - np.clip(v[0], 0, 1) * predio - np.clip(v[1], 0, 1) * copa, 30, size=5), 1.6); np.save(RAW + 'nu.npy', nu)
-    diz(f'relevo: o radar enxerga {v[0]:.2f} da altura dos prédios e {v[1]:.2f} da das copas; terreno de {nu.min():.0f} a {nu.max():.0f} m')
+    # o radar enxerga pouco do casario e parte das copas, mais na mata fechada (medido no mapa: na planície, contra o envelope de baixo; no morro, pela borda da mata). O terreno em si sai em 14_cidade.py
+    t = np.clip((copa - 6) / 12, 0, 1); nu = sup - .13 * predio - (.33 + .32 * t * t * (3 - 2 * t)) * copa - .4; np.save(RAW + 'nu.npy', nu.astype('f4'))
+    diz(f'relevo: superfície sem casas nem copas, de {nu.min():.0f} a {nu.max():.0f} m')
 
 for f in sys.argv[1:] or ['alturas', 'copas', 'relevo']: {'alturas': alturas, 'copas': copas, 'relevo': relevo}[f]()

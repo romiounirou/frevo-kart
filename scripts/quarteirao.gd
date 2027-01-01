@@ -54,6 +54,7 @@ func prepara() -> void:
 			if o.nap[i]: t = AGUA
 			elif r.size() and o.c.classe[r[0]] < 9: t = BOCA
 			elif g[1] >= 0 and vv < 1.5: t = COLADA
+			elif g[1] >= 0 and o.casas[g[1]].tipo == 9: t = ABERTO      # diante de um monumento não há muro: há gente
 			else:
 				var ch := o.tipo_chao(o.borda(i, s * (W + 2.4)))
 				if ch == "agua": t = AGUA
@@ -71,7 +72,7 @@ func prepara() -> void:
 		st[q] = e; quem[q] = w; vao[q] = v
 	_postes()
 func tarefas() -> Array:
-	var t := [_beira.bind(0), _beira.bind(1), _fios, _festa, _arvores, _carros, _placas]; var g := {}; var l := {}
+	var t := [_beira.bind(0), _beira.bind(1), _pontas, _fios, _festa, _arvores, _carros, _placas]; var g := {}; var l := {}
 	for k in o.casas: g.get_or_add(Vector2i((k.c / 85.0).floor()), []).append(k)
 	for k in o.longe: l.get_or_add(Vector2i((k.c / 300.0).floor()), []).append(k)
 	for k in g: t.append(_casas.bind(k, g[k]))
@@ -87,6 +88,7 @@ func _casas(k: Vector2i, l: Array) -> void:
 	for q: Obra.Casa in l: _casa(q, m, fa, d)
 	o.guarda(m)
 func _casa(k: Obra.Casa, m: Molde, fa: Fachadas, d: Dictionary) -> void:
+	if k.tipo == 9: return      # o modelo vem pronto (Obra.cenario)
 	fa.rg.seed = k.id * 31 + 7; m.predio(k.c.x, k.c.y); var p := k.p; var mm := p.size(); var ymin := INF; var y := 0.0; var fr := []
 	for v in p: var h := o.Hp(v); ymin = minf(ymin, h); y += h / mm
 	var melhor := INF; var mf := Vector2.ZERO
@@ -133,29 +135,49 @@ func _chao_longe() -> Array:
 	for x in range(floori(b.position.x / T), ceili(b.end.x / T)): for z in range(floori(b.position.y / T), ceili(b.end.y / T)): if o.perto(Vector2(x + .5, z + .5) * T).x < r: v.get_or_add(Vector2i(floori(float(x) / G), floori(float(z) / G)), []).append(Vector2i(x, z))
 	for k in v: t.append(_bloco_longe.bind(k, v[k]))
 	return t
+## Entre verde e cimento, num canto de 64 m: conta quanto de casa há nas quatro células em volta.
+func _verde_longe(k: Vector2i) -> float:
+	var a := 0.0; for d: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, -Vector2i.ONE]: a += o.cobre.get(k + d, 0.0) / 16384.0
+	return ((.30 if o.velho else .15) - a) / .08 + float(absi(hash(k)) % 1000) / 1400.0 - .35
 func _bloco_longe(k: Vector2i, l: Array) -> void:
-	var m := Molde.new(); m.no("chaolonge_%d_%d" % [k.x, k.y]); const T := 64.0; var ag := []; var R := Rect2(Vector2(k) * T * 8.0, Vector2.ONE * T * 8.0); var quadro := Obra.ret(R.grow(1.0))
+	var m := Molde.new(); m.no("chaolonge_%d_%d" % [k.x, k.y]); const T := 64.0; var ag := []; var R := Rect2(Vector2(k) * T * 8.0, Vector2.ONE * T * 8.0); var quadro := Obra.ret(R.grow(1.0)); var faz := []      # [contorno, caixa, material]: ruas e areia, que de longe também aparecem
 	for p: PackedVector2Array in o.aguas: if Obra.caixa(p).intersects(R): for q in Geometry2D.intersect_polygons(p, quadro): ag.append([q, Obra.caixa(q)])
+	for e: Array in o.areias: if e[1].intersects(R): for q in Geometry2D.intersect_polygons(e[0], quadro): faz.append([q, Obra.caixa(q), "areia"])
+	for t in o.c.trechos_em(Rect2(R.position + o.O, R.size).grow(8.0)):
+		if o.c.classe[t] > 8 or o.c.marca[t] & Cidade.PONTE: continue
+		var q := o.c.linha(t); for i in q.size(): q[i] -= o.O
+		for g in Geometry2D.offset_polyline(q, Obra.LR[o.c.classe[t]] * .5 + .6, Geometry2D.JOIN_MITER, Geometry2D.END_BUTT): if not Geometry2D.is_polygon_clockwise(g): faz.append([g, Obra.caixa(g), "asfalto_rua"])
 	for q: Vector2i in l:
 		var x := q.x * T; var z := q.y * T; var rc := Rect2(x, z, T, T); var livres := []; var tem := 0
 		for a in 4: for b in 4: if o._cel.has(Vector2i(q.x * 4 + a, q.y * 4 + b)): tem += 1
 		if tem == 16: continue
 		if tem == 0: livres = [Obra.ret(rc)]
 		else: for a in 4: for b in 4: if not o._cel.has(Vector2i(q.x * 4 + a, q.y * 4 + b)): livres.append(Obra.ret(Rect2(x + a * 16.0, z + b * 16.0, 16.0, 16.0)))
+		var pl := [x, z, T, o.alt(x, z), o.alt(x + T, z), o.alt(x, z + T), o.alt(x + T, z + T)]
 		for e: Array in ag:
 			if not e[1].intersects(rc): continue
 			var nv := []
-			for p: PackedVector2Array in livres: nv.append_array(Obra.tira(p, e[0]))
+			for p: PackedVector2Array in livres: o._riacho(m, p, e[0], pl); nv.append_array(Obra.tira(p, e[0]))
 			livres = nv
-		var pl := [x, z, T, o.alt(x, z), o.alt(x + T, z), o.alt(x, z + T), o.alt(x + T, z + T)]
-		for p: PackedVector2Array in livres: o._chapa(m, "chao_longe", p, pl, -.12, Color.WHITE)
+		for e: Array in faz:
+			if not e[1].intersects(rc): continue
+			var nv := []
+			for p: PackedVector2Array in livres:
+				for g in Geometry2D.intersect_polygons(p, e[0]): o._chapa(m, e[2], g, pl, -.12, Color.WHITE)
+				nv.append_array(Obra.tira(p, e[0]))
+			livres = nv
+		var g := Vector4(_verde_longe(q), _verde_longe(q + Vector2i.RIGHT), _verde_longe(q + Vector2i.DOWN), _verde_longe(q + Vector2i.ONE)); var mi := minf(minf(g.x, g.y), minf(g.z, g.w)); var ma := maxf(maxf(g.x, g.y), maxf(g.z, g.w)); var f := PackedVector2Array() if mi > 0.0 or ma <= 0.0 else Obra._corte(rc, g)
+		for p: PackedVector2Array in livres:
+			if f.is_empty(): o._chapa(m, "chao_longe" if mi > 0.0 else "cimento", p, pl, -.12, Color.WHITE); continue
+			for h in Geometry2D.intersect_polygons(p, f): o._chapa(m, "chao_longe", h, pl, -.12, Color.WHITE)
+			for h in Obra.tira(p, f): o._chapa(m, "cimento", h, pl, -.12, Color.WHITE)
 	o.guarda(m)
 
 # ---------------------------------------------------------------- muros, portões e barreiras
 func _beira(q: int) -> void:
 	var s := -1.0 if q == 0 else 1.0; var m := Molde.new(); var fa := Fachadas.new(m); var d := _sai("beira_%d" % q); var e: PackedByteArray = st[q]; var w: PackedInt32Array = quem[q]; var i0 := 0; var rr := RandomNumberGenerator.new(); rr.seed = 7 + q
-	for i in n: if e[i] != e[i - 1] or w[i] != w[i - 1]: i0 = i; break
-	var i := i0; var ant := -1; var P := func(k: int) -> Vector2: return o.borda(k, s * (o.hw[posmod(k, n)] + Obra.CALC + .30))
+	if not o.aberta: for i in n: if e[i] != e[i - 1] or w[i] != w[i - 1]: i0 = i; break
+	var i := i0; var ant := -1; var P := func(k: int) -> Vector2: return o.borda(k, s * (o.hw[o.vz(k)] + Obra.CALC + .30))
 	while i < i0 + n:
 		var t := e[i % n]; var c := w[i % n]; var j := i + 1
 		while j < i0 + n and e[j % n] == t and (t == BOCA or t == ABERTO or t == AGUA or w[j % n] == c): j += 1
@@ -165,9 +187,9 @@ func _beira(q: int) -> void:
 		elif t != COLADA and not (t == AGUA and o.nap[i % n]): _barreira(i - 1, j, s, q, m, d, rr, 3 if t == BOCA else 2 if t == ABERTO else 1)
 		elif aberta: _barreira(i, j, s, q, m, d, rr, 1)
 		if t == BOCA:      # o muro dobra a esquina
-			for x: Array in [[i, ant], [j, e[j % n]]]:
+			for x: Array in [[i, ant], [j, e[j % n] if not o.aberta or j < n else -1]]:
 				if x[1] != RECUO and x[1] != VAZIO: continue
-				var a: Vector2 = P.call(x[0]); var fim := minf(11.0, maxf(3.0, vao[q][posmod(x[0] + (-1 if x[0] == i else 1), n)] + 1.0)); var b: Vector2 = a + o.NR[posmod(x[0], n)] * s * fim; m.no("muro_%d_%d" % [posmod(x[0], n) / 48, q]); fa.muro(a, b, o.Hp(a), o.Hp(b), 2.3, fa.cor(Fachadas.MURO), 0)
+				var a: Vector2 = P.call(x[0]); var fim := minf(11.0, maxf(3.0, vao[q][o.vz(x[0] + (-1 if x[0] == i else 1))] + 1.0)); var b: Vector2 = a + o.NR[o.vz(x[0])] * s * fim; m.no("muro_%d_%d" % [o.vz(x[0]) / 48, q]); fa.muro(a, b, o.Hp(a), o.Hp(b), 2.3, fa.cor(Fachadas.MURO), 0)
 		ant = t; i = j
 	o.guarda(m)
 func _muro_casa(k: Obra.Casa, i: int, j: int, s: float, q: int, m: Molde, fa: Fachadas, P: Callable, d: Dictionary) -> void:
@@ -177,13 +199,13 @@ func _muro_casa(k: Obra.Casa, i: int, j: int, s: float, q: int, m: Molde, fa: Fa
 	elif k.tipo == 2 or k.tipo == 4: jeito = 0 if r < .6 else 1; h = 2.3
 	elif k.tipo == 3: jeito = 0; h = 2.9
 	elif k.zona == LADEIRA: jeito = [0, 0, 1, 3][int(r * 3.99)]; h = fa.rg.randf_range(1.3, 2.0)
-	var mid := (i + j) / 2; var curvo := false; for x in range(i, j): curvo = curvo or o.kk[posmod(x, n)] > .02
+	var mid := (i + j) / 2; var curvo := false; for x in range(i, j): curvo = curvo or o.kk[o.vz(x)] > .02
 	var seg := maxi(1, roundi((j - i) * 2.0 / (2.2 if curvo else 7.5))); var onde := seg / 2; var gate := 0 if curvo else 1 if fa.acaso() < .55 else 2
 	for x in seg:
 		var a0 := i + (j - i) * x / seg; var b0 := i + (j - i) * (x + 1) / seg; if b0 <= a0: continue
 		var a: Vector2 = P.call(a0); var b: Vector2 = P.call(b0); if s > 0.0: var z := a; a = b; b = z
-		m.no("muro_%d_%d" % [posmod(a0, n) / 48, q]); fa.muro(a, b, o.Hp(a), o.Hp(b), h, c, gate if x == onde else 0, jeito, cg)
-	if torre and j - i > 6 and not curvo: var g := i + 2; var v: float = vao[q][g % n]; if v > 3.6: var p: Vector2 = o.borda(g, s * (o.hw[posmod(g, n)] + Obra.CALC + 1.6)); if o.livre(p, 1.2): fa.guarita(p, o.C[posmod(g, n)], o.Hp(p), c)
+		m.no("muro_%d_%d" % [o.vz(a0) / 48, q]); fa.muro(a, b, o.Hp(a), o.Hp(b), h, c, gate if x == onde else 0, jeito, cg)
+	if torre and j - i > 6 and not curvo: var g := i + 2; var v: float = vao[q][o.vz(g)]; if v > 3.6: var p: Vector2 = o.borda(g, s * (o.hw[o.vz(g)] + Obra.CALC + 1.6)); if o.livre(p, 1.2): fa.guarita(p, o.C[o.vz(g)], o.Hp(p), c)
 	if (k.tipo == 2 or k.tipo == 4) and jeito == 0 and not curvo and j - i > 7: _mural(mid, s, h, m, fa)
 ## Terreno sem casa à vista: muro comprido, às vezes com um mural.
 func _terreno(i: int, j: int, s: float, q: int, m: Molde, fa: Fachadas, P: Callable) -> void:
@@ -192,24 +214,38 @@ func _terreno(i: int, j: int, s: float, q: int, m: Molde, fa: Fachadas, P: Calla
 		var y := mini(j, x + fa.rg.randi_range(7, 14)); if j - y < 3: y = j
 		var c := fa.cor(Fachadas.MURO); var h := fa.rg.randf_range(1.9, 2.5); var z := x; var reto := true
 		while z < y:
-			var u := mini(y, z + (1 if o.kk[posmod(z, n)] > .02 else 3)); var a: Vector2 = P.call(z); var b: Vector2 = P.call(u); if u - z == 1: reto = false
+			var u := mini(y, z + (1 if o.kk[o.vz(z)] > .02 else 3)); var a: Vector2 = P.call(z); var b: Vector2 = P.call(u); if u - z == 1: reto = false
 			if s > 0.0: var t := a; a = b; b = t
-			m.no("muro_%d_%d" % [posmod(z, n) / 48, q]); fa.muro(a, b, o.Hp(a), o.Hp(b), h, c, 0); z = u
+			m.no("muro_%d_%d" % [o.vz(z) / 48, q]); fa.muro(a, b, o.Hp(a), o.Hp(b), h, c, 0); z = u
 		if reto and y - x > 6 and fa.acaso() < .6: _mural((x + y) / 2, s, h, m, fa)
 		x = y
 func _mural(i: int, s: float, h: float, m: Molde, fa: Fachadas) -> void:
-	var j := posmod(i, n); var p := o.borda(j, s * (o.hw[j] + Obra.CALC + .30 - .10)); var v := -o.NR[j] * s; var t: String = fa.um(FRASES); if not Fachadas.letras.has(t): return
+	var j := o.vz(i); var p := o.borda(j, s * (o.hw[j] + Obra.CALC + .30 - .10)); var v := -o.NR[j] * s; var t: String = fa.um(FRASES); if not Fachadas.letras.has(t): return
 	m.T = Transform3D(Basis(Vector3(v.y, 0, -v.x), Vector3.UP, Vector3(v.x, 0, v.y)), Vector3(p.x, o.Hp(p), p.y)); var l: Array = Fachadas.letras[t]; var e := minf(1.0, 7.5 / l[1]); var cs := FITAS.duplicate()
 	for z in 4: m.caixa("tinta", Vector3(0, .32 + z * .10, .012), Vector3(8.5, .09, .012), Color(cs[z]), "Z")
 	m.copia("tinta", l[0], Transform3D(Basis.from_scale(Vector3(e, e, .12)), Vector3(0, minf(h * .5 + .35, 1.45), .0)), fa.cor(FITAS)); m.solta()
+## Dois metros de faixa impressa, com o cano de cima e um pé. Aparece dos dois lados.
+func _pano(m: Molde, A: Vector2, B: Vector2, y0: float, y1: float, u0: float) -> void:
+	var v := (B - A).normalized(); var nn := Vector2(-v.y, v.x) * .05; var u1 := u0 + 2.0 / 12.0; const H := .95
+	m.quad_uv("faixa", Vector3(A.x + nn.x, y0 + .12, A.y + nn.y), Vector3(B.x + nn.x, y1 + .12, B.y + nn.y), Vector3(B.x + nn.x, y1 + H, B.y + nn.y), Vector3(A.x + nn.x, y0 + H, A.y + nn.y), Color.WHITE, Vector2(u0, 1), Vector2(u1, 1), Vector2(u1, 0), Vector2(u0, 0))
+	m.quad_uv("faixa", Vector3(B.x - nn.x, y1 + .12, B.y - nn.y), Vector3(A.x - nn.x, y0 + .12, A.y - nn.y), Vector3(A.x - nn.x, y0 + H, A.y - nn.y), Vector3(B.x - nn.x, y1 + H, B.y - nn.y), Color.WHITE, Vector2(1 - u1, 1), Vector2(1 - u0, 1), Vector2(1 - u0, 0), Vector2(1 - u1, 0))
+	m.tubo("ferro", PackedVector3Array([Vector3(A.x, y0 + H, A.y), Vector3(B.x, y1 + H, B.y)]), .045, Color("#d7dbe0"), 6); m.tubo("ferro", PackedVector3Array([Vector3(A.x, y0 - .1, A.y), Vector3(A.x, y0 + H, A.y)]), .04, Color("#d7dbe0"), 6)
+## As duas pontas da corrida aberta: a barreira atravessa a rua, com a torcida atrás.
+func _pontas() -> void:
+	if not o.aberta: return
+	var m := Molde.new(); var d := _sai("pontas"); var rr := RandomNumberGenerator.new(); rr.seed = 41
+	for e: Array in [[0, -1.0], [n - 1, 1.0]]:
+		var i: int = e[0]; var f: Vector2 = o.D[i] * e[1]; var W := o.hw[i] + Obra.CALC - .18; var k := maxi(4, roundi(W)); m.no("barreira_%d_9" % (i / 48)); var y := o.yt[i] + .05
+		for x in k: var A := o.C[i] + f * .25 + o.NR[i] * (-W + 2.0 * W * x / k); var B := o.C[i] + f * .25 + o.NR[i] * (-W + 2.0 * W * (x + 1) / k); _pano(m, A, B, y, y, (x % 6) * 2.0 / 12.0)
+		for x in int(W * 2.0 / .75):
+			var p := o.C[i] + f * rr.randf_range(1.1, 3.6) + o.NR[i] * (-W + .5 + x * .75)
+			if rr.randf() < .82 and o.livre(p, .45) and o.tipo_chao(p) != "agua": d.publico.append([p.x, o.Hp(p) + .08, p.y, atan2(-f.x, -f.y)])
+	o.guarda(m)
 ## Barreira de evento na boca das ruas, na beira das praças e da água: faixa, canos e a torcida atrás.
 func _barreira(i: int, j: int, s: float, q: int, m: Molde, d: Dictionary, rr: RandomNumberGenerator, gente: int) -> void:
 	for x in range(i, j):
-		var a := posmod(x, n); var b := (a + 1) % n; if o.nap[a] and o.nap[b]: continue
-		var A := o.borda(a, s * (o.hw[a] + Obra.CALC - .18)); var B := o.borda(b, s * (o.hw[b] + Obra.CALC - .18)); var y0 := o.yt[a] + .17; var y1 := o.yt[b] + .17; var v := (B - A).normalized(); var nn := Vector2(-v.y, v.x) * .05; var u0 := posmod(a * 2, 12) / 12.0; var u1 := u0 + 2.0 / 12.0; const H := .95; m.no("barreira_%d_%d" % [a / 48, q])
-		m.quad_uv("faixa", Vector3(A.x + nn.x, y0 + .12, A.y + nn.y), Vector3(B.x + nn.x, y1 + .12, B.y + nn.y), Vector3(B.x + nn.x, y1 + H, B.y + nn.y), Vector3(A.x + nn.x, y0 + H, A.y + nn.y), Color.WHITE, Vector2(u0, 1), Vector2(u1, 1), Vector2(u1, 0), Vector2(u0, 0))
-		m.quad_uv("faixa", Vector3(B.x - nn.x, y1 + .12, B.y - nn.y), Vector3(A.x - nn.x, y0 + .12, A.y - nn.y), Vector3(A.x - nn.x, y0 + H, A.y - nn.y), Vector3(B.x - nn.x, y1 + H, B.y - nn.y), Color.WHITE, Vector2(1 - u1, 1), Vector2(1 - u0, 1), Vector2(1 - u0, 0), Vector2(1 - u1, 0))
-		m.tubo("ferro", PackedVector3Array([Vector3(A.x, y0 + H, A.y), Vector3(B.x, y1 + H, B.y)]), .045, Color("#d7dbe0"), 6); m.tubo("ferro", PackedVector3Array([Vector3(A.x, y0 - .1, A.y), Vector3(A.x, y0 + H, A.y)]), .04, Color("#d7dbe0"), 6)
+		var a := o.vz(x); var b := o.vz(a + 1); if o.nap[a] and o.nap[b] or o.aberta and (x < 0 or b == a): continue
+		var A := o.borda(a, s * (o.hw[a] + Obra.CALC - .18)); var B := o.borda(b, s * (o.hw[b] + Obra.CALC - .18)); m.no("barreira_%d_%d" % [a / 48, q]); _pano(m, A, B, o.yt[a] + .17, o.yt[b] + .17, posmod(a * 2, 12) / 12.0)
 		for z in gente:
 			if rr.randf() < .25: continue
 			var p := A.lerp(B, rr.randf()) + o.NR[a] * s * rr.randf_range(.6, 2.8)
@@ -221,7 +257,7 @@ func _postes() -> void:
 	larga = hm > 5.8; var d := _sai("postes"); var i := 7; var k := 0
 	while i < n - 5:
 		var q := (sp + k) % 2 if larga or o.velho else sp; var s := -1.0 if q == 0 else 1.0; var j := i
-		for v: int in [0, 1, -1, 2, -2, 3, -3]: if not st[q][posmod(i + v, n)] in [BOCA, AGUA]: j = posmod(i + v, n); break
+		for v: int in [0, 1, -1, 2, -2, 3, -3]: if not st[q][o.vz(i + v)] in [BOCA, AGUA]: j = o.vz(i + v); break
 		if not o.nap[j]:
 			var p := o.borda(j, s * (o.hw[j] + Obra.CALC - .45)); d.inst.append(["poste_colonial" if o.velho else "poste", p.x, p.y, o.yt[j] + .16, 1.0, atan2(o.NR[j].y * s, -o.NR[j].x * s)])
 			if not o.velho: postes.append([j, q, Vector3(p.x, o.yt[j] + .16, p.y)])
@@ -230,14 +266,14 @@ func _fios() -> void:
 	var m := Molde.new(); var ult := [null, null]; var rg := RandomNumberGenerator.new(); rg.seed = 5; var preto := Color("#1d1f22"); var linha_ := func(a: Vector3, b: Vector3, sg: float, r: float) -> void:
 		var p := PackedVector3Array(); for t in 7: var u := t / 6.0; p.append(a.lerp(b, u) - Vector3(0, sg * 4.0 * u * (1.0 - u), 0))
 		m.tubo("ferro", p, r, preto, 3)
-	var l := postes.duplicate(); if l.size() > 2: l.append_array([[l[0][0] + n, l[0][1], l[0][2]], [l[1][0] + n, l[1][1], l[1][2]]])
+	var l := postes.duplicate(); if l.size() > 2 and not o.aberta: l.append_array([[l[0][0] + n, l[0][1], l[0][2]], [l[1][0] + n, l[1][1], l[1][2]]])
 	for e: Array in l:
 		var a = ult[e[1]]; ult[e[1]] = e; m.no("fios_%d" % (int(e[0]) % n / 48)); var p: Vector3 = e[2]
 		if a != null and p.distance_to(a[2]) < 64.0:
 			for f: Array in [[7.4, 0.0, .55, .022], [7.05, .10, .7, .022], [6.7, -.06, .85, .022], [5.75, .12, .95, .05], [5.6, .05, 1.15, .035]]: linha_.call(a[2] + Vector3(f[1], f[0], f[1]), p + Vector3(f[1], f[0], f[1]), f[2], f[3])
 		if int(e[0]) >= n: continue
 		for v in 3:      # ligação para as casas, dos dois lados da rua
-			var q: int = e[1] if v else 1 - int(e[1]); var i := posmod(int(e[0]) + rg.randi_range(-5, 5), n); var c: int = quem[q][i]; if c < 0 or not st[q][i] in [COLADA, RECUO] or vao[q][i] > 14.0: continue
+			var q: int = e[1] if v else 1 - int(e[1]); var i := o.vz(int(e[0]) + rg.randi_range(-5, 5)); var c: int = quem[q][i]; if c < 0 or not st[q][i] in [COLADA, RECUO] or vao[q][i] > 14.0: continue
 			var s := -1.0 if q == 0 else 1.0; var b := o.borda(i, s * (o.hw[i] + Obra.CALC + vao[q][i])); var h := minf(o.casas[c].h - .4, 5.6); if q != e[1]: h = maxf(h, 4.6) if o.casas[c].h > 5.0 else h
 			if h < 2.6: continue
 			linha_.call(p + Vector3(0, 6.2, 0), Vector3(b.x, o.Hp(b) + h, b.y), .5, .016)
@@ -253,17 +289,18 @@ func _festa() -> void:
 		for t in N:
 			var a := p[t]; var b := p[t + 1]; var c := (a + b) * .5 - Vector3(0, .58, 0) + Vector3(o.D[i].x, 0, o.D[i].y) * rg.randf_range(-.12, .12); var cor := Color(FITAS[(t + i) % 5]); var nn := (b - a).cross(c - a).normalized()
 			m.saco("bandeirinha").tres(a, c, b, -nn, (b - a).normalized(), cor, Vector2.ZERO, Vector2(.5, 1), Vector2(1, 0))
-	_portico(m); o.guarda(m)
-func _portico(m: Molde) -> void:
-	var w := o.hw[0] + Obra.CALC - .35; var f := Vector3(-o.D[0].x, 0, -o.D[0].y); var x := Vector3(o.NR[0].x, 0, o.NR[0].y); m.no("portico_0"); m.T = Transform3D(Basis(x, Vector3.UP, f), Vector3(o.C[0].x, o.yt[0], o.C[0].y)); var az := Color("#1d4fb8"); var am := Color("#ffd21a")
+	_portico(m, o.il, String(o.receita.get("titulo", "")).to_upper()); if o.aberta: _portico(m, o.ic, "CHEGADA")
+	o.guarda(m)
+func _portico(m: Molde, i: int, t: String) -> void:
+	var w := o.hw[i] + Obra.CALC - .35; var f := Vector3(-o.D[i].x, 0, -o.D[i].y); var x := Vector3(o.NR[i].x, 0, o.NR[i].y); m.no("portico_%d" % i); m.T = Transform3D(Basis(x, Vector3.UP, f), Vector3(o.C[i].x, o.yt[i], o.C[i].y)); var az := Color("#1d4fb8"); var am := Color("#ffd21a")
 	for s: float in [-1.0, 1.0]: for q in 6: m.torno("tecido_pop", PackedVector2Array([Vector2(.42, 0), Vector2(.5, .1), Vector2(.5, 1.05), Vector2(.42, 1.15)]), Vector3(s * w, q * 1.15, 0), Color(FITAS[q % 5]), 16)
 	m.caixa("plastico", Vector3(0, 7.5, 0), Vector3(2.0 * w + 1.6, 1.7, .9), az); m.caixa("plastico", Vector3(0, 6.6, 0), Vector3(2.0 * w + 1.8, .18, 1.1), am); m.caixa("plastico", Vector3(0, 8.4, 0), Vector3(2.0 * w + 1.8, .18, 1.1), am)
-	var t := String(o.receita.get("titulo", "")).to_upper(); if not Fachadas.letras.has(t): t = "LARGADA"
+	if not Fachadas.letras.has(t): t = "LARGADA"
 	if Fachadas.letras.has(t):
 		var l: Array = Fachadas.letras[t]; var e := minf(1.15, (2.0 * w + .6) / l[1])
 		for g: float in [0.0, PI]: m.copia("emissivo_letra", l[0], Transform3D(Basis(Vector3.UP, g) * Basis.from_scale(Vector3(e, e, .8)), Basis(Vector3.UP, g) * Vector3(0, 7.5, .5)), Color.WHITE)
-	var N := int(2.0 * o.hw[0] / .55)
-	for a in N: for b in 3: var u := -o.hw[0] + (a + .5) * 2.0 * o.hw[0] / N; var d := o.hw[0] / N; m.quad("tinta", Vector3(u - d, .062, b * .55 - .53), Vector3(u + d, .062, b * .55 - .53), Vector3(u + d, .062, b * .55 - 1.08), Vector3(u - d, .062, b * .55 - 1.08), Color("#f4f4f4") if (a + b) % 2 else Color("#141414"))
+	var N := int(2.0 * o.hw[i] / .55)
+	for a in N: for b in 3: var u := -o.hw[i] + (a + .5) * 2.0 * o.hw[i] / N; var d := o.hw[i] / N; m.quad("tinta", Vector3(u - d, .062, b * .55 - .53), Vector3(u + d, .062, b * .55 - .53), Vector3(u + d, .062, b * .55 - 1.08), Vector3(u - d, .062, b * .55 - 1.08), Color("#f4f4f4") if (a + b) % 2 else Color("#141414"))
 	m.solta()
 func _placas() -> void:
 	var d := _sai("placas"); var visto := []
@@ -273,7 +310,7 @@ func _placas() -> void:
 			if st[q][i] != BOCA: i += 1; continue
 			var j := i
 			while j < n and st[q][j] == BOCA: j += 1
-			var r := o.na_rua(o.borda((i + j) / 2, s * (o.hw[(i + j) / 2 % n] + Obra.CALC + 2.5)), 1.0); var k := posmod(i - 2, n)
+			var r := o.na_rua(o.borda((i + j) / 2, s * (o.hw[(i + j) / 2 % n] + Obra.CALC + 2.5)), 1.0); var k := o.vz(i - 2)
 			if r.size():
 				var nm := o.c.rua(r[0])
 				if nm != "" and nm != o.c.nomes[o.nome[k]] and not visto.any(func(v): return absi(v[1] - i) < 6 or v[0] == nm and absi(v[1] - i) < 25): visto.append([nm, i]); var p := o.borda(k, s * (o.hw[k] + Obra.CALC - .4)); d.placas.append([nm, p.x, o.yt[k] + .16, p.y, atan2(-o.D[k].x, -o.D[k].y)])
@@ -285,7 +322,7 @@ func _arvores() -> void:
 	for x in range(floori(b.position.x / o.c.tam), floori(b.end.x / o.c.tam) + 1): for z in range(floori(b.position.y / o.c.tam), floori(b.end.y / o.c.tam) + 1):
 		var v := o.c.arvores(Vector2i(x, z))
 		for i in range(0, v.size(), 4):
-			var p := Vector2(v[i], v[i + 1]) - o.O; var q := o.perto(p); var j := int(q.y); var W := o.hw[j] + Obra.CALC; if q.x > Obra.R1 + 30.0 or q.x < W + 7.5 and (j < 9 or j > n - 22): continue      # nada na frente do pórtico e da largada
+			var p := Vector2(v[i], v[i + 1]) - o.O; var q := o.perto(p); var j := int(q.y); var W := o.hw[j] + Obra.CALC; if q.x > Obra.R1 + 30.0 or q.x < W + 7.5 and (_boca(j, o.il) or o.aberta and _boca(j, o.ic)): continue      # nada na frente do pórtico e da largada
 			if q.x < W + 1.1:      # copa por cima da rua: o tronco vai para trás da calçada
 				if q.x < o.hw[j] * .5 or o.nap[j]: continue
 				var la := o.lado(p, j); p = o.borda(j, signf(la) * (W + 1.15))
@@ -299,6 +336,7 @@ func _arvores() -> void:
 		elif alt > 13.0 and z == CHIQUE and r > .93: k = "imperial"; base = 18.7
 		elif alt > 9.5: k = "mangueira"; base = 9.6
 		d.inst.append([k, p.x, p.y, o.Hp(p), clampf(alt / base, .5, 1.75), rg.randf() * TAU])
+func _boca(j: int, i: int) -> bool: var d := j - i if o.aberta else posmod(j - i + n / 2, n) - n / 2; return d > -22 and d < 9
 func _carros() -> void:
 	var d := _sai("carros"); var rg := RandomNumberGenerator.new(); rg.seed = 31; var ja := []; var tr := []
 	for v: Dictionary in o.vias:

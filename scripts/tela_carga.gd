@@ -1,6 +1,7 @@
 extends Control
 ## Tela de carregamento: cartão-postal da pista, traçado real que se completa com o progresso e uma dica.
 var titulo := ""; var sub := ""; var pista := ""; var pediu := ""; var progresso := 0.0
+var primeira := false      # a primeira abertura, em que o aparelho prepara os desenhos: as pistas passam no fundo, e o texto diz quanto falta
 var etapa := ""      # Corra na sua rua: o que está sendo erguido agora
 var _pts := PackedVector2Array(); var _t := 0.0; var _p := 0.0
 const DICAS := ["Segure Espaço numa curva para derrapar e solte quando a faísca mudar de cor.", "Acelere no segundo exato em que o 1 aparece para largar com turbo.", "Nas lombadas, aperte Espaço no ar para ganhar um empurrão.", "A sombrinha de frevo apara qualquer ataque.", "Ao meio-dia o asfalto passa dos 50 graus: pneu quente demais escorrega.", "A sombra dos prédios refresca os pneus e o motor.", "O caldo de cana dá turbo e ainda esfria o motor.", "O toró derruba a temperatura de todo mundo, e a aderência também.", "Moedas aumentam a velocidade máxima.", "Aperte C para trocar a câmera e ver o volante de perto."]
@@ -14,11 +15,22 @@ func _ready() -> void:
 		if j.fechado: _pts.append(_pts[0])
 ## O menu continua vivo por baixo desta tela: sem isto, um Enter ou um Voltar apertado durante a carga ainda valeria lá.
 func _input(e: InputEvent) -> void: if not e is InputEventMouse: get_viewport().set_input_as_handled()
-func _process(d: float) -> void: _t += d; _p = lerpf(_p, progresso, 1.0 - exp(-6.0 * d)); queue_redraw()
+func _process(d: float) -> void:
+	_t += d; _p = lerpf(_p, progresso, 1.0 - exp(-6.0 * d)); queue_redraw(); if primeira: _passa(d)
+## Cartões-postais das pistas, um a cada cinco segundos, cada um sumindo por cima do seguinte.
+var _foto := -1; var _tf := 9.0; var _ordem := []; const TROCA := 5.0
+func _passa(d: float) -> void:
+	_tf += minf(d, .1)
+	if _ordem.is_empty(): _ordem = Array(Jogo.PISTAS).duplicate(); _ordem.shuffle()
+	if _tf >= TROCA: _tf = 0.0; _foto += 1
+	var falta := _t / maxf(progresso, .01) - _t; etapa = "Só nesta primeira vez" + ("" if _t < 4.0 or progresso < .12 else ": falta pouco" if falta < 8.0 else ": faltam uns %d segundos" % (ceili(falta / 10.0) * 10) if falta < 100.0 else ": faltam uns %d minutos" % roundi(falta / 60.0))
 func _draw() -> void:
 	if size.y < 60.0: return
 	var z := size; var k := z.y / 720.0; draw_rect(Rect2(Vector2.ZERO, z), Des.NOITE)
 	if pista == "rua" and Jogo.foto_mapa: Des.foto(self, Jogo.foto_mapa, Rect2(Vector2.ZERO, z), Color.WHITE, 0.0, 1.0 + minf(_t * .012, .10))      # o mapa em que se escolheu a rua continua no fundo
+	elif primeira and _foto >= 0:
+		for j in 2:
+			var i := _foto - 1 + j; var a := 1.0 if j == 0 or _foto == 0 else smoothstep(0.0, .9, _tf); if i >= 0: Des.foto(self, Des.postal(_ordem[i % _ordem.size()]), Rect2(Vector2.ZERO, z), Color(1, 1, 1, a), 0.0, 1.05 + minf((_tf + TROCA * (1 - j)) * .008, .09))
 	elif pista != "": Des.foto(self, Des.postal(pista), Rect2(Vector2.ZERO, z), Color.WHITE, 0.0, 1.05 + minf(_t * .006, .08), Vector2(sin(_t * .1) * .1, 0))
 	else: Des.fitas(self, z, _t, .20)
 	var es := Color(Des.TINTA, .92); var li := Color(Des.TINTA, 0)

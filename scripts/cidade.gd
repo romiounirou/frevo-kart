@@ -22,12 +22,36 @@ var viz_ini := PackedInt32Array(); var viz := PackedInt32Array()      # trechos 
 var nomes: Array = []; var bairros: Array = []; var chaves: Array = []; var procura := PackedInt32Array(); var rotulos := {}
 var _grade := {}      # célula de 128 m -> trechos que passam nela
 const CEL := 128.0
-const MAO := 1; const CONTRA := 2; const PONTE := 4; const DENTRO := 8; const OLINDA := 16      # marcas de cada trecho
+const MAO := 1; const CONTRA := 2; const PONTE := 4; const DENTRO := 8; const OLINDA := 16; const RAMO := 32      # marcas de cada trecho; RAMO: não faz parte de volta nenhuma
 
 func secao(nome: String) -> PackedByteArray:
 	var s: Array = meta.secoes.get(nome, []); if s.is_empty(): return PackedByteArray()
 	var f := FileAccess.open(ARQ, FileAccess.READ); if f == null: return PackedByteArray()
 	f.seek(_base + int(s[0])); return f.get_buffer(int(s[1])).decompress(int(s[2]), FileAccess.COMPRESSION_BROTLI)
+## Os monumentos modelados um a um (tools/15_marcos.py): nome, texto, lugar, contornos e o chão em volta. O modelo está em modelos/marcos/.
+const MARCOS := "res://dados/marcos.json"
+var marcos := {}
+## Os pontos famosos ao longo de um caminho, na ordem em que se passa por eles.
+func famosos(l: PackedVector2Array, perto_ := 75.0) -> Array:
+	var r := []
+	for k: String in marcos:
+		var m: Dictionary = marcos[k]; var p := Vector2(m.x, m.z); if not m.nome or m.raio > 300.0: continue
+		var s := 0.0; var md := INF; var ms := 0.0
+		for i in l.size() - 1:
+			var d := Geometry2D.get_closest_point_to_segment(p, l[i], l[i + 1]).distance_to(p); if d < md: md = d; ms = s
+			s += l[i].distance_to(l[i + 1])
+		if md < m.raio + perto_: r.append([ms, m.nome])
+	r.sort_custom(func(a, b): return a[0] < b[0]); return r.map(func(x): return x[1])
+## Procura também pelo nome do lugar: cada ponto famoso leva à rua em que fica.
+func acha_lugar(texto: String, quantos := 3) -> Array:
+	var q := limpa(texto, true); var q2 := limpa(texto); var r := []; if q2.length() < 2: return r
+	for k: String in marcos:
+		var m: Dictionary = marcos[k]; if not m.nome: continue
+		var ch := " " + limpa(m.nome); var n := 0
+		for x: String in [q, q2]: if ch.contains(" " + x): n = 2 if ch.ends_with(x) else 1
+		if n: var t := rua_de(k); if t >= 0: r.append([-n, r.size(), {"rua": m.nome, "bairro": bairro(t), "t": t, "cidade": municipio(t), "m": 0, "lugar": k}])
+	r.sort(); return r.slice(0, quantos).map(func(x): return x[2])
+func rua_de(k: String) -> int: var m: Dictionary = marcos[k]; var l := perto(Vector2(m.x, m.z), 420.0); return l[0] if l.size() else -1
 func _abre() -> bool:
 	var f := FileAccess.open(ARQ, FileAccess.READ); if f == null or f.get_buffer(4).get_string_from_ascii() != "FKCD": return false
 	var n := f.get_32(); var j = JSON.parse_string(f.get_buffer(n).get_string_from_utf8()); if not j is Dictionary: return false
@@ -48,6 +72,7 @@ func _abre() -> bool:
 	for i in nos.size(): gr[i + 1] += gr[i]
 	viz_ini = gr.duplicate(); viz.resize(q * 2)
 	for i in q: viz[gr[de[i]]] = i; gr[de[i]] += 1; viz[gr[para[i]]] = i; gr[para[i]] += 1
+	var m = JSON.parse_string(FileAccess.get_file_as_string(MARCOS)) if FileAccess.file_exists(MARCOS) else null; if m is Dictionary: marcos = m
 	_abre_quadras(); return true
 func _poe(c: Vector2i, i: int) -> void:
 	var l = _grade.get(c)

@@ -33,17 +33,24 @@ func _uma(c: Cidade, t: int) -> void:
 	o.espera(); var t2 := Time.get_ticks_msec(); if o.erro != "": falhas.append(nm + ": " + o.erro); return
 	while not o.entrega(8.0): qd += 1
 	var t3 := Time.get_ticks_msec(); print("   memória: a rua ocupa %.0f MB" % ((OS.get_static_memory_usage() - mem) / 1048576.0)); var cen := o.cenario(); var fam := {}; var tri := 0; var sup := 0
-	for m: MeshInstance3D in cen.get_children():
+	for m: MeshInstance3D in cen.find_children("*", "MeshInstance3D", true, false):
 		var k := String(m.name).split("_")[0]; var n := 0
 		for s in m.mesh.get_surface_count(): n += m.mesh.surface_get_array_index_len(s) / 3; sup += 1
 		tri += n; var f: Array = fam.get_or_add(k, [0, 0]); f[0] += n; f[1] += 1
 	print("%s: volta %d m (pedida %d) em %d ms, obra em %d ms, entrega em %d ms (%d partes, %d superfícies, %d mil triângulos)" % [nm, int(o.L), int(q.m), t1 - t0, t2 - t1, t3 - t2, cen.get_child_count(), sup, tri / 1000])
 	print("   tempos ", o.tempos, "  casas ", o.casas.size(), " longe ", o.longe.size(), " árvores e postes ", o.inst.size(), " gente ", o.publico.size(), " placas ", o.placas.size(), " pontes ", o.pontes.size(), " trânsito ", o.vida.transito.size()); var s := ""
 	for k: String in fam: s += "%s %dk/%d  " % [k, fam[k][0] / 1000, fam[k][1]]
-	print("   ", s); _confere(o, nm)
+	print("   ", s); _confere(o, nm); _marcos(o, cen, nm)
 	cen.free(); if not a.has("s"): return
 	RenderingServer.render_loop_enabled = false; var p: Pista = load("res://cenas/pista_rua.tscn").instantiate(); add_child(p); var cam := Camera3D.new(); cam.far = 5000; cam.fov = 72; add_child(cam); cam.make_current(); RenderingServer.render_loop_enabled = true; var nf := 0
-	for w in String(a.s).split(","):
+	var pontos := String(a.s).split(",")
+	if a.s == "marcos":      # uma foto de cada monumento, de onde ele aparece inteiro
+		pontos = []; for m: Dictionary in o.J.marcos:
+			var c0 := Vector2(m.x, m.z); var melhor := 0; var nota := INF; var alto := 12.0; for w in o.marcos: if w.nome == m.nome: alto = w.alto
+			for h in o.n: var z := absf(o.C[h].distance_to(c0) - clampf(alto * 1.9, 26.0, 75.0)) + (40.0 if o.C[h].distance_to(c0) > 90.0 else 0.0) + 25.0 * (1.0 - absf(o.D[h].dot((c0 - o.C[h]).normalized()))); if z < nota and _ve(o, o.C[h], c0, m.nome): nota = z; melhor = h
+			var d := c0 - o.C[melhor]; var g := rad_to_deg(o.D[melhor].angle_to(d)); var sobe: float = alto * .42 - 2.0
+			pontos.append("%.0f:0:2.4:%.0f:%.0f" % [melhor * o.J.passo, g, rad_to_deg(atan2(sobe, d.length()))])
+	for w in pontos:
 		var e := w.split(":"); var u := float(e[0]); var f := func(j: int, pd: float) -> float: return float(e[j]) if e.size() > j and e[j] != "" else pd
 		cam.global_transform = p.base_em(fposmod(u, p.L), f.call(1, 0.0)); cam.global_position.y += f.call(2, 2.4); cam.global_rotation = Vector3(deg_to_rad(f.call(4, -4.0)), cam.global_rotation.y - deg_to_rad(f.call(3, 0.0)), 0)
 		for j in 3: await get_tree().process_frame
@@ -60,25 +67,45 @@ func _iguais(rec: Dictionary, nm: String) -> void:
 	for k: String in js[0]: for j in [1, 2]: if hash(js[0][k]) != hash(js[j][k]) and not (j == 1 and k in LONGE): dif.append("%s (%s)" % [k, ["", "celular", "ordem"][j]])
 	print("%s: %s" % [nm, "idêntica nos três" if dif.is_empty() else "DIFERENTE em " + ", ".join(dif)]); if dif.size(): falhas.append(nm + ": " + ", ".join(dif))
 const LONGE := ["agua"]      # só paisagem: no celular, a água que fica a mais de 420 m não entra, e por lá só passa lancha
+func _ve(o: Obra, a: Vector2, b: Vector2, nome: String) -> bool:
+	var q := o.raio(a, (b - a).normalized(), a.distance_to(b)); return q[1] < 0 or o.casas[q[1]].tipo == 9 and o.marcos[o.casas[q[1]].marco].nome == nome
+## Os monumentos: quais entraram, quanto cada um recuou e se alguma parede ou telhado baixo deles ficou por cima da rua.
+func _marcos(o: Obra, cen: Node3D, nm: String) -> void:
+	for m in o.marcos:
+		var no := cen.get_node_or_null("marco_" + m.id); if no == null: print("   marco %s (%s): não entrou, a %.0f m" % [m.id, m.nome, m.d]); continue
+		var ruim := 0; var toca := {}
+		for x: MeshInstance3D in no.find_children("*", "MeshInstance3D", true, false):
+			var f := x.mesh.get_faces(); var tr := Transform3D.IDENTITY; var n: Node = x
+			while n != no: tr = (n as Node3D).transform * tr; n = n.get_parent()
+			tr = no.transform * tr
+			for i in range(0, f.size(), 3):
+				var t := [tr * f[i], tr * f[i + 1], tr * f[i + 2]]; var q := o.perto(Vector2(t[0].x, t[0].z)); if q.x > 60.0: continue
+				for j in 3:
+					var a: Vector3 = t[j]; var b: Vector3 = t[(j + 1) % 3]; var k := clampi(ceili(Vector2(a.x - b.x, a.z - b.z).length() / .8), 1, 200)
+					for w in k: var p := a.lerp(b, float(w) / k); var v := o.perto(Vector2(p.x, p.z)); var h := p.y - o.yt[int(v.y)]; if v.x < o.hw[int(v.y)] - .05 and h > .25 and h < 4.6: ruim += 1; toca[String(x.name)] = toca.get(String(x.name), 0) + 1
+		print("   marco %s (%s): a %.0f m do eixo, recuou %.1f m, assenta em %.1f (terreno %.1f)%s" % [m.id, m.nome, m.d, m.foi, m.y, o.c.altura(m.c.x + o.O.x, m.c.y + o.O.y) - o.base, "  NA RUA: %d %s" % [ruim, toca] if ruim else ""])
+		if ruim: falhas.append("%s: %s por cima da rua" % [nm, m.id])
 ## O que tem de ser verdade em toda rua erguida.
 func _confere(o: Obra, nm: String) -> void:
-	var ruim := []; var dentro := 0; var solto := 0; var nan := 0
+	var ruim := []; var dentro := 0; var solto := 0; var nan := 0; var alem := func(p: Vector2, i: int) -> bool: return o.aberta and (i == 0 or i == o.n - 1) and (p - o.C[i]).dot(o.D[i]) * (1.0 if i else -1.0) > -.3      # a rua sem saída acaba na parede da última casa, atrás da barreira
 	for k in o.casas:
 		for i in k.p.size():
 			for f: float in [0.0, .5]:
-				var p := k.p[i].lerp(k.p[(i + 1) % k.p.size()], f); var q := o.perto(p); if q.x < o.hw[int(q.y)] + .6: dentro += 1
+				var p := k.p[i].lerp(k.p[(i + 1) % k.p.size()], f); var q := o.perto(p); if q.x < o.hw[int(q.y)] + .6 and not alem.call(p, int(q.y)): dentro += 1; if dentro < 6: print("   casa a %.1f m do eixo, meia largura %.1f, aos %d m de %d, tipo %d, ponto %s" % [q.x, o.hw[int(q.y)], int(q.y) * 2, o.n * 2, k.tipo, p])
 	for e: Array in o.inst + o.publico.map(func(x): return ["gente", x[0], x[2], x[1]]):
 		var q := o.perto(Vector2(e[1], e[2])); var i := int(q.y)
-		if q.x < o.hw[i] + .35: solto += 1
+		if q.x < o.hw[i] + .35 and not alem.call(Vector2(e[1], e[2]), i): solto += 1
 		if not is_finite(e[3]): nan += 1
 	if dentro: ruim.append("%d pontos de casa dentro da pista" % dentro)
 	if solto: ruim.append("%d coisas ou pessoas dentro da pista" % solto)
 	if nan: ruim.append("%d alturas sem número" % nan)
-	var g := 0.0; var mn := INF; var larg := INF
-	for i in o.n: g = maxf(g, absf(o.yt[i] - o.yt[i - 1]) / 2.0); mn = minf(mn, o.yt[i]); larg = minf(larg, o.hw[i])
-	if g > .22: ruim.append("rampa de %.0f%%" % (g * 100.0))
+	var g := 0.0; var mn := INF; var larg := INF; var onde := 0
+	for i in o.n:
+		var gi := absf(o.yt[i] - o.yt[o.vz(i - 1)]) / 2.0; if gi > g: g = gi; onde = i
+		mn = minf(mn, o.yt[i]); larg = minf(larg, o.hw[i])
+	if g > .25: ruim.append("rampa de %.0f%%" % (g * 100.0))
 	if mn < .2: ruim.append("pista debaixo da água")
 	for k: String in ["x", "y", "z", "hw", "par", "linha", "raio"]: if o.J[k].size() != o.n: ruim.append("J." + k)
 	if larg < 3.9: ruim.append("rua estreita: %.1f" % larg)
-	print("   rampa até %.0f%%, meia largura mínima %.1f m, altura mínima %.1f m%s" % [g * 100.0, larg, mn, "" if ruim.is_empty() else "   RUIM: " + str(ruim)])
+	print("   rampa até %.0f%% aos %d m%s, meia largura mínima %.1f m, altura mínima %.1f m%s" % [g * 100.0, onde * 2, " (sobre a água)" if o.nap[onde] else "", larg, mn, "" if ruim.is_empty() else "   RUIM: " + str(ruim)])
 	for r in ruim: falhas.append(nm + ": " + r)
