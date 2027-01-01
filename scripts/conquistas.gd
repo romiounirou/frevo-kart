@@ -76,7 +76,8 @@ static func coleciona(ct: String, qual: String) -> void:
 static func corrida(c: Node) -> void:
 	var eu: Kart = c.eu; var modo: String = Jogo.modo
 	if modo in ["passeio", "livre"] or Jogo.args.get("auto", "conta") != "conta": return      # a máquina guiando num teste não ganha conquista, a não ser com --auto=conta
-	soma("corridas"); coleciona("pistas", Jogo.pista); if Jogo.dois: soma("duplas")
+	soma("corridas"); if Jogo.dois: soma("duplas")
+	if Jogo.pista != "rua": coleciona("pistas", Jogo.pista)
 	if c.recorde_novo and modo == "tempo" and Jogo.tinha_recorde: soma("recordes")
 	if not Jogo.dois and eu.lugar == 1 and not eu.fora_jogo and c.karts.size() > 1:
 		soma("vitorias"); if Jogo.classe == 3: soma("vitoria_300")

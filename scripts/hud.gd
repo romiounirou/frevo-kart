@@ -450,7 +450,9 @@ func resultado(T: Array) -> void:
 	if corrida.rd: _fim_rede(v, hb, copa, G); return
 	if copa: b = _botao("Próxima etapa" if Jogo.copa_etapa < Jogo.copa_pistas().size() - 1 else "Ver o pódio", _segue)
 	else: b = _botao("Correr de novo", func(): Jogo.ir_corrida())
-	hb.add_child(b); hb.add_child(_botao("Menu", func(): Jogo.ir_menu())); b.grab_focus(); _novidades(G.get("novos", []), b)
+	hb.add_child(b)
+	if Jogo.na_rua: hb.add_child(_botao("Outra rua", func(): Jogo.no_mapa = true; Jogo.ir_menu()))
+	hb.add_child(_botao("Menu", func(): Jogo.ir_menu())); b.grab_focus(); _novidades(G.get("novos", []), b)
 ## Em rede quem escolhe o que vem depois é o dono da sala.
 var _fr := []                   # [fila de botões, linha de texto, é copa?]
 func _fim_rede(v: VBoxContainer, hb: HBoxContainer, copa: bool, G: Dictionary) -> void:

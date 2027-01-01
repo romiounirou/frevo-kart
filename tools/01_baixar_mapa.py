@@ -1,8 +1,9 @@
-"""Baixa ruas, prédios, água, verde e lugares de Recife/Olinda do Overture Maps (S3 público)."""
+"""Baixa ruas, prédios, água, verde e lugares de Recife/Olinda do Overture Maps (S3 público).
+Uso: python3 tools/01_baixar_mapa.py pasta [--cidade]      --cidade: as duas cidades inteiras, com os limites de município e de bairro, para tools/14_cidade.py"""
 import sys, os, time, pyarrow as pa, pyarrow.dataset as ds, pyarrow.compute as pc, pyarrow.parquet as pq
 from pyarrow import fs
 REL='2026-12-16.0'; out=sys.argv[1]
-B=(-34.965,-8.150,-34.825,-7.985)
+CIDADE='--cidade' in sys.argv; B=(-35.03,-8.165,-34.795,-7.92) if CIDADE else (-34.965,-8.150,-34.825,-7.985)
 kw={}
 p=os.environ.get('HTTPS_PROXY') or os.environ.get('https_proxy')
 if p: kw['proxy_options']=p
@@ -15,6 +16,7 @@ want={
  ('base','land'):['id','names','class','subtype','geometry'],
  ('base','infrastructure'):['id','names','class','subtype','geometry'],
 }
+if CIDADE: want.update({('divisions','division_area'):['id','names','class','subtype','country','region','geometry'],('divisions','division'):['id','names','class','subtype','population','geometry']})
 for (th,ty),cols in want.items():
     f=f'{out}/{ty}.parquet'
     if os.path.exists(f): continue

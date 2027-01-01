@@ -1,0 +1,173 @@
+class_name Cidade extends RefCounted
+## O Recife e Olinda inteiros, lidos de dados/cidade.bin (tools/14_cidade.py): ruas com nome e sentido, prédios com altura, árvores, água, praças e relevo.
+## Serve ao modo Corra na sua rua. Coordenadas em metros: x para leste, z para o sul, origem em meta.origem. Tudo aqui só lê: pode ser usado de qualquer linha de execução depois de carregado.
+const ARQ := "res://dados/cidade.bin"
+const CORRE := 9      # classes de rua abaixo desta servem de pista; as outras (serviço, calçadão, escadaria) só aparecem no cenário
+static var _eu: Cidade
+static var _trava := Mutex.new()
+## A cidade já aberta, ou null se o arquivo não veio. A primeira chamada demora (um segundo no computador): chame fora da linha principal.
+static func eu() -> Cidade:
+	_trava.lock()
+	if _eu == null:
+		var c := Cidade.new(); if c._abre(): _eu = c
+	_trava.unlock(); return _eu
+static func pronta() -> bool: return _eu != null
+static func solta() -> void: _trava.lock(); _eu = null; _trava.unlock()
+
+var meta := {}
+var _base := 0
+var nos := PackedVector2Array(); var vert := PackedVector2Array(); var ini := PackedInt32Array(); var de := PackedInt32Array(); var para := PackedInt32Array()
+var nome_de := PackedInt32Array(); var bairro_de := PackedByteArray(); var classe := PackedByteArray(); var marca := PackedByteArray(); var comp := PackedFloat32Array()
+var viz_ini := PackedInt32Array(); var viz := PackedInt32Array()      # trechos que tocam em cada nó
+var nomes: Array = []; var bairros: Array = []; var chaves: Array = []; var procura := PackedInt32Array(); var rotulos := {}
+var _grade := {}      # célula de 128 m -> trechos que passam nela
+const CEL := 128.0
+const MAO := 1; const CONTRA := 2; const PONTE := 4; const DENTRO := 8; const OLINDA := 16      # marcas de cada trecho
+
+func secao(nome: String) -> PackedByteArray:
+	var s: Array = meta.secoes.get(nome, []); if s.is_empty(): return PackedByteArray()
+	var f := FileAccess.open(ARQ, FileAccess.READ); if f == null: return PackedByteArray()
+	f.seek(_base + int(s[0])); return f.get_buffer(int(s[1])).decompress(int(s[2]), FileAccess.COMPRESSION_BROTLI)
+func _abre() -> bool:
+	var f := FileAccess.open(ARQ, FileAccess.READ); if f == null or f.get_buffer(4).get_string_from_ascii() != "FKCD": return false
+	var n := f.get_32(); var j = JSON.parse_string(f.get_buffer(n).get_string_from_utf8()); if not j is Dictionary: return false
+	meta = j; _base = 8 + n; f.close()
+	nos = secao("nos").to_vector2_array(); vert = secao("vertices").to_vector2_array(); ini = secao("trecho_ini").to_int32_array(); de = secao("trecho_a").to_int32_array(); para = secao("trecho_b").to_int32_array()
+	nome_de = secao("trecho_nome").to_int32_array(); bairro_de = secao("trecho_bairro"); classe = secao("trecho_classe"); marca = secao("trecho_marca"); procura = secao("procura").to_int32_array()
+	var t = JSON.parse_string(secao("textos").get_string_from_utf8()); nomes = t.nomes; bairros = t.bairros; chaves = t.chaves; rotulos = JSON.parse_string(secao("rotulos").get_string_from_utf8())
+	var q := de.size(); comp.resize(q); var gr := PackedInt32Array(); gr.resize(nos.size() + 1)
+	for i in q:
+		var l := 0.0; var p := vert[ini[i]]; var ca := Vector2i((p / CEL).floor()); _poe(ca, i)
+		for k in range(ini[i] + 1, ini[i + 1]):
+			var v := vert[k]; var d := v.distance_to(p); l += d
+			if d > 40.0: for w in range(1, int(d / 40.0) + 1): _passa(ca, p.lerp(v, w * 40.0 / d), i)
+			var cb := Vector2i((v / CEL).floor())
+			if cb != ca: ca = cb; _poe(ca, i)
+			p = v
+		comp[i] = l; gr[de[i] + 1] += 1; gr[para[i] + 1] += 1
+	for i in nos.size(): gr[i + 1] += gr[i]
+	viz_ini = gr.duplicate(); viz.resize(q * 2)
+	for i in q: viz[gr[de[i]]] = i; gr[de[i]] += 1; viz[gr[para[i]]] = i; gr[para[i]] += 1
+	_abre_quadras(); return true
+func _poe(c: Vector2i, i: int) -> void:
+	var l = _grade.get(c)
+	if l == null: l = []; _grade[c] = l
+	if l.is_empty() or l[-1] != i: l.append(i)
+func _passa(ca: Vector2i, p: Vector2, i: int) -> void:
+	var c := Vector2i((p / CEL).floor()); if c != ca: _poe(c, i)
+
+# ---------------------------------------------------------------- ruas
+func linha(t: int) -> PackedVector2Array: return vert.slice(ini[t], ini[t + 1])
+func corre(t: int) -> bool: return classe[t] < CORRE and marca[t] & DENTRO != 0
+func rua(t: int) -> String: return nomes[nome_de[t]]
+func bairro(t: int) -> String: return bairros[bairro_de[t]]
+func municipio(t: int) -> String: return "Olinda" if marca[t] & OLINDA else "Recife"
+func meio(t: int) -> Vector2:
+	var alvo := comp[t] * .5; var p := vert[ini[t]]
+	for k in range(ini[t] + 1, ini[t + 1]):
+		var d := vert[k].distance_to(p); if d >= alvo and d > 0.0: return p.lerp(vert[k], alvo / d)
+		alvo -= d; p = vert[k]
+	return p
+## Trechos que passam num retângulo (pelo índice de células; pode trazer alguns vizinhos a mais).
+func trechos_em(r: Rect2) -> PackedInt32Array:
+	var v := {}; var a := Vector2i((r.position / CEL).floor()); var b := Vector2i((r.end / CEL).floor())
+	for x in range(a.x, b.x + 1): for y in range(a.y, b.y + 1): for i: int in _grade.get(Vector2i(x, y), []): v[i] = true
+	return PackedInt32Array(v.keys())
+## A rua mais perto de um ponto: [trecho, distância, ponto na rua], ou vazio.
+func perto(p: Vector2, raio: float, so_corre := true) -> Array:
+	var m := raio; var r := []
+	for i in trechos_em(Rect2(p - Vector2.ONE * raio, Vector2.ONE * raio * 2.0)):
+		if so_corre and not corre(i): continue
+		for k in range(ini[i], ini[i + 1] - 1):
+			var q := Geometry2D.get_closest_point_to_segment(p, vert[k], vert[k + 1]); var d := q.distance_to(p)
+			if d < m: m = d; r = [i, d, q]
+	return r
+## Sem acento, sem maiúscula e sem sinal: "Av. Boa Viagem" e "av boa viagem" ficam iguais.
+const TROCA := {"á": "a", "à": "a", "â": "a", "ã": "a", "ä": "a", "é": "e", "ê": "e", "è": "e", "í": "i", "ì": "i", "ó": "o", "ô": "o", "õ": "o", "ò": "o", "ú": "u", "ü": "u", "ù": "u", "ç": "c", "ñ": "n"}
+const ABREVIA := {"av": "avenida", "r": "rua", "tv": "travessa", "trav": "travessa", "dr": "doutor", "dra": "doutora", "prof": "professor", "profa": "professora", "gov": "governador", "pca": "praca", "pc": "praca", "eng": "engenheiro", "cel": "coronel", "gal": "general", "cap": "capitao", "des": "desembargador", "pres": "presidente", "sen": "senador", "pe": "padre", "sta": "santa", "sto": "santo", "est": "estrada", "cons": "conselheiro", "alm": "almirante", "mal": "marechal", "ten": "tenente", "dep": "deputado", "mons": "monsenhor"}
+const NUMEROS := ["", "um", "dois", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove", "vinte", "vinte e um", "vinte e dois", "vinte e tres", "vinte e quatro", "vinte e cinco", "vinte e seis", "vinte e sete", "vinte e oito", "vinte e nove", "trinta", "trinta e um"]
+static func limpa(t: String, abre := false) -> String:
+	var s := ""
+	for c in t.to_lower(): s += TROCA.get(c, c if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") else " ")
+	var r := PackedStringArray()
+	for p in s.split(" ", false): r.append(p if not abre else NUMEROS[int(p)] if p.length() < 3 and p.is_valid_int() and int(p) < 32 else ABREVIA.get(p, p))
+	return " ".join(r)
+## Procura por nome. Cada resposta: {rua, bairro, cidade, t, m}; t é o trecho por onde entrar, m os metros de rua naquele bairro.
+func acha(texto: String, quantos := 40) -> Array:
+	var q := limpa(texto, true); var q2 := limpa(texto); if q2.length() < 2: return []
+	var pal := []; var r := []; var jeitos := PackedStringArray([" " + q])      # "17 de agosto" e "dezessete de agosto" acham a mesma rua, escrita de um jeito ou do outro
+	for x: String in [q2, " ".join(Array(q2.split(" ")).map(func(w): return str(NUMEROS.find(w)) if w in NUMEROS else w))]: if not (" " + x) in jeitos: jeitos.append(" " + x)
+	for p in q.split(" ", false): if not p in ["de", "da", "do", "das", "dos", "e"]: pal.append(" " + p)
+	for i in range(0, procura.size(), 5):
+		var ch: String = " " + String(chaves[procura[i]]); var n := 0.0
+		for x in jeitos: if ch.contains(x): n = maxf(n, 4.0 if ch.ends_with(x) else 3.0)
+		if n == 0.0 and ch.contains(q2): n = 1.6
+		if n < 3.0 and pal.size() > 1:      # todas as palavras, em qualquer ordem, inclusive a do bairro e a da cidade; as do nome da rua valem mais
+			var onde: String = " " + String(chaves_bairro[procura[i + 1]]) + (" olinda" if procura[i + 3] else " recife"); var v := 1.0
+			for p: String in pal:
+				if ch.contains(p): v += 1.5 / pal.size()
+				elif onde.contains(p): v += .6 / pal.size()
+				else: v = 0.0; break
+			n = maxf(n, v)
+		if n > 0.0: r.append([n + minf(procura[i + 4], 4000) / 8000.0 - absf(ch.length() - 1.0 - q.length()) * .012, i])
+	r.sort_custom(func(a, b): return a[0] > b[0] if a[0] != b[0] else a[1] < b[1]); var s := []
+	for e in r.slice(0, quantos): var i: int = e[1]; s.append({"rua": nomes[procura[i]], "bairro": bairros[procura[i + 1]], "t": procura[i + 2], "cidade": "Olinda" if procura[i + 3] else "Recife", "m": procura[i + 4]})
+	return s
+var chaves_bairro: Array = []
+
+# ---------------------------------------------------------------- quadras: prédios, árvores e chão
+var _q := {}      # Vector2i -> linha do índice
+var _i := PackedInt32Array(); var tam := 512.0
+var _rx: PackedByteArray; var _rz: PackedByteArray; var _rw: PackedByteArray; var _rl: PackedByteArray; var _ra: PackedByteArray; var _rh: PackedByteArray; var _rt: PackedByteArray
+var _pn: PackedByteArray; var _ph: PackedByteArray; var _pt: PackedByteArray; var _pv: PackedByteArray
+var _av: PackedByteArray; var _ah: PackedByteArray; var _ar: PackedByteArray
+var _cc: PackedByteArray; var _cn: PackedByteArray; var _cv: PackedByteArray
+var _rel: PackedByteArray; var _rel_x := 0.0; var _rel_z := 0.0; var _rel_p := 30.0; var _rel_w := 0; var _rel_h := 0
+var _alt := PackedFloat32Array()
+func _abre_quadras() -> void:
+	for b in bairros: chaves_bairro.append(limpa(b))
+	if not meta.secoes.has("indice"): return
+	tam = meta.tam; _i = secao("indice").to_int32_array(); for k in range(0, _i.size(), 12): _q[Vector2i(_i[k], _i[k + 1])] = k
+	_rx = secao("ret_x"); _rz = secao("ret_z"); _rw = secao("ret_w"); _rl = secao("ret_l"); _ra = secao("ret_ang"); _rh = secao("ret_alt"); _rt = secao("ret_tipo")
+	_pn = secao("pol_n"); _ph = secao("pol_alt"); _pt = secao("pol_tipo"); _pv = secao("pol_v"); _av = secao("arv_v"); _ah = secao("arv_alt"); _ar = secao("arv_raio")
+	_cc = secao("chao_classe"); _cn = secao("chao_n"); _cv = secao("chao_v")
+	var r: Array = meta.relevo; _rel_x = r[0]; _rel_z = r[1]; _rel_p = r[2]; _rel_w = int(r[3]); _rel_h = int(r[4]); var d := secao("relevo"); _alt.resize(_rel_w * _rel_h); var k := 0
+	for j in _rel_h:
+		var v := 0
+		for i in _rel_w: v += d.decode_s16(k * 2); _alt[k] = v * .1; k += 1
+## Altura do terreno (m); a planície fica em 2,2 e a água em zero.
+func altura(x: float, z: float) -> float:
+	var u := (x - _rel_x) / _rel_p - .5; var v := (z - _rel_z) / _rel_p - .5; var i := clampi(int(floorf(u)), 0, _rel_w - 2); var j := clampi(int(floorf(v)), 0, _rel_h - 2); u = clampf(u - i, 0.0, 1.0); v = clampf(v - j, 0.0, 1.0); var k := j * _rel_w + i
+	return lerpf(lerpf(_alt[k], _alt[k + 1], u), lerpf(_alt[k + _rel_w], _alt[k + _rel_w + 1], u), v)
+func tem_quadra(q: Vector2i) -> bool: return _q.has(q)
+## Prédios de uma quadra: [contorno (horário visto de cima), altura, tipo, número próprio]. tipo: 0 comum, 1 igreja, 2 escola, 3 galpão, 4 público, 5 estádio, 6 cobertura.
+func predios(q: Vector2i) -> Array:
+	var k: int = _q.get(q, -1); var s := []; if k < 0: return s
+	var ox := q.x * tam - 64.0; var oz := q.y * tam - 64.0
+	for i in range(_i[k + 2], _i[k + 2] + _i[k + 3]):
+		var c := Vector2(ox + _rx.decode_u16(i * 2) / 32.0, oz + _rz.decode_u16(i * 2) / 32.0); var e := Vector2.from_angle(_ra[i] / 255.0 * PI * .5); var f := Vector2(-e.y, e.x); e *= _rw[i] * .125; f *= _rl[i] * .125
+		s.append([PackedVector2Array([c - e - f, c + e - f, c + e + f, c - e + f]), _rh[i] * .5, _rt[i], i])
+	var v := _i[k + 6]; var px := q.x * tam - 512.0; var pz := q.y * tam - 512.0
+	for i in range(_i[k + 4], _i[k + 4] + _i[k + 5]):
+		var n := _pn.decode_u16(i * 2); var p := PackedVector2Array(); p.resize(n)
+		for j in n: p[j] = Vector2(px + _pv.decode_u16((v + j) * 4) / 32.0, pz + _pv.decode_u16((v + j) * 4 + 2) / 32.0)
+		v += n; if Geometry2D.is_polygon_clockwise(p): p.reverse()
+		s.append([p, _ph[i] * .5, _pt[i], 1000000 + i])
+	return s
+## Árvores de uma quadra, em grupos de quatro números: x, z, altura, raio da copa.
+func arvores(q: Vector2i) -> PackedFloat32Array:
+	var k: int = _q.get(q, -1); var s := PackedFloat32Array(); if k < 0: return s
+	var a := _i[k + 7]; var n := _i[k + 8]; s.resize(n * 4)
+	for i in n: s[i * 4] = q.x * tam + _av.decode_u16((a + i) * 4) / 16.0; s[i * 4 + 1] = q.y * tam + _av.decode_u16((a + i) * 4 + 2) / 16.0; s[i * 4 + 2] = _ah[a + i] * .25; s[i * 4 + 3] = _ar[a + i] * .1
+	return s
+## Água, campo, praça, mangue, areia, verde e cemitério: [classe, contorno simples]. Não se sobrepõem.
+func chao(q: Vector2i) -> Array:
+	var k: int = _q.get(q, -1); var s := []; if k < 0: return s
+	var v := _i[k + 11]
+	for i in range(_i[k + 9], _i[k + 9] + _i[k + 10]):
+		var n := _cn.decode_u16(i * 2); var p := PackedVector2Array(); p.resize(n)
+		for j in n: p[j] = Vector2(q.x * tam + _cv.decode_u16((v + j) * 4) / 16.0, q.y * tam + _cv.decode_u16((v + j) * 4 + 2) / 16.0)
+		v += n; s.append([meta.chao[_cc[i]], p])
+	return s
+func geo(p: Vector2) -> Vector2: return Vector2(float(meta.origem[0]) + p.x / float(meta.kx), float(meta.origem[1]) - p.y / float(meta.ky))
+func local(lon: float, lat: float) -> Vector2: return Vector2((lon - float(meta.origem[0])) * float(meta.kx), -(lat - float(meta.origem[1])) * float(meta.ky))

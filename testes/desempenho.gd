@@ -63,6 +63,7 @@ func _cpu(c) -> void:
 	print("motor: process %.2f ms, physics %.2f ms (pior quadro)" % [P[Performance.TIME_PROCESS] * 1000.0, P[Performance.TIME_PHYSICS_PROCESS] * 1000.0]); print("nós na cena: ", c.find_children("*", "", true, false).size())
 func _ready() -> void:
 	await get_tree().process_frame; get_tree().current_scene = null; var A: Dictionary = Jogo.args.duplicate(); Jogo.pista = A.get("ver", "olinda"); Jogo.args = {"auto": "1", "pista": Jogo.pista}; if A.has("toque"): Jogo.args["toque"] = "1"
+	for k in ["rua", "traco"]: if A.has(k): Jogo.args[k] = A[k]      # com --ver=rua, qual delas
 	if A.has("movel"): Jogo.args["movel"] = "1"; Engine.physics_ticks_per_second = 60; seed(3)
 	get_tree().change_scene_to_file("res://cenas/corrida.tscn"); var c = null
 	while c == null or c.get("karts") == null or c.karts.size() < 8: await get_tree().process_frame; c = get_tree().current_scene

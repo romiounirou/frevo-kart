@@ -30,6 +30,7 @@ func seg() -> float: return (Time.get_ticks_msec() - t_ini) / 1000.0
 func evento(x: String) -> void: d.eventos.append([snappedf(seg(), .01), x]); print("%s %.1f s: %s" % [a.get("nome", a.papel), seg(), x])
 func _dono() -> void:
 	Jogo.modo = a.get("modo", "rapida"); Jogo.pista = a.get("corre", "santo_amaro"); Jogo.classe = int(a.get("moto", "2")); Jogo.copa_qual = int(a.get("copa", "0"))
+	if a.has("rua"): Jogo.pista = "rua"; Jogo.receita = TelaRua.por_nome(String(a.rua).replace("_", " "), int(a.get("traco", "0"))); evento("rua: %s, %d trechos" % [Jogo.receita.titulo, Jogo.receita.arcos.size()])      # --rua=rua_do_futuro: a sala corre numa rua escolhida no mapa da cidade
 	evento("sala aberta na porta %d" % Rede.porta if Rede.abre(int(a.get("porta", str(Rede.PORTA))), a.has("anuncia")) else "não abriu: " + Rede.ultimo); Rede.ajusta({"maquina": a.get("maquina", "1") == "1"}); _escreve_codigo()
 	if a.has("congela_sala"): await get_tree().create_timer(.5).timeout; _congela(float(a.congela_sala))      # foi mandar o convite
 	while Rede.gente.size() < int(a.get("quantos", "2")) or not Rede.todos_prontos(): await get_tree().process_frame; if seg() > 60.0: evento("ninguém veio"); fim(); return
@@ -113,6 +114,10 @@ func _volante(r: CorridaRede, dt: float) -> void:
 	if _solta == 0 or not r._avisou or Rede.t0 == INF or not Rede._dentro or Rede.resgate or c.eu.remoto or r.tj < .5: _tsolta = 0.0; return
 	_tsolta += dt; if _tsolta < .3: return
 	evento("a máquina não largou o volante" if c.eu.auto else "o volante é meu"); _solta = 0; Jogo.args["auto"] = "conta"; c.eu.auto = true
+## A rua erguida em cada aparelho tem de ser a mesma, do chão às caixas: aqui vai a soma de tudo o que a corrida usa.
+func _marca_da_rua() -> Array:
+	if Jogo.pista != "rua": return []
+	var J: Dictionary = Jogo.obra.J; var k := J.keys(); k.sort(); return [Jogo.receita.titulo, snappedf(J.comprimento, .01), k.map(func(x): return [x, hash(J[x])])]
 var _tdiz := 8.0
 func _process(_d: float) -> void:
 	if _tom_calado(): _tdiz = seg() + 5.0; evento("entrando há muito: fio %d, internet %s, por apresentar %s" % [Rede._tom.get_connection_status(), Rede._tom.na_internet(), multiplayer.get_authenticating_peers()])
@@ -126,7 +131,7 @@ func _process(_d: float) -> void:
 	if r == null: return
 	if r.c != c:
 		if _rd and _rd.T.size() and not visto.has("T"): _anota(_rd); fechou += 1      # com pressa, o placar e a corrida seguinte chegam juntos
-		_rd = r; c = r.c; visto = {}; _montou = seg(); evento("rua montada, %d karts" % c.karts.size()); d.ruas.append([Jogo.pista, Rede.pediu]); if a.has("metros"): c.total = float(a.metros)
+		_rd = r; c = r.c; visto = {}; _montou = seg(); evento("rua montada, %d karts" % c.karts.size()); d.ruas.append([Jogo.pista, Rede.pediu] + _marca_da_rua()); if a.has("metros"): c.total = float(a.metros)
 		if a.has("trava") and fechou == 0: evento("travou"); OS.delay_msec(int(float(a.trava) * 1000.0)); evento("destravou")      # o aparelho que leva uma eternidade montando a rua
 		if a.has("some"): evento("sumiu com a rua carregando"); grava(); OS.kill(OS.get_process_id())
 		if a.has("vez"): c.vez_elim = float(a.vez); c.dura = float(a.vez)
@@ -226,9 +231,22 @@ func _na_sala() -> void:
 			s.aperta("piloto", Vector2.ZERO); var p := await _espera("TelaPilotos") as TelaPilotos; if p == null: return
 			await _quadros(6); p._troca(p._ids.find(a.get("quem", "mel"))); await _quadros(4); p._confirma(); s = await _espera("TelaSala") as TelaSala; if s == null: return
 		await _quadros(10); s.aperta("ok", Vector2.ZERO); evento("pronto, de %s" % Rede.gente[Rede.eu()].piloto); return
+	if a.has("mapa") and fechou == 0: s = await _pelo_mapa(s); if s == null: return
 	while Rede.gente.size() < int(a.get("quantos", "2")) or not Rede.todos_prontos(): await get_tree().process_frame; if seg() > 80.0: evento("ninguém confirmou"); fim(); return
 	evento("todos prontos: " + ", ".join(Rede.gente.values().map(func(g): return "%s de %s" % [g.nome, g.piloto]))); s.aperta("ok", Vector2.ZERO)
 	if s.aviso.size(): evento("perguntou à toa: " + s.aviso.titulo); d.avisos.append(s.aviso.titulo)
+## Da sala ao mapa da cidade e de volta: a lista de pistas, o botão verde, a busca digitada e o botão grande.
+func _pelo_mapa(s: TelaSala) -> TelaSala:
+	var r := s._r_linha(1); s.aperta("pista", r.position + Vector2(250, 20)); var p := await _espera("TelaPistas") as TelaPistas; if p == null: return null
+	await _quadros(6); p.quer_rua.emit(); var m := await _espera("TelaRua") as TelaRua; if m == null: return null
+	while not m.mapa.pronto(): await get_tree().process_frame
+	m.busca.text = String(a.mapa).replace("_", " "); m.busca.text_changed.emit(m.busca.text); var ate := seg() + 20.0
+	while m.lista.is_empty() and seg() < ate: await get_tree().process_frame
+	m.busca.text_submitted.emit(m.busca.text)
+	while m.voltas.is_empty() and seg() < ate: await get_tree().process_frame
+	await _quadros(20); evento("no mapa: %s, %d traçados" % [m.esc.get("rua", "?"), m.voltas.size()]); m._confirma(); s = await _espera("TelaSala") as TelaSala; await _quadros(6)
+	if Rede.sala.pista != "rua": evento("a rua não chegou à sala"); d.avisos.append("a rua não chegou à sala")
+	return s
 func _depois_da_corrida() -> void:
 	if fechou >= etapas: await get_tree().create_timer(1.5 if a.papel == "dono" else 1.0).timeout; fim(); return
 	await get_tree().create_timer(1.5).timeout

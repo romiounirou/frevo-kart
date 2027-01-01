@@ -86,6 +86,9 @@ TUDO = {
     "coladas": "--gente 4 --metros 170 --etapas 4 --limite 150",
     "ruim": "--gente 3 --metros 350 --atraso 80 --treme 30 --perde 3 --movel",
     "ladeira": "--gente 4 --pista ladeira_se --metros 1500 --atraso 40 --treme 15 --perde 1 --limite 260",      # sobe a Sé, salta na quina da Misericórdia e desce: no ar, todos têm de ver o kart no mesmo lugar
+    "rua": "--gente 3 --metros 600 --todos rua=rua_do_futuro --limite 120",      # a rua escolhida no mapa: cada aparelho recebe só os números das esquinas e ergue a sua
+    "rua_volta": "--gente 3 --metros 900 --caso reabre --todos rua=rua_do_amparo_olinda,traco=1 --limite 130",      # o jogo que fechou volta e tem de achar a mesma rua
+    "rua_menu": "--gente 3 --metros 250 --caso menu --todos mapa=rua_do_futuro --etapas 2 --limite 130",      # escolhida pelo mapa, a partir da sala
     "golpes": "--gente 2 --metros 900 --golpes --atraso 60 --treme 20 --perde 2",
     "copa": "--gente 2 --modo copa --metros 250 --etapas 2 --maquina 0",
     "eliminacao": "--gente 2 --modo eliminacao --vez 2.5",
@@ -286,6 +289,9 @@ async def main():
     if "conversa" in a.todos: diz(all(x and (len(x["ouvi"]) >= (1 if a.acesso == "todos" else a.gente - 1)) for x in D), f"todos ouviram as frases uns dos outros ({[sum((x or {}).get('ouvi', {}).values()) for x in D]})")
     if "agora" in a.todos: s = [sum(e[1].startswith("sala ") for e in (x or {"eventos": []})["eventos"]) for x in D]; diz(all(ev(i, "a sala voltou sozinha") for i in range(a.gente)) and sum(s) > a.gente, f"os três se acharam e a sala andou sozinha (salas por onde cada um passou: {s})")
     if "pede=" in a.todos: ru = [(x or {}).get("ruas", []) for x in D]; quer = {e[1][6:] for x in D for e in (x or {"eventos": []})["eventos"] if e[1].startswith("pediu ")}; diz(len({json.dumps(r) for r in ru}) == 1 and len(ru[0]) == a.etapas and all(p in a.todos and q for p, q in ru[0]), f"a pista saiu dos pedidos, a mesma para todos ({ru[0]}; pediram {sorted(quer)})")
+    if "rua=" in a.todos or "mapa=" in a.todos:
+        ru = [(D[i] or {}).get("ruas", []) for i in vivos]; quer = a.todos.split("=")[1].split(",")[0].split("_"); diz(all(ru) and all(r == ru[0] for r in ru) and all(x[0] == "rua" and len(x) > 2 for x in ru[0]), f"a mesma rua, igual em tudo, nos {len(ru)} aparelhos ({[x[2:4] for x in ru[0]] if ru and ru[0] else ru})")
+        diz(bool(ru and ru[0]) and all(p in ru[0][0][2].lower() for p in quer[:3]), "e é a rua que foi pedida")
     if "nuvem:" in a.mexe:
         cod = {(D[i] or {}).get("codigo", "") for i in vivos}; era = open(f"{pasta}/codigo.txt").read().strip(); fim = cod.pop() if len(cod) == 1 else ""; diz(len(fim) == 5 and (fim != era if "esquece" in a.mexe else fim == era), f"o código da sala é um só, e {'mudou, porque o serviço a esqueceu' if 'esquece' in a.mexe else 'continua o mesmo'} ({era}, {fim or cod})")
     if a.caso == "menu": av = [x for i in vivos for x in D[i]["avisos"]]; diz(not av, "o caminho pelos botões funcionou do título ao resultado" + (": " + "; ".join(av) if av else ""))

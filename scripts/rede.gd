@@ -13,7 +13,7 @@ signal falou(q: int, i: int)    # alguém da sala soltou uma das frases de FALAS
 
 const PORTA := Porteiro.PORTA   # a partida
 const PROCURA := 24811          # a pergunta "tem sala aí?"
-const PROTOCOLO := 2            # muda quando as mensagens mudam
+const PROTOCOLO := 3            # muda quando as mensagens mudam
 const MAX := 8
 const PERGUNTA := "FREVOKART?"
 const MODOS := ["rapida", "copa", "eliminacao", "batalha", "moedas"]
@@ -117,9 +117,9 @@ func abre(onde := PORTA, anuncia := true, acesso := "") -> bool:
 	if p == null: ultimo = "Não consegui abrir a sala. Outro programa pode estar usando a porta %d." % onde; return false
 	_poe_segredo(_novo_segredo()); papel = "dono"; _eu = 1; _liga(p); _dentro = true; ultimo = ""; _dif = 0.0; gente = {1: _ficha()}
 	var modo: String = Jogo.modo if Jogo.modo in MODOS else "rapida"
-	sala = {"id": "%08x" % (randi() ^ Time.get_ticks_usec()), "nome": nome_de(1), "modo": modo, "classe": Jogo.classe, "pista": Jogo.pista, "hora": "", "copa": Jogo.copa_qual, "maquina": true, "fase": "sala", "acesso": ("codigo" if Jogo.cfg.sala_porta else "casa") if servico() == "" else Jogo.cfg.sala_acesso if Jogo.cfg.sala_acesso in ACESSOS else "codigo", "codigo": "", "heranca": "", "larga": 0.0, "resta": 0.0, "anonima": false, "fora": []}
+	sala = {"id": "%08x" % (randi() ^ Time.get_ticks_usec()), "nome": nome_de(1), "modo": modo, "classe": Jogo.classe, "pista": Jogo.pista if Jogo.pista != "rua" or Jogo.receita.size() else Jogo.PISTAS[0], "rua": TelaRua.ficha(Jogo.receita) if Jogo.pista == "rua" else {}, "hora": "", "copa": Jogo.copa_qual, "maquina": true, "fase": "sala", "acesso": ("codigo" if Jogo.cfg.sala_porta else "casa") if servico() == "" else Jogo.cfg.sala_acesso if Jogo.cfg.sala_acesso in ACESSOS else "codigo", "codigo": "", "heranca": "", "larga": 0.0, "resta": 0.0, "anonima": false, "fora": []}
 	if acesso != "": sala.acesso = acesso
-	sala.anonima = publica()
+	sala.anonima = publica(); _sem_rua()
 	Diario.anota("abri uma sala para %s" % {"casa": "quem está no mesmo Wi-Fi", "codigo": "quem tiver o código", "todos": "qualquer pessoa"}[sala.acesso])
 	_ouve(anuncia); _poe_na_internet(); _guarda_sala(); entrou.emit(); mudou.emit(); return true
 static func _livre(p: int) -> bool: var u := PacketPeerUDP.new(); var r := u.bind(p) == OK; u.close(); return r
@@ -356,9 +356,16 @@ func _confere(d, antes := {}, do_dono := false) -> Dictionary:
 	if d.get("selo") is String: f.selo = d.selo.left(16)
 	f.vit = _num(d.get("vit"), 0, 99)
 	return f
+## A rua escolhida no mapa viaja como números: o trecho tocado e as esquinas da volta (TelaRua.ficha).
+static func _rua(x) -> Dictionary:
+	if not x is Dictionary: return {}
+	var l := Crivo.lista(x.get("arcos"), 240).map(func(q): return Crivo.num(q, -1)); return {"t": Crivo.num(x.get("t"), -1), "arcos": l} if l.size() > 2 and not l.has(-1) else {}
+static func _lugar(x) -> String: return x if x is String and (Jogo.INFO.has(x) or x == "rua") else "recife_antigo"
+## Numa sala aberta a desconhecidos ninguém mostra em que rua mora: ali só valem as pistas do jogo.
+func _sem_rua() -> void: if publica() and sala.get("pista") == "rua": sala.pista = Jogo.PISTAS.pick_random(); sala.rua = {}
 static func _num(x, senao: int, ate: int) -> int: return clampi(int(x), 0, ate) if x is int or x is float and is_finite(x) else senao
 func _confere_sala(s: Dictionary) -> Dictionary:
-	return {"id": str(s.get("id", "")).left(12), "nome": str(s.get("nome", "")).left(40), "modo": s.modo if s.get("modo") in MODOS else "rapida", "classe": _num(s.get("classe"), 1, Jogo.CLASSES.size() - 1), "pista": s.pista if Jogo.INFO.has(s.get("pista")) else "recife_antigo",
+	return {"id": str(s.get("id", "")).left(12), "nome": str(s.get("nome", "")).left(40), "modo": s.modo if s.get("modo") in MODOS else "rapida", "classe": _num(s.get("classe"), 1, Jogo.CLASSES.size() - 1), "pista": _lugar(s.get("pista")) if str(s.get("pista")) != "rua" or _rua(s.get("rua")).size() else "recife_antigo", "rua": _rua(s.get("rua")),
 		"hora": s.hora if Pista.HORAS.has(s.get("hora")) else "", "copa": _num(s.get("copa"), 0, Jogo.COPAS.size() - 1), "maquina": not (s.get("maquina") is bool and not s.maquina), "fase": "corrida" if str(s.get("fase")) == "corrida" else "sala",
 		"era": _num(s.get("era"), 0, 99999), "acesso": s.acesso if s.get("acesso") in ACESSOS else "casa", "codigo": _codigo(s.get("codigo")), "heranca": str(s.get("heranca", "")).left(80), "larga": float(s.larga) if s.get("larga") is float and is_finite(s.larga) else 0.0, "resta": clampf(s.resta, 0.0, 3600.0) if s.get("resta") is float and is_finite(s.resta) else 0.0, "anonima": Crivo.sim(s.get("anonima")), "fora": Crivo.lista(s.get("fora"), 32).map(func(x): return Crivo.txt(x, 32))}
 const LETRAS := Porteiro.LETRAS
@@ -369,7 +376,7 @@ static func _codigo(x) -> String:
 	return r if r.length() == 5 or Porteiro.le(r).size() else ""
 ## A corrida que o dono mandou montar existe neste jogo?
 func _confere_corrida(c: Dictionary) -> bool:
-	if not (c.get("n") is int and c.get("modo") in MODOS and c.get("classe") is int and c.classe == _num(c.classe, 0, Jogo.CLASSES.size() - 1) and Jogo.INFO.has(c.get("pista")) and c.get("grade") is Array and c.grade.size() <= MAX): return false
+	if not (c.get("n") is int and c.get("modo") in MODOS and c.get("classe") is int and c.classe == _num(c.classe, 0, Jogo.CLASSES.size() - 1) and (Jogo.INFO.has(c.get("pista")) or str(c.get("pista")) == "rua" and TelaRua.le_ficha(_rua(c.get("rua"))).size()) and c.get("grade") is Array and c.grade.size() <= MAX): return false
 	c.hora = c.hora if Pista.HORAS.has(c.get("hora")) else ""; c.pediu = Crivo.txt(c.get("pediu"), 24)
 	for q in c.grade:
 		if not (q is Dictionary and Jogo.PILOTOS.has(q.get("id")) and q.get("dono") is int and q.get("pessoa") is bool): return false
@@ -511,7 +518,7 @@ func comeca(copa_nova := true) -> void:
 		c.copa = {"qual": Jogo.copa_qual, "etapa": Jogo.copa_etapa, "pontos": Jogo.copa_pontos.duplicate(), "vit": Jogo.copa_vit.duplicate(), "ult": Jogo.copa_ult.duplicate()}; c.pista = Jogo.copa_pistas()[Jogo.copa_etapa]; c.hora = ""
 	else:
 		var l := pedidos(); if l.size(): var q: int = l.pick_random(); sala.pista = gente[q].pede; c.pediu = nome_de(q)
-		c.pista = sala.pista
+		c.pista = sala.pista; if c.pista == "rua": c.rua = sala.rua
 	var ag := Time.get_ticks_msec(); for q in _longe.keys(): if gente.has(q) and int(_longe[q]) < _desde and ag - int(_longe[q]) > GUARDA.sala: _longe.erase(q); _marcas.erase(q); gente.erase(q)      # faltou a uma corrida inteira: esta já não espera por ele
 	_desde = ag; c.grade = _faz_grade(c.pista); sala.fase = "corrida"; for q in gente: gente[q].pronto = false; gente[q].corre = true; gente[q].pede = ""
 	_publica(); _vai(c)
@@ -551,9 +558,10 @@ func _vai(c: Dictionary) -> void:
 	_c = c; numero = c.n; pediu = c.get("pediu", ""); _pedi = ""; grade = c.grade; t0 = INF; corrida = null; _fila.clear(); _carregou = {}; _espera = -1.0; _ja = false; _guardado = {}; _disse = false; _mudo = false
 	var meu := grade.filter(func(q): return q.dono == eu() and q.pessoa); meu_kart = grade.find(meu[0]) if meu.size() else -1
 	if meu.is_empty(): grade = []; mudou.emit(); return      # chegou com a corrida andando: espera a próxima na sala
-	_tcarga = Time.get_ticks_msec(); Diario.anota("corrida: %s, %s, %d na sala" % [Jogo.INFO[c.pista][0], Jogo.MODOS[c.modo][0], gente.size()])
-	_paciencia("carga"); Jogo.dois = false; Jogo.carreira = Vector2i(-1, -1); Jogo.na_carreira = false
-	Jogo.modo = c.modo; Jogo.classe = c.classe; Jogo.pista = c.pista; Jogo.hora = c.hora; Jogo.piloto = meu[0].id
+	_tcarga = Time.get_ticks_msec(); Diario.anota("corrida: %s, %s, %d na sala" % [Jogo.nome_pista(c.pista), Jogo.MODOS[c.modo][0], gente.size()])
+	_paciencia("carga"); Jogo.dois = false; Jogo.carreira = Vector2i(-1, -1); Jogo.na_carreira = false; Jogo.na_rua = false
+	Jogo.modo = c.modo; Jogo.classe = c.classe; Jogo.pista = c.pista; Jogo.hora = c.hora; Jogo.piloto = meu[0].id; Jogo.foto_mapa = null
+	if c.pista == "rua": Jogo.receita = TelaRua.le_ficha(_rua(c.rua))
 	if c.has("copa") and not dono(): Jogo.copa_qual = c.copa.qual; Jogo.copa_etapa = c.copa.etapa; Jogo.copa_pontos = c.copa.pontos.duplicate(); Jogo.copa_vit = c.copa.vit.duplicate(); Jogo.copa_ult = c.copa.ult.duplicate()
 	Jogo.ir_corrida()
 ## A rua deste aparelho está montada: entrega o que chegou enquanto ela carregava.
@@ -678,7 +686,7 @@ func _busca(d: float) -> void:
 		var b := _voz.get_packet(); var ip := _voz.get_packet_ip(); if b.size() > 900: continue
 		var s = Crivo.le(b); if not s is Dictionary or Crivo.txt(s.get("jogo")) != "frevokart" or not s.has("id"): continue
 		var id := str(s.id).left(12); var ant: Dictionary = salas.get(id, {}); if ant.size() and ant.ip != ip and ant.ip != "127.0.0.1" and Time.get_ticks_msec() - ant.visto < 3000 and _num(s.get("era"), 0, 99999) <= ant.era: continue
-		var n := {"id": id, "nome": limpa_nome(s.get("nome", "")), "ip": ip, "porta": Crivo.num(s.get("porta"), PORTA, 1, 65535), "gente": Crivo.num(s.get("gente"), 1, 1, MAX), "modo": str(s.get("modo", "")) if Jogo.MODOS.has(str(s.get("modo", ""))) else "rapida", "pista": str(s.get("pista", "")) if Jogo.INFO.has(str(s.get("pista", ""))) else "recife_antigo", "fase": "corrida" if s.get("fase") in ["corrida"] else "sala", "v": Crivo.versao(s.get("v")), "p": Crivo.num(s.get("p")), "era": _num(s.get("era"), 0, 99999), "quem": str(s.get("quem", "")).left(16), "codigo": "", "visto": 0}
+		var n := {"id": id, "nome": limpa_nome(s.get("nome", "")), "ip": ip, "porta": Crivo.num(s.get("porta"), PORTA, 1, 65535), "gente": Crivo.num(s.get("gente"), 1, 1, MAX), "modo": str(s.get("modo", "")) if Jogo.MODOS.has(str(s.get("modo", ""))) else "rapida", "pista": _lugar(s.get("pista")), "fase": "corrida" if s.get("fase") in ["corrida"] else "sala", "v": Crivo.versao(s.get("v")), "p": Crivo.num(s.get("p")), "era": _num(s.get("era"), 0, 99999), "quem": str(s.get("quem", "")).left(16), "codigo": "", "visto": 0}
 		if resgate and id == sala.get("id", ""):
 			if serve(n) != "Versão %s" % n.v: resgate.ouviu(n)
 			if resgate == null or _voz == null: return
@@ -791,7 +799,7 @@ func _porta_de_reserva() -> void:
 ## Quem entra na sala: muda na hora, e a escolha vale para a próxima.
 func muda_acesso(x: String) -> void:
 	if not dono() or not x in ACESSOS or x == sala.acesso: return
-	var antes: String = sala.acesso; sala.acesso = x; sala.anonima = sem_nomes(); _sem_servico = 0
+	var antes: String = sala.acesso; sala.acesso = x; sala.anonima = sem_nomes(); _sem_servico = 0; _sem_rua()
 	if servico() == "": Jogo.cfg.sala_porta = x != "casa"
 	else: Jogo.cfg.sala_acesso = x
 	Jogo.salva()
@@ -857,7 +865,7 @@ func _le_publicas(d) -> Array:
 	for s in Crivo.lista(d.get("salas"), 60):
 		if not s is Dictionary or _codigo(s.get("c")) == "" or Crivo.num(s.get("p")) != PROTOCOLO: continue
 		var pil := str(s.get("piloto", "")); var c := _codigo(s.c)
-		r.append({"id": "net" + c, "nome": Jogo.PILOTOS[pil][0] if Jogo.PILOTOS.has(pil) else "", "ip": "", "porta": 0, "codigo": c, "gente": _num(s.get("gente"), 1, MAX), "modo": s.modo if s.get("modo") in MODOS else "rapida", "pista": s.pista if Jogo.INFO.has(s.get("pista")) else "recife_antigo", "fase": "corrida" if s.get("fase") in ["corrida"] else "sala", "v": Crivo.versao(s.get("v")), "p": PROTOCOLO, "era": 0, "quem": "", "visto": Time.get_ticks_msec() + 20000})
+		r.append({"id": "net" + c, "nome": Jogo.PILOTOS[pil][0] if Jogo.PILOTOS.has(pil) else "", "ip": "", "porta": 0, "codigo": c, "gente": _num(s.get("gente"), 1, MAX), "modo": s.modo if s.get("modo") in MODOS else "rapida", "pista": _lugar(s.get("pista")), "fase": "corrida" if s.get("fase") in ["corrida"] else "sala", "v": Crivo.versao(s.get("v")), "p": PROTOCOLO, "era": 0, "quem": "", "visto": Time.get_ticks_msec() + 20000})
 	return r
 
 ## A linha da rede no medidor (scripts/hud.gd): quem testa com amigos manda uma foto da tela, e ela diz por onde a corrida foi e quanto demorou. s: segundos desde a última.

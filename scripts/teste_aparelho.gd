@@ -14,7 +14,7 @@ func _physics_process(_d: float) -> void: _pf += Time.get_ticks_usec() - _marco.
 func _ready() -> void:
 	process_priority = 4096; process_physics_priority = 4096; _marco.process_priority = -4096; _marco.process_physics_priority = -4096; add_child(_marco)
 	layer = 45; process_mode = PROCESS_MODE_ALWAYS; _antes = {"cfg": Jogo.cfg.duplicate(), "pista": Jogo.pista, "modo": Jogo.modo, "dois": Jogo.dois, "hora": Jogo.hora}; Jogo.medindo = true; Jogo.args["auto"] = "1"
-	Jogo.cfg.fluidez = false; Jogo.cfg.qualidade = 0; Jogo.modo = "rapida"; Jogo.pista = RUA; Jogo.dois = false; Jogo.hora = ""; Jogo.na_carreira = false; _calor0 = Jogo._le_calor(); _t0 = Time.get_ticks_msec(); Jogo.ir_corrida()
+	Jogo.cfg.fluidez = false; Jogo.cfg.qualidade = 0; Jogo.modo = "rapida"; Jogo.pista = RUA; Jogo.dois = false; Jogo.hora = ""; Jogo.na_carreira = false; Jogo.na_rua = false; _calor0 = Jogo._le_calor(); _t0 = Time.get_ticks_msec(); Jogo.ir_corrida()
 	_pl = Control.new(); _pl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); _pl.mouse_filter = Control.MOUSE_FILTER_IGNORE; _pl.theme = Visual.tema(); _pl.visible = false; _pl.draw.connect(_pinta); add_child(_pl)
 	_bt = BotaoFrevo.new("Cancelar", 200, 52); _bt.pressed.connect(func(): _fecha(false)); _pl.add_child(_bt); _bt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); _bt.offset_left = -100; _bt.offset_right = 100; _bt.offset_top = -76; _bt.offset_bottom = -24
 func _process(d: float) -> void:

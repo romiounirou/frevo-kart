@@ -10,6 +10,16 @@ static var _hoje_nao := false   # quem não quis pedir nada ao roteador só é p
 func _ready() -> void:
 	super(); foco = "ok"; _ips = Rede.meus_ips(); Rede.mudou.connect(_mudou); Rede.falou.connect(_falou); _mudou()
 	for q in Rede.gente: _novo[q] = -9.0
+## Rua escolhida no mapa: o fundo da sala é a cidade, com a volta acesa, igual para todo mundo.
+var _mapa: MapaCidade; var _acesa := 0
+func _olha_mapa() -> void:
+	var quer: bool = Rede.ativa() and not _trocando() and _lugar() == "rua"
+	if quer and _mapa == null: _mapa = MapaCidade.new(); _mapa.mexe = false; _mapa.show_behind_parent = true; _mapa.mouse_filter = MOUSE_FILTER_IGNORE; _mapa.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _mapa.livre = Rect2(.36, .10, .30, .62); add_child(_mapa); _acesa = 0
+	if _mapa: _mapa.visible = quer
+	if not quer or not _mapa.pronto(): return
+	var h := hash(Rede.sala.rua.arcos); if h == _acesa: return
+	_acesa = h; var r := TelaRua.le_ficha(Rede.sala.rua); if r.is_empty(): return
+	Jogo.receita = r; _mapa.acende(r.linha, TelaRua.minha(_mapa.c, r), r.onde, r.arcos, r.nome); _mapa.voa(Obra.caixa(r.linha), 1.15); queue_redraw()
 func _mudou() -> void:
 	if not Rede.ativa(): return
 	for q in Rede.gente:
@@ -20,7 +30,7 @@ func _mudou() -> void:
 func _process(d: float) -> void:
 	super(d); _so = _so + d if _dono() and Rede.gente.size() == 1 else 0.0; _tip -= d; _tfu += d; _tnet -= d; if _tip <= 0.0: _tip = 3.0; _ips = Rede.meus_ips()
 	if _tnet <= 0.0: _tnet = .5; _net = Rede._tom.na_internet() if Rede._tom else {}; if aviso.is_empty() and _t > 1.0: _pergunta()
-	Rede.junta(d)
+	Rede.junta(d); _olha_mapa()
 ## Nada se pede ao roteador de ninguém sem perguntar antes.
 func _pergunta() -> void:
 	if _dono() and Rede.pergunta_porta: Rede.pergunta_porta = false; avisa("O serviço de salas não responde", "Posso pedir ao seu roteador que deixe os amigos entrarem? O código passa a levar dentro o endereço da sua internet: mande só a quem você conhece.", [["Agora não", Callable()], ["Pedir ao roteador", Rede.pede_porta]])
@@ -66,7 +76,7 @@ func muda(id: String, d: int) -> bool:
 		"modo": Rede.ajusta({"modo": Rede.MODOS[posmod(Rede.MODOS.find(_sala("modo")) + d, Rede.MODOS.size())]})
 		"pista":
 			if _copa(): Rede.ajusta({"copa": posmod(int(_sala("copa", 0)) + d, Jogo.COPAS.size())})
-			else: Rede.ajusta({"pista": Jogo.PISTAS[posmod(Jogo.PISTAS.find(_sala("pista")) + d, Jogo.PISTAS.size())]})
+			else: var l: Array = Jogo.PISTAS + (["rua"] if _sala("rua", {}).size() else []); Rede.ajusta({"pista": l[posmod(l.find(_sala("pista")) + d, l.size())]})      # a rua do mapa continua na lista depois de escolhida
 		"hora": var o := [""] + Pista.HORAS.keys(); Rede.ajusta({"hora": o[posmod(o.find(_sala("hora")) + d, o.size())]})
 		"moto": Rede.ajusta({"classe": posmod(int(_sala("classe", 1)) + d, Jogo.CLASSES.size())})
 		"rivais": Rede.ajusta({"maquina": not _sala("maquina", true)})
@@ -119,8 +129,9 @@ func pinta() -> void:
 	if not Rede.ativa(): return
 	var z := size; var T := Des.TINTA; var li := Color(T, 0); var id := _lugar(); var cheio := Rect2(Vector2.ZERO, z)
 	if id != _fundo_id: _fundo_ant = _fundo_id; _fundo_id = id; _tfu = 0.0
-	draw_rect(cheio, T); if _tfu < .6 and _fundo_ant != "": Des.foto(self, Des.postal(_fundo_ant), cheio, Color.WHITE, 0.0, 1.08)
-	Des.foto(self, Des.postal(id), cheio, Color(1, 1, 1, clampf(_tfu / .5, 0.0, 1.0)), 0.0, 1.05 + .04 * (1.0 - exp(-_tfu * .12)), Vector2(sin(_t * .10) * .18, 0))
+	if id != "rua": draw_rect(cheio, T)
+	if id != "rua" and _tfu < .6 and _fundo_ant != "": Des.foto(self, Des.postal(_fundo_ant), cheio, Color.WHITE, 0.0, 1.08)
+	if id != "rua": Des.foto(self, Des.postal(id), cheio, Color(1, 1, 1, clampf(_tfu / .5, 0.0, 1.0)), 0.0, 1.05 + .04 * (1.0 - exp(-_tfu * .12)), Vector2(sin(_t * .10) * .18, 0))
 	Des.quad(self, [Vector2.ZERO, Vector2(z.x * .58, 0), Vector2(z.x * .46, z.y), Vector2(0, z.y)], [Color(T, .90), li, li, Color(T, .92)]); Des.quad(self, [Vector2(z.x * .50, 0), Vector2(z.x, 0), z, Vector2(z.x * .60, z.y)], [li, Color(T, .84), Color(T, .88), li]); Des.quad(self, [Vector2(0, z.y * .76), Vector2(z.x, z.y * .76), z, Vector2(0, z.y)], [li, li, Color(T, .92), Color(T, .92)]); Des.quad(self, [Vector2.ZERO, Vector2(z.x, 0), Vector2(z.x, 110), Vector2(0, 110)], [Color(T, .6), Color(T, .6), li, li])
 	topo("Sala de " + Rede.nome_de(1), "‹ Sair"); var ids := Rede.gente.keys()
 	for i in Rede.MAX: _pinta_vaga(i, ids[i] if i < ids.size() else 0)
@@ -211,7 +222,7 @@ func _pinta_codigo(r: Rect2, en: String) -> void:
 	elif _dono() and _so > 40.0: emb = _dica_casa()
 	Des.texto(self, Des.g(), Vector2(r.position.x + 22, r.position.y + 107), cabe(Des.g(), emb, 16, r.size.x - 40.0), 16, Color(1, 1, 1, .88), {ow = 5})
 func _pinta_corrida(id: String) -> void:
-	var x := _dir(); var titulo: String = Jogo.COPAS[int(_sala("copa", 0))][0] if _copa() else Jogo.INFO[id][0]; var tam := 52
+	var x := _dir(); var titulo: String = Jogo.COPAS[int(_sala("copa", 0))][0] if _copa() else Jogo.info(id)[0]; var tam := 52
 	while tam > 26 and Des.larg(Des.t(), titulo, tam) > 520.0: tam -= 1
 	Des.letreiro(self, Vector2(x - 14, 262), titulo, tam, Color.WHITE, Des.BRASA, 2); var h: String = _sala("hora"); var hp: String = h if h != "" else Pista.HORA_PADRAO.get(id, "tarde"); var H: Dictionary = Pista.HORAS[hp]
 	var V := {"modo": Jogo.MODOS[_sala("modo", "rapida")][0], "pista": titulo if not Rede.sorteia() else Jogo.INFO[_meu().pede][0] if _meu().get("pede", "") != "" else "Peça a sua", "hora": "Hora de cada pista" if _copa() else "%s, %d °C" % [H.nome, roundi(H.ar)], "moto": Jogo.CLASSES[int(_sala("classe", 1))], "rivais": "Gente e máquina" if _sala("maquina", true) or _copa() else "Só gente", "acesso": {"casa": "Só quem está nesta rede", "codigo": "Quem tiver o código", "todos": "Qualquer pessoa"}[_sala("acesso", "casa")]}

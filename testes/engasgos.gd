@@ -22,6 +22,7 @@ func _novos(c: Node) -> String:
 	_antes = ag; return ", ".join(r.slice(0, 6)) + (" e mais %d" % (r.size() - 6) if r.size() > 6 else "")
 func _ready() -> void:
 	await get_tree().process_frame; get_tree().current_scene = null; var A: Dictionary = Jogo.args.duplicate(); Jogo.pista = A.get("ver", "olinda"); Jogo.args = {"auto": "1", "pista": Jogo.pista}; seed(3)
+	for k in ["rua", "traco"]: if A.has(k): Jogo.args[k] = A[k]      # com --ver=rua, qual delas
 	for k in ["toque", "movel", "sem_preparo"]: if A.has(k): Jogo.args[k] = "1"
 	if A.has("movel"): Engine.physics_ticks_per_second = 60
 	if A.has("modo"): Jogo.modo = A.modo

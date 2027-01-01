@@ -66,6 +66,7 @@ const QUALIDADES := ["Baixa", "Média", "Alta", "Ultra"]
 const MODOS := {
 	"carreira": ["Carreira", "Dez capítulos, duelos, pilotos novos e peças para o kart."],
 	"rapida": ["Corrida", "Uma pista, oito karts, itens liberados."],
+	"rua": ["Corra na sua rua", "Escolha no mapa uma rua do Recife ou de Olinda: o jogo monta a pista ali."],
 	"copa": ["Copa", "Quatro copas, das pontes ao Coração do Recife."],
 	"tempo": ["Contra o relógio", "Só você, três caldos de cana e o fantasma do seu recorde."],
 	"eliminacao": ["Eliminação", "A cada 20 segundos o último colocado sai da rua."],
@@ -74,7 +75,7 @@ const MODOS := {
 	"passeio": ["Passeio", "Sem rivais e sem pressa: visite os pontos famosos do circuito."],
 	"livre": ["Mundo aberto", "O bairro inteiro, sem contenções. Vá para onde quiser."],
 }
-const MODOS_DUPLA := ["rapida", "eliminacao", "batalha", "moedas"]
+const MODOS_DUPLA := ["rapida", "rua", "eliminacao", "batalha", "moedas"]
 var modo := "rapida"
 var dois := false
 var hora := ""                   # vazio = horário próprio de cada circuito
@@ -94,6 +95,20 @@ var copa_ult := {}              # lugar de cada um na última etapa
 var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "desfoque": true, "fluidez": true, "camera": 0, "direcao": 1, "tela_cheia": false, "quadros": 1, "medidor": false, "feito": 2, "acelera": false, "dirige": 0, "incl": 0.5, "incl_zero": 0.0, "incl_inv": false, "ajuda": false, "vibra": true, "recordes": {}, "copas": {}, "carreira": {}, "apelido": "", "sala_ip": "", "sala_porta": false, "sala_reserva": 0, "agora_visto": false, "sala_acesso": "codigo", "servico": "", "servico_visto": "", "aparelho": "", "kart": {}, "tudo": false, "viu_abertura": false, "livre": {}, "conquistas": {}}
 var args := {}
 var _tela: CanvasLayer
+var na_rua := false                 # Corra na sua rua: em vez da lista de pistas, o mapa da cidade
+var obra: Obra; var receita := {}; var foto_mapa: Texture2D      # a rua erguida na hora, o que a define (scripts/tela_rua.gd) e o mapa que fica no fundo enquanto ela sobe
+var no_mapa := false                # o menu abre direto no mapa da cidade
+func chave() -> String: return pista if pista != "rua" else "rua_" + String(receita.get("chave", ""))      # recorde e fantasma são de cada traçado
+## Sem a tela de carga (testes, ou o jogo aberto direto numa rua): acha a rua pelo nome, ergue e entrega de uma vez.
+func ergue_ja() -> void:
+	if receita.is_empty(): receita = TelaRua.por_nome(String(args.get("rua", "Rua do Futuro")), int(args.get("traco", 0)))
+	if obra == null or obra.receita.get("chave", "") != receita.chave: obra = Obra.comeca(receita)
+	while not obra.pronto and obra.erro == "": OS.delay_msec(4)
+	while obra.erro == "" and not obra.entrega(1000.0): pass
+## O nome que pode aparecer para quem não escolheu a rua: numa lista de salas ou no diário, ela fica sem nome.
+func nome_pista(id: String) -> String: return INFO[id][0] if INFO.has(id) else "Uma rua do mapa"
+## Nome, lugar, descrição, voltas e quilômetros de uma pista, feita à mão ou montada na hora.
+func info(id: String) -> Array: return INFO[id] if INFO.has(id) else [receita.get("titulo", "Sua rua"), "%s, %s" % [receita.get("bairro", "Recife"), receita.get("cidade", "Recife")], "", int(receita.get("voltas", 2)), float(receita.get("m", 1000.0)) / 1000.0]
 const LIVRES := ["recife_antigo", "treze_maio"]      # bairros do mundo aberto
 var chegou_a_pe := false            # veio do bairro vizinho pela passagem
 var tinha_recorde := false
@@ -139,7 +154,7 @@ func _ready() -> void:
 	aplica_tela(); _acorda_motor()
 	Conquistas.ouvinte = _avisa_conquista; Lojas.inicia()
 	if args.has("pista"):
-		pista = args.pista
+		pista = args.pista; if pista == "rua": receita = TelaRua.por_nome(String(args.get("rua", "Rua do Futuro")), int(args.get("traco", 0))); na_rua = true
 		if falta_montar(): await monta_shaders(false)      # só nos testes, com --monta
 		ir_corrida.call_deferred()
 
@@ -150,7 +165,8 @@ func _ready() -> void:
 var _saindo := false
 func sai(codigo := 0) -> void:
 	if _saindo: return
-	_saindo = true; get_tree().paused = true; RenderingServer.render_loop_enabled = false; AudioServer.set_bus_mute(0, true); var t0 := Time.get_ticks_msec(); var celular := OS.get_name() in ["Android", "iOS"]; var some := not celular
+	_saindo = true; if obra: obra.larga()
+	get_tree().paused = true; RenderingServer.render_loop_enabled = false; AudioServer.set_bus_mute(0, true); var t0 := Time.get_ticks_msec(); var celular := OS.get_name() in ["Android", "iOS"]; var some := not celular
 	for i in 3:
 		var t := WorkerThreadPool.add_task(func() -> void: pass)
 		while not WorkerThreadPool.is_task_completed(t):
@@ -430,7 +446,8 @@ var indo_correr := false        # a corrida está carregando
 func ir_corrida() -> void:
 	indo_correr = true
 	if modo == "livre" and not pista in LIVRES: pista = LIVRES[0]
-	_troca("res://cenas/corrida.tscn", INFO[pista][0], INFO[pista][1])
+	if pista == "rua" and receita.is_empty(): pista = PISTAS[0]
+	_troca("res://cenas/corrida.tscn", info(pista)[0], info(pista)[1])
 func ir_abertura() -> void:
 	if modo == "livre": modo = "passeio"      # senão o Marco Zero viria com o bairro inteiro
 	_troca("res://cenas/abertura.tscn", "Frevo Kart", "")
@@ -444,28 +461,39 @@ func ir_menu() -> void:
 
 var _vez := 0      # se pedirem outra cena no meio de uma carga, a última vale
 func _troca(cena: String, titulo: String, sub: String) -> void:
-	_vez += 1; var v := _vez; var abre := cena.ends_with("abertura.tscn"); var na_rua := not cena.ends_with("menu.tscn") and not abre
+	_vez += 1; var v := _vez; var abre := cena.ends_with("abertura.tscn"); var correndo := not cena.ends_with("menu.tscn") and not abre
 	get_tree().paused = false
 	Som.para_tudo()
 	if _tela: _tela.queue_free()
 	_tela = CanvasLayer.new(); _tela.layer = 50; add_child(_tela)
 	var c: Control = preload("res://scripts/tela_carga.gd").new()
-	c.titulo = titulo; c.sub = sub; c.pista = pista if na_rua else ""; if na_rua and Rede.correndo(): c.pediu = Rede.pediu
+	c.titulo = titulo; c.sub = sub; c.pista = pista if correndo else ""; if correndo and Rede.correndo(): c.pediu = Rede.pediu
 	_tela.add_child(c); var velha := get_tree().current_scene
 	if velha is Node3D and velha.get("karts") != null: velha.process_mode = Node.PROCESS_MODE_DISABLED; velha.hide()      # a rua que ficou para trás não corre nem se desenha por baixo desta tela: sobra máquina para carregar a próxima
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if v != _vez: return
 	# carrega o modelo da pista em segundo plano, com progresso real
-	var alvo := "res://modelos/pista_%s.glb" % ("recife_antigo" if abre else MODELO.get(pista, pista) if na_rua else PISTAS[0])
-	ResourceLoader.load_threaded_request(alvo, "", true)      # texturas, materiais e malhas em vários núcleos
-	var bairro := "res://modelos/livre_%s.glb" % pista if na_rua and modo == "livre" else ""
+	var ergue := correndo and pista == "rua"; var alvo := "res://modelos/pista_%s.glb" % ("recife_antigo" if abre else MODELO.get(pista, pista) if correndo and not ergue else PISTAS[0])
+	if ergue:      # Corra na sua rua: em vez de carregar, constrói
+		if obra == null or obra.receita.get("chave", "") != receita.chave or obra.erro != "":
+			if obra: obra.larga()
+			obra = Obra.comeca(receita)
+		while not obra.pronto and obra.erro == "":
+			c.progresso = .02 + obra.andamento * .62; c.etapa = obra.etapa; await get_tree().process_frame
+			if v != _vez: return
+		if obra.erro != "": push_error("rua: " + obra.erro); pista = PISTAS[0]; _troca("res://cenas/menu.tscn", "Frevo Kart", ""); return
+		while not obra.entrega(7.0):
+			c.progresso = .64 + .2 * obra.parte(); c.etapa = "Abrindo a rua"; await get_tree().process_frame
+			if v != _vez: return
+	else: ResourceLoader.load_threaded_request(alvo, "", true)      # texturas, materiais e malhas em vários núcleos
+	var bairro := "res://modelos/livre_%s.glb" % pista if correndo and modo == "livre" else ""
 	if bairro != "": ResourceLoader.load_threaded_request(bairro, "", true)
 	var pr := []
-	while ResourceLoader.load_threaded_get_status(alvo, pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	while not ergue and ResourceLoader.load_threaded_get_status(alvo, pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		c.progresso = pr[0] * 0.8; await get_tree().process_frame
 		if v != _vez: return
-	var guarda = [ResourceLoader.load_threaded_get(alvo)]
+	var guarda = [ResourceLoader.load_threaded_get(alvo) if not ergue else null]
 	if bairro != "":
 		while ResourceLoader.load_threaded_get_status(bairro, pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			c.progresso = .5 + pr[0] * 0.35; await get_tree().process_frame

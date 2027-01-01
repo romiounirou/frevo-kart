@@ -1,6 +1,6 @@
 # Jogo pela internet
 
-Situação em 01/01/2027, na versão 2.2. A bateria da rede local (44 situações, uma delas na Ladeira da Sé) passou nela. A da internet (51 situações) e as maratonas são da 1.9, e os arquivos da rede não mudaram desde então.
+Situação em 01/01/2027, na versão 2.2. As duas baterias passaram nela: a da rede local (44 situações, uma delas na Ladeira da Sé) e a da internet (51 situações; duas delas só passaram quando repetidas com a máquina livre). As maratonas são da 1.9, e os arquivos da rede não mudaram desde então.
 
 ## Resumo
 

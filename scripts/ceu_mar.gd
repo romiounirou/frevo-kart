@@ -1,7 +1,7 @@
 class_name CeuMar extends Node3D
 ## Helicópteros que cruzam o céu longe da pista, lanchas que navegam (e as que ficam fundeadas) e gente nas varandas dos prédios.
 ## Os modelos são feitos aqui mesmo, uma vez só. Posições vão para a placa em blocos inteiros (MultiMesh.buffer), sem criar nada a cada quadro.
-const LANCHAS := {"novo_cais": 3, "pontes": 2, "ilha": 2, "recife_antigo": 2, "boa_viagem": 2, "teimosa": 2, "bairro_novo": 2}      # quantas navegam
+const LANCHAS := {"novo_cais": 3, "pontes": 2, "ilha": 2, "recife_antigo": 2, "boa_viagem": 2, "teimosa": 2, "bairro_novo": 2, "rua": 2}      # quantas navegam
 const FUNDEADAS := {"novo_cais": 10}
 const NADA := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3(0, -60, 0))
 const LONGE_RUA := 130.0        # o helicóptero nunca passa a menos disto do eixo da rua, na horizontal

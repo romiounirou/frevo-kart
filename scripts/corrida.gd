@@ -40,6 +40,7 @@ var vez_elim := VEZ_ELIM; var dura: float = DUR.get(Jogo.modo, 0.0)      # os te
 func _ready() -> void:
 	Jogo.indo_correr = false
 	_rng.seed = 11 if Jogo.args.has("pista") else Time.get_ticks_usec()
+	if Jogo.pista == "rua": Jogo.ergue_ja()      # já veio pronta da tela de carga; num teste, sobe agora
 	pista = (load("res://cenas/pista_%s.tscn" % Jogo.pista) as PackedScene).instantiate(); add_child(pista)
 	var J := pista.J; total = pista.L * float(J.voltas) if J.fechado else float(J.chegada) - float(J.largada)
 	if pista.mundo == null: _cria_objetos(J)
@@ -718,7 +719,7 @@ func _passagens() -> void:
 			q[0] = k.lugar
 var ganho := {}                 # estrelas, moedas e peças desta corrida
 func _terminou() -> void:
-	recorde_novo = Jogo.modo in ["rapida", "copa", "tempo"] and not Jogo.dois and (rd == null or eu.chegada > 0 and eu.tempo_final >= total / 60.0 and not rd.guiado) and Jogo.recorde(Jogo.pista, eu.tempo_final); eu.auto = true; eu.hab = .97; Som.acelera(1.0); Som.toca("vitoria" if eu.lugar <= 3 or Jogo.modo in ["tempo", "passeio"] else "derrota")
+	recorde_novo = Jogo.modo in ["rapida", "copa", "tempo"] and not Jogo.dois and (rd == null or eu.chegada > 0 and eu.tempo_final >= total / 60.0 and not rd.guiado) and Jogo.recorde(Jogo.chave(), eu.tempo_final); eu.auto = true; eu.hab = .97; Som.acelera(1.0); Som.toca("vitoria" if eu.lugar <= 3 or Jogo.modo in ["tempo", "passeio"] else "derrota")
 	if not Jogo.modo in ["passeio"]: _depois(1.1, "recorde" if recorde_novo and Jogo.modo == "tempo" else "venceu" if eu.lugar == 1 else "podio" if eu.lugar <= 3 else "perdeu_fim", 1)
 	if encerrada: for q in jogs: q.hud.chegou(q.k.lugar)
 	if Jogo.modo == "tempo" and recorde_novo: _grava_fantasma()
@@ -770,7 +771,7 @@ func _faz_chuva() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(.018, .75); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.albedo_color = Color(.82, .9, 1, .38); mt.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; q.material = mt; _chuva.draw_pass_1 = q; add_child(_chuva)
 
 # ------------------------------------------------------------------ fantasma do contrarrelógio
-func _arq() -> String: return "user://fantasma_%s.json" % Jogo.pista
+func _arq() -> String: return "user://fantasma_%s.json" % Jogo.chave()
 func _carrega_fantasma() -> void:
 	if not FileAccess.file_exists(_arq()): return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(_arq()))

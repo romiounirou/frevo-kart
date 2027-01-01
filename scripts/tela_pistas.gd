@@ -2,6 +2,7 @@ class_name TelaPistas extends Control
 ## Seleção de pistas: foto do lugar em tela cheia, nome gigante, mapa real com o circuito aceso e cartões inclinados embaixo.
 signal correr
 signal voltar
+signal quer_rua      # em vez da lista, o mapa da cidade (scripts/tela_rua.gd)
 var so_pista := false      # sala aberta a qualquer pessoa: cada uma pede uma pista, e a hora e a moto são da sala
 var copa := false; var rotulo := ""      # rótulo: o que o botão grande diz quando a escolha não larga na hora (sala em rede)
 var sel := 0; var linha := 0                       # linha: 0 pistas, 1 hora, 2 ritmo
@@ -79,8 +80,9 @@ func _gui_input(e: InputEvent) -> void:
 			0: _troca(sel + d)
 			1: _muda_hora(d)
 			2: _muda_ritmo(d)
-	elif e.is_action_pressed("ui_up"): linha = 0 if so_pista else {0: 2, 2: 1, 1: 1}[linha]; accept_event()
-	elif e.is_action_pressed("ui_down"): linha = {1: 2, 2: 0, 0: 0}[linha]; accept_event()
+	elif e.is_action_pressed("ui_up"): linha = 0 if so_pista else {0: 2, 2: 1, 1: 3 if _tem_rua() else 1, 3: 3}[linha]; accept_event()
+	elif e.is_action_pressed("ui_down"): linha = {3: 1, 1: 2, 2: 0, 0: 0}[linha]; accept_event()
+	elif e.is_action_pressed("ui_accept") and linha == 3: accept_event(); Som.toca("clique", 1.0, -6.0); quer_rua.emit()
 	elif e.is_action_pressed("ui_accept"): accept_event(); _confirma()
 	elif e is InputEventMouseMotion and _pega >= 0.0 and _rol_max() > 0.0:
 		if absf(e.position.x - _pega) > 14.0: _arrasta = true
@@ -99,12 +101,15 @@ func _gui_input(e: InputEvent) -> void:
 		if p.y > 505.0 and p.y < 655.0: _pega = p.x; _pega_rol = _rol; return      # na faixa a escolha sai ao soltar, para dar tempo de arrastar
 		if copa and Rect2(196, 14, 520, 56).has_point(p): _outra_copa()
 		elif _dentro(_r_voltar(), p): Som.toca("clique", .8, -6.0); voltar.emit()
+		elif _tem_rua() and _dentro(_r_rua(), p): Som.toca("clique", 1.0, -6.0); quer_rua.emit()
 		elif _dentro(_r_correr(), p): _confirma()
 		elif so_pista: return
 		elif _r_hora().has_point(p): linha = 1; _muda_hora(-1 if p.x < _r_hora().position.x + 44 else 1)
 		elif _r_ritmo().has_point(p): linha = 2; _muda_ritmo(-1 if p.x < _r_ritmo().position.x + 44 else 1)
 func _dentro(r: Rect2, p: Vector2) -> bool: return Geometry2D.is_point_in_polygon(p, Des.cantos(r))
 func _r_voltar() -> Rect2: return Rect2(28, 20, 146, 44)
+func _tem_rua() -> bool: return not copa and not so_pista
+func _r_rua() -> Rect2: return Rect2(size.x - 566, 20, 268, 44)
 func _r_correr() -> Rect2: return Rect2(size.x - 312, 432, 268, 74)
 func _r_hora() -> Rect2: return Rect2(size.x - 306, 330, 268, 38)
 func _r_ritmo() -> Rect2: return Rect2(size.x - 312, 378, 268, 38)
@@ -143,6 +148,7 @@ func _des_base() -> void:
 	# topo
 	var rv := _r_voltar(); Des.quadro(_bas, rv, Color("#33429c"), Des.NOITE, Color(1, 1, 1, .0), 0.0); Des.texto(_bas, Des.t(), rv.get_center() + Vector2(0, 9), "‹ Voltar", 26, Color.WHITE, {al = 1, ow = 8, inc = .12})
 	Des.texto(_bas, Des.t(), Vector2(204, 54), "‹ %s ›" % Jogo.COPAS[Jogo.copa_qual][0] if copa else "Escolha a pista  %d/%d" % [sel + 1, Jogo.PISTAS.size()] if not sorte else "Escolha a pista", 38, Color.WHITE, {ow = 13, inc = .14})
+	if _tem_rua(): var rr := _r_rua(); Des.quadro(_bas, rr, Color("#22ac62"), Color("#0d6b45"), Des.OURO if linha == 3 else Color.WHITE, 4.5 if linha == 3 else 2.5); var pa := rr.position + Vector2(30, 17); Des.disco(_bas, pa, 9.5, Color.WHITE); Des.tri(_bas, PackedVector2Array([pa + Vector2(-8, 5), pa + Vector2(8, 5), pa + Vector2(0, 19)]), Color.WHITE); Des.disco(_bas, pa, 4.0, Color("#178a52")); Des.texto(_bas, Des.t(), rr.get_center() + Vector2(18, 9), "Corra na sua rua", 25, Color.WHITE, {al = 1, ow = 8, inc = .12})
 	# lugar
 	var e := Des.mola(_ts * 3.0) if not sorte else 1.0; var x := 60.0 - (1.0 - e) * 260.0; var ba: String = "Recife e Olinda" if sorte else ("Etapa %d   " % (sel + 1) if copa else "") + I[1]
 	Des.quadro(_bas, Rect2(-60, 92, Des.larg(Des.g(), ba, 24) + 160, 40), Des.BRASA, Des.VERM, Color.WHITE, 3.0); Des.texto(_bas, Des.g(), Vector2(60, 120), ba, 24, Color.WHITE, {ow = 7})

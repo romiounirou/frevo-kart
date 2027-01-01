@@ -50,6 +50,7 @@ const CLIMA := {
 	"treze_maio": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .5},
 	"ilha": {"cb": .92, "cs": 1.35, "luz": [Color(.96,.98,1.06), Color(1.06,1.0,.90), 1.06, 1.12], "gr": .55, "el": 24.0, "az": 100.0, "sol": Color(1, .80, .55), "e": 1.75, "topo": Color(.13, .31, .62), "hor": Color(.98, .80, .60), "nuv": Color(1, .90, .78), "snuv": Color(.60, .55, .66), "cob": .50, "amb": .95, "fog": Color(.93, .76, .62), "fd": .00055, "noite": .0, "raso": Color(.14, .44, .52), "fundo": Color(.05, .27, .42), "cl": .35, "onda": .5},
 	"retornos": {"cb": 1.0, "cs": 1.10, "luz": [Color(.95,1.01,1.03), Color(1.05,1.0,.91), 1.07, 1.10], "gr": .50, "el": 36.0, "az": 78.0, "sol": Color(1, .93, .78), "e": 1.9, "topo": Color(.08, .31, .68), "hor": Color(.80, .88, .90), "nuv": Color(1, .98, .94), "snuv": Color(.62, .68, .78), "cob": .40, "amb": 1.0, "fog": Color(.80, .87, .88), "fd": .0008, "noite": 0.0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .7, "onda": .55},
+	"rua": {"cb": .92, "cs": 1.35, "luz": [Color(.96,.98,1.06), Color(1.06,1.0,.90), 1.06, 1.12], "gr": .55, "el": 24.0, "az": 100.0, "sol": Color(1, .80, .55), "e": 1.75, "topo": Color(.13, .31, .62), "hor": Color(.98, .80, .60), "nuv": Color(1, .90, .78), "snuv": Color(.60, .55, .66), "cob": .50, "amb": .95, "fog": Color(.93, .76, .62), "fd": .00055, "noite": .0, "raso": Color(.20, .30, .20), "fundo": Color(.05, .13, .10), "cl": .35, "onda": .5},
 }
 
 ## Horário da corrida: relógio, temperatura do ar e do asfalto (estimativas para um dia de verão no Recife), céu e posição do sol.
@@ -60,7 +61,7 @@ const HORAS := {
 	"por": {"nome": "Pôr do sol", "rel": "17:15", "ar": 28.5, "asf": 39.0, "de": "travessia", "az": 104.0},
 	"noite": {"nome": "Noite", "rel": "20:30", "ar": 26.5, "asf": 29.0, "de": "pontes", "az": -120.0},
 }
-const HORA_PADRAO := {"recife_antigo": "por", "pontes": "noite", "boa_viagem": "meio", "olinda": "manha", "via_mangue": "manha", "travessia": "por", "jaqueira": "manha", "casa_forte": "tarde", "derby": "manha", "bairro_novo": "meio", "retornos": "tarde", "caxanga": "manha", "agamenon": "noite", "universitaria": "manha", "apipucos": "por", "teimosa": "manha", "santo_amaro": "noite", "rosa_silva": "manha", "novo_cais": "por", "treze_maio": "manha", "ilha": "tarde", "ladeira_se": "tarde"}
+const HORA_PADRAO := {"recife_antigo": "por", "pontes": "noite", "boa_viagem": "meio", "olinda": "manha", "via_mangue": "manha", "travessia": "por", "jaqueira": "manha", "casa_forte": "tarde", "derby": "manha", "bairro_novo": "meio", "retornos": "tarde", "caxanga": "manha", "agamenon": "noite", "universitaria": "manha", "apipucos": "por", "teimosa": "manha", "santo_amaro": "noite", "rosa_silva": "manha", "novo_cais": "por", "treze_maio": "manha", "ilha": "tarde", "ladeira_se": "tarde", "rua": "tarde"}
 var hora := "tarde"
 var ar := 30.0
 var asf := 45.0
@@ -73,6 +74,7 @@ func _clima() -> Dictionary:
 		if not CLIMA[de].has("estrelas"): c.erase("estrelas")
 	if palco != "":      # os palcos da abertura têm todos o mesmo céu e a mesma luz do Marco Zero
 		de = "recife_antigo"; for k in CLIMA[de]: if not k in ["raso", "fundo", "cl", "onda"]: c[k] = CLIMA[de][k]
+	if id == "rua" and J.get("mar", false): for k in ["raso", "fundo", "cl", "onda"]: c[k] = CLIMA.boa_viagem[k]      # na orla, a água é a do mar, e não a do rio
 	c["ceu"] = de; c["giro"] = float(h.az) - float(CLIMA[de].az); c["az"] = h.az; ar = h.ar; asf = h.asf; calor = clampf((asf - 38.0) / 20.0, 0.0, 1.0); return c
 ## Hora dourada: perto do pôr do sol, nos trechos em que a rua real aponta para o poente e o sol não está tapado, a corrida fica em contraluz.
 var dourado := 0.0
@@ -103,7 +105,7 @@ func _ready() -> void:
 	carrega(); monta()
 
 func carrega() -> void:
-	J = JSON.parse_string(FileAccess.get_file_as_string("res://dados/pista_%s.json" % id if palco == "" else "res://dados/abre_%s.json" % palco))
+	J = Jogo.obra.J if id == "rua" else JSON.parse_string(FileAccess.get_file_as_string("res://dados/pista_%s.json" % id if palco == "" else "res://dados/abre_%s.json" % palco))      # "rua": a pista que o jogo ergueu na hora (scripts/obra.gd)
 	n = J.x.size(); fechado = J.fechado; calc = J.get("calc", [2.2, 2.2]); passo = J.passo; L = J.comprimento if fechado else passo * (n - 1)
 	if fechado: passo = L / n
 	pts.resize(n); dir.resize(n); nrm.resize(n); hw.resize(n); linha.resize(n); raio.resize(n); par.resize(n)
@@ -190,8 +192,9 @@ func rua(s: float) -> String:
 
 # ---------------------------------------------------------------- cenário
 func monta() -> void:
+	if id == "rua": add_child(Jogo.obra.cenario())
 	for f in get_children():
-		if f.name.begins_with("Cenario"): Visual.veste(f)
+		if f.name.begins_with("Cenario") and id != "rua": Visual.veste(f)
 	var c := _clima(); noite = c.noite
 	RenderingServer.global_shader_parameter_set("noite", noite)
 	raios = c.gr; molhado = .55 if id == "pontes" and hora == "noite" else .0; RenderingServer.global_shader_parameter_set("calor", calor); RenderingServer.global_shader_parameter_set("molhado", molhado)
@@ -293,7 +296,7 @@ func apaga_espelhos() -> void:
 	for m in [Visual.material("pista"), _mat_poca]: if m: m.set_shader_parameter("tem_espelho", 0.0); m.set_shader_parameter("espelho", null)
 func _agua(c: Dictionary) -> void:
 	var a := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); a.mesh = pm; a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m: ShaderMaterial = Visual.material("agua").duplicate(); m.set_shader_parameter("raso", c.raso); m.set_shader_parameter("fundo", c.fundo); m.set_shader_parameter("clareza", c.cl); m.set_shader_parameter("onda", c.onda); m.set_shader_parameter("passos", [0, 10, 18, 26][_q()]); m.set_shader_parameter("espuma", 1.0 if id == "boa_viagem" else .6)
+	var m: ShaderMaterial = Visual.material("agua").duplicate(); m.set_shader_parameter("raso", c.raso); m.set_shader_parameter("fundo", c.fundo); m.set_shader_parameter("clareza", c.cl); m.set_shader_parameter("onda", c.onda); m.set_shader_parameter("passos", [0, 10, 18, 26][_q()]); m.set_shader_parameter("espuma", 1.0 if id == "boa_viagem" or J.get("mar", false) else .6)
 	Visual.ajusta_shader(m); _mat_agua = m; a.layers = Reflexo.CAMADA; a.material_override = m; a.position.y = .02; add_child(a)
 	var f := MeshInstance3D.new(); var p2 := PlaneMesh.new(); p2.size = Vector2(9000, 9000); f.mesh = p2; f.position.y = -4.0; var mf := StandardMaterial3D.new(); mf.albedo_color = c.fundo.lerp(Color(.35, .32, .22), .35); mf.roughness = 1.0; f.material_override = mf; add_child(f)
 func multi(malha: Mesh, T: Array, vis := 0.0, sombra := true, mat: Material = null, de := 0.0) -> void:

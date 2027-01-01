@@ -13,7 +13,7 @@ var dedos := {}; var manche := Vector2.ZERO; var sobe := 0; var _ut := 0; var _t
 static func entra() -> void:
 	if Jogo.modo == "livre": Jogo.modo = "passeio"
 	if antes.is_empty(): antes = {"pista": Jogo.pista, "hora": Jogo.hora}
-	Jogo._troca("res://cenas/inspecao.tscn", "Modo secreto", Jogo.INFO[Jogo.pista][0])
+	Jogo._troca("res://cenas/inspecao.tscn", "Modo secreto", Jogo.info(Jogo.pista)[0])
 func _ready() -> void:
 	quem = Jogo.piloto; rua = Jogo.pista; hora = Jogo.hora
 	pista = (load("res://cenas/pista_%s.tscn" % rua) as PackedScene).instantiate(); add_child(pista); hora = pista.hora
@@ -167,7 +167,7 @@ func _desenha() -> void:
 	rects = []; var S := tela.size; var m := 24.0
 	if linhas: _d_linhas()
 	if limpa: return
-	_seta(Vector2(m, 14), 350, Jogo.PILOTOS[quem][0], "quem"); _seta(Vector2(m + 372, 14), 440, Jogo.INFO[rua][0], "pista")
+	_seta(Vector2(m, 14), 350, Jogo.PILOTOS[quem][0], "quem"); _seta(Vector2(m + 372, 14), 440, Jogo.info(rua)[0], "pista")
 	if rua != pista.id or hora != pista.hora: _b(Rect2(m + 830, 16, 150, 44), "Carregar", "carrega", 0, true, 24)
 	_b(Rect2(S.x - m - 110, 16, 110, 44), "Sair", "sai", 0, false, 24)
 	var l := [["Voar livre" if gira else "Girar em volta", "gira", false], ["Voltar ao início", "casa", false], ["Hora: " + str(Pista.HORAS[hora].nome), "hora", false], ["Sortear peças", "pecas", not original], ["Traçado", "linhas", linhas], ["Dados", "dados", dados], ["Sem cenário", "fundo", fundo], ["Gráficos: " + str(Jogo.QUALIDADES[int(Jogo.cfg.qualidade)]), "nivel", false], ["Tudo liberado" if Jogo.cfg.tudo else "Liberar tudo", "tudo", Jogo.cfg.tudo], ["Esconder tela", "limpa", false]]
@@ -180,7 +180,7 @@ func _desenha() -> void:
 	if not Jogo.movel():
 		for i in 2: Des.texto(tela, Des.g(), Vector2(cx, S.y - 146 + i * 21), ["WASD voa  ·  Q e E descem e sobem  ·  Shift acelera  ·  arraste para olhar", "roda aproxima  ·  espaço congela  ·  ponto anda 1 quadro  ·  setas trocam"][i], 17, Color.WHITE, {al = 1, ow = 5})
 func _d_dados(m: float) -> void:
-	var l := ["%s · %s" % [Jogo.PILOTOS[quem][0], Jogo.INFO[pista.id][0]], pista.rua(s), "ponto %d m de %d m   rua com %.1f m" % [int(s), int(pista.L), pista.meia(s) * 2.0], "ar %.1f °C   asfalto %.1f °C" % [pista.ar, pista.asf], "câmera  %.1f  %.1f  %.1f   lente %d°" % [pos.x, pos.y, pos.z, int(fov)], "%d quadros/s   %d desenhos   %d mil triângulos" % [Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]]
+	var l := ["%s · %s" % [Jogo.PILOTOS[quem][0], Jogo.info(pista.id)[0]], pista.rua(s), "ponto %d m de %d m   rua com %.1f m" % [int(s), int(pista.L), pista.meia(s) * 2.0], "ar %.1f °C   asfalto %.1f °C" % [pista.ar, pista.asf], "câmera  %.1f  %.1f  %.1f   lente %d°" % [pos.x, pos.y, pos.z, int(fov)], "%d quadros/s   %d desenhos   %d mil triângulos" % [Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]]
 	var w := 0.0; for x in l: w = maxf(w, Des.larg(Des.g(), x, 18))
 	Des.placa(tela, Rect2(m, 80, w + 28, 14 + l.size() * 25), Color(Des.TINTA, .72), Color(Des.TINTA, .72), 0.0)
 	for i in l.size(): Des.texto(tela, Des.g(), Vector2(m + 14, 104 + i * 25), l[i], 18, Des.OURO if i == 0 else Color.WHITE, {ow = 4})

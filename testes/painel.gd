@@ -5,6 +5,7 @@ extends Node
 var c = null
 func _ready() -> void:
 	await get_tree().process_frame; get_tree().current_scene = null; var A: Dictionary = Jogo.args.duplicate(); var pasta: String = A.get("saida", "."); Jogo.pista = A.get("ver", "olinda"); Jogo.args = {"auto": "1", "pista": Jogo.pista}; seed(3)
+	for k in ["rua", "traco"]: if A.has(k): Jogo.args[k] = A[k]      # com --ver=rua, qual delas
 	if A.has("modo"): Jogo.modo = A.modo
 	for k in ["toque", "movel"]: if A.has(k): Jogo.args[k] = "1"
 	Jogo.dois = A.has("dois")

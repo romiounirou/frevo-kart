@@ -31,6 +31,7 @@ FALAS={
 'pista_treze_maio':["Parque Treze de Maio! Hoje o passeio no parque é de kart!"],
 'pista_ilha':["Ilha do Porto Digital! Tem ponte, tem porto e tem casarão. Conexão rápida é a nossa!"],
 'pista_ladeira_se':["Ladeira da Sé! Sobe com fé, que a descida da Misericórdia não tem misericórdia!"],
+'pista_rua':["Hoje a corrida é na rua da gente! Tira a cadeira da calçada e segura o menino!"],
 'piloto_passista':["Passista! Ferveu!"],'piloto_amandinha':["Amandinha! É na ponta do pé e no fundo do pedal!"],'piloto_passinho':["Eme cê Passinho! Solta o brega funk, dê jota!"],'piloto_governo':["Zé do Governo! Ganhou a camisa e nunca mais tirou!"],'passinho':["Olha o passinho!","Todo mundo na dança!"],'gazeou':["Tocou a sineta! Gazeou a aula!","Sumiu! Ninguém pega!"],
 'piloto_mel':["Mel Cabrita! Língua pra fora e pé na tábua!"],'pirueta':["Olha a pirueta!","Rodopiou bonito!"],
 'piloto_capivara':["Capivara do Capibaribe! Essa não se estressa com nada!"],'piloto_maestro':["Maestro! A orquestra já começou!"],'piloto_boi':["Bumba Meu Boi! Abre a roda!"],'piloto_cangaceira':["Cangaceira! Quem viu, sai da frente!"],
@@ -62,7 +63,7 @@ TONS={n:t for t,l in {'[shouting with joy, opening a show] ':'titulo','[hushed a
  '[shouting, euphoric] ':'venceu_1 venceu_2 recorde virada_2 lider_1 lider_2 lider_3','[urgent, breathless] ':'ultima_1 ultima_2 reta_final grudados_1 grudados_2 rival foto esquentou','[alarmed, shouting a warning] ':'toro tubarao boneco galo melamela',
  '[deep, serious action movie trailer voice] ':'piloto_quackbo duelo','[spooky and playful] ':'piloto_sahur piloto_papangu','[relaxed, amused] ':'piloto_capivara','[mischievous, chanting] ':'pirangueiro piloto_ursa','[startled, loud and very clear] ':'levou_2 virada_1','[shouting with joy, very clear diction] ':'copa podio_2 tapete_2 passinho_2'}.items() for n in l.split()}
 ESCRITA={'titulo':'Frevo Kárti!'}      # como a ElevenLabs precisa ler para dizer certo
-TOMADAS=dict(recorde=1,podio_2=1,tapete_2=1,virada_1=3)      # falas que saíram confusas no pedido em grupo: vão sozinhas, e aqui fica o número da tomada que o reconhecedor de fala entendeu melhor
+TOMADAS=dict(recorde=1,podio_2=1,tapete_2=1,virada_1=3,pista_rua=1)      # falas que saíram confusas no pedido em grupo: vão sozinhas, e aqui fica o número da tomada que o reconhecedor de fala entendeu melhor
 VOZES={'dora':'pf_dora','alex':'pm_alex','santa':'pm_santa'}
 def trata(x,sr,eco=.13):
     x=x-x.mean(); i=np.flatnonzero(np.abs(x)>.012); x=x[max(0,i[0]-int(.02*sr)):i[-1]+int(.09*sr)]

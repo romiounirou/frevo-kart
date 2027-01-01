@@ -1,6 +1,6 @@
 # Frevo Kart
 
-Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São vinte e duas pistas, dezoito pilotos, modo carreira com kart para montar, mais sete modos, catorze itens, tela dividida para dois jogadores e corrida em rede para até oito aparelhos.
+Corrida de kart em 3D pelas ruas reais do Recife e de Olinda, feita em Godot 4.6. São vinte e duas pistas, dezoito pilotos, modo carreira com kart para montar, mais oito modos, qualquer rua das duas cidades como pista, catorze itens, tela dividida para dois jogadores e corrida em rede para até oito aparelhos.
 
 ## Jogar
 
@@ -206,6 +206,7 @@ Quem termina entre os três primeiros comemora do seu jeito, com a câmera de fr
 |---|---|---|
 | Carreira | Dez capítulos com estrelas, duelos, pilotos e peças para liberar | Não |
 | Corrida | Uma pista, oito karts, itens liberados | Sim |
+| Corra na sua rua | Qualquer rua do Recife ou de Olinda, escolhida no mapa | Sim |
 | Copa Pernambuco | As seis pistas clássicas em sequência, somando pontos | Não |
 | Copa dos Bairros | Cinco pistas de bairro em sequência, somando pontos | Não |
 | Copa Coração do Recife | Ilha do Porto Digital, 13 de Maio, Rosa e Silva, Novo Cais e Santo Amaro, somando pontos | Não |
@@ -218,6 +219,20 @@ Quem termina entre os três primeiros comemora do seu jeito, com a câmera de fr
 | Mundo aberto | O bairro inteiro, sem contenções | Não |
 
 Na copa, o empate de pontos vai para quem venceu mais etapas e, depois, para quem chegou na frente na última. Na batalha, com o mesmo número de balões, valem os acertos.
+
+### Corra na sua rua
+
+Um mapa com as ruas do Recife e de Olinda, e a corrida onde você quiser. Não precisa de internet.
+
+1. Escreva o nome da rua ou toque nela no mapa. Dá para juntar o bairro: `rua do amparo olinda`.
+2. O jogo procura as voltas que passam por ali, de uns 1.200 metros, e mostra a melhor. As setas trocam por outras.
+3. Escolha o que correr (corrida, contra o relógio, eliminação, balões, moedas ou passeio), o horário e a moto, e aperte **Correr aqui**. A rua fica pronta enquanto a tela de carga passa.
+
+- **Rua sem saída:** a volta passa pela esquina mais próxima, e a tela avisa.
+- **Com amigos:** quem cuida da sala abre **Pista**, **Corra na sua rua** e escolhe no mapa. Todos montam a mesma rua, cada um no seu aparelho. Nas salas abertas a qualquer pessoa, essa opção não aparece.
+- **Recorde:** cada volta guarda o seu tempo e o seu fantasma.
+
+O que é medido e o que é inventado está em [O que é real e o que é estimado](#o-que-é-real-e-o-que-é-estimado).
 
 ### Mundo aberto
 
@@ -347,6 +362,8 @@ As ruas mais estreitas ganharam largura para a corrida. De fachada a fachada, a 
 
 **Ladeiras de Olinda e Travessia:** as duas passam pelo Alto da Sé e usam os mesmos modelos da Ladeira da Sé. São comuns às duas a Sé, a Caixa d'Água, o Museu de Arte Sacra, o Observatório e o Carmo; nas Ladeiras entram também São Pedro, a Misericórdia e a Academia, e na Travessia, o Mercado Eufrásio Barbosa. Para a rua alargada caber, saíram do lugar a Misericórdia (6,8 m), a Caixa d'Água (5,4), o Museu e a Academia (4,4), o Eufrásio (2,6) e a Sé (2,5). Onde a rua é a mesma, o casario, os muros, as barracas e o mirante também são os medidos nas fotos: 328 m no Alto da Sé e 198 m na Avenida Liberdade, nas Ladeiras; 154 m no Alto da Sé e 724 m na Avenida Sigismundo Gonçalves, na Travessia. No resto dessas duas pistas, o casario segue o contorno do mapa, com fachadas e cores estimadas.
 
+**Corra na sua rua:** vêm de mapas e de satélites abertos as ruas com nome e mão, o contorno dos prédios, a água, as praças, as árvores (lugar e altura) e o relevo. A altura dos prédios é a do mapa quando existe e, nos outros, uma estimativa por satélite, de quatro em quatro metros. São **inventados** as fachadas, as cores, os muros, os postes, os carros e as pessoas, sorteados conforme o bairro: sobrado colorido no sítio histórico, prédio na orla, casa com muro no subúrbio. Igreja, mercado e outros prédios conhecidos ainda não têm a forma verdadeira: para isso, existem as vinte e duas pistas prontas. A rua ganha largura quando é estreita demais para os karts.
+
 **Torre de Cristal, de Francisco Brennand:** a forma, as cores, os azulejos e as aberturas seguem duas fotos de licença livre, uma do lado norte e outra do lado oeste, e a altura de 32 metros é a [publicada](https://pt.wikipedia.org/wiki/Parque_das_Esculturas_Francisco_Brennand). São estimativa o lado que dá para o mar aberto, as portas do sul e do leste, a beirada da coroa, o tamanho e o lugar das esculturas em volta e as pedras do molhe, uma a uma.
 
 **Novo Cais:** o projeto ainda não existe na rua. As duas avenidas, a praça cívica no eixo da Dantas Barreto, o Parque da Orla e o térreo aberto seguem o que foi publicado; o número de torres, as alturas, as posições e as cores são estimativa. Uma torre aparece em obras por escolha do jogo.
@@ -414,6 +431,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | Arquivo | O que faz |
 |---|---|
 | `01_baixar_mapa.py` | Baixa ruas, prédios, água e verde do Overture Maps |
+| `14_cidade.py` | As duas cidades inteiras num arquivo só, `dados/cidade.bin`, para o Corra na sua rua. Antes dele: `01_baixar_mapa.py pasta --cidade` e `14_cidade_fontes.py` (alturas, copas e relevo; precisa de rasterio, pyproj e scipy) |
 | `02_gerar_pistas.py` | Monta uma pista a partir do mapa. `gerar_tudo.sh` faz todas e a linha de corrida |
 | `retornos.py`, `bairros.py`, `ruas_vivas.py`, `objetos.py` | Usados pelo anterior: a volta fechada da Via Mangue, os marcos dos bairros, a vida das ruas e seus objetos |
 | `ladeira_se.py`, `casario.py`, `murais.py`, `alto_da_se.py`, `igrejas_olinda.py`, `marcos_olinda.py`, `ribeira_olinda.py`, `barracas.py` | Usados pelo gerador na Ladeira da Sé: a altura da rua, as casas uma a uma (descritas em `fontes/ladeira_se_casas.txt`, com o formato explicado no alto do `casario.py`), as pinturas de parede, os marcos e as barracas |
@@ -543,6 +561,9 @@ python3 testes/linhas.py                                                      # 
 godot --headless res://testes/compila.tscn                                    # todo script abre? dois segundos
 python3 testes/rede.py --tudo                                                 # corridas em rede com várias cópias do jogo; uns onze minutos
 godot --headless res://testes/telas_rede.tscn                                 # as telas do jogo em rede, por teclado, toque e controle
+godot --headless --script res://testes/cidade.gd                              # o mapa das cidades, a busca por nome e sessenta voltas sorteadas
+godot --headless res://testes/mapa.tscn                                       # a tela do mapa: toque, arrasto, busca, teclado e controle
+godot --headless res://testes/rua.tscn -- --lote=5 --semente=4 --iguais       # ergue ruas sorteadas e confere se saem iguais no computador e no celular
 ```
 
 Estes precisam de tela, mesmo que seja a do `xvfb-run`:
@@ -602,6 +623,8 @@ python3 testes/rede.py --tudo --pronto /tmp/teste
 | `maratona.py` | Várias pessoas correndo sem parar enquanto tudo falha em volta; a cada rodada, todos têm de estar de novo na mesma sala. Com `--carga`, a rua demora como num celular lento |
 | `lixo` e `fio` | Milhares de mensagens tortas contra a sala e contra o fio: nada pode quebrar, nem fazer o motor reclamar |
 | `telas_rede` | Sala, lista, endereço, código, convite, frases, apelido, escolha de piloto e pista |
+| `cidade`, `mapa`, `rua` | Corra na sua rua: a busca, a tela e a montagem. `rua` mede o tempo, conta os triângulos, procura degraus na pista e compara a mesma rua erguida em aparelhos diferentes. Com `--ver=rua --rua="rua do futuro"`, o teste `volta` corre a prova inteira |
+| `todas_ruas` | Cada rua da busca, uma por uma, tem de render uma volta. Os comandos estão no alto de `testes/todas_ruas.gd` |
 | `volta` | Oito rivais correm uma prova inteira na pista de `--ver` |
 
 `foto`, `vitrine`, `gestos`, `retratos`, `miniaturas` e `itens` não são testes: servem para fotografar pistas, modelos e comemorações. `desempenho` mede o custo de desenho de uma pista (precisa de tela).
@@ -623,6 +646,7 @@ Dá para acrescentar imagens no fim do comando.
 - **Mercado da Ribeira:** além das fotos, a descrição publicada pelo [Diario de Pernambuco](https://www.diariodepernambuco.com.br/vida-urbana/2026/04/11712870-mpf-investiga-risco-de-desabamento-no-mercado-da-ribeira-em-olinda-laudos-de-iphan-e-defesa-civil-apontam-irregularidades-ha-anos.html) e pela [Folha de Pernambuco](https://www.folhape.com.br/noticias/olinda-lanca-edital-para-restauracao-do-mercado-da-ribeira/486162/).
 - **Torre de Cristal:** fotos usadas como referência, nenhuma está no jogo: "Torre de Cristal - Parque de Esculturas Francisco Brennand", de A. Júnior (CC BY 2.0), e "Crystal column sculture in Recife, Brazil" (CC0), as duas do Wikimedia Commons.
 - **Relevo:** AWS Terrain Tiles (Mapzen/Tilezen).
+- **Corra na sua rua:** além do mapa acima, altura de prédios do [Open Buildings 2.5D Temporal](https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_Research_open-buildings-temporal_v1), do Google (CC BY 4.0), e copas de árvores do [Canopy Height Maps v2](https://registry.opendata.aws/dataforgood-fb-forestsv2/), da Meta e do World Resources Institute (CC BY 4.0), as duas convertidas para o formato do jogo. O relevo foi produzido com o Copernicus WorldDEM-30 © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, cedido no programa COPERNICUS pela União Europeia e pela ESA; todos os direitos reservados.
 - **Céu da noite:** posições das estrelas do catálogo do d3-celestial (© Olaf Frohn, licença BSD de 3 cláusulas); Via Láctea a partir do panorama de ESO/S. Brunier (CC BY 4.0, recortado, projetado e recolorido); Lua da NASA/GSFC/Arizona State University (domínio público).
 - **Letras:** Lilita One e Barlow Semi Condensed, licença SIL OFL, em `fontes/OFL.txt`.
 - **Quackbo:** personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D.

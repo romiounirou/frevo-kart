@@ -3,7 +3,7 @@ extends Node
 var ruim := []; var pasta := ""; var _guarda := {}; var _ouve := preload("res://testes/ouve.gd").new()
 func _ready() -> void:
 	OS.add_logger(_ouve)
-	process_mode = PROCESS_MODE_ALWAYS; pasta = Jogo.args.get("fotos", ""); await get_tree().process_frame; reparent(get_tree().root); get_tree().current_scene = null; _guarda = Jogo.cfg.duplicate(true); Jogo.cfg.apelido = ""; Jogo.cfg.sala_ip = ""; Jogo.cfg.servico = ""; Jogo.cfg.servico_visto = ""; Jogo.cfg.sala_acesso = "codigo"; Jogo.args.endereco_em = "http://127.0.0.1:9/nada"; if FileAccess.file_exists(Rede.GUARDADA): DirAccess.remove_absolute(Rede.GUARDADA)
+	process_mode = PROCESS_MODE_ALWAYS; pasta = Jogo.args.get("fotos", ""); await get_tree().process_frame; reparent(get_tree().root); get_tree().current_scene = null; _guarda = Jogo.cfg.duplicate(true); Jogo.cfg.apelido = ""; Jogo.cfg.sala_ip = ""; Jogo.cfg.servico = ""; Jogo.cfg.servico_visto = ""; Jogo.cfg.sala_porta = false; Jogo.cfg.sala_acesso = "codigo"; Jogo.cfg.sala_reserva = 0; Jogo.cfg.sala_acesso = "codigo"; Jogo.args.endereco_em = "http://127.0.0.1:9/nada"; if FileAccess.file_exists(Rede.GUARDADA): DirAccess.remove_absolute(Rede.GUARDADA)
 	Jogo.cfg.carreira = {}; Jogo.cfg.kart = {}; Jogo.cfg.viu_abertura = true; if pasta != "": Jogo.cfg.qualidade = 0      # nas fotos, sem trazer os dezoito karts para a vitrine
 	Jogo.piloto = "passista"; Jogo.pista = "recife_antigo"; Jogo.hora = ""; Jogo.classe = 1; Jogo.modo = "rapida"
 	_enderecos(); _codigos(); _guardado(); _mensagens(); get_tree().change_scene_to_file("res://cenas/menu.tscn"); await _q(20); await foto("titulo")
@@ -104,6 +104,14 @@ func _ready() -> void:
 	Rede._muda_de(101, {"ausente": true}); await _q(6); await foto("sala_ja_volta"); certo(s._faltam().is_empty() and not 101 in Rede._presentes() and Rede.todos_prontos(), "quem foi a outro aplicativo não segura a largada"); Rede._muda_de(101, {"ausente": 3}); Rede._muda_de(101, {"ausente": false}); certo(101 in Rede._presentes(), "e volta a contar quando volta"); Rede.sala.codigo = ""; Jogo.cfg.servico = ""
 	var ln := s._r_linha(3); await _c(Vector2(ln.end.x - 24, ln.get_center().y)); certo(int(Rede.sala.classe) == 2, "o toque na seta muda a moto (%s)" % Rede.sala.classe); ln = s._r_linha(1); await _c(ln.get_center()); await _q(20); var ps := _tela("TelaPistas"); certo(ps != null, "a pista abre a seleção de pistas")
 	if ps: await _t(KEY_RIGHT); await _q(20); await foto("sala_pistas"); await _t(KEY_ENTER); await _q(12); s = _tela("TelaSala") as TelaSala; certo(s != null and Rede.sala.pista == "pontes", "a pista escolhida ficou na sala (%s)" % Rede.sala.pista)
+	# uma rua do mapa: da lista de pistas ao mapa da cidade, digitando o nome, e de volta à sala com ela acesa no fundo
+	ln = s._r_linha(1); await _c(ln.get_center()); await _q(20); ps = _tela("TelaPistas"); certo(ps != null and ps._tem_rua() and _cabe(ps._r_rua()), "a lista de pistas tem o botão do mapa"); await _c(ps._r_rua().get_center()); await _q(10); var tr := _tela("TelaRua") as TelaRua; certo(tr != null and tr.sala, "e ele abre o mapa da cidade, para a sala"); if tr == null: _fim(); return
+	await _ate(func(): return tr.mapa.pronto()); tr.busca.grab_focus(); for l in "rua do futuro": await _letra(l)
+	await _ate(func(): return tr.lista.size() > 0); await _t(KEY_ENTER); await _ate(func(): return tr.voltas.size() > 0); await _q(90); certo(tr.esc.get("rua", "") == "Rua do Futuro" and tr.linha == TelaRua.CORRER, "a busca acha a rua, e o botão grande fica à mão"); await foto("sala_mapa"); await _t(KEY_UP); await _t(KEY_RIGHT); certo(Rede.sala.classe == 2 and Jogo.classe != 2, "a moto se muda ali mesmo"); await _t(KEY_DOWN); await _t(KEY_ENTER); await _q(12)
+	s = _tela("TelaSala") as TelaSala; certo(s != null and Rede.sala.pista == "rua" and Rede.sala.rua.arcos.size() > 3 and Rede.sala.classe == Jogo.classe, "a rua escolhida ficou na sala"); if s == null: _fim(); return
+	await _ate(func(): return s._mapa != null and s._mapa.pronto() and s._acesa != 0); await _q(90); await foto("sala_rua"); var fi: Dictionary = Rede.sala.rua.duplicate(true); certo(Jogo.receita.get("titulo", "") == "Rua do Futuro" and Rede._confere_sala(Rede.sala).rua == fi, "e chega inteira a quem está nela")
+	ln = s._r_linha(1); await _c(Vector2(ln.end.x - 24, ln.get_center().y)); certo(Rede.sala.pista == Jogo.PISTAS[0], "a seta passa para as pistas do jogo (%s)" % Rede.sala.pista); await _c(Vector2(ln.position.x + 160, ln.get_center().y)); certo(Rede.sala.pista == "rua" and Rede.sala.rua == fi, "e volta para a rua")
+	Rede.sala.acesso = "todos"; Rede._sem_rua(); certo(Rede.sala.pista in Jogo.PISTAS and Rede.sala.rua.is_empty(), "numa sala aberta a desconhecidos, a rua não aparece"); Rede.sala.acesso = "codigo"; await _q(4)
 	# piloto ocupado e garagem
 	await _c(s._r_piloto().get_center()); await _q(20); var p := _tela("TelaPilotos") as TelaPilotos; certo(p != null and p.ocupado.has("mel") and p.ocupado.mel == "Biu", "a tela de pilotos mostra quem já escolheu"); await foto("sala_pilotos")
 	if p: await _t(KEY_RIGHT); await _t(KEY_RIGHT); certo(p._ids[p.sel] != "mel", "piloto ocupado é pulado (%s)" % p._ids[p.sel]); await _t(KEY_ENTER); await _q(12); certo(_tela("TelaSala") != null and Rede.gente[1].piloto == Jogo.piloto and Jogo.piloto != "passista", "o piloto novo ficou na sala (%s)" % Rede.gente[1].piloto)
@@ -145,6 +153,7 @@ func _tecla(t: Teclado, s: String) -> Vector2:
 func _q(n: int) -> void: for i in n: await get_tree().process_frame
 func _t(k: Key) -> void:
 	for on in [true, false]: var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = on; Input.parse_input_event(e); await _q(2)
+func _ate(f: Callable, s := 25.0) -> void: var fim := Time.get_ticks_msec() + int(s * 1000.0); while not f.call() and Time.get_ticks_msec() < fim: await get_tree().process_frame
 func _letra(l: String) -> void: var e := InputEventKey.new(); e.unicode = l.unicode_at(0); e.keycode = KEY_A; e.pressed = true; Input.parse_input_event(e); await _q(2)
 func _j(b: JoyButton) -> void:
 	for on in [true, false]: var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = on; Input.parse_input_event(e); await _q(2)
@@ -153,6 +162,8 @@ func _c(p: Vector2) -> void:
 	for on in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.position = p; e.global_position = p; e.pressed = on; Input.parse_input_event(e); await _q(2)
 ## Mensagem torta, de outra versão ou de má-fé, não passa da porta.
 func _mensagens() -> void:
+	var boa := TelaRua.ficha(TelaRua.por_nome("rua do futuro")); var arcos: Array = boa.arcos; var sem := arcos.duplicate(); sem.remove_at(2); var ja := arcos + arcos; certo(TelaRua.le_ficha(Rede._rua(boa)).size() > 0, "a rua do mapa passa")
+	for x in [{"t": boa.t, "arcos": sem}, {"t": boa.t, "arcos": ja}, {"t": -4, "arcos": arcos}, {"t": 1 << 40, "arcos": arcos}, {"t": boa.t, "arcos": [1, "2", null]}, {"t": boa.t, "arcos": [1 << 40, 3, 5]}, {"t": boa.t, "arcos": "nada"}, {"t": boa.t}, [], "rua", null, 7]: certo(TelaRua.le_ficha(Rede._rua(x)).is_empty(), "rua torta não passa (%s)" % str(x).left(40))
 	var g := [{"dono": 1}, {"dono": 7}]
 	for f in [["caixa", 1, 3], ["usou", 1, "caldo"], ["golpe", 1], ["arma", 1, 1000001, 2, 1.0, .5, 40.0, Vector3.ONE, .1, 22.0, 3.5], ["acertou", 1, 0, -1], ["cruzou", 1, 61.5]]: certo(CorridaRede.pode(f, 7, g) and not CorridaRede.pode(f, 8, g), "%s só vale de quem manda no kart" % f[0])
 	for f in [["chegou", 1, 1, 60.0], ["fora", 1, 20.0], ["assume", 1, "Biu"], ["tabela", 0, [[0, 60.0, "1:00.00", true], [1, 61.0, "1:01.00", false]]], ["segura", 1], ["volta", 1, 9]]: certo(CorridaRede.vale(f, 2) and not CorridaRede.pode(f, 7, g), "%s é só do dono da sala" % f[0])
