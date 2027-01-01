@@ -132,6 +132,21 @@ def escorrido(m,P,y0,y1,col,sujo,sem=1,mat=RB,du=.17,ny=7,f=.9):
     for j,v in enumerate(np.linspace(0,1,ny)**1.25):
         y=Y1+(y0-Y1)*v; h=Y1-y; k=risco*np.clip(1.25-h/comp,0,1)**.8; k=np.maximum(k,rg.random(n)**5*.7); k=np.maximum(k,np.clip(1-(y-y0)/.6,0,1)*.35*rg.random(n)); k=np.maximum(k,(.55+.45*rg.random(n))*(j==0)); Q[j]=np.c_[x,y,z]; C[j]=c0*(1-f*k)[:,None]+c1*(f*k)[:,None]; U[j]=np.c_[s,-y]
     m.grade(mat,Q,C,U)
+def descasca(m,P,y0,y1,sem=1,claro='#d3d4cb',escuro='#3b3c36',fc=(.07,.34,.30),fe=(.46,.12,.04),mat=RB,e=.036,pe=.0045):
+    """muro velho ao longo da linha P (x,z): ilhas de cal que ainda não caiu (claro) e de bolor (escuro), recortadas de um ruído; fc e fe = parte da parede que cada uma toma no alto, no meio e no pé; y1 pode ser função do comprimento"""
+    P=np.asarray(P,float); d=np.diff(P,axis=0); l=np.hypot(*d.T); L=np.r_[0,np.cumsum(l)]; rg=np.random.default_rng(sem); Y=y1 if callable(y1) else lambda u:y1+0*u; H=float(Y(0.))-y0; nu,nv=int(L[-1]/e),int(H/e)
+    def ruido(b,sv):
+        g=np.hypot(np.fft.fftfreq(nv)[:,None]*sv,np.fft.fftfreq(nu)[None]); g[0,0]=1; r=np.fft.ifft2(np.fft.fft2(rg.standard_normal((nv,nu)))/g**b).real; o=np.empty(r.size); o[np.argsort(r,axis=None)]=np.linspace(0,1,r.size); return o.reshape(nv,nu)
+    v=(np.arange(nv)+.5)/nv
+    for f,b,sv,c,z in((fc,.92,1.3,claro,.008),(fe,.86,4.5,escuro,.014)):
+        M=ruido(b,sv)>1-np.interp(v,(0,.45,1),f)[:,None]; C=[]
+        for j in range(nv):      # linha por linha: cada trecho cheio vira uma caixa
+            q=np.flatnonzero(np.diff(np.r_[0,M[j].astype(int),0])); C+=[box(u0*e,j*e,u1*e,(j+1)*e) for u0,u1 in zip(q[::2],q[1::2])]
+        G=shapely.union_all(C).simplify(e*.72)
+        for i in range(len(d)):
+            t=d[i]/l[i]; n=np.array([t[1],-t[0]]); K=G.intersection(box(L[i],0,L[i+1],H)); K=uni(*[k for k in getattr(K,'geoms',[K]) if k.area>pe and k.geom_type=='Polygon'])
+            if K.is_empty: continue
+            q=triang(K).reshape(-1,2); k=rg.uniform(.94,1.05); Q=np.c_[P[i,0]+t[0]*(q[:,0]-L[i])+n[0]*z,Y(q[:,0])-q[:,1],P[i,1]+t[1]*(q[:,0]-L[i])+n[1]*z].reshape(-1,3,3); s=np.cross(Q[:,1]-Q[:,0],Q[:,2]-Q[:,0])[:,[0,2]]@n<0; U=np.c_[q[:,0],q[:,1]].reshape(-1,3,2); Q[s]=Q[s][:,::-1]; U[s]=U[s][:,::-1]; m.tris(mat,Q,cor(c,k),U)
 def beira(m,x0,x1,y,z,col=TE,prof=.36,passo=.205,cai=.15,fundo=.3,k=4,luz=True):
     """a ponta das telhas de capa e canal na beira do telhado, com a massa escura por baixo e o forro (fundo = largura dele)"""
     n=max(2,int((x1-x0)/passo)); u=np.arange(n*k+1)/k; xs=x0+(x1-x0)*u/n; on=.075*np.abs(np.cos(math.pi*u)); o=np.ones(len(xs)); a=np.c_[xs,y+on,z*o]; b=np.c_[xs,y+on*.9+cai,(z-prof)*o]; c=np.c_[xs,y+on-.035,z*o]; tx=lambda q,v:np.c_[q[:,0],v*o[:len(q)]]
@@ -267,7 +282,7 @@ def _nave_carmo(m,BR,PE,PS,VI):
     m.quad('telha',(11.75,yd(11.75,zA)-.09,zA),(11.75,yd(11.75,zB)-.09,zB-.25),(11.75,yd(11.75,zB),zB-.25),(11.75,yd(11.75,zA),zA),cor(TE,.8))
     # frente recuada do convento, com a janela em arco, e o pano que a liga à torre
     bl(m,PA,-11.45,-11.2,-4,ye(-11.4,-7.5)-.06,-8.1,-6.2,AL,'x',(0,-ye(-11.4,-7.5)))
-    v=af.translate(Polygon(contorno('c',1.4,6.95,9.45)),-11.98,0); q=lambda x:ye(x,-8.)-.05; rel(m,PA,Polygon([(-14.2,-4),(-6.2,-4),(-6.2,q(-6.2)),(-14.2,q(-14.2))]).difference(v),-8.45,-8.0,AL); rel(m,PD,bf(v,.30).difference(v),-8.01,-7.94,PE); rel(m,MD,v,-8.42,-8.38,'#4a2a28'); rel(m,RB,bf(v,-.04).difference(box(-20,0,0,8.75)),-8.39,-8.36,'#33383a'); rel(m,MO,box(-14.2,6.22,-12.75,6.32),-8.01,-7.95,'#d2ccbd')
+    v=af.translate(Polygon(contorno('c',1.24,6.95,9.40)),-12.74,0); q=lambda x:ye(x,-8.)-.05; rel(m,PA,Polygon([(-14.2,-4),(-6.2,-4),(-6.2,q(-6.2)),(-14.2,q(-14.2))]).difference(v),-8.45,-8.0,AL); rel(m,PD,bf(v,.26).difference(v),-8.01,-7.93,PE); rel(m,MD,v,-8.42,-8.38,'#5a2a28'); rel(m,RB,bf(v,-.05).difference(box(-20,0,0,8.80)),-8.39,-8.36,'#33383a'); m.caixa(MD,(-12.74,7.87,-8.36),(.05,1.84,.04),'#3c1b1a',faces='xXZ'); rel(m,MO,box(-14.2,6.22,-12.75,6.32),-8.01,-7.95,'#d2ccbd')
     m.quad('telha',(-14.55,ye(-14.55,-7.75)-.10,-7.74),(-11.42,ye(-11.42,-7.75)-.10,-7.74),(-11.42,ye(-11.42,-7.75)+.02,-7.74),(-14.55,ye(-14.55,-7.75)+.02,-7.74),cor(TE,.75))
     # lado do convento, que corre 1,4 grau aberto: janelinhas altas, faixa e os três arcos do térreo
     L=47.8; yb=ye(-14.2,-8.)-.06
@@ -285,7 +300,7 @@ def _nave_carmo(m,BR,PE,PS,VI):
     with lado_d(m,6.1): rel(m,PA,box(-zB,-4,47.2,9.72),-.02,0,AL)
     with lado_d(m,5.9): rel(m,PA,box(47.2,-4,-zC,8.3),-.02,0,AL)
     with lado_d(m,-2.6): rel(m,PA,Polygon([(47.2,9.6),(-zC,9.6),(52.7,11.05),(47.2,11.05)]),-.02,0,AL)
-    with m.com(rotY(math.pi),(0,0,-47.2)): rel(m,PA,Polygon([(-6.1,8),(2.6,8),(2.6,11.05),(-xr,yr-.04),(-6.1,9.75)]),-.02,0,AL)
+    with m.com(rotY(math.pi),(0,0,-47.2)): rel(m,PA,Polygon([(-6.1,8),(2.6,8),(2.6,11.05),(-xr,yr-.04),(-6.1,9.75)]),-.02,0,AL); rel(m,PA,box(-6.1,-4,-5.85,8.05),-.02,0,AL)
     with m.com(rotY(math.pi),(0,0,zC)): J=[box(u-.45,6.6,u+.45,7.9) for u in(-3.2,1.5,6.,10.5)]; rel(m,PA,Polygon([(-5.9,-4),(13.0,-4),(13.0,9.7),(2.6,9.7),(-5.9,8.3)]),-.02,0,AL); [rel(m,MD,j,-.01,.02,'#54302c') for j in J]
 def _portada_carmo(m,PE,PS):
     # muro branco do convento com a portada: 5,7 m de frente, 6,6 m de altura, solto, com vão de 1,63 x 3,45 m
@@ -458,7 +473,7 @@ def _ala_esquerda(m,BR,CZ,VD):
         bl(m,PA,-5.2,-.2,-4,10.0,-17.,-11.4,BR,'xXzZ'); m.chapa('cimento',box(-5.2,-17,-.2,-11.4),9.75,'#9a9484'); [(rel(m,PD,box(a-.16,7.1,a+1.26,9.1).difference(box(a,7.3,a+1.1,8.9)),-11.41,-11.33,'#e9e6dc'),folha(m,box(a,7.3,a+1.1,8.9),-11.38,SJ,0.,2,3)) for a in(-4.4,-2.1)]
 def _muro_alto(m,adro):
     # Muro branco do pátio, à esquerda: 8,5 m de comprimento em diagonal para trás, 3,8 m acima do adro; e o muro baixo da rampa.
-    P=[(-17.33,-2.3),(-19.3,-3.12),(-21.47,-4.07),(-22.7,-4.98),(-24.05,-6.05),(-24.3,-11.5)]; escorrido(m,P,-7.,3.5,'#dcd9ce','#6d6b62',8,f=.80,ny=9,du=.30); g=LineString(P[:-1]+[(-24.3,-11.5)]); q=g.buffer(-.34,single_sided=True,join_style='mitre'); q=q if q.centroid.x>g.centroid.x or q.centroid.y<g.centroid.y else g.buffer(.34,single_sided=True,join_style='mitre')
+    P=[(-17.33,-2.3),(-19.3,-3.12),(-21.47,-4.07),(-22.7,-4.98),(-24.05,-6.05),(-24.3,-11.5)]; escorrido(m,P,-7.,3.5,'#cbccc4','#5a5951',8,f=.84,ny=12,du=.22); descasca(m,P,-3.,3.47,5,'#dddfd8','#55554d',(.10,.22,.26),(.26,.05,.06),e=.055,pe=.011); g=LineString(P[:-1]+[(-24.3,-11.5)]); q=g.buffer(-.34,single_sided=True,join_style='mitre'); q=q if q.centroid.x>g.centroid.x or q.centroid.y<g.centroid.y else g.buffer(.34,single_sided=True,join_style='mitre')
     m.extrude(PA,bf(q,.035),3.48,3.74,'#dedbd0'); m.extrude(MO,bf(q,.045),3.73,3.80,'#5f5c53'); m.extrude(PA,q.difference(g.buffer(.03)),-4,3.5,'#d6d3c8',False)
 def _ala_direita(m,BR,CZ,VD):
     # Ala à direita da nave: 8,3 m de frente, 0,8 m atrás dela, beira de telha a 8,8 m, uma janela de sacada com gradil de ferro e três mísulas de pedra.
@@ -480,7 +495,7 @@ def _adro(m,PS,asa_d):
     A=Polygon([(-3.12,-.3),(-3.12,3.6)]+[(a,b-.12) for a,b in L[1:-1]]+[(-18.6,1.4),(-21.1,-3.8),(-19.3,-3.0),(-17.3,-2.1),(-8.8,-1.7),(-8.8,-.7),(-5.5,-.7),(-5.5,-.3)]).buffer(0); xr=-18.4; yr=lambda x,z=0:np.minimum(0.,(x-xr)*.34); m.chapa('calcada',A.intersection(box(xr,-9,9,9)),0.,'#b9b09f'); m.chapa('calcada',A.intersection(box(-99,-9,xr,9)),yr,'#b9b09f')
     R=[(-18.72,1.42),(-19.9,-1.1),(-21.25,-3.98)]; escorrido(m,R,-7.,lambda u:.10+yr(-18.72-.43*u),'#a9a89c','#2c2d29',17,f=.92,du=.2)      # mureta da rampa (estimada)
     for a,b in zip(R,R[1:]): p,q=[[(x+k*.27,yr(x)+.10,z-k*.13) for k in(0,1)] for x,z in(a,b)]; m.quad(MO,q[0],p[0],p[1],q[1],'#6b675d'); m.quad(MO,(p[1][0],-1.6,p[1][2]),(q[1][0],-1.6,q[1][2]),q[1],p[1],'#6b675d')
-    escorrido(m,L,-3.4,HM,'#a9a89c','#2c2d29',3,f=.92,ny=10,du=.12)      # reboco branco comido pela água, quase preto em cima
+    escorrido(m,L,-3.4,HM,'#a3a297','#262723',3,f=.93,ny=14,du=.12); descasca(m,L,-3.35,HM-.02,9); descasca(m,R,-3.4,lambda u:.08+yr(-18.72-.43*u),12,e=.042)      # reboco branco comido pela água, quase preto em cima
     for a,b in zip(L,L[1:]): m.quad(RB,(b[0],-7,b[1]),(a[0],-7,a[1]),(a[0],-3.4,a[1]),(b[0],-3.4,b[1]),'#8f8c81')
     m.extrude(RB,g.difference(l.buffer(.04)),0.,HM,'#a5a195',False); m.extrude(MO,bf(g,.05),HM-.02,HM+.06,'#4b483f')
     bl(m,RB,-3.56,-3.12,-4,HM,2.95,3.94,'#d9d5c9','Xz'); m.caixa(MO,(-3.34,HM+.03,3.42),(.54,.10,1.05),'#8d887b',faces='xXYzZ')
@@ -500,7 +515,7 @@ def pedro(m,zmax=5.4):
     W=uni(box(-6.67,-4,-2.6,13.2),Polygon([(-2.6,-4),(6.0,-4)]+[(x,y-.1) for x,y in LA[::-1]]+[(-2.6,8.8)]),box(5.7,-4,6.75,8.8)); rel(m,PA,W.difference(uni(jt,qt,pt,qm,*jn)),-ES,0,BR)
     # ---- barrado de chapisco e soleira
     for a,b in((-6.0,-3.4),(-2.6,E-1.7),(E+1.7,6.0)): rel(m,RB,box(a,0,b,1.21),-.01,.045,CH)
-    rel(m,PD,box(-3.4,-.13,6.0,.0),-.01,.10,'#6d6252')
+    rel(m,PD,box(-3.4,-.07,6.0,.0),-.01,.11,'#5f5547'); rel(m,PD,box(-3.4,-.13,6.0,-.07),-.01,.075,'#6d6252'); rel(m,RB,box(-3.4,-.25,6.06,-.13),-.01,.03,'#a9aca1'); rel(m,RB,box(-3.4,-.75,6.06,-.25),-.01,.045,'#8f8a7c')
     # ---- pilastras, pedestais e cunhal
     for i,(a,b) in enumerate(((-6.67,-6.02),(-3.36,-2.73),(6.06,6.75))):
         p,q=a-(.10,.13,.14)[i],b+(.10,.16,0)[i]; rel(m,MO,box(a,1.5,b,8.56),-.01,.08,BG); rel(m,MO,box(p,-4,q,1.36),-.01,.16,BG); degraus_caixa(m,p,q,1.36,0,.16,BE,[(.05,.05),(.06,.02)],MO); degraus_caixa(m,a,b,1.47,0,.08,BE,[(.06,.06),(.06,.03)],MO)
@@ -515,7 +530,7 @@ def pedro(m,zmax=5.4):
     # ---- quadrifólios em funil
     for q,k in((qm,1.),(qt,.8)):
         for e,p in((.22*k,.05),(.13*k,.09),(.05,.13)): rel(m,MO,bf(q,e).difference(q),-.01,p,BE)
-        rel(m,RB,q,-ES,-ES+.03,'#cfc6b2'); rel(m,RB,bf(q,-.24*k),-ES+.02,-ES+.05,'#1a1713')
+        rel(m,RB,q.difference(bf(q,-.03)),-ES,.03,'#a3957c'); rel(m,RB,q,-ES,-ES+.03,'#2b251e')
     # ---- janelas, brasão e portal
     for s,v in zip((-1,1),jn): _janela_pedro(m,E+s*3.0,v,BG,BE,VD)
     _brasao_pedro(m,E,'#b09a78'); _portal_pedro(m,E,pt,BG,BE,VD)
