@@ -29,7 +29,7 @@ func _ready() -> void:
 	Jogo.cfg.acelera = false; k.le_entrada(); _ok(k.e_ac == 0.0, "manual espera o pedal"); var tq: Control = c.hud.find_children("*", "Control", true, false).filter(func(x): return x.get_script() == Toque)[0]
 	var pedal: Vector2 = tq._bt().filter(func(b): return b[0] == "ac")[0][1]; var e := InputEventScreenTouch.new(); e.position = get_tree().root.get_final_transform() * pedal; e.pressed = true; Input.parse_input_event(e); await _q(4); k.le_entrada(); _ok(k.e_ac == 1.0, "pedal na tela acelera"); await _foto("pedal"); e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await _q(4)
 	# pausa e opções com o dedo
-	await _dedo(Vector2(tq.size.x * .5, 46)); _ok(get_tree().paused and c.hud._pausa != null, "o dedo pausa"); await _q(20); await _foto("pausa"); var b := _acha("Opções"); _ok(b != null, "a pausa tem Opções")
+	await _dedo(tq._bt().filter(func(b): return b[0] == "pa")[0][1]); _ok(get_tree().paused and c.hud._pausa != null, "o dedo pausa"); await _q(20); await _foto("pausa"); var b := _acha("Opções"); _ok(b != null, "a pausa tem Opções"); if b == null: _fim(); return
 	await _dedo(b.get_global_rect().get_center()); await _q(40); _ok(_opc() != null, "Opções abre por cima da pausa"); await _foto("opcoes_video")
 	var res := []; var som := []; var pub := []
 	for i in 4:

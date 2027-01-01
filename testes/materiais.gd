@@ -7,7 +7,7 @@ extends Node
 ## godot --headless --rendering-method forward_plus res://testes/materiais.tscn -- --do_zero ; godot --headless --rendering-method mobile res://testes/materiais.tscn -- --movel --toque
 ## Com --confere não grava: diz se falta algum.
 const PASTA := "res://materiais/codigo/"
-const CENAS := [["menu", ""], ["rapida", "olinda"], ["rapida", "via_mangue"], ["batalha", "recife_antigo"], ["livre", "treze_maio"], ["rapida", "santo_amaro"], ["rapida", "novo_cais"]]
+const CENAS := [["menu", ""], ["rapida", "olinda"], ["rapida", "via_mangue"], ["batalha", "recife_antigo"], ["livre", "treze_maio"], ["rapida", "santo_amaro"], ["rapida", "novo_cais"], ["rapida", "ladeira_se"]]
 var _achei := {}      # chave -> material
 func chave(m: Material) -> String:
 	if m is ShaderMaterial: return "shader:" + (m.shader.resource_path if m.shader and m.shader.resource_path != "" else m.shader.code.md5_text() if m.shader else "")
