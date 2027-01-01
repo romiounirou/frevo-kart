@@ -430,9 +430,9 @@ GENTE=[dict(roupa='#e4262c',baixo='s#ffffff',pele=PELE[0],pose='frevo',cabelo='c
 for i,d in enumerate(GENTE): prop(f'publico_{i}')(lambda m:pessoa(m,**d))
 def bgig(m,roupa,pele,cab_,chapeu):
     m.torno('tecido_pop',[(.95,.35),(.9,.8),(.7,2.0),(.55,2.6),(.28,2.85)],(0,0,0),roupa,20,esc=(1,.75),duro=60); m.torno('couro',[(.14,0),(.12,.5)],(-.25,0,0),'#222222',8); m.torno('couro',[(.14,0),(.12,.5)],(.25,0,0),'#222222',8)
-    for s in(-1,1): m.tubo('tecido_pop',[(s*.5,2.55,0),(s*.95,1.9,-.05),(s*1.05,1.1,-.1)],[.2,.18,.16],roupa,9); m.esfera('ceramica',(s*1.06,.95,-.1),(.15,.2,.12),pele,10,8)
-    m.esfera('ceramica',(0,3.4,0),(.55,.62,.5),pele,22,16,.85)
-    with m.com(I3*2.0,(0,2.88,.06)): olhos(m,.11,.3,-.24,.08); m.esfera('ceramica',(0,.2,-.27),(.055,.08,.07),cor(pele,.95),10,8); boca(m,.08,-.25,.1,'#a3201c')
+    for s in(-1,1): m.tubo('tecido_pop',[(s*.5,2.55,0),(s*.95,1.9,-.05),(s*1.05,1.1,-.1)],[.2,.18,.16],roupa,9); m.esfera('louca',(s*1.06,.95,-.1),(.15,.2,.12),pele,10,8)
+    m.esfera('louca',(0,3.4,0),(.55,.62,.5),pele,22,16,.85)
+    with m.com(I3*2.0,(0,2.88,.06)): olhos(m,.11,.3,-.24,.08); m.esfera('louca',(0,.2,-.27),(.055,.08,.07),cor(pele,.95),10,8); boca(m,.08,-.25,.1,'#a3201c')
     if chapeu: m.torno('tecido_pop',[(.78,0),(.8,.05),(.5,.08),(.46,.75),(0,.77)],(0,3.8,0),chapeu,22)
     else:
         for i in range(16): a=i*.3927; m.esfera('pelo',(math.cos(a)*.45,3.75-.25*math.sin(a)*(1 if math.sin(a)>0 else 0)*0,math.sin(a)*.3+.12),(.24,.3,.24),cab_,9,7)
