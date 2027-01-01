@@ -119,7 +119,7 @@ def grad(f,P,e=.0012):
     return G/np.maximum(np.linalg.norm(G,axis=1,keepdims=True),1e-9)
 class Cena:
     """peças de um nó; o sombreamento de uma leva em conta as outras"""
-    def __init__(s,m,h=.008): s.m=m; s.P=[]; s.h=h
+    def __init__(s,m,h=.008): s.m=m; s.P=[]; s.h=h; s.fundo=.50 if m.no=='piloto' else .12      # tronco e pernas também ficam de pé, na dança e na abertura: a sombra funda de quem está sentado virava mancha preta na roupa
     def p(s,mat,f,c=None,h=None,liso=2,ao=1.0,brilho=None,alvo=None): s.P.append((mat,f,c,h or s.h,liso,ao)); return s
     def faz(s,ao=True):
         F=[q[1] for q in s.P]; tot=0
@@ -135,7 +135,7 @@ class Cena:
                 for e,w in((.012,.30),(.030,.32),(.065,.30)):
                     d=np.min([g(P+N*e) for g in F],0); O-=w*np.clip(1-d/e,0,1)
             if mat=='pele': fa=fa*.55
-            C=np.clip(C*(1-fa*(1-np.clip(O,.12,1)))[:,None]**([.60,1.0,1.10] if mat=='pele' else [.92,1.0,1.03]),0,1)      # a sombra das dobras puxa para o quente
+            C=np.clip(C*(1-fa*(1-np.clip(O,s.fundo,1)))[:,None]**([.60,1.0,1.10] if mat=='pele' else [.92,1.0,1.03]),0,1)      # a sombra das dobras puxa para o quente
             P,I,N,C=enxuga(P,I,N,C,mat)
             # projeção em caixa para a microtextura
             fn=np.cross(P[I[:,1]]-P[I[:,0]],P[I[:,2]]-P[I[:,0]]); ax=np.abs(fn).argmax(1); K=I*3+ax[:,None]; u,iv=np.unique(K,return_inverse=True); q=u//3; a=u%3; X=P[q]

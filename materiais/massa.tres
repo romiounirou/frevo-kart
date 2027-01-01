@@ -22,4 +22,4 @@ vertex_color_is_srgb = true
 albedo_color = Color(1, 1, 1, 1)
 subsurf_scatter_enabled = true
 subsurf_scatter_strength = 0.25
-metadata/rug = 0.583
+metadata/rug = 0.573

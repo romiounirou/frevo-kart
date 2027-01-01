@@ -1,7 +1,7 @@
 """Texturas procedurais repetíveis (cor, normal+rugosidade) feitas com numpy."""
 import numpy as np, os, sys
 from PIL import Image, ImageDraw, ImageFont
-from scipy.ndimage import gaussian_filter, distance_transform_edt
+from scipy.ndimage import gaussian_filter, distance_transform_edt, map_coordinates
 from concurrent.futures import ProcessPoolExecutor
 BASE=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'texturas')
 # uso: 04_texturas.py            -> conjunto padrão 1024
@@ -14,14 +14,14 @@ def ruido(sem,b=2.0,n=None):
     r=np.random.default_rng(sem); f=np.hypot(np.fft.fftfreq(n)[:,None],np.fft.fftfreq(n)[None])*n; f[0,0]=1; g=np.fft.fft2(r.normal(size=(n,n)))/f**(b/2+.0); g[0,0]=0; q=np.real(np.fft.ifft2(g)); return (q-q.min())/(q.max()-q.min())
 def grv(nm,a,q):
     im=Image.fromarray(a.astype('u1')); im.save(f'{D}/{nm}.webp',quality=q,method=2) if HD else im.save(f'{D}/{nm}.png')
-def salva(nm,c,h,r,forca=4.0):
+def salva(nm,c,h,r,forca=4.0,oc=1.0):
     c=np.clip(c,0,1); grv(nm+'_cor',c*255,88)
     forca=forca*K; gx=(np.roll(h,-1,1)-np.roll(h,1,1))*forca; gy=(np.roll(h,-1,0)-np.roll(h,1,0))*forca; l=np.sqrt(gx*gx+gy*gy+1); n=np.stack([-gx/l*.5+.5,gy/l*.5+.5,1/l*.5+.5],-1)
     grv(nm+'_nor',n*255,92); 
     # mapa de rugosidade no canal R e oclusão de ambiente (cavidades em três escalas) no canal G
     H=(h-h.mean())/(h.std()+1e-6); ao=np.zeros_like(H)
     for e,p in((2.5*K,.10),(7*K,.10),(18*K,.07)): ao+=np.clip(gaussian_filter(H,e,mode='wrap')-H,0,3)*p*min(1.6,.6+forca/K/6)
-    R=np.clip(r,0,1); G=np.clip(1-ao,.15,1); grv(nm+'_rug',np.stack([R,G,(h-h.min())/(h.max()-h.min()+1e-9)],-1)*255,85)      # B: altura, para a paralaxe
+    R=np.clip(r,0,1); G=np.clip(1-ao*oc,.15,1); grv(nm+'_rug',np.stack([R,G,(h-h.min())/(h.max()-h.min()+1e-9)],-1)*255,85)      # B: altura, para a paralaxe
 mix=lambda a,b,t:np.asarray(a)*(1-t[...,None])+np.asarray(b)*t[...,None]
 hexa=lambda h:np.array([int(h[i:i+2],16)/255 for i in(1,3,5)])
 def voronoi(pts,n=None):
@@ -107,8 +107,13 @@ def micro_borracha():
     f=ruido(104,1.1); g=ruido(105,.3); p=np.clip((ruido(106,2.2)-.55)*4,0,1); v=.90+.10*f; c=mix(np.stack([v]*3,-1),hexa('#b8a88c'),p*.45); salva('micro_borracha',c,f*.7+g*.8,.74+.2*f+.1*p,2.5)
 def micro_metal():
     r=np.random.default_rng(107); l=gaussian_filter(r.normal(size=(N,N)),(0.0,60*K),mode='wrap'); l=(l-l.min())/(l.max()-l.min()); risc=np.clip(1-np.abs(ruido(108,2.0)-.5)/.0025,0,1)*(ruido(109,2.6)>.58); m=ruido(110,2.4); v=.92+.08*l-.10*risc; salva('micro_metal',np.stack([v]*3,-1),l*.8-risc*.6,.22+.26*l+.22*np.clip(m-.45,0,1)*2+.25*risc,1.6)
-def micro_pele():
-    d0,d1,i=voronoi(np.random.default_rng(111).uniform(0,N,(5200,2))); e=np.clip((d1-d0)/(7*K),0,1); m=ruido(112,2.2); v=.94+.06*e+.06*(m-.5); salva('micro_pele',np.stack([v,v*.985,v*.975],-1),e*.6+ruido(113,.8)*.6,.50+.16*(1-e)+.16*(m-.5),1.8)
+def micro_pele():      # macia, de boneco: ondulação fina, poros rasos e um rosado que varia devagar. Células marcadas pareciam couro rachado no rosto de perto.
+    r=np.random.default_rng(111); q=np.zeros((N,N)); p=r.integers(0,N,(3600,2)); np.add.at(q,(p[:,0],p[:,1]),r.uniform(.3,1.,3600)); e=1.8*K; poro=np.clip(gaussian_filter(q,e,mode='wrap')*2*np.pi*e*e,0,1.1); m=ruido(112,2.2); m-=m.mean(); f=.30*fino(113,3.4)+.08*fino(114,1.3)
+    v=.967+.045*m-.016*poro; salva('micro_pele',np.stack([v,v*(.985-.02*m),v*(.975-.02*m)],-1),f-.34*poro,.572+.10*m+.06*poro,.50,.30)
+def micro_fibra():      # madeira torneada: fibras de cima a baixo, com ondulação leve e poros compridos (o Tung usava a textura de couro)
+    r=np.random.default_rng(119); g=lambda a,b:(lambda q:(q-q.mean())/q.std())(gaussian_filter(r.normal(size=(N,N)),(a*K,b*K),mode='wrap')); l=.50*g(80,1.8)+.80*g(150,7.)+.12*g(7,1.4)
+    q=np.zeros((N,N)); p=r.integers(0,N,(2400,2)); np.add.at(q,(p[:,0],p[:,1]),r.uniform(.4,1,2400)); q=gaussian_filter(q,(15*K,1.1*K),mode='wrap'); poro=np.clip(q/np.percentile(q,99),0,1); y,x=np.mgrid[:N,:N]; c=[y,x+gaussian_filter(torce(120,52,2.9)[0],9*K,mode='wrap')]; l,poro=(map_coordinates(i,c,order=1,mode='grid-wrap') for i in(l,poro))
+    v=.968+.020*l-.07*poro; salva('micro_fibra',np.stack([v,v*(.992+.006*l),v*(.980+.012*l)],-1),.30*l-.55*poro,.575+.045*l+.12*poro,1.1)
 def micro_pintura():      # casca de laranja, poeira e riscos finos na lataria
     f=ruido(114,1.5); g=gaussian_filter(np.random.default_rng(115).normal(size=(N,N)),5*K,mode='wrap'); g=(g-g.min())/(g.max()-g.min()); m=ruido(116,2.5); p=np.clip((m-.52)*4,0,1); risc=np.clip(1-np.abs(ruido(117,1.9)-.5)/.0016,0,1)*(ruido(118,2.6)>.60); v=1-.05*p-.06*risc; salva('micro_pintura',np.stack([v,v*.995,v*.98],-1),g*1.1+f*.1-risc*.4,.16+.22*p+.07*f+.3*risc,1.1)
 def micro_plastico():
@@ -158,5 +163,5 @@ def particulas():      # folha 4x1 de fumaça, gota, estrela, folha e respingo d
     for _ in range(46): q=R.uniform(0,6.28); s=R.uniform(.55,.95); t=R.uniform(.015,.05); a=np.maximum(a,np.clip((t-np.hypot(X-np.cos(q)*s,Y-np.sin(q)*s))*60,0,1))
     Image.fromarray((np.stack([.93+.07*f,.92+.07*f,.88+.08*f,a],-1)*255).clip(0,255).astype('u1')).save(f'{D}/part_farinha.png')
 if __name__=='__main__':
-    os.makedirs(D,exist_ok=True); F=[f for f in [asfalto,paralelo,calcada,telha,reboco,azulejo,pedra,concreto,areia,grama,cimento,rocha,cais,madeira,lama,mata,micro_couro,micro_tecido,micro_borracha,micro_metal,micro_pele,micro_pintura,micro_plastico]+([] if HD else [ruido_sh,faixa,folhas,gradil,agua,particulas]) if not SO or f.__name__ in SO]
+    os.makedirs(D,exist_ok=True); F=[f for f in [asfalto,paralelo,calcada,telha,reboco,azulejo,pedra,concreto,areia,grama,cimento,rocha,cais,madeira,lama,mata,micro_couro,micro_tecido,micro_borracha,micro_metal,micro_pele,micro_fibra,micro_pintura,micro_plastico]+([] if HD else [ruido_sh,faixa,folhas,gradil,agua,particulas]) if not SO or f.__name__ in SO]
     with ProcessPoolExecutor(3 if HD else 4) as e: [q.result() for q in [e.submit(f) for f in F]]

@@ -159,20 +159,20 @@ def ursa(m):
         def g(P): x=np.abs(P[:,0])-.093; y=P[:,1]-.322; u=x*math.cos(ang)-y*math.sin(ang); v=x*math.sin(ang)+y*math.cos(ang); L=.078*k+(.0 if k==1 else 0); A=np.where(v>0,.040,.031)*k*(1-.25*u/.08); return (np.sqrt((u/L)**2+(v/np.maximum(A,.01))**2+1e-9)-1)*.034
         return lambda P:np.maximum(g(P),P[:,2]+.02)
     cascas=lambda e:(lambda P:np.abs(base(P))-e)
-    f.s(inter(amend(1.0),lambda P:-(base(P)+.030)),.006,'#050505',.002); cn.p('ceramica',Vol(inter(lambda P:amend(1.0)(P)-.0185,lambda P:-amend(1.0)(P),cascas(.0065)),CR).r(lambda P:.0012*ruido(P,60)),None,.0050)
+    f.s(inter(amend(1.0),lambda P:-(base(P)+.030)),.006,'#050505',.002); cn.p('louca',Vol(inter(lambda P:amend(1.0)(P)-.0185,lambda P:-amend(1.0)(P),cascas(.0065)),CR).r(lambda P:.0012*ruido(P,60)),None,.0050)
     # quatro pinceladas creme em cada bochecha
     for k in range(4):
-        p=cola(base,[(.040+k*.020,.262-k*.004-.010),(.052+k*.021,.236-k*.006-.010),(.068+k*.022,.212-k*.008-.010)],.0012); cn.p('ceramica',ambos(tubo(curva(p,9),raios([.004,.0075,.0035],9))),CR,.0042,0)
+        p=cola(base,[(.040+k*.020,.262-k*.004-.010),(.052+k*.021,.236-k*.006-.010),(.068+k*.022,.212-k*.008-.010)],.0012); cn.p('louca',ambos(tubo(curva(p,9),raios([.004,.0075,.0035],9))),CR,.0042,0)
     # focinho salmão: beiço de cima com bico no nariz e cantos subindo
     xs=np.linspace(0,.172,13); ci=lambda x:.128+.050*(x/.172)**2.0; ba=lambda x:.058+.100*(x/.172)**2.4
     zz=lambda x,y,e:cola(base,np.c_[x,y],e)
     up=zz(xs,ci(xs)+.014,.008); lo=zz(xs,ba(xs)-.012,.008); r1=.023*(1-.45*(xs/.172)**2); lab=Vol(ambos(tubo(up,r1)),SA).u(ambos(tubo(lo,.021*(1-.35*(xs/.172)**2))),.012)
     lab.u(tubo(zz(np.zeros(5),np.linspace(.150,.226,5),.004),[.038,.036,.030,.020,.009]),.030).u(ambos(tubo(zz(np.linspace(.0,.10,6),.172-.10*np.linspace(0,.1,6)*2,.004),[.026,.024,.021,.017,.013,.009])),.025).u(ambos(elip(up[-1]+V(.002,.004,.006),(.021,.024,.026))),.02)
-    lab.r(lambda P:.0022*fbm(P,22,2)).t(lambda P,C:C*(1+.16*fbm(P*[1,.5,1],40,2)[:,None])); cn.p('ceramica',lab,None,.0055)
+    lab.r(lambda P:.0022*fbm(P,22,2)).t(lambda P,C:C*(1+.16*fbm(P*[1,.5,1],40,2)[:,None])); cn.p('louca',lab,None,.0055)
     # dentes em losango, preto no branco
     def dente(P): x=P[:,0]; q=np.clip(np.abs(x),0,.172); a,b=ci(q),ba(q); u=x/.040; v=np.clip((P[:,1]-b)/np.maximum(a-b,.01),0,1); k=np.abs(((u+.5)%1)-.5)*2+np.abs(v-.5)*2; return mistura(np.tile(lin('#fbf6ea'),(len(P),1)),np.tile(lin('#17120f'),(len(P),1)),1-passo(k,.72,.78))
-    cn.p('ceramica',inter(lambda P:P[:,1]-ci(np.clip(np.abs(P[:,0]),0,.172))-.006,lambda P:ba(np.clip(np.abs(P[:,0]),0,.172))-.006-P[:,1],lambda P:np.abs(P[:,0])-.170,lambda P:base(P)-.006,lambda P:-(base(P)+.012),lambda P:P[:,2]),dente,.0045,3)
-    cn.p('ceramica',f); cn.faz()
+    cn.p('louca',inter(lambda P:P[:,1]-ci(np.clip(np.abs(P[:,0]),0,.172))-.006,lambda P:ba(np.clip(np.abs(P[:,0]),0,.172))-.006-P[:,1],lambda P:np.abs(P[:,0])-.170,lambda P:base(P)-.006,lambda P:-(base(P)+.012),lambda P:P[:,2]),dente,.0045,3)
+    cn.p('louca',f); cn.faz()
     m.no='cabeca'; q=[]
     for i in range(110): a=rr.uniform(0,2*math.pi); d=V(math.cos(a),-.35,math.sin(a)); q.append((V(math.cos(a)*.205,rr.uniform(-.045,.01),math.sin(a)*.20+.02),d,.12))
     tiras(m,q,K,rr,larg=.045,ff=elip((0,-.10,.02),(.19,.10,.17)))
@@ -380,9 +380,9 @@ def boneco(m):
     pernas(cn,'tecido_pop','#f3f1ea','#15161a','#0b0b0d',1.0,cadarco=None); cn.faz()
     braco(m,'tecido_pop',VE,(.084,.068,.052),(.178,.335,0),punho='#fbfaf5',mao='#fbfaf5',mat_mao='tecido_pop')
     cn=no_cabeca(m,.51,.17,.0074); f=cranio(PE,1.22,1.05,1.12,(.040,.040),1.05); f.u(elip((0,.035,-.165),(.085,.050,.060)),.05).u(esp(elip((.150,.125,-.150),(.080,.066,.066))),.06); f.t(corado('#e0604a',(.155,.125,-.205),.090,.62)); f.r(lambda P:.0016*fbm(P,24,2)); orelha(f,.288,.19,.02,1.25)
-    olhos_h(cn,f,.108,.244,-.146,.088,'#2f6a42',.70,.90,0); la,L1,L2=sorriso(cn,f,.112,.076,.040,.056,'#c0564a',alt=.028,grosso=.0070,mat='ceramica'); cn.p('ceramica',la)
+    olhos_h(cn,f,.108,.244,-.146,.088,'#2f6a42',.70,.90,0); la,L1,L2=sorriso(cn,f,.112,.076,.040,.056,'#c0564a',alt=.028,grosso=.0070,mat='louca'); cn.p('louca',la)
     b=Vol(f.o[0][1],PE); b.o=[o for o in f.o if o[0]=='+']; q=cola(b,[(.030,.058)],-.010)[0]; cn.p('brilho',caixa(q+[0,.010,-.004],(.026,.026,.012),.005),'#ffc91a',.0040)
-    sobrancelha(cn,f,[(.048,.352),(.112,.376),(.185,.346)],[.008,.0135,.004],'#17100e'); bg=cola(b,curva([(.0,.122,0),(.060,.126,0),(.120,.122,0),(.165,.160,0)],20)[:,:2],.012); bg[-5:]+=np.linspace(0,1,5)[:,None]*V(.018,.012,-.012); cn.p('pelo',desl(ambos(tubo(bg,raios([.017,.022,.015,.004],20))),lambda P:.0012*np.sin(P[:,1]*620+np.abs(P[:,0])*90)),'#17100e',.0052); cn.p('ceramica',f)
+    sobrancelha(cn,f,[(.048,.352),(.112,.376),(.185,.346)],[.008,.0135,.004],'#17100e'); bg=cola(b,curva([(.0,.122,0),(.060,.126,0),(.120,.122,0),(.165,.160,0)],20)[:,:2],.012); bg[-5:]+=np.linspace(0,1,5)[:,None]*V(.018,.012,-.012); cn.p('pelo',desl(ambos(tubo(bg,raios([.017,.022,.015,.004],20))),lambda P:.0012*np.sin(P[:,1]*620+np.abs(P[:,0])*90)),'#17100e',.0052); cn.p('louca',f)
     cabelo_cachos(cn,'#1b120f',[((.235,.270,.045),(.055,.110,.130)),((-.235,.270,.045),(.055,.110,.130)),((0,.250,.150),(.235,.160,.130))],.0085,.006,60)
     # cartola com aba curvada e fita dourada
     aba=lambda P:(lambda q,a:np.maximum(np.abs(P[:,1]-(.402+.030*np.cos(2*a+math.pi)*0+.034*(np.abs(P[:,0])/.40)**2*1.6))-.010,q-.405)*.85)(np.hypot(P[:,0],(P[:,2]-.02)/.92),np.arctan2(P[:,0],P[:,2])); cn.p('tecido_pop',Vol(aba,VE).u(torno([(.262,.40),(.248,.50),(.252,.62),(.276,.735),(.268,.752)],(0,0,.02),(1,.95)),.018),None,.0088); cn.p('brilho',torno([(.268,.418),(.262,.470)],(0,0,.02),(1,.95)),'#f2c230',.0085); cn.p('tecido_pop',Vol(elip((.250,.500,-.060),(.018,.075,.030),rotX(.4)),'#e4262c').u(elip((.258,.490,-.035),(.014,.060,.022),rotX(-.3)),.01),None,.0065); cn.faz()
@@ -412,7 +412,7 @@ def galo(m):
     f.u(ambos(palpebra((.094,.290,-.116),.088,.78,1.0,.10,.007)),.014)
     # bico aberto, com língua
     bc=lambda y0,s:(lambda P:(lambda t:np.maximum(np.maximum(np.hypot(P[:,0]/.075,(P[:,1]-y0(t))/.052)-np.sqrt(np.clip(1-t,0,1))*(1-.18*t),0)*.045-.002,np.maximum(-P[:,2]-.375,P[:,2]+.12)))(np.clip((-P[:,2]-.15)/.215,0,1)))
-    cn.p('ceramica',Vol(inter(bc(lambda t:.215-.070*t*t,1),lambda P:.203-.050*np.clip((-P[:,2]-.15)/.215,0,1)**2-P[:,1]),AM).s(esp(elip((.022,.238,-.232),(.009,.006,.014))),.004,'#a85a10',.003).r(lambda P:.0015*fbm(P,30,2)),None,.0058); cn.p('ceramica',Vol(inter(bc(lambda t:.180-.075*t,1),lambda P:P[:,1]-.182+.085*np.clip((-P[:,2]-.15)/.215,0,1)),'#ef9716'),None,.0058); cn.p('pele',elip((0,.186,-.235),(.030,.012,.060)),'#d4505a',.0060)
+    cn.p('louca',Vol(inter(bc(lambda t:.215-.070*t*t,1),lambda P:.203-.050*np.clip((-P[:,2]-.15)/.215,0,1)**2-P[:,1]),AM).s(esp(elip((.022,.238,-.232),(.009,.006,.014))),.004,'#a85a10',.003).r(lambda P:.0015*fbm(P,30,2)),None,.0058); cn.p('louca',Vol(inter(bc(lambda t:.180-.075*t,1),lambda P:P[:,1]-.182+.085*np.clip((-P[:,2]-.15)/.215,0,1)),'#ef9716'),None,.0058); cn.p('pele',elip((0,.186,-.235),(.030,.012,.060)),'#d4505a',.0060)
     # crista e barbela, macias e serrilhadas
     cr=Vol(tubo(curva([(0,.415,-.140),(0,.470,-.060),(0,.465,.060),(0,.390,.165)],14),raios([.026,.032,.030,.020],14)),VM)
     for z,y,q in((-.150,.485,.036),(-.090,.565,.044),(-.010,.600,.047),(.070,.575,.044),(.140,.500,.036)): cr.u(tubo([(0,.44,z*.8),(0,y-.03,z),(0,y,z+.012)],[q*.95,q*.86,q*.50]),.022)
@@ -448,15 +448,15 @@ def caranguejo(m):
     LA='#df4a22'; CL='#ffd3a0'; cn=no_corpo(m,.0085); f=Vol(elip((0,.27,.0),(.345,.230,.250)),LA).u(elip((0,.350,.03),(.300,.175,.220)),.05).u(esp(elip((.250,.300,-.060),(.110,.090,.130))),.05).i(lambda P:-(P[:,1]-.015),.04).u(elip((0,.170,-.040),(.275,.140,.225)),.03,CL,.010)
     f.s(esp(tubo(curva([(.030,0.490,-.140),(.110,0.495,-.050),(.090,0.510,.060),(.170,0.470,.150)],12),.005)),.020)
     rng=random.Random(9); no_=[elip((s*rng.uniform(.03,.27),0,0),.01) for s in(-1,1)]; f.r(lambda P:.0055*np.clip(ruido(P,30)-.28,0,1)*passo(P[:,1],.28,.34)+.0016*fbm(P,40,2)*passo(P[:,1],.24,.30)); f.t(lambda P,C:C*(1+.22*fbm(P,11,3)[:,None])); f.t(lambda P,C:mistura(C,np.tile(lin('#ffb27a'),(len(P),1)),passo(ruido(P,30),.45,.62)*passo(P[:,1],.28,.34)*.8))
-    la,_,_=sorriso(cn,f,.135,.345,.040,.074,'#a83418',alt=.030,grosso=.012,fundo=.05); cn.p('pele',la); cn.p('ceramica',f)
+    la,_,_=sorriso(cn,f,.135,.345,.040,.074,'#a83418',alt=.030,grosso=.012,fundo=.05); cn.p('pele',la); cn.p('louca',f)
     for i in range(3):
-        c=[LA,'#c93f1c','#b8371a'][i]; g=esp(Vol(elip((.305,.130,.040+i*.085),.045),c).u(tubo([(.305,.130,.040+i*.085),(.440,.250-i*.018,.080+i*.105)],[.040,.036]),.02).u(tubo([(.440,.250-i*.018,.080+i*.105),(.530,.075,.110+i*.125),(.560,-.030,.120+i*.135)],[.034,.020,.004]),.012).r(lambda P:.002*fbm(P,30,2))); cn.p('ceramica',g,None,.0075)
-    cn.faz(); braco(m,'ceramica',LA,(.062,.058,.050),(.290,.27,-.10),(.20,.20),mao=LA,tipo='garra',dobras=0,mat_mao='ceramica'); 
+        c=[LA,'#c93f1c','#b8371a'][i]; g=esp(Vol(elip((.305,.130,.040+i*.085),.045),c).u(tubo([(.305,.130,.040+i*.085),(.440,.250-i*.018,.080+i*.105)],[.040,.036]),.02).u(tubo([(.440,.250-i*.018,.080+i*.105),(.530,.075,.110+i*.125),(.560,-.030,.120+i*.135)],[.034,.020,.004]),.012).r(lambda P:.002*fbm(P,30,2))); cn.p('louca',g,None,.0075)
+    cn.faz(); braco(m,'louca',LA,(.062,.058,.050),(.290,.27,-.10),(.20,.20),mao=LA,tipo='garra',dobras=0,mat_mao='louca'); 
     # pinças de verdade no aro
     m.no='cabeca'; m.pivos['cabeca']=(0,.965,.12); cn=cena(m,.0066)
     for s in(-1,1):
-        cn.p('ceramica',desl(fio([(s*.095,-.045,-.050),(s*.105,.060,-.065),(s*.112,.140,-.070)],[.036,.027,.034],10),lambda P:.003*np.sin(P[:,1]*160)),LA,.0060); c=(s*.114,.215,-.075); e,t=olho(c,.090,(-s*.10,-.03,-1),'#1f8f6a',.50,.24); cn.p('olho',e,t,.0055,2,.8)
-        pz=Vol(palpebra(c,.090,.66 if s>0 else .50,.72,-.05,.011),LA).r(lambda P:.002*fbm(P,40,2)); cn.p('ceramica',pz,None,.0055); cn.p('pelo',fio([(s*.040,.335,-.118),(s*.115,.362,-.125),(s*.185,.330,-.100)],[.009,.015,.006],10),'#5d1a0c',.0055)
+        cn.p('louca',desl(fio([(s*.095,-.045,-.050),(s*.105,.060,-.065),(s*.112,.140,-.070)],[.036,.027,.034],10),lambda P:.003*np.sin(P[:,1]*160)),LA,.0060); c=(s*.114,.215,-.075); e,t=olho(c,.090,(-s*.10,-.03,-1),'#1f8f6a',.50,.24); cn.p('olho',e,t,.0055,2,.8)
+        pz=Vol(palpebra(c,.090,.66 if s>0 else .50,.72,-.05,.011),LA).r(lambda P:.002*fbm(P,40,2)); cn.p('louca',pz,None,.0055); cn.p('pelo',fio([(s*.040,.335,-.118),(s*.115,.362,-.125),(s*.185,.330,-.100)],[.009,.015,.006],10),'#5d1a0c',.0055)
     # chapéu de palha trançada, com fita
     pa=lambda P:mistura(np.tile(lin('#ecd08a'),(len(P),1)),np.tile(lin('#b98f45'),(len(P),1)),passo(np.sin(np.arctan2(P[:,0],P[:,2]-.10)*60)*np.sin(np.hypot(P[:,0],P[:,2]-.10)*230+P[:,1]*190),-.1,.6)*.75); tr=lambda P:.0022*np.sin(np.arctan2(P[:,0],P[:,2]-.10)*60)*np.sin(np.hypot(P[:,0],P[:,2]-.10)*230+P[:,1]*190)
     cn.p('palha',Vol(lambda P:(lambda q:np.maximum(np.abs(P[:,1]-(.045+.05*(q/.25)**2-.02*np.cos(np.arctan2(P[:,0],P[:,2]-.10)*2)))-.008,q-.262)*.8)(np.hypot(P[:,0],P[:,2]-.10)),pa).u(torno([(.150,.045),(.142,.12),(.120,.185),(.085,.200)],(0,0,.10)),.015).r(tr),None,.0066,1); cn.p('tecido_pop',torno([(.156,.070),(.151,.112)],(0,0,.10)),'#17803f',.0068); cn.p('tecido_pop',elip((.150,.105,.03),(.022,.060,.030),rotZ(-.4)),'#e4262c',.0062); cn.faz()
@@ -479,7 +479,7 @@ def papangu(m):
         return C
     f.t(pinta); 
     for s in(-1,1): e,t=olho((s*.092,.250,-.150),.058,(-s*.04,-.02,-1),'#1d1310',.52,.40); cn.p('olho',e,t,.0050,2,.8)
-    f.u(ambos(palpebra((.092,.250,-.150),.058,.70,.72,0,.009)),.010); la,_,_=sorriso(cn,f,.118,.078,.062,.062,'#d81f2a',alt=.028,grosso=.0165,lingua='#e4637a',fundo=.045); cn.p('ceramica',la); sobrancelha(cn,f,[(.030,.352),(.095,.395),(.170,.360)],[.010,.017,.006],'#1b1030','ceramica'); cn.p('ceramica',f)
+    f.u(ambos(palpebra((.092,.250,-.150),.058,.70,.72,0,.009)),.010); la,_,_=sorriso(cn,f,.118,.078,.062,.062,'#d81f2a',alt=.028,grosso=.0165,lingua='#e4637a',fundo=.045); cn.p('louca',la); sobrancelha(cn,f,[(.030,.352),(.095,.395),(.170,.360)],[.010,.017,.006],'#1b1030','louca'); cn.p('louca',f)
     # gorro de duas pontas com guizos
     for s,c,c2 in((-1,'#e4262c','#ffd21a'),(1,'#1fa34a','#1f64d6')): p=[(s*.075,.400,.030),(s*.210,.530,.045),(s*.350,.520,.050),(s*.420,.385,.050)]; cn.p('tecido_pop',desl(fio(p,[.130,.100,.062,.022],18),lambda P:.004*np.sin(P[:,0]*70+fbm(P,10,2)*4)),lambda P,c=c,c2=c2:np.where((np.sin(np.abs(P[:,0])*52)>0)[:,None],lin(c),lin(c2)),.0080,2); cn.p('brilho',Vol(elip((s*.424,.345,.050),.036),'#ffd21a').s(toro((s*.424,.340,.050),.036,.004,1),.003,'#7a5a08',.002),None,.0055)
     cn.p('tecido_pop',toro((0,.375,.030),.225,.026,1,(1,.90)),'#ffd21a'); cn.faz()
@@ -643,6 +643,11 @@ def manga_curta(cor_,barra=None,mat='tecido_pop',r=(.092,.090)):
         n=e/np.linalg.norm(e); c.p(mat,Vol(tubo([(0,0,0),e*.28,e*.60],[r[0],r[0],r[1]]),cor_).r(lambda P:.0035*np.sin(P@n*70+fbm(P,14,2)*4)),None,.0072)
         if barra: c.p(mat,toro_eixo(e*.60,n,r[1]-.004,.0095),barra,.0055)
     return g
+def gola(f,y0,inc,r=.0095,n=36):
+    """anel que acompanha a boca da gola: acha, em volta do pescoço, onde a roupa cruza o plano y = y0 + inc*z (inc > 0 baixa a frente)"""
+    a=np.linspace(0,2*np.pi,n+1); d=np.full(n+1,.05)
+    for _ in range(60): Q=np.c_[np.cos(a)*d,y0+inc*np.sin(a)*d,np.sin(a)*d]; d=d-f(Q)*.6
+    return tubo(Q,r)
 def desenho(im,cx,cy,w):
     """pinta uma imagem na frente da roupa; o fundo dela é a cor do pano"""
     A=(np.asarray(im.convert('RGB'),float)/255)**2.2; h_,w_=A.shape[:2]; k=w/w_
@@ -714,8 +719,8 @@ K_h=['#e4262c','#ffd21a']
 def menino(m):
     """o menino da abertura: camisa listrada, bermuda jeans, chinelo, cabelo de cuia e um dente faltando"""
     PE='#9a5f3a'; HA='#1d120d'; AZ='#1f64d6'; cn=no_corpo(m); f=tronco('#f6f1e4',.90,.94).r(vinco(.004))
-    f.t(lambda P,C:np.where((((P[:,1]*9.5+.03*np.sin(P[:,0]*20))%1)<.46)[:,None],lin('#d8342c')[None],C)); cn.p('tecido_pop',f)
-    cn.p('pele',tubo([(0,.35,0),(0,.50,0)],[.082,.066]),PE); cn.p('tecido_pop',toro((0,.412,-.002),.098,.013,1,(1,.92)),'#d8342c',.0055)
+    f.t(lambda P,C:np.where((((P[:,1]*9.5+.03*np.sin(P[:,0]*20))%1)<.46)[:,None],lin('#d8342c')[None],C)); g=gola(f,.400,.28); f.i(lambda P:(P[:,1]-.400-.28*P[:,2])*.96,.004); cn.p('tecido_pop',f,ao=.30); cn.p('tecido_pop',g,'#d8342c',.0055)      # de pé, a barriga aparece: a sombra das coxas de quem está sentado não pode ficar pintada na camisa
+    cn.p('pele',Vol(inter(infla(tronco(PE,.90,.94),-.006),lambda P:.33-P[:,1]),PE).u(tubo([(0,.40,0),(0,.50,0)],[.074,.064]),.02))
     pernas(cn,'pele',PE,None,dobras=0,gordo=.84); cn.p('jeans' if False else 'tecido_pop',Vol(esp(tubo(curva([(.105,.06,0),(.162,.098,-.16),(.200,.108,-.31)],12),raios([.108,.106,.102],12))),'#3a5f92').r(lambda P:.005*np.sin(P[:,2]*40+fbm(P,12,2)*3)).t(lambda P,C:C*(.88+.24*np.abs(ruido(P,60)))[:,None]),None,.0072)
     cn.p('pele',Vol(esp(elip((.146,-.046,-.655),(.042,.040,.052))),PE).u(esp(elip((.147,-.056,-.740),(.045,.026,.062))),.03),None,.0055); cn.p('borracha',esp(inter(elip((.146,-.086,-.700),(.058,.040,.112)),lambda P:np.abs(P[:,1]+.090)-.010)),AZ,.0055); cn.p('borracha',esp(fio([(.100,-.074,-.690),(.128,-.030,-.735),(.146,-.034,-.775)],.0085,8)),'#ffffff',.0045); cn.p('borracha',esp(fio([(.192,-.074,-.690),(.166,-.030,-.735),(.146,-.034,-.775)],.0085,8)),'#ffffff',.0045); cn.faz()
     braco(m,'pele',PE,(.066,.056,.041),(.156,.335,0),mao=PE,mat_mao='pele',tipo='mao',dobras=0,pele=PE,enfeite=manga_curta('#d8342c','#f6f1e4',r=(.084,.080)))

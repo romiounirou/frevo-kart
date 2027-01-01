@@ -62,7 +62,7 @@ static func _clareia(P: PackedVector3Array, C: PackedColorArray, rz: PackedInt32
 	for i in P.size():
 		var tp: int = tipo[rz[i]]; var p := P[i]; var q: Array = som.get(rz[i], [])
 		if q.is_empty() or q[1] <= 0.0 or tp == 2 or (tp == 1 and p.z < -.30) or (tp == 0 and p.y > .16): continue
-		var m: Color = q[0] / q[1]; var ml := m.get_luminance(); var c := C[i]; var l := c.get_luminance(); var k := 1.0 - smoothstep(ml * .45, ml * .92, l)
+		var m: Color = q[0] / q[1]; var ml := m.get_luminance(); var c := C[i]; var l := c.get_luminance(); var k := (1.0 - smoothstep(ml * .45, ml * .92, l)) * (1.0 - smoothstep(.25, .45, c.s - m.s))      # cor muito mais viva que a vizinhança é tinta (a listra da camisa), não sombra
 		if k > 0.0: var n := (c * (ml / l) if l > ml * .12 else m).lerp(m, .38); n.a = c.a; C[i] = c.lerp(n, k)
 	return C
 
