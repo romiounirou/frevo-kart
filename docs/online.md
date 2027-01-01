@@ -1,6 +1,6 @@
 # Jogo pela internet
 
-Situação em 01/01/2027, na versão 2.2. As duas baterias passaram nela: a da rede local (44 situações, uma delas na Ladeira da Sé) e a da internet (51 situações; duas delas só passaram quando repetidas com a máquina livre). As maratonas são da 1.9, e os arquivos da rede não mudaram desde então.
+Situação em 01/01/2027, na versão 2.3. A bateria da rede local passou nela inteira: 48 situações, quatro delas em Corra na sua rua, uma numa rua sem saída. A da internet é da 2.2 (51 situações; duas delas só passaram quando repetidas com a máquina livre), e as maratonas são da 1.9: os arquivos do fio (`tomada.gd`, `tunel.gd`, `stun.gd`, `turno.gd`, `porteiro.gd`) não mudaram desde então.
 
 ## Resumo
 

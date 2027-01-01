@@ -14,7 +14,7 @@ Do Marco Zero ao Alto da Sé, o traçado de cada pista sai do mapa: rua, esquina
 - **22 pistas em ruas reais**, com quatro horários: manhã, sol a pino, pôr do sol e noite estrelada.
 - **18 pilotos** com jeito próprio, do Passista ao Tung Tung Tung Sahur, cada um com o seu golpe especial.
 - **Dez modos:** carreira, corrida, corra na sua rua, copa, contra o relógio, eliminação, batalha de balões, caça às moedas, passeio e mundo aberto.
-- **Corra na sua rua:** procure no mapa uma rua do Recife ou de Olinda e o jogo ergue a pista ali, na hora e sem internet, sozinho ou com amigos. Contorno e altura dos prédios, árvores e ladeiras são medidos; as fachadas são inventadas.
+- **Corra na sua rua:** procure no mapa uma rua do Recife ou de Olinda e o jogo ergue a pista ali, na hora e sem internet, sozinho ou com amigos. Contorno e altura dos prédios, árvores e ladeiras são medidos; as fachadas são inventadas. Perto dos pontos famosos aparece o monumento deles, e rua sem saída vira corrida de ponta a ponta.
 - **Mundo aberto:** sem contenções, por todas as ruas do Recife Antigo e do entorno do Parque 13 de Maio, com entregas, sombrinhas escondidas e uma passagem entre os dois bairros.
 - **32 conquistas**, que valem sem internet e já saem prontas para Game Center, Play Games e Steam.
 - **Abertura em tempo real**, "A rua é da gente", com os dezoito pilotos.

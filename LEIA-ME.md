@@ -626,7 +626,7 @@ python3 testes/rede.py --tudo --pronto /tmp/teste
 | `maratona.py` | Várias pessoas correndo sem parar enquanto tudo falha em volta; a cada rodada, todos têm de estar de novo na mesma sala. Com `--carga`, a rua demora como num celular lento |
 | `lixo` e `fio` | Milhares de mensagens tortas contra a sala e contra o fio: nada pode quebrar, nem fazer o motor reclamar |
 | `telas_rede` | Sala, lista, endereço, código, convite, frases, apelido, escolha de piloto e pista |
-| `cidade`, `mapa`, `rua` | Corra na sua rua: a busca, a tela e a montagem. `rua` mede o tempo, conta os triângulos, procura degraus na pista e compara a mesma rua erguida em aparelhos diferentes; monumento em cima da rua ou ladeira de mais de 25% é erro. Com tela e `--s=marcos`, fotografa cada monumento do caminho. Com `--ver=rua --rua="rua do futuro"`, o teste `volta` corre a prova inteira |
+| `cidade`, `mapa`, `rua` | Corra na sua rua: a busca, a tela e a montagem. `rua` mede o tempo, conta os triângulos, procura degraus na pista e compara a mesma rua erguida em aparelhos diferentes; monumento em cima da rua ou ladeira de mais de 25% é erro. Com tela, `--s=marcos` fotografa cada monumento do caminho e `--s=ladeiras`, cada placa de ladeira. Com `--ver=rua --rua="rua do futuro"`, o teste `volta` corre a prova inteira |
 | `todas_ruas` | Cada rua da busca, uma por uma, tem de render uma corrida, em volta ou de ponta a ponta. Os comandos estão no alto de `testes/todas_ruas.gd` |
 | `volta` | Oito rivais correm uma prova inteira na pista de `--ver` |
 

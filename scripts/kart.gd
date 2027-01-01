@@ -438,12 +438,12 @@ func _anima(dt: float, d: Vector3, ladeira: float, fora: bool) -> void:
 
 # ------------------------------------------------------------------ IA
 const OLHA: Array[float] = [4.0, 10.0, 18.0, 28.0]      # metros à frente em que a IA mede a curva
-var _t_vs := 0.0; var _vs := 99.0; var _t_calor := 0.0; var _cx_i := -1; var _cx := []
+var _t_vs := 0.0; var _vs := 99.0; var _rmin := 400.0; var _t_calor := 0.0; var _cx_i := -1; var _cx := []
 func _ia(dt: float) -> void:
 	if pista.mundo: pista.mundo.vivo.pilota(self, dt); return
 	_t_desv -= dt
 	if _t_desv <= 0.0: _t_desv = rng.randf_range(1.2, 3.0); desvio = rng.randf_range(-1.5, 1.5) * (1.3 - hab)*3.0
-	var h := pista.meia(s) - .9; var fr := clampf(6.0 + vel * .42, 7, 22); var sa := s + fr
+	var h := pista.meia(s) - .9; var fr := minf(clampf(6.0 + vel * .42, 7, 22), maxf(7.0, _rmin)); var sa := s + fr      # na curva fechada olha mais perto: mirar longe corta por cima do canteiro
 	var alvo_lat := pista.linha_em(sa) + desvio
 	# contorna quem está logo à frente e obstáculos
 	if corrida:
@@ -459,7 +459,7 @@ func _ia(dt: float) -> void:
 	_t_vs -= dt
 	if _t_vs <= 0.0:
 		_t_vs = .05; _vs = 99.0; var ha := lerpf(.88, 1.04, (hab - .9) / .09); ha *= ha * 40.0
-		for q: float in OLHA: _vs = minf(_vs, sqrt(pista.raio_em(pista.enrola(s + q)) * ha + 32.0 * q))
+		_rmin = 400.0; for q: float in OLHA: var rc := pista.raio_em(pista.enrola(s + q)); _rmin = minf(_rmin, rc); _vs = minf(_vs, sqrt(minf(rc * ha, rc * rc * giro * giro * .95) + 32.0 * q))      # o pneu segura, mas o volante também tem de fechar
 	var vs := _vs
 	e_ac = 1.0; e_fr = 0.0
 	if vel > vs + 1.0: e_ac = 0.0; e_fr = clampf((vel - vs) * .18, 0, 1)

@@ -72,13 +72,15 @@ func _recebe() -> void:
 
 # ---------------------------------------------------------------- escolha
 var _com_dedo := true
+const SEM_RUA := "Não há rua nesse ponto. Toque mais perto de uma."
+var _dura := 0.0      # quanto falta para esse aviso sumir e o painel voltar a contar do caminho
 func _tocou(p: Vector2) -> void: _com_dedo = true; busca.release_focus(); grab_focus(); lista = []; _toca(p)
 func _toca(p: Vector2) -> void:
 	var c := mapa.c; if c == null: return
 	if mapa.escala < .10: Som.toca("clique", 1.1, -10.0); mapa.voa(Rect2(p - Vector2(900, 900), Vector2(1800, 1800)), 1.0); aviso = ""; return      # de muito longe as ruas pequenas nem aparecem: o primeiro toque leva até o bairro
 	var e := mapa.estrela(p)
 	if e != "": _no_lugar(e); return
-	var r := c.perto(p, clampf(80.0 / mapa.escala, 30.0, 420.0)); if r.is_empty(): Som.toca("clique", .6, -12.0); return
+	var r := c.perto(p, clampf(80.0 / mapa.escala, 30.0, 420.0)); if r.is_empty(): Som.toca("clique", .6, -12.0); aviso = SEM_RUA; _dura = 4.0; return
 	_escolhe(r[0])
 ## Tocar numa estrela escolhe a rua em que fica aquele ponto famoso.
 func _no_lugar(k: String) -> void:
@@ -226,6 +228,9 @@ func _r_correr() -> Rect2: return Rect2(size.x - 302, size.y - 106, 256, 78)
 func _r_sel(k: int) -> Rect2: var i: int = {TRACADO: 0, MODO: 1, HORA: 2, MOTO: 3}[k]; return Rect2(size.x - 622 + (i % 2) * 312 - (i / 2) * 12, size.y - 216 + (i / 2) * 50, 292, 38)
 func _process(d: float) -> void:
 	_t += d; _ts += d; _recebe()
+	if _dura > 0.0:
+		_dura -= d
+		if _dura <= 0.0 and aviso == SEM_RUA: aviso = ""
 	if _busca_ja > 0.0:
 		_busca_ja -= d
 		if _busca_ja <= 0.0:
@@ -254,7 +259,7 @@ func _des_base() -> void:
 	for i in 2: var c := _zoom(i); Des.disco(b, c + Vector2(2, 4), 27, Color(T, .4)); Des.disco(b, c, 27, T); Des.disco(b, c, 23.5, Des.AZUL); b.draw_rect(Rect2(c - Vector2(10, 2.5), Vector2(20, 5)), Color.WHITE); if i == 0: b.draw_rect(Rect2(c - Vector2(2.5, 10), Vector2(5, 20)), Color.WHITE)
 	if not mapa.pronto(): Des.texto(b, Des.t(), z * .5, "Abrindo o mapa…", 34, Color.WHITE, {al = 1, ow = 11, inc = .12}); return
 	if esc.is_empty():
-		Des.quad(b, [Vector2(0, z.y - 110), Vector2(z.x, z.y - 110), z, Vector2(0, z.y)], [li, li, Color(T, .92), Color(T, .92)]); Des.texto(b, Des.g(), Vector2(z.x * .5, z.y - 26), "Arraste o mapa e toque numa rua. Se preferir, digite o nome dela ou peça um sorteio.", 21, Color.WHITE, {al = 1, ow = 7}); Des.texto(b, Des.g(), Vector2(z.x - 16, z.y - 8), "Mapa: © colaboradores do OpenStreetMap", 13, Color(1, 1, 1, .7), {al = 2, ow = 4}); return
+		Des.quad(b, [Vector2(0, z.y - 110), Vector2(z.x, z.y - 110), z, Vector2(0, z.y)], [li, li, Color(T, .92), Color(T, .92)]); Des.texto(b, Des.g(), Vector2(z.x * .5, z.y - 26), aviso if aviso != "" and not on else "Arraste o mapa e toque numa rua. Se preferir, digite o nome dela ou peça um sorteio.", 21, Color.WHITE, {al = 1, ow = 7}); Des.texto(b, Des.g(), Vector2(z.x - 16, z.y - 8), "Mapa: © colaboradores do OpenStreetMap", 13, Color(1, 1, 1, .7), {al = 2, ow = 4}); return
 	# painel da rua escolhida
 	var rp := _r_painel(); Des.quad(b, [rp.position - Vector2(0, 70), Vector2(z.x, rp.position.y - 70), Vector2(z.x, rp.position.y + 20), Vector2(0, rp.position.y + 20)], [li, li, Color(T, .93), Color(T, .93)]); b.draw_rect(Rect2(0, rp.position.y + 20, z.x, rp.size.y), Color(T, .93)); var e := Des.mola(_ts * 3.0); var x := 56.0 - (1.0 - e) * 200.0; var y := rp.position.y
 	var ba := "%s, %s" % [esc.bairro, esc.cidade]; Des.quadro(b, Rect2(-60, y - 4, Des.larg(Des.g(), ba, 22) + 150, 36), Des.BRASA, Des.VERM, Color.WHITE, 3.0); Des.texto(b, Des.g(), Vector2(56, y + 21), ba, 22, Color.WHITE, {ow = 6})
@@ -266,8 +271,8 @@ func _des_base() -> void:
 	var ch := "rua_%x" % absi(hash(v.arcos)) + ("_t" if Jogo.modo == "tempo" else ""); if Jogo.modo in ["rapida", "tempo"] and Jogo.cfg.recordes.has(ch): ls.append("Recorde " + Jogo.tempo(float(Jogo.cfg.recordes[ch])))
 	var px := 62.0
 	for s: String in ls: var w := Des.larg(Des.g(), s, 19) + 28; Des.placa(b, Rect2(px, yb, w, 30).grow(3), T); Des.placa(b, Rect2(px, yb, w, 30), Des.OURO); Des.texto(b, Des.g(), Vector2(px + w * .5, yb + 22), s, 19, T, {al = 1}); px += w + 13
-	var rs2: Array = v.ruas.filter(func(s): return s != "" and s != esc.rua); var tx: String = aviso if aviso != "" else _no_caminho(v.get("famosos", [])) + _recado(v, rs2); var yy := yb + 56.0; var lx := Des.linhas(Des.g(), tx, 19, lw - 10.0)
-	for i in mini(lx.size(), 3): Des.texto(b, Des.g(), Vector2(60, yy), lx[i] + ("…" if i == 2 and lx.size() > 3 else ""), 19, Color(1, 1, 1, .92), {ow = 5}); yy += 24
+	var rs2: Array = v.ruas.filter(func(s): return s != "" and s != esc.rua); var tx: String = aviso if aviso != "" else _no_caminho(v.get("famosos", [])) + _recado(v, rs2); var yy := yb + 56.0; var lx := Des.linhas(Des.g(), tx, 19 if aviso == "" else 22, lw - 10.0)
+	for i in mini(lx.size(), 3): Des.texto(b, Des.g(), Vector2(60, yy), lx[i] + ("…" if i == 2 and lx.size() > 3 else ""), 19 if aviso == "" else 22, Color(1, 1, 1, .92) if aviso == "" else Des.OURO, {ow = 5}); yy += 24
 	var H: Dictionary = Pista.HORAS[Jogo.hora if Jogo.hora != "" else Pista.HORA_PADRAO["rua"]]
 	for q in [[TRACADO, "Traçado %d de %d" % [qual + 1, voltas.size()]], [MODO, Jogo.MODOS[Jogo.modo][0] if not sala else ""], [HORA, "%s %s" % [H.nome, H.rel]], [MOTO, "Moto: " + Jogo.CLASSES[Jogo.classe]]]: if q[1] != "": _seletor(_r_sel(q[0]), q[1], linha == q[0])
 static func _no_caminho(l: Array) -> String:

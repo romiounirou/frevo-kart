@@ -38,9 +38,15 @@ func roda() -> void:
 	m.voa(Rect2(m.c.meio(T.esc.t) - Vector2(110, 110), Vector2(220, 220))); await espera(func(): return m._alvo.is_empty(), 6.0); await espera(func(): return m._casas.size() > 0 and m._fila.is_empty(), 8.0); await quadros(20); confere(m._casas.size() > 0 and m.escala > .9, "de perto aparecem as casas (%.2f pontos por metro, %d quadras)" % [m.escala, m._casas.size()]); await foto("casas")
 	# toque em outra rua
 	m._alvo = []; m.escala = .05; m.centro = Vector2(-1000, -500); await clique(Vector2(500, 300)); await quadros(3); await espera(func(): return m._alvo.is_empty(), 6.0); confere(m.escala > .15, "de longe, o primeiro toque leva até o bairro (%.2f pontos por metro)" % m.escala)
-	var ruas := 0; var nomes := {}
+	# na mata, longe de qualquer rua, a escolha não muda e um aviso diz por quê
+	var vazio := Vector2.INF; var antes_rua: String = T.esc.get("rua", ""); await espera(func(): return m._alvo.is_empty(), 6.0)
+	for i in 400: var q := Vector2(-7600 + i % 20 * 400, -8000 + i / 20 * 800); if vazio == Vector2.INF and m.c.perto(q, 410.0).is_empty(): vazio = q
+	m._alvo = []; m.escala = .21; m.centro = vazio; await quadros(12); await clique(m.meio()); await quadros(3); confere(vazio != Vector2.INF and T.aviso == TelaRua.SEM_RUA and T.esc.get("rua", "") == antes_rua, "tocar onde não há rua avisa e guarda a escolha (%s)" % T.aviso); await foto("sem_rua")
+	await espera(func(): return T.aviso == "", 6.0); confere(T.aviso == "", "e o aviso some sozinho")
+	# num bairro com ruas, todo toque escolhe uma
+	var ruas := 0; var nomes := {}; m.voa(Rect2(m.c.meio(T.esc.t) - Vector2(450, 450), Vector2(900, 900))); await espera(func(): return m._alvo.is_empty(), 6.0); await quadros(20)
 	for i in 6:
-		var p := Vector2(randf_range(200, size.x - 200), randf_range(170, 440)); await clique(p); await espera(func(): return not T._pensa, 20.0)
+		var p := Vector2(randf_range(200, size.x - 200), randf_range(170, 440)); T.esc = {}; await clique(p); await espera(func(): return not T._pensa and m._alvo.is_empty(), 20.0)
 		if T.esc.size(): ruas += 1; nomes[T.esc.rua] = 1
 	confere(ruas == 6 and nomes.size() > 1, "tocar no mapa escolhe a rua (%s)" % ", ".join(nomes.keys()))
 	# teclado: anda, aproxima, escolhe, desce até Correr e volta
