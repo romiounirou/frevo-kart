@@ -7,6 +7,7 @@ Coordenadas em metros, x para leste e z para o sul, com origem em O."""
 import sys, os, json, math, struct, time, collections, unicodedata, multiprocessing as mp
 import numpy as np, shapely, pyarrow.parquet as pq
 from shapely.geometry import box, Polygon
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from acentos import acentua
 RAW = os.environ.get('RAW', 'raw'); DEST = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); T0 = time.time()
 O = (-34.92, -8.05); KX = 111320 * math.cos(math.radians(O[1])); KY = 110574.
 TAM = 512                                 # lado de cada quadra do arquivo, em metros
@@ -167,7 +168,7 @@ def grava_ruas(R):
         if e[4] and e[3] < CORRE and R['dentro'][j] and len(e) == 6: g[(e[4], int(R['eb'][j]))].append(j)      # o sétimo valor marca os caminhos de acessos()
     comp = np.array([np.hypot(*np.diff(e[2], axis=0).T).sum() for e in E]); L = []
     for (n, b), js in sorted(g.items(), key=lambda t: (t[0][0], t[0][1])): L.append((R['ni'][n], b, entrada(js), 1 if R['olinda'][js[0]] else 0, int(comp[js].sum())))
-    S['procura'] = np.array(L, '<i4').tobytes(); S['textos'] = json.dumps(dict(nomes=[''] + R['nomes'], bairros=[''] + R['bairros'], chaves=[''] + [limpa(n) for n in R['nomes']], classes=CLASSES), ensure_ascii=False).encode()
+    S['procura'] = np.array(L, '<i4').tobytes(); S['textos'] = json.dumps(dict(nomes=[''] + [acentua(n) for n in R['nomes']], bairros=[''] + R['bairros'], chaves=[''] + [limpa(n) for n in R['nomes']], classes=CLASSES), ensure_ascii=False).encode()
     c = {}      # onde escrever o nome de cada bairro no mapa: o meio das ruas dele
     for b in range(1, len(R['bairros']) + 1):
         k = (R['eb'] == b) & R['dentro'] & (cls < CORRE)
@@ -223,6 +224,20 @@ def medido(h, x0, z0, rs):
     d2 = (X[..., None] - P[::3, 0]) ** 2 + (Z[..., None] - P[::3, 1]) ** 2; w = 1 / (d2 + 15. ** 2) ** 1.6; t = np.clip((np.sqrt(d2.min(-1)) - 90) / 330, 0, 1)
     for _ in range(4): h[i0:i1, j0:j1] += (w * (y - am(h))[::3]).sum(-1) / w.sum(-1) * (1 - t * t * (3 - 2 * t))
     d = am(h) - y; diz(f'altura contra a medida em Olinda: {np.sqrt((antes ** 2).mean()):.1f} m de desvio antes, {np.sqrt((d ** 2).mean()):.1f} m depois'); return h
+def lagos(h, agua, x0, z0, rs):
+    """Água parada não tem ladeira: o satélite não enxerga o chão debaixo dela, e o terreno passava torto por cima do lago. Cada lago fica num nível só, o da beira mais baixa; rio largo desce com o vale, mas plano de uma margem à outra. Em volta, a terra encontra a água em 75 m."""
+    from scipy.ndimage import map_coordinates, minimum_filter, gaussian_filter
+    am = lambda q: map_coordinates(h, [(q[:, 1] - z0) / rs - .5, (q[:, 0] - x0) / rs - .5], order=1, mode='nearest'); g = np.array([p for p in partes(agua) if p.area > 350]); T = []; N = []; G = 600
+    for p in [q for c in shapely.intersection(g, shapely.buffer(shapely.buffer(g, -9, quad_segs=2), 9.5, quad_segs=2)) for q in partes(c) if q.area > 350]:
+        y = am(shapely.get_coordinates(shapely.segmentize(p.exterior, 8.)))
+        if np.percentile(y, 98) < 3.1 or np.ptp(y) < .2: continue
+        a, b, c, d = p.bounds; rio = max(c - a, d - b) > 900 and 4 * math.pi * p.area / p.length ** 2 < .2; n = np.nan if rio else np.percentile(y, 15)
+        for i in range(int(a // G), int(c // G) + 1):      # em ladrilhos: procurar o mais próximo num contorno de milhares de pontos levaria minutos
+            for j in range(int(b // G), int(d // G) + 1): q = shapely.clip_by_rect(p, i * G, j * G, i * G + G, j * G + G); T += [q] * (not q.is_empty); N += [n] * (not q.is_empty)
+    xs = x0 + (np.arange(h.shape[1]) + .5) * rs; zs = z0 + (np.arange(h.shape[0]) + .5) * rs; X, Z = np.meshgrid(xs, zs); pts = shapely.points(X.ravel(), Z.ravel()); (i, k), d = shapely.STRtree(T).query_nearest(pts, max_distance=75., return_distance=True, all_matches=False)
+    N = np.array(N); nv = N[k]; rio = np.isnan(nv); w = np.clip((75 - d) / 50, 0, 1); w = w * w * (3 - 2 * w); m = np.zeros(h.size, bool); m[i[rio & (d < 45)]] = True; m = m.reshape(h.shape)      # a 25 m da água já vale o nível dela: é o que basta para a superfície sair plana
+    if m.any(): v = np.where(m, minimum_filter(np.where(m, h, 1e6), size=7), 0); v = gaussian_filter(v, 3) / np.maximum(gaussian_filter(m.astype('f8'), 3), 1e-6); nv = np.where(rio, v.ravel()[i], nv)
+    r = h.ravel().copy(); r[i] = r[i] * (1 - w) + nv * w; diz('lagos nivelados', len(set(N[~np.isnan(N)])), 'mudança média na água', np.abs(r[i] - h.ravel()[i])[d == 0].mean().round(1), 'm'); return r.reshape(h.shape)
 def relevo(agua):
     """O terreno, a partir da superfície sem casas nem copas (nu.npy). No morro, a superfície curva que melhor acompanha o chão, para a ladeira não perder altura nem inclinação; na planície, onde o radar se confunde com os prédios, uma média larga."""
     from scipy.ndimage import gaussian_filter, percentile_filter, distance_transform_edt
@@ -233,7 +248,7 @@ def relevo(agua):
     baixo = gaussian_filter(percentile_filter(nu, 30, size=5), 1.6); w = sm(6, 15, gaussian_filter(percentile_filter(baixo, 92, size=13) - percentile_filter(baixo, 8, size=13), 3)); u = (1 - w) * ~m + 1e-3; plano = gaussian_filter(baixo * u, 4) / gaussian_filter(u, 4); h = plano * (1 - w) + morro * w
     # perto do mar e dos rios da planície a terra baixa até a margem; no morro a água corre na altura em que está o vale
     d, (pi, pj) = distance_transform_edt(~m, return_indices=True); nv = gaussian_filter(baixo, 1.5)[pi, pj]; t = sm(4.5, 9, nv); h = np.minimum(h, 2.2 + (nv + .5 - 2.2) * t + (.085 + .4 * t) * np.maximum(d * rs - 25, 0)); h = np.maximum(gaussian_filter(h, .45), 2.2)
-    h = np.maximum(medido(h, x0, z0, rs), 2.2); diz('relevo', h.shape, 'percentis', np.percentile(h, [10, 50, 90, 99]).round(1)); return h.astype('f4'), (x0, z0, rs)
+    h = np.maximum(medido(lagos(h, agua, x0, z0, rs), x0, z0, rs), 2.2); diz('relevo', h.shape, 'percentis', np.percentile(h, [10, 50, 90, 99]).round(1)); return h.astype('f4'), (x0, z0, rs)
 
 TIPO = dict(church=1, chapel=1, cathedral=1, religious=1, temple=1, school=2, university=2, college=2, kindergarten=2, warehouse=3, industrial=3, hangar=3, factory=3, hospital=4, clinic=4, public=4, government=4, civic=4, stadium=5, grandstand=5, roof=6, carport=6)
 def _prepara(a):

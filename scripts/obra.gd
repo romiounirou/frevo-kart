@@ -565,8 +565,27 @@ func _h4(k: Vector2i, a: int, b: int) -> float:      # altura num nó de 4 m; na
 	if a % 4 == 0 and not (_cel.get(k + Vector2i(a / 4 - 1, 0), true) and _cel.get(k + Vector2i(a / 4, 0), true)): return lerpf(_alt[k + Vector2i(a / 4, 0)], _alt[k + Vector2i(a / 4, 1)], b / 4.0)
 	if b % 4 == 0 and not (_cel.get(k + Vector2i(0, b / 4 - 1), true) and _cel.get(k + Vector2i(0, b / 4), true)): return lerpf(_alt[k + Vector2i(0, b / 4)], _alt[k + Vector2i(1, b / 4)], a / 4.0)
 	return H(k.x * CT + a * 4.0, k.y * CT + b * 4.0)
+## As alturas de um bloco de quatro em quatro metros, guardadas conforme se pede, e a inclinação em cada nó. É ela que dá luz lisa ao morro: com um tom por triângulo, ele parecia papel dobrado.
+class Nos:
+	const W := 27      # BL * 4, mais um nó de folga de cada lado e o da ponta
+	var o: Obra; var x: float; var z: float; var h := PackedFloat32Array(); var g := {}
+	func _init(ob: Obra, k: Vector2i) -> void: o = ob; x = k.x * 96.0 - 4.0; z = k.y * 96.0 - 4.0; h.resize(W * W); h.fill(INF)
+	func alto(i: int, j: int) -> float:
+		var q := j * W + i; if h[q] == INF: h[q] = o.H(x + i * 4.0, z + j * 4.0)
+		return h[q]
+	func inc(a: int, b: int) -> Vector2:
+		var q := b * W + a; var v = g.get(q)
+		if v == null: v = Vector2(alto(a + 2, b + 1) - alto(a, b + 1), alto(a + 1, b + 2) - alto(a + 1, b)) * .125; g[q] = v
+		return v
+	## Os quatro cantos de uma célula de n nós de lado. Vazio onde o terreno é um plano só: ali uma luz basta.
+	func cantos(a: int, b: int, n: int) -> Array: return Obra.lisos([inc(a, b), inc(a + n, b), inc(a, b + n), inc(a + n, b + n)])
+static func lisos(g: Array) -> Array: return [] if g[0].distance_squared_to(g[1]) + g[0].distance_squared_to(g[2]) + g[0].distance_squared_to(g[3]) < 3e-5 else g
+## O mesmo para as células grandes da vista de longe.
+func cantos_longe(x: float, z: float, t: float) -> Array:
+	var d := t * .5; var f := func(a: float, b: float) -> Vector2: return Vector2(alt(a + d, b) - alt(a - d, b), alt(a, b + d) - alt(a, b - d)) / t
+	return lisos([f.call(x, z), f.call(x + t, z), f.call(x, z + t), f.call(x + t, z + t)])
 func _bloco(k: Vector2i) -> void:
-	var m := Molde.new(); m.no("chao_%d_%d" % [k.x, k.y]); var R := Rect2(Vector2(k) * CT * BL, Vector2.ONE * CT * BL); var quadro := ret(R.grow(.4)); var ls := []
+	var m := Molde.new(); var nos := Nos.new(self, k); m.no("chao_%d_%d" % [k.x, k.y]); var R := Rect2(Vector2(k) * CT * BL, Vector2.ONE * CT * BL); var quadro := ret(R.grow(.4)); var ls := []
 	for g: Dictionary in [_rb, _cb, _gb]:
 		var l := []
 		for e: Array in g.get(k, []):
@@ -581,11 +600,11 @@ func _bloco(k: Vector2i) -> void:
 		for l: Array in ls: l2.append(l.filter(func(e): return e[4].intersects(rc)))
 		var g := Vector4.ONE if velho else Vector4(_vd[q], _vd[q + Vector2i.RIGHT], _vd[q + Vector2i.DOWN], _vd[q + Vector2i.ONE]); var gg := func(u: int, v: int) -> float: return lerpf(lerpf(g.x, g.y, u * .25), lerpf(g.z, g.w, u * .25), v * .25)
 		if _cel[q]:
-			for u in 4: for v in 4: _pedaco(m, x + u * 4.0, z + v * 4.0, 4.0, _h4(q, u, v), _h4(q, u + 1, v), _h4(q, u, v + 1), _h4(q, u + 1, v + 1), cor, l2, Vector4(gg.call(u, v), gg.call(u + 1, v), gg.call(u, v + 1), gg.call(u + 1, v + 1)))
-		else: _pedaco(m, x, z, CT, _alt[q], _alt[q + Vector2i.RIGHT], _alt[q + Vector2i.DOWN], _alt[q + Vector2i.ONE], cor, l2, g)
+			for u in 4: for v in 4: _pedaco(m, x + u * 4.0, z + v * 4.0, 4.0, _h4(q, u, v), _h4(q, u + 1, v), _h4(q, u, v + 1), _h4(q, u + 1, v + 1), cor, l2, Vector4(gg.call(u, v), gg.call(u + 1, v), gg.call(u, v + 1), gg.call(u + 1, v + 1)), nos.cantos(a * 4 + u, b * 4 + v, 1))
+		else: _pedaco(m, x, z, CT, _alt[q], _alt[q + Vector2i.RIGHT], _alt[q + Vector2i.DOWN], _alt[q + Vector2i.ONE], cor, l2, g, nos.cantos(a * 4, b * 4, 4))
 	guarda(m)
-func _pedaco(m: Molde, x: float, z: float, t: float, h00: float, h10: float, h01: float, h11: float, cor: Array, ls: Array, g: Vector4) -> void:
-	var rc := Rect2(x, z, t, t); var liv := [ret(rc)]; var pl := [x, z, t, h00, h10, h01, h11]
+func _pedaco(m: Molde, x: float, z: float, t: float, h00: float, h10: float, h01: float, h11: float, cor: Array, ls: Array, g: Vector4, gr := []) -> void:
+	var rc := Rect2(x, z, t, t); var liv := [ret(rc)]; var pl := [x, z, t, h00, h10, h01, h11] + gr
 	for f: PackedVector2Array in cor:
 		var nv := []
 		for p: PackedVector2Array in liv: nv.append_array(tira(p, f))
@@ -613,9 +632,12 @@ static func _plano(pl: Array, v: Vector2) -> float:
 	var u: float = (v.x - pl[0]) / pl[2]; var w: float = (v.y - pl[1]) / pl[2]; return pl[3] + (pl[4] - pl[3]) * u + (pl[6] - pl[4]) * w if u >= w else pl[3] + (pl[6] - pl[5]) * u + (pl[5] - pl[3]) * w
 ## A água parada fica em y 0, até três metros abaixo da rua, como nos cais da planície. Onde o terreno é mais alto, ela sobe junto; num vale de morro, o riacho corre a menos de um metro da margem.
 static func nivel(h: float) -> float: return (h - lerpf(2.6, .8, smoothstep(6.0, 14.0, h))) * smoothstep(3.1, 4.2, h)
+## A altura da água segue o relevo do mapa: a rua em aterro e o chão aplainado de um monumento sobem a terra em volta deles, mas não puxam a água. Só quando o monumento rebaixa o chão é que ela desce junto.
+func agua_em(x: float, z: float) -> float: return minf(nivel(c.altura(x + O.x, z + O.y) - base), nivel(alt(x, z)))
 func _riacho(m: Molde, p: PackedVector2Array, ag: PackedVector2Array, pl: Array) -> void:
-	if maxf(maxf(pl[3], pl[4]), maxf(pl[5], pl[6])) <= 3.12: return
-	var q := [pl[0], pl[1], pl[2], nivel(pl[3]), nivel(pl[4]), nivel(pl[5]), nivel(pl[6])]; for g in Geometry2D.intersect_polygons(p, ag): _chapa(m, "agua", g, q, 0.0, Color.WHITE)
+	var x: float = pl[0]; var z: float = pl[1]; var t: float = pl[2]; var q := [x, z, t, agua_em(x, z), agua_em(x + t, z), agua_em(x, z + t), agua_em(x + t, z + t)]
+	if maxf(maxf(q[3], q[4]), maxf(q[5], q[6])) <= .001: return
+	for g in Geometry2D.intersect_polygons(p, ag): _chapa(m, "agua", g, q, 0.0, Color.WHITE)
 ## A beirada de uma calçada ou praça, que fica uns centímetros acima do que está em volta. Sem ela, de lado, via-se pela fresta o que há por baixo.
 func _beiral(m: Molde, p: PackedVector2Array, pl: Array, dy: float) -> void:
 	var x: float = pl[0]; var z: float = pl[1]; var t: float = pl[2]; var s := 0.0
@@ -628,16 +650,18 @@ func _beiral(m: Molde, p: PackedVector2Array, pl: Array, dy: float) -> void:
 func _chapa(m: Molde, mat: String, p: PackedVector2Array, pl: Array, dy: float, cor: Color) -> void:
 	if p.size() < 3 or area(p) < .015: return
 	var x: float = pl[0]; var z: float = pl[1]; var t: float = pl[2]; var h00: float = pl[3]; var h10: float = pl[4]; var h01: float = pl[5]; var h11: float = pl[6]
-	if absf(h00 + h11 - h10 - h01) < .0015: _plana(m, mat, p, x, z, h00 + dy, (h10 - h00) / t, (h01 - h00) / t, cor); return
+	if absf(h00 + h11 - h10 - h01) < .0015: _plana(m, mat, p, x, z, h00 + dy, (h10 - h00) / t, (h01 - h00) / t, cor, pl); return
 	var a := false; var b := false      # a diagonal parte a célula em dois planos exatos
 	for v in p: var s := (v.x - x) - (v.y - z); a = a or s > .002; b = b or s < -.002
 	var A := PackedVector2Array([Vector2(x, z), Vector2(x + t, z), Vector2(x + t, z + t)]); var B := PackedVector2Array([Vector2(x, z), Vector2(x + t, z + t), Vector2(x, z + t)])
-	if a: for q in ([p] if not b else Geometry2D.intersect_polygons(p, A)): _plana(m, mat, q, x, z, h00 + dy, (h10 - h00) / t, (h11 - h10) / t, cor)
-	if b: for q in ([p] if not a else Geometry2D.intersect_polygons(p, B)): _plana(m, mat, q, x, z, h00 + dy, (h11 - h01) / t, (h01 - h00) / t, cor)
-func _plana(m: Molde, mat: String, p: PackedVector2Array, x: float, z: float, h: float, gx: float, gz: float, cor: Color) -> void:
+	if a: for q in ([p] if not b else Geometry2D.intersect_polygons(p, A)): _plana(m, mat, q, x, z, h00 + dy, (h10 - h00) / t, (h11 - h10) / t, cor, pl)
+	if b: for q in ([p] if not a else Geometry2D.intersect_polygons(p, B)): _plana(m, mat, q, x, z, h00 + dy, (h11 - h01) / t, (h01 - h00) / t, cor, pl)
+func _plana(m: Molde, mat: String, p: PackedVector2Array, x: float, z: float, h: float, gx: float, gz: float, cor: Color, pl := []) -> void:
 	var ix := triangula(p); if ix.is_empty(): return
-	var s := m.saco(mat); var k := s.v.size(); var nn := Vector3(-gx, 1, -gz).normalized(); var tg := Vector3(1, gx, 0).normalized()
-	for v in p: s.v.append(Vector3(v.x, h + (v.x - x) * gx + (v.y - z) * gz, v.y)); s.n.append(nn); s.t.append(tg.x); s.t.append(tg.y); s.t.append(tg.z); s.t.append(1.0); s.c.append(cor); s.u.append(v)
+	var s := m.saco(mat); var k := s.v.size(); var nn := Vector3(-gx, 1, -gz).normalized(); var tg := Vector3(1, gx, 0).normalized(); var liso := pl.size() > 7
+	for v in p:
+		if liso: var u := clampf((v.x - x) / pl[2], 0.0, 1.0); var g: Vector2 = pl[7].lerp(pl[8], u).lerp(pl[9].lerp(pl[10], u), clampf((v.y - z) / pl[2], 0.0, 1.0)); nn = Vector3(-g.x, 1, -g.y).normalized(); tg = Vector3(1, g.x, 0).normalized()
+		s.v.append(Vector3(v.x, h + (v.x - x) * gx + (v.y - z) * gz, v.y)); s.n.append(nn); s.t.append(tg.x); s.t.append(tg.y); s.t.append(tg.z); s.t.append(1.0); s.c.append(cor); s.u.append(v)
 	for j in range(0, ix.size(), 3):
 		var a := p[ix[j]]; var b := p[ix[j + 1]]; var d := p[ix[j + 2]]
 		if (b - a).cross(d - a) > 0.0: s.i.append(k + ix[j]); s.i.append(k + ix[j + 1]); s.i.append(k + ix[j + 2])
@@ -662,8 +686,9 @@ func _cais() -> void:
 			for j in q:
 				var u := a.lerp(b, float(j) / q); var v := a.lerp(b, float(j + 1) / q); if perto((u + v) * .5).x > R1 + 10.0: continue
 				m.no("cais_%d_%d" % [floori(u.x / 192.0), floori(u.y / 192.0)]); var nu := np[i].lerp(np[(i + 1) % p.size()], float(j) / q) * s; var nv := np[i].lerp(np[(i + 1) % p.size()], float(j + 1) / q) * s
+				if s > 0.0: var tu := u; u = v; v = tu; tu = nu; nu = nv; nv = tu      # a face do muro e a da areia olham para a água
 				if tipo_chao((u + v) * .5 - (nu + nv) * 1.5) == "areia": var ub := u + nu * 11.0; var vb := v + nv * 11.0; m.quad("areia", Vector3(ub.x, -.9, ub.y), Vector3(vb.x, -.9, vb.y), Vector3(v.x, Hp(v) + .02, v.y), Vector3(u.x, Hp(u) + .02, u.y), Color("#e9dcc2")); continue
-				var hu := Hp(u); var hv := Hp(v); m.quad("cais", Vector3(u.x, nivel(hu) - 1.5, u.y), Vector3(v.x, nivel(hv) - 1.5, v.y), Vector3(v.x, hv + .12, v.y), Vector3(u.x, hu + .12, u.y), Color.WHITE)
+				var hu := Hp(u); var hv := Hp(v); m.quad("cais", Vector3(u.x, minf(nivel(hu), agua_em(u.x, u.y)) - 1.5, u.y), Vector3(v.x, minf(nivel(hv), agua_em(v.x, v.y)) - 1.5, v.y), Vector3(v.x, hv + .12, v.y), Vector3(u.x, hu + .12, u.y), Color.WHITE)
 	guarda(m)
 
 # ---------------------------------------------------------------- pista, calçada e meio-fio

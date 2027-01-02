@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter1d, gaussian_filter, map_coordinates
 from PIL import Image
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from malha import *; from marcos import *; from torre import torre_cristal, molhe, escultura; from teatro import teatro; import rotas, marcos as MARCOS, bairros as BA, ruas_vivas, retornos, novas14, ladeira_se as LSE, livre as MUNDO
+from malha import *; from marcos import *; from torre import torre_cristal, molhe, escultura; from teatro import teatro; from acentos import acentua; import rotas, marcos as MARCOS, bairros as BA, ruas_vivas, retornos, novas14, ladeira_se as LSE, livre as MUNDO
 k=sys.argv[1]; DEST=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); T0=time.time()
 P=rotas.PISTAS[k]; R=rotas.rota(k); f=R['f']; C=R['C']; n=len(C); hw=R['w']/2; fechado=P['fechado']; L=R['L']; nomes=R['nome']; ponte=R['ponte']
 NB=k in BA.NOVAS; LS=k==LSE.K; OL=k=='olinda' or LS; BV=k in('boa_viagem','bairro_novo','teimosa'); TR=k=='travessia'; RE=k in('recife_antigo','ilha','pontes','derby','caxanga','universitaria','agamenon'); RV=k=='apipucos'; N3=k in BA.CORRIDA or k in('rosa_silva','ilha'); VM=k=='via_mangue'; PRAIA=k=='boa_viagem'; MARCOS.NOMES=BA.LOJAS; mu=R['mu']
@@ -993,8 +993,8 @@ def sombras():
         R_[nm]=''.join(map(str,so)); print('  sombra',nm,round(100*so.mean()),'%',flush=True)
     return R_
 J=dict(id=k,passo_sombra=max(1,round(4/(L/n))),sombra=sombras(),nome=P['nome'],bairro=P['bairro'],voltas=P['voltas'],calc=[CE,CD],fechado=fechado,comprimento=round(L,1),largada=S0,chegada=round(SF,1),passo=L/(n if fechado else n-1),
-  x=[round(float(v),2) for v in C[:,0]],y=[round(float(v)+.04,3) for v in yt],z=[round(float(v),2) for v in C[:,1]],hw=[round(float(v),2) for v in hw],par=[round(float(v),2) for v in par],ruas=ruas_idx,
-  caixas=caixas,turbos=turbos,moedas=moedas,pocas=pocas,lombadas=lomb,placas=placas,marcos=mk,publico=publico,inst=[[q[0]]+[round(float(v),2) for v in q[1:]] for q in inst],mapa=mapa,varandas=[[round(float(v),2) for v in q] for q in VARD if tr.query((q[0],q[2]))[0]<85],vida=vida,agua=mm_agua,ilhas=furos)
+  x=[round(float(v),2) for v in C[:,0]],y=[round(float(v)+.04,3) for v in yt],z=[round(float(v),2) for v in C[:,1]],hw=[round(float(v),2) for v in hw],par=[round(float(v),2) for v in par],ruas=[[i,acentua(q)] for i,q in ruas_idx],
+  caixas=caixas,turbos=turbos,moedas=moedas,pocas=pocas,lombadas=lomb,placas=[[acentua(q[0]),*q[1:]] for q in placas],marcos=mk,publico=publico,inst=[[q[0]]+[round(float(v),2) for v in q[1:]] for q in inst],mapa=mapa,varandas=[[round(float(v),2) for v in q] for q in VARD if tr.query((q[0],q[2]))[0]<85],vida=vida,agua=mm_agua,ilhas=furos)
 os.makedirs(f'{DEST}/dados',exist_ok=True); json.dump(J,open(f'{DEST}/dados/pista_{k}.json','w'),ensure_ascii=False,separators=(',',':'))
 nt=m.grava(f'{DEST}/modelos/pista_{k}.glb'); print(k,'OK',nt,'triângulos',round(os.path.getsize(f'{DEST}/modelos/pista_{k}.glb')/1e6,1),'MB',len(publico),'público',len(inst),'instâncias',len(placas),'placas',len(mk),'marcos',round(time.time()-T0),'s')
 if VM: VT.dados(globals())

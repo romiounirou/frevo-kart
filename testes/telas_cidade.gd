@@ -27,8 +27,11 @@ func _ready() -> void:
 	for i in s.lista.size(): s._aperta(2 + i); ok(s.onde != "", "%s fica em %s" % [s.nome, s.onde])
 	s._toca(cid.meio(cid.acha("rua da aurora", 1)[0].t)); ok(s.nome.begins_with("Rua da Aurora"), "toque na rua: " + s.nome); var cx := s._bx(1); await _clica(s, cx.get_center()); ok(saiu[0] == 1, "Sair daqui funciona com o dedo"); ok(Jogo.lugar.distance_to(s.ponto) < .1, "sai de onde se tocou"); s.queue_free()
 	# a cidade
+	var a2 := CidadeAberta.comeca({"lugar": CidadeAberta.lugar_de("carmo_recife")}); while not a2.pronto and a2.erro == "": await q()
+	a2.espera(); ok(a2.marcos.has("carmo_recife") and a2.marcos.values().all(func(m): return m is PackedScene), "%d monumentos já abertos quando se sai do Carmo" % a2.marcos.size()); a2.larga(); a2 = null; await q(3)
 	Jogo.modo = "livre"; Jogo.pista = "cidade"; Jogo.aberta = CidadeAberta.comeca({"lugar": Jogo.lugar}); while not Jogo.aberta.pronto and Jogo.aberta.erro == "": await q()
-	Jogo.aberta.espera(); ok(Jogo.aberta.erro == "", "a cidade abre"); var c: Node = load("res://cenas/corrida.tscn").instantiate(); add_child(c); var w: MundoCidade = c.pista.mundo; c._tc = .05; await q(90)
+	Jogo.aberta.espera(); ok(Jogo.aberta.erro == "", "a cidade abre"); var c: Node = load("res://cenas/corrida.tscn").instantiate(); add_child(c); var w: MundoCidade = c.pista.mundo; c._tc = .05
+	await q(90)
 	ok(w.meio_ruas != Vector2.INF and w.nomes.size() > 50 and w.ruas_mapa[0].size() + w.ruas_mapa[1].size() > 100, "minimapa com %d ruas" % w.nomes.size()); ok(w.agua_mapa != null, "o rio aparece no minimapa"); ok(w.placar().begins_with("Bairros"), w.placar()); ok(c.pista.vida is VidaCidade and c.pista.vida.carros_agora.size() >= 0, "há trânsito")
 	var v: VidaCidade = c.pista.vida; ok(v._carros.filter(func(k): return k.r != null).size() >= v._carros.size() * .6, "%d de %d carros na rua" % [v._carros.filter(func(k): return k.r != null).size(), v._carros.size()]); ok(v._calc.size() > 10, "%d calçadas com gente" % v._calc.size())
 	while not w.vivo.rotas.pronto: await q()

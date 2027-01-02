@@ -57,7 +57,7 @@ func chao(x: float, z: float) -> float:
 	return q.H(x, z) + h * .25
 const CANTOS := [Vector2(-.3, -.3), Vector2(.3, -.3), Vector2(-.3, .3), Vector2(.3, .3)]
 func solo(x: float, z: float) -> float: var q := _qd(x, z); return q.H(x, z) if q else ac.alt(x, z)
-func nivel_agua(x: float, z: float) -> float: return 0.0 if ac.areas.any(func(a): return a.dentro(Vector2(x, z))) else Obra.nivel(ac.alt(x, z))
+func nivel_agua(x: float, z: float) -> float: return 0.0 if ac.areas.any(func(a): return a.dentro(Vector2(x, z))) else minf(Obra.nivel(ac.c.altura(x + ac.O.x, z + ac.O.y) - ac.base), Obra.nivel(ac.alt(x, z)))
 # --- os bairros feitos à mão que ficam no caminho (scripts/enxerto.gd)
 var enx: Array[Enxerto] = []
 func _bairros() -> void:
@@ -285,11 +285,16 @@ func _cata(k: Kart, o: Vector3) -> void:
 
 # --- os monumentos modelados um a um: abertos numa linha à parte quando se chega perto
 var _mon := {}
+static func ve() -> float: return [420.0, 560.0, 800.0, 1100.0][int(Jogo.cfg.qualidade)] * (1.0 if Jogo.avancado() else .7)
 func _monumentos(o: Vector3) -> void:
-	var v := Vector2(o.x, o.z); var ve: float = [420.0, 560.0, 800.0, 1100.0][int(Jogo.cfg.qualidade)] * (1.0 if Jogo.avancado() else .7)
+	var v := Vector2(o.x, o.z); var lim := ve()
 	for m in ac.marcos:
 		if ac.de_area.has(m.id): continue
 		var d := m.c.distance_to(v) - m.raio; var cam := "res://modelos/marcos/%s.glb" % m.id; var e = _mon.get(m.id)
-		if d < ve and e == null: _mon[m.id] = true; Jogo.pede_modelo(cam)
-		elif e is bool and ResourceLoader.load_threaded_get_status(cam) == ResourceLoader.THREAD_LOAD_LOADED: var n: Node3D = (ResourceLoader.load_threaded_get(cam) as PackedScene).instantiate(); n.name = "marco_" + m.id; n.position = Vector3(m.c.x, m.y, m.c.y); add_child(n); Visual.veste(n); _mon[m.id] = n; return
-		elif e is Node3D and d > ve + 200.0: e.queue_free(); _mon.erase(m.id)
+		if d < lim and e == null:
+			if ab.marcos.get(m.id): _poe_marco(m, ab.marcos[m.id])      # veio pronto da tela de carga
+			else: _mon[m.id] = true; Jogo.pede_modelo(cam)
+		elif e is bool and ResourceLoader.load_threaded_get_status(cam) == ResourceLoader.THREAD_LOAD_LOADED: _poe_marco(m, ResourceLoader.load_threaded_get(cam)); return
+		elif e is Node3D and d > lim + 200.0: e.queue_free(); _mon.erase(m.id)
+	ab.marcos.clear()
+func _poe_marco(m: Obra.Marco, cena: PackedScene) -> void: var n: Node3D = cena.instantiate(); n.name = "marco_" + m.id; n.position = Vector3(m.c.x, m.y, m.c.y); add_child(n); Visual.veste(n); _mon[m.id] = n

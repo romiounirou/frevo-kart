@@ -2,6 +2,22 @@
 import json, struct, math
 import numpy as np, shapely
 from shapely.geometry import Polygon
+LISOS=('parede','parede_nova','parede_torre','reboco','concreto','cimento','tinta','pedra','cais','moldura','laje','tijolo')      # texturas que se repetem e não têm lado certo
+def desvira(mat,P,U,N,I,todas=False):
+    """O Godot guarda a base de cada canto (tangente, binormal, normal) como um giro, e perto de meia volta a conta perde a normal: a parede aparece preta, iluminada ao contrário. Textura espelhada em parede em pé cai bem aí. Troca o lado da textura nas peças em que isso resolve. Devolve (UV, m² trocados)."""
+    if not (todas or mat in LISOS) or len(P)==0: return U,0.0
+    I=np.asarray(I).reshape(-1,3).astype('i8'); Q=np.asarray(P,'f8'); V=np.asarray(U,'f8'); a=Q[I[:,0]]; e1=Q[I[:,1]]-a; e2=Q[I[:,2]]-a; d1=V[I[:,1]]-V[I[:,0]]; d2=V[I[:,2]]-V[I[:,0]]; det=d1[:,0]*d2[:,1]-d1[:,1]*d2[:,0]
+    n=np.cross(e1,e2); ar=np.linalg.norm(n,axis=1); n/=np.maximum(ar,1e-12)[:,None]; t=(e1*d2[:,1:]-e2*d1[:,1:])*np.sign(det)[:,None]; t/=np.maximum(np.linalg.norm(t,axis=1),1e-12)[:,None]
+    s=t[:,0]+np.cross(n,t)[:,1]; vale=(np.abs(det)>1e-12)&(ar>1e-7); k=np.where(vale,((n[:,2]+s<-.9995)*1.0-(n[:,2]-s<-.9995))*ar*.5,0.0)      # o traço da base chega a -1 na meia volta; trocar o lado da textura inverte s
+    if not (k>0).any(): return U,0.0
+    g=np.arange(len(Q))      # peças ligadas pelos cantos trocam juntas
+    while True:
+        h=g.copy(); np.minimum.at(h,I.ravel(),np.repeat(g[I].min(1),3))
+        if (h==g).all(): break
+        g=h
+    s=np.bincount(g[I[:,0]],k,len(Q)); troca=s[g]>0
+    if not troca.any(): return U,0.0
+    U=np.array(U); U[troca,0]*=-1; return U,float(s[s>0].sum())
 def cor(h,k=1.0):
     if not isinstance(h,str): return h
     h=h.lstrip('#'); return tuple(min(1,int(h[i:i+2],16)/255*k) for i in(0,2,4))
@@ -137,7 +153,7 @@ class Malha:
             ac.append(d); return len(ac)-1
         nt=0
         for (no,mat),(P,N,U,C,I,_) in s.b.items():
-            P,N,U,C,I=map(np.concatenate,(P,N,U,C,I)); nt+=len(I)//3
+            P,N,U,C,I=map(np.concatenate,(P,N,U,C,I)); nt+=len(I)//3; U=desvira(mat,P,U,N,I)[0].astype('f4')
             if mat not in mi: mi[mat]=len(ms); ms.append(dict(name=mat,pbrMetallicRoughness=dict(baseColorFactor=[1,1,1,1],metallicFactor=0,roughnessFactor=.8),doubleSided=mat.startswith(('folha','tecido','gradil'))))
             nos.setdefault(no,[]).append(dict(attributes=dict(POSITION=put(P,34962,'VEC3',5126,True),NORMAL=put(np.c_[np.round(np.clip(N,-1,1)*127),np.zeros(len(N))].astype('i1'),34962,'VEC3',5120,norm=True,passo=4),TEXCOORD_0=put(U,34962,'VEC2',5126),COLOR_0=put(C,34962,'VEC4',5121,norm=True)),indices=put(I.astype('u2'),34963,'SCALAR',5123) if len(P)<65535 else put(I.astype('u4'),34963,'SCALAR',5125),material=mi[mat]))
         nodes=[];meshes=[];piv=getattr(s,'pivos',{})

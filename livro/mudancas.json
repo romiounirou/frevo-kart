@@ -527,5 +527,62 @@
   "imagens": [
    "mudanca_63_a_cidade_ganhou_som_1.jpg"
   ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "Água parada não tem ladeira",
+  "texto": "No Castelo da Várzea, o lago subia um morro: a água acompanhava o chão aplainado em volta do monumento. Agora cada lago fica num nível só. E os muros de margem da cidade inteira, que estavam virados para a terra, aparecem.",
+  "imagens": [
+   "mudanca_64_agua_parada_nao_tem_ladeira_1.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "Parede tem dois lados",
+  "texto": "No computador, não: vista por trás, a parede some. Um teste pintou de vermelho o avesso de cada monumento e deu a volta neles, a pé e do alto. Havia buraco em 59 dos 73 modelos. Agora não há em nenhum.",
+  "imagens": [
+   "mudanca_65_parede_tem_dois_lados_1.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "A parede que saía preta",
+  "texto": "Uma empena da Ladeira da Sé aparecia preta ao sol. O motor guarda para que lado a parede olha como um giro, e perto de meia volta ele se perde. Bastou espelhar o desenho da textura em 2.343 metros quadrados de parede.",
+  "imagens": [
+   "mudanca_66_a_parede_que_saia_preta_1.jpg",
+   "mudanca_66_a_parede_que_saia_preta_2.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "A página ganhou movimento",
+  "texto": "A página de lançamento abre com um filme do jogo, acha qualquer rua no mapa e corre nela, toca o rádio, gira os monumentos, muda a hora do dia e mostra a mesma ladeira do mapa até a corrida.",
+  "imagens": [
+   "mudanca_67_a_pagina_ganhou_movimento_1.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "O chão deixou de ser carimbo",
+  "texto": "De longe, o gramado repetia a mesma mancha de terra em fileiras, a cada cinco metros. Lama, calçada, mata e cimento faziam igual. À esquerda, o campo antes; à direita, agora. Nas amostras, o antes fica em cima.",
+  "imagens": [
+   "mudanca_68_o_chao_deixou_de_ser_carimbo_1.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "O caminho do castelo",
+  "texto": "O Castelo da Várzea fica longe da rua: quem pedia para ir até lá parava a mais de quatrocentos metros. A avenida particular que o mapa mostra virou caminho de kart e termina a 75 metros da porta.",
+  "imagens": [
+   "mudanca_69_o_caminho_do_castelo_1.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "O morro ficou redondo",
+  "texto": "Cada triângulo do terreno recebia uma luz só, e o morro parecia papel dobrado. Agora a luz de cada ponto sai da inclinação do lugar, sem um triângulo a mais. O corrimão das pontes também deixou de descer em degraus.",
+  "imagens": [
+   "mudanca_70_o_morro_ficou_redondo_1.jpg"
+  ]
  }
 ]

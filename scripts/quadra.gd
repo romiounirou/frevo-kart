@@ -224,9 +224,11 @@ func _margens() -> void:
 			if (is_equal_approx(wa.x, wb.x) and absf(fposmod(wa.x + 1.0, c.tam) - 1.0) < .1) or (is_equal_approx(wa.y, wb.y) and absf(fposmod(wa.y + 1.0, c.tam) - 1.0) < .1): continue      # divisa de quadra do mapa, não é margem
 			for j in q:
 				var u := a.lerp(b, float(j) / q); var v := a.lerp(b, float(j + 1) / q); if not R.has_point((u + v) * .5) or areas.size() and feito((u + v) * .5): continue
-				var nu := np[i].lerp(np[(i + 1) % n2], float(j) / q) * s; var nv := np[i].lerp(np[(i + 1) % n2], float(j + 1) / q) * s; var hu := H(u.x, u.y); var hv := H(v.x, v.y)
+				var nu := np[i].lerp(np[(i + 1) % n2], float(j) / q) * s; var nv := np[i].lerp(np[(i + 1) % n2], float(j + 1) / q) * s
+				if s > 0.0: var tu := u; u = v; v = tu; tu = nu; nu = nv; nv = tu      # a face do muro e a da areia olham para a água
+				var hu := H(u.x, u.y); var hv := H(v.x, v.y)
 				if tipo_chao((u + v) * .5 - (nu + nv) * 1.5) == "areia": var ub := u + nu * 11.0; var vb := v + nv * 11.0; m.quad("areia", Vector3(ub.x, -.9, ub.y), Vector3(vb.x, -.9, vb.y), Vector3(v.x, hv + .02, v.y), Vector3(u.x, hu + .02, u.y), Color("#e9dcc2")); continue
-				m.quad("cais", Vector3(u.x, nivel(hu) - 1.5, u.y), Vector3(v.x, nivel(hv) - 1.5, v.y), Vector3(v.x, hv + .12, v.y), Vector3(u.x, hu + .12, u.y), Color.WHITE)
+				m.quad("cais", Vector3(u.x, minf(nivel(hu), agua_em(u.x, u.y)) - 1.5, u.y), Vector3(v.x, minf(nivel(hv), agua_em(v.x, v.y)) - 1.5, v.y), Vector3(v.x, hv + .12, v.y), Vector3(u.x, hu + .12, u.y), Color.WHITE)
 	guarda(m)
 ## Ponte sobre a água: tabuleiro, calçadas, guarda-corpo, viga e pilares.
 var vaos := []      # [a, b, altura em a, em b, meia largura, calçada]
@@ -248,12 +250,28 @@ func _pontilhoes() -> void:
 				if s > 0.0: m.quad("concreto", v1, v0, a0, a1, cl); m.quad("concreto", f0, f1, b1, b0, cl)      # meio-fio e viga
 				else: m.quad("concreto", v0, v1, a1, a0, cl); m.quad("concreto", f1, f0, b0, b1, cl)
 				var g0 := A + na * s * (h0 + ca - .12); var g1 := B + nb * s * (h1 + ca - .12); if _noutra(ru, (g0 + g1) * .5): continue      # outra rua chega aqui: sem guarda-corpo
-				var mi := (g0 + g1) * .5; var l := g0.distance_to(g1); var gi := atan2(-(g1 - g0).y, (g1 - g0).x); var ym := (ya + yb) * .5 + .10
-				m.caixa("pedra", Vector3(mi.x, ym + .92, mi.y), Vector3(l + .05, .14, .26), cl, "xXyYzZ", gi); m.caixa("pedra", Vector3(mi.x, ym + .42, mi.y), Vector3(l + .05, .10, .12), cl, "yYzZ", gi)
+				var gi := atan2(-(g1 - g0).y, (g1 - g0).x); for v: Vector3 in [Vector3(.13, 1.02, .07), Vector3(.06, .52, .05)]: _barra(m, Vector3(g0.x, ya + v.y, g0.y), Vector3(g1.x, yb + v.y, g1.y), v.x, v.z, cl)
 				if i % 2 == 0: m.caixa("pedra", Vector3(g0.x, ya + .55, g0.y), Vector3(.24, .92, .24), cl, "xXzZ", gi)
 				batem.append([g0, g1, false, "ponte"])
 			if i % 9 == 4 and ru.L > 30.0: m.caixa("concreto", Vector3(A.x, (ya - .75 - 1.6) * .5, A.y), Vector3(.9, ya - .75 + 1.6, (h0 + ca) * 1.5), cl, "xXzZ", atan2(-ru.D[i].y, ru.D[i].x))
+		if ru.cl in [10, 11, 15]: _ponta(m, ru, ca, cl, false); _ponta(m, ru, ca, cl, true)
 	guarda(m)
+## Um pedaço de corrimão de ponta a ponta: na rampa, ele desce com ela em vez de fazer degrau. w e h: meia largura e meia altura.
+func _barra(m: Molde, a: Vector3, b: Vector3, w: float, h: float, cor: Color) -> void:
+	var e := Vector2(b.x - a.x, b.z - a.z).normalized(); var s := Vector3(-e.y, 0, e.x) * w; var u := Vector3(0, h, 0)
+	m.quad("pedra", a + s + u, b + s + u, b - s + u, a - s + u, cor); m.quad("pedra", a + s - u, b + s - u, b + s + u, a + s + u, cor)
+	m.quad("pedra", b - s - u, a - s - u, a - s + u, b - s + u, cor); m.quad("pedra", a - s - u, b - s - u, b + s - u, a + s - u, cor)
+	m.quad("pedra", a - s - u, a + s - u, a + s + u, a - s + u, cor); m.quad("pedra", b + s - u, b - s - u, b - s + u, b + s + u, cor)
+## Passarela que o mapa acaba no meio da água (um trapiche): a ponta se fecha com guarda-corpo, em vez de parecer cortada.
+func _ponta(m: Molde, ru: Acervo.Rua, ca: float, cl: Color, fim: bool) -> void:
+	var i := ru.n - 1 if fim else 0; var no := c.para[ru.t] if fim else c.de[ru.t]; var o := ru.C[i]; var y := ru.y[i] + .10
+	if ru.ponte[i] == 0 or c.viz_ini[no + 1] - c.viz_ini[no] > 1 or not R.has_point(o) or not aguas.any(func(p): return Geometry2D.is_point_in_polygon(o, p)): return
+	var u := ru.D[i] * (1.0 if fim else -1.0); var e := Vector2(u.y, -u.x); var w := ru.hw[i] + ca; var a := o - e * w; var b := o + e * w
+	m.no("ponte"); m.quad("concreto", Vector3(a.x, y - .85, a.y), Vector3(b.x, y - .85, b.y), Vector3(b.x, y, b.y), Vector3(a.x, y, a.y), cl)
+	var g0 := a + e * .12 - u * .13; var g1 := b - e * .12 - u * .13; var mi := (g0 + g1) * .5; var gi := atan2(-e.y, e.x); var l := g0.distance_to(g1)
+	m.caixa("pedra", Vector3(mi.x, y + .92, mi.y), Vector3(l + .26, .14, .26), cl, "xXyYzZ", gi); m.caixa("pedra", Vector3(mi.x, y + .42, mi.y), Vector3(l, .10, .12), cl, "yYzZ", gi)
+	for g: Vector2 in [g0, mi, g1]: m.caixa("pedra", Vector3(g.x, y + .45, g.y), Vector3(.24, .92, .24), cl, "xXzZ", gi)
+	batem.append([g0, g1, false, "ponte"])
 ## O ponto está no leito de outra rua? classes: só valem as abaixo desta.
 func _noutra(ru: Acervo.Rua, p: Vector2, classes := 99) -> bool:
 	var q := Vector2i((p / SG).floor())
@@ -478,7 +496,7 @@ func de_longe() -> void:
 		if ru.cl > 8: continue
 		for e: Array in _dentro(ru, R.grow(8.0)): for f: PackedVector2Array in _corredor(ru, e[0], e[1], .6): faz.push_front([f, caixa(f), "asfalto_rua"])
 	for a in 2: for b in 2:
-		var x := R.position.x + a * T; var z := R.position.y + b * T; var rc := Rect2(x, z, T, T); var pl := [x, z, T, alt(x, z), alt(x + T, z), alt(x, z + T), alt(x + T, z + T)]; var liv := [ret(rc)]
+		var x := R.position.x + a * T; var z := R.position.y + b * T; var rc := Rect2(x, z, T, T); var pl := [x, z, T, alt(x, z), alt(x + T, z), alt(x, z + T), alt(x + T, z + T)] + cantos_longe(x, z, T); var liv := [ret(rc)]
 		for e: Array in ag:
 			if not e[1].intersects(rc): continue
 			var nv := []; for p: PackedVector2Array in liv: _riacho(m, p, e[0], pl); nv.append_array(tira(p, e[0]))
@@ -515,7 +533,7 @@ func _cais_longe(m: Molde, p: PackedVector2Array, rc: Rect2, pl: Array) -> void:
 		for l: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), ce):
 			var u := l[0]; var v := l[l.size() - 1]; if (v - u).dot(b - a) < 0.0: u = l[l.size() - 1]; v = l[0]
 			if areas.size() and feito((u + v) * .5): continue
-			var hu := _plano(pl, u); var hv := _plano(pl, v); m.quad("cais", Vector3(u.x, nivel(hu) - 1.5, u.y), Vector3(v.x, nivel(hv) - 1.5, v.y), Vector3(v.x, hv, v.y), Vector3(u.x, hu, u.y), Color.WHITE)
+			var hu := _plano(pl, u); var hv := _plano(pl, v); m.quad("cais", Vector3(u.x, minf(nivel(hu), agua_em(u.x, u.y)) - 1.5, u.y), Vector3(v.x, minf(nivel(hv), agua_em(v.x, v.y)) - 1.5, v.y), Vector3(v.x, hv, v.y), Vector3(u.x, hu, u.y), Color.WHITE)
 ## De longe a ponte é só o tabuleiro com as duas vigas, de seis em seis metros.
 func _pontes_longe(m: Molde) -> void:
 	var cl := Color("#d9d3c5")

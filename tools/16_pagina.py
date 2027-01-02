@@ -1,9 +1,9 @@
 """Tira do próprio jogo o que a página de lançamento (docs/index.html) mostra, e põe em docs/pagina/.
-Uso: python3 tools/16_pagina.py [ruas] [mapa] [logo] [perfil] [rostos] [pistas] [fotos] [voz] [sons]      sem nada, faz tudo
+Uso: python3 tools/16_pagina.py [ruas] [mapa] [logo] [perfil] [rostos] [pistas] [fotos] [voz] [sons] [livro]      sem nada, faz tudo
      python3 tools/16_pagina.py giro=pasta marcos=pasta      as folhas de girar, com as fotos de testes/giro.tscn
      python3 tools/16_pagina.py filme=abertura.mp4      a cena de abertura em 720 linhas (o arquivo sai de tools/filme_abertura.sh)
 
-Pede Pillow, brotli, shapely, scipy, fontTools e o ffmpeg. Os dois arquivos orla*.jpg são fotos do jogo tiradas à mão por testes/foto_cidade.tscn: a ferramenta não mexe neles."""
+Pede Pillow, brotli, shapely, scipy, fontTools, o ffmpeg e o poppler (pdftotext e pdftoppm). Os dois arquivos orla*.jpg são fotos do jogo tiradas à mão por testes/foto_cidade.tscn: a ferramenta não mexe neles."""
 import sys, os, json, math, struct, subprocess
 import numpy as np
 from PIL import Image
@@ -171,6 +171,14 @@ def sons():
     D['naipes'] = 50.5263 if all(os.path.exists(f'{SAI}/sons/mix_{a}.mp3') for a in ('metais', 'palhetas', 'tuba', 'caixa', 'pratos')) else 0      # segundos de uma volta do frevo: o MP3 traz um resto de silêncio no fim
     grava('sons.js', 'window.SONS=' + json.dumps(D, ensure_ascii=False, separators=(',', ':')) + ';'); print('sons', {k: len(v) if hasattr(v, '__len__') else v for k, v in D.items()})
 
+LIVRO = ['', 'Vinte e dois circuitos, um mapa', 48, 'Um paralelepípedo por dentro', 'Amandinha Entra', 'A bancada de peças', 'Toda rua é caminho', 'Régua em Estes catorze', 'Cada bairro com o seu som', 'Oito vozes, uma frase']      # o começo do texto de cada página do livro de arte que aparece na página (ou o número dela)
+def livro():
+    """páginas do livro de arte, achadas pelo começo do texto: o número muda quando o livro cresce"""
+    pdf = RAIZ + '/livro/A-arte-de-Frevo-Kart.pdf'; P = [' '.join(p.split()) for p in subprocess.run(['pdftotext', '-layout', pdf, '-'], check=True, capture_output=True, text=True).stdout.split('\f')]; os.makedirs(SAI + '/livro', exist_ok=True); r = []
+    for k, q in enumerate(LIVRO):
+        n = 1 if q == '' else q if isinstance(q, int) else next(i for i, p in enumerate(P, 1) if p.startswith(q)); r.append(n); png = f'{SAI}/livro/_{k + 1}'
+        subprocess.run(['pdftoppm', '-r', '102', '-f', str(n), '-l', str(n), '-singlefile', '-png', pdf, png], check=True); im = Image.open(png + '.png').convert('RGB'); im.save(f'{SAI}/livro/{k + 1}.jpg', quality=84, optimize=True, progressive=True); os.remove(png + '.png')
+    print('livro: páginas', r, im.size)
 def filme(de):
     """a abertura em 1280×720, com o índice no começo do arquivo para tocar antes de baixar tudo"""
     roda('-i', de, '-vf', 'scale=1280:-2:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '31', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', SAI + '/abertura.mp4')
@@ -186,5 +194,5 @@ def giro(pasta, sai):
 pede = sys.argv[1:]; os.makedirs(SAI, exist_ok=True)
 for q in [p for p in pede if p.startswith('filme=')]: filme(q[6:]); pede.remove(q); pede = pede or ['-']
 for q in [p for p in pede if p.startswith(('giro=', 'marcos='))]: giro(q.split('=')[1], q.split('=')[0]); pede.remove(q); pede = pede or ['-']
-for nome, faz in [('ruas', ruas), ('mapa', mapa), ('logo', logo), ('perfil', perfil), ('rostos', rostos), ('pistas', pistas), ('fotos', fotos), ('voz', voz), ('sons', sons)]:
+for nome, faz in [('ruas', ruas), ('mapa', mapa), ('logo', logo), ('perfil', perfil), ('rostos', rostos), ('pistas', pistas), ('fotos', fotos), ('voz', voz), ('sons', sons), ('livro', livro)]:
     if quer(nome): faz()

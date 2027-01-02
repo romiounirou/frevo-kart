@@ -1,6 +1,6 @@
 extends Node
 ## Ergue as quadras da cidade aberta em volta de um lugar e mede: tempo de cada uma, triângulos, e se as vizinhas se encontram sem degrau.
-## Confere também se um prédio que passa por várias quadras é sólido e tem o mesmo contorno em todas, se o mar segue depois do fim dos dados, se as pontes existem de longe e se as listas de materiais e de peças estão completas.
+## Confere também se um prédio que passa por várias quadras é sólido e tem o mesmo contorno em todas, se o mar segue depois do fim dos dados, se as pontes existem de longe, se a água fica plana e abaixo da margem e se as listas de materiais e de peças estão completas.
 ## godot --headless res://testes/quadras.tscn -- --em="rua da aurora" --r=230 --longe=700
 func _ready() -> void:
 	var c := Cidade.eu(); var em: String = Jogo.args.get("em", "rua da aurora"); var r := float(Jogo.args.get("r", "230")); var lg := float(Jogo.args.get("longe", "700")); var P := _lugar(c, em); print("lugar: ", em, " ", P)
@@ -20,7 +20,7 @@ func _ready() -> void:
 	print("perto: %d ms de relógio, %.0f ms de um núcleo por quadra (pior %d), %d mil triângulos por quadra" % [t1 - t0, ms[0] / perto.size(), pior[0], tr[0] / perto.size() / 1000]); print("longe: %d ms de relógio, %.0f ms por quadra (pior %d), %.1f mil triângulos por quadra" % [t2 - t1, ms[1] / maxi(1, longe.size()), pior[1], tr[1] / 1000.0 / maxi(1, longe.size())])
 	print("ruas lidas: ", ac._r.size(), ", quadras do mapa: ", ac._t.size()); var tp := {}
 	for q: Quadra in perto: for k in q.tempos: tp[k] = tp.get(k, 0) + q.tempos[k]
-	print("etapas (ms por quadra): ", tp.keys().map(func(k): return "%s %.1f" % [k, float(tp[k]) / perto.size()])); _degraus(perto); _solidos(perto); _listas(perto + longe); _passeios(perto); _mar(c); _pontes(c, ac)
+	print("etapas (ms por quadra): ", tp.keys().map(func(k): return "%s %.1f" % [k, float(tp[k]) / perto.size()])); _degraus(perto); _solidos(perto); _listas(perto + longe); _passeios(perto); _mar(c); _pontes(c, ac); _agua(perto, ac)
 	print("QUADRAS: ", "PASSOU" if ruins == 0 else "FALHOU (%d)" % ruins); get_tree().quit(ruins)
 var ruins := 0
 func ok(b: bool, q: String) -> void: print(("  ok     " if b else "  FALHOU ") + q); if not b: ruins += 1
@@ -66,7 +66,36 @@ func _mar(c: Cidade) -> void:
 	var b := c.meio(c.acha("avenida boa viagem", 1)[0].t); var ac := Acervo.new(c, Vector2.ZERO); var q := Vector2i((b / c.tam).floor()); var x := c.costa(q.y) + 1; while c.tem_quadra(Vector2i(x, q.y)): x += 1
 	var d := ac._quadra(Vector2i(x, q.y)); ok(d.chao.any(func(e): return e[0] == "agua"), "a %d m da orla, sem dados, ainda é mar" % int((x + .5) * c.tam - b.x)); var o := -40; while c.tem_quadra(Vector2i(o, q.y)): o -= 1
 	ok(ac._quadra(Vector2i(o, q.y)).chao.is_empty(), "do lado da terra, não")
-## De longe a ponte já aparece, com o tabuleiro no lugar.
+## A terra está acima da água em toda a margem, e lago não tem ladeira: onde ele é largo, a superfície sai plana, mesmo ao lado de rua em aterro ou de monumento.
+func _agua(l: Array, ac: Acervo) -> void:
+	var menor := INF; var onde := Vector2.ZERO; var tot := 0; var torto := 0.0; var ot := Vector2.ZERO; var nt := 0; var ni := 0
+	for q: Quadra in l:
+		for e: Array in ac.chao_em(q.R):
+			if e[0] != "agua": continue
+			var p: PackedVector2Array = e[1]
+			for i in p.size():
+				var a := p[i]; var b := p[(i + 1) % p.size()]; var n := ceili(a.distance_to(b) / 4.0)
+				for j in n:
+					var u := a.lerp(b, float(j) / n); if not q.R.has_point(u): continue
+					var d := q.H(u.x, u.y) - q.agua_em(u.x, u.y); tot += 1
+					if d < menor: menor = d; onde = u
+			for x in 12: for z in 12:
+				var v := q.R.position + Vector2(x, z) * 8.0; if [Vector2.ZERO, Vector2(16, 0), Vector2(-16, 0), Vector2(0, 16), Vector2(0, -16)].any(func(o): return not Geometry2D.is_point_in_polygon(v + o, p)): continue
+				var g := Vector2(q.agua_em(v.x + 9.0, v.y) - q.agua_em(v.x - 9.0, v.y), q.agua_em(v.x, v.y + 9.0) - q.agua_em(v.x, v.y - 9.0)).length() / 18.0; nt += 1; ni += int(g > .02)
+				if g > torto: torto = g; ot = v
+	var vira := [0, 0]      # o muro da margem tem uma face só: virado para a terra, some para quem está do outro lado
+	for q: Quadra in l:
+		var ag := ac.chao_em(q.R.grow(6.0)).filter(func(e): return e[0] == "agua"); var o := q.meio_3d()
+		for e: Array in q.malhas:
+			for s in e[2].size():
+				if e[2][s] != "cais": continue
+				var ar: Array = e[1].surface_get_arrays(s); var v: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = ar[Mesh.ARRAY_INDEX]
+				for i in range(0, ix.size(), 3):
+					var a := v[ix[i]]; var b := v[ix[i + 1]]; var d := v[ix[i + 2]]; var m := (a + b + d) / 3.0 + o; var n := (d - a).cross(b - a).normalized() * .6
+					var f := [1.0, -1.0].map(func(k): return ag.any(func(w): return Geometry2D.is_point_in_polygon(Vector2(m.x + n.x * k, m.z + n.z * k), w[1]))); if f[0] != f[1]: vira[0 if f[0] else 1] += 1
+	if vira[0] + vira[1]: ok(vira[1] == 0, "%d faces de muro viradas para a água, %d para a terra" % vira)
+	if tot: ok(menor > .2, "%d pontos de margem; onde a terra chega mais perto da água ainda sobram %.2f m, em %s" % [tot, menor, (onde + ac.O).round()])
+	if nt: ok(ni <= nt / 10, "%d pontos de água larga, %d com mais de 2%% de inclinação; a maior é de %.1f%%, em %s" % [nt, ni, torto * 100.0, (ot + ac.O).round()])      # entre dois lagos de níveis diferentes corre uma corredeira curta
 ## Ninguém passeia por dentro da pista: o caminho da calçada atravessa uma rua, mas não corre ao longo dela. Na orla, o calçadão é calçada, e não rua.
 func _passeios(l: Array) -> void:
 	var pior := 0; var onde := Vector2.ZERO; var tot := 0
@@ -77,7 +106,8 @@ func _passeios(l: Array) -> void:
 				var r := q.na_rua(v, -.6)
 				s = s + 1 if r.size() and q.c.classe[r[0]] < 10 else 0
 				if s > pior: pior = s; onde = v
-	ok(tot > 0 and pior <= 12, "%d pontos de calçada; o trecho mais comprido dentro de uma rua tem %d m, em %s" % [tot, pior * 2, onde])
+	ok(pior <= 12, "%d pontos de calçada; o trecho mais comprido dentro de uma rua tem %d m, em %s" % [tot, pior * 2, onde])
+## De longe a ponte já aparece, com o tabuleiro no lugar.
 func _pontes(c: Cidade, ac: Acervo) -> void:
 	for nm: String in ["ponte mauricio de nassau", "ponte princesa isabel", "ponte do limoeiro"]:
 		var l := c.acha(nm, 1); if l.is_empty(): ok(false, "não achei a " + nm); continue

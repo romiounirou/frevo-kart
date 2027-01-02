@@ -3,7 +3,7 @@ extends Node
 ## testes/foto_cidade.tscn -- --saida=pasta "--de=rua da aurora;alto da se" [--ate="avenida caxanga"] --fotos=1,6,12 [--hora=tarde] [--mapa] [--pausa] [--toque] [--marca] [--limpo] [--alto=40]
 ## Vários lugares de uma vez: separados por ponto e vírgula. --alto põe a câmera tantos metros acima da rua, olhando para a frente.
 ## --olha=x:y:z:ax:ay:az:fov põe a câmera num ponto e aponta para outro, os dois em metros a partir do kart (x para leste, z para o sul). Várias, separadas por "|"; com "facho:" na frente, conta a partir do facho de uma entrega.
-## --marcos=penha:27,castelo:59 abre a cidade ao lado de cada monumento e o fotografa do alto, pela frente, e da rua mais próxima (o número é OLHA, em tools/lugares/: 0 norte, 90 leste).
+## --marcos=penha:27,castelo:59 abre a cidade ao lado de cada monumento e o fotografa do alto, pela frente, e do chão (o número é OLHA, em tools/lugares/: 0 norte, 90 leste).
 var c: Node; var w: MundoCidade; var _mar := ""; var n := {}; var _q := 0; var _l := []; var _pasta := ""; var _tirando := false; var _nome := ""; var _k := 0
 func _ready() -> void:
 	var a := Jogo.args; _pasta = String(a.get("saida", ".")); RenderingServer.render_loop_enabled = false; set_process(false)
@@ -45,9 +45,10 @@ func _process(_d: float) -> void:
 	var arq := "%s/%s_%03d.jpg" % [_pasta, _nome, int(s)]; var o: Vector3 = c.eu.global_position
 	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(arq, .92)
 	print("foto ", arq.get_file(), "  rua ", w.rua, ", ", w.bairro, "  vel ", snappedf(c.eu.vel, .1), "  em ", Vector2i(o.x, o.z), "  quadras ", w.ob.vivas.size(), "/", w.ob._nos.size(), "  desenhos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), "  triângulos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), "  placa ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) >> 20, " MB (texturas ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) >> 20, ", malhas ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) >> 20, ")  memória ", OS.get_static_memory_usage() >> 20, " MB")
-	if _mar != "":      # e o que se vê da rua mais próxima, na altura de quem dirige
-		var m := _marco(); var p: Vector2 = m.c - w.O; var olho: Vector3 = c.eu.global_position + Vector3.UP * 2.1; var al := Vector3(p.x, olho.y + float(m.alto) * .22, p.y); alta.fov = 68.0; alta.look_at_from_position(olho, al); for i in 4: await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_jpg(arq.replace(".jpg", "_rua.jpg"), .92); print("da rua: ", w.rua, ", a ", int(Vector2(o.x, o.z).distance_to(p)), " m do meio")
+	if _mar != "":      # e o que se vê do chão, bem em frente, na altura de quem dirige
+		var m := _marco(); var p: Vector2 = m.c - w.O; var g := deg_to_rad(float(_mar.get_slice(":", 1))); var cid := Cidade.eu(); var q: Vector2 = p + Vector2(sin(g), -cos(g)) * (float(m.raio) * 1.05 + float(Jogo.args.get("recua", "22")))
+		var chao: float = o.y - cid.altura(o.x + w.O.x, o.z + w.O.y) + cid.altura(q.x + w.O.x, q.y + w.O.y); var olho := Vector3(q.x, chao + 2.1, q.y); alta.fov = 62.0; alta.look_at_from_position(olho, Vector3(p.x, chao + float(m.alto) * .3, p.y)); for i in 4: await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg(arq.replace(".jpg", "_chao.jpg"), .92); print("do chão, a ", int(q.distance_to(p)), " m do meio; rua mais próxima: ", w.rua, ", a ", int(Vector2(o.x, o.z).distance_to(p)), " m")
 	if alta: alta.queue_free(); cam.make_current()
 	for k: String in String(Jogo.args.get("olha", "")).split("|", false):
 		o = c.eu.global_position + Vector3(-sin(c.eu.mov), 0, -cos(c.eu.mov)) * c.eu.vel * 4.0 / 60.0      # onde o kart vai estar quando a foto sair

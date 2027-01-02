@@ -453,11 +453,12 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | Arquivo | O que faz |
 |---|---|
 | `01_baixar_mapa.py` | Baixa ruas, prédios, água e verde do Overture Maps |
-| `14_cidade.py` | As duas cidades inteiras num arquivo só, `dados/cidade.bin`, para o Corra na sua rua. Antes dele: `01_baixar_mapa.py pasta --cidade` e `14_cidade_fontes.py` (alturas, copas e relevo; precisa de rasterio, pyproj e scipy) |
+| `14_cidade.py` | As duas cidades inteiras num arquivo só, `dados/cidade.bin`, para o Corra na sua rua e o mundo aberto. Põe cada lago num nível só e acerta os nomes que o mapa traz sem acento (`acentos.py`). Antes dele: `01_baixar_mapa.py pasta --cidade` e `14_cidade_fontes.py` (alturas, copas e relevo; precisa de rasterio, pyproj e scipy) |
 | `17_lugares.py` e a pasta `lugares/` | Lugares famosos que não estão em nenhuma pista, um arquivo para cada: o modelo, o contorno no mapa, o que o narrador e a placa dizem. `17_lugares.py id` refaz um; `--junta` põe todos em `dados/marcos.json`. Depois: importar, olhar com `testes/marco_lados.tscn` e rodar os testes da cidade |
 | `18_radio.py` | As músicas da cidade aberta, nota por nota: maracatu, coco, brega e choro. Para a página, os trechos do rádio e o frevo separado por naipe |
 | `19_ambiente.py` | Os sons de lugar da cidade aberta: mar, rio, mangue, aves, rua, feira, torcida, grilos, sino, navio, avião, trem e coruja |
 | `15_marcos.py` | Tira os monumentos das pistas prontas para o Corra na sua rua: um modelo de cada em `modelos/marcos/`, e o lugar, o contorno e o chão em volta em `dados/marcos.json`. Mudou um monumento numa pista? Rode de novo |
+| `20_frestas.py` | Fecha as frestas dos monumentos: lê a lista de paredes vistas por trás, escrita por `testes/avesso.tscn`, e dá a elas o outro lado. Com `--espelho`, acerta a textura espelhada, que fazia a parede sair preta (o porquê está em `malha.desvira`) |
 | `16_pagina.py` | Tira do próprio jogo a logo, o mapa das ruas, as fotos e os sons da página de lançamento (`docs/index.html`) e os põe em `docs/pagina/`. Mudou a cidade, um piloto, um postal, uma música ou uma fala do narrador? Rode de novo. Os pilotos e monumentos de girar vêm de `testes/giro.tscn`; o filme da capa, de `testes/filme.tscn`; as etapas da construção, de `testes/etapas.tscn` |
 | `02_gerar_pistas.py` | Monta uma pista a partir do mapa. `gerar_tudo.sh` faz todas e a linha de corrida |
 | `retornos.py`, `bairros.py`, `ruas_vivas.py`, `objetos.py` | Usados pelo anterior: a volta fechada da Via Mangue, os marcos dos bairros, a vida das ruas e seus objetos |
@@ -488,7 +489,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `ajustes_celular.py` | Roda na exportação para Android: grava no pacote os ajustes de imagem do celular, para os shaders prontos servirem |
 | `aperta_apk.py` | Roda na exportação para Android: comprime céus e texturas dentro do APK, sem mudar a imagem. Com `pip install deflate`, encolhe uns 2,5 MB a mais |
 | `simula_celular.sh` | Pacote do Linux com os ajustes do celular, para medir aqui o que o APK faz |
-| `confere_texturas.py` | Diz se alguma textura ficou sem versões menores ou sem compressão |
+| `confere_texturas.py` | Diz se alguma textura ficou sem versões menores ou sem compressão, e se alguma de chão repete à vista |
 | `confere_soltos.py` | Procura o que flutua: tudo o que está esculpido na pista tem de encostar em algo que toca o chão |
 | `elenco.py` | Monta a foto do elenco deste arquivo (`docs/pilotos.jpg`) com os retratos da interface |
 | `voz.py` | Procura, cria e prova vozes da ElevenLabs para a narração, em dois modos: a voz direta, ou só o timbre dela sobre a fala com sotaque do Recife |
@@ -595,6 +596,7 @@ godot --headless res://testes/rua.tscn -- --lote=5 --semente=4 --iguais       # 
 godot --headless --fixed-fps 60 res://testes/quadras.tscn                      # cidade aberta: as quadras sobem, descem e se encontram sem degrau
 godot --headless --fixed-fps 60 res://testes/caminho_livre.tscn                # cidade aberta: nenhuma rua tapada, em lugares sorteados
 godot --headless --fixed-fps 60 res://testes/marco_rua.tscn                    # cidade aberta: nenhum monumento por cima de rua
+xvfb-run -a godot --resolution 640x360 res://testes/avesso.tscn -- --q=0 --cru --voltas=24 --saida=/tmp/av  # os monumentos: nenhuma fresta nem parede faltando
 godot --headless --fixed-fps 60 res://testes/caminhos.tscn -- --n=40           # cidade aberta: toda rota sorteada tem de ter caminho
 godot --headless --fixed-fps 60 res://testes/presas.tscn                       # cidade aberta: ruas dos dois bairros feitos à mão com peça na faixa; com -- --grava, refaz a lista
 python3 testes/saida.py --cidade                                              # fecha o jogo com a cidade subindo e andando por ela; com --desenha, com desenho de verdade

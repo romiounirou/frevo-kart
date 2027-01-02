@@ -231,12 +231,12 @@ cada('voz', () => {
   const risco = $('#onda i'), b = $('#ouvir'), segue = () => { const vai = VOZ.dono() === b && !VOZ.som.paused; risco.hidden = !vai; if (!vai) return; risco.style.left = `${(VOZ.som.currentTime / (VOZ.som.duration || 1)) * 100}%`; requestAnimationFrame(segue); };
   b.onclick = () => { if (fala(b, 'pista_ladeira_se')) setTimeout(segue, 60); };
 });
-cada('comparar', () => { const q = $('#calcadao'), r = q.querySelector('input'); r.oninput = () => q.style.setProperty('--v', r.value + '%'); });
+cada('comparar', () => document.querySelectorAll('.antes').forEach(q => { const r = q.querySelector('input'), v = () => q.style.setProperty('--v', r.value + '%'); r.oninput = v; v(); }));
 
 // ---------------------------------------------------------------- páginas do livro de arte e monumentos para girar
-const LIVRO = window.LIVRO_PAGINAS || ['Capa do livro de arte', 'Estudo de personagem', 'As ladeiras de Olinda', 'A voz do Recife', 'A cidade aberta', 'Os monumentos'];
+const LIVRO = ['Capa do livro de arte', 'Os vinte e dois circuitos num mapa só', 'O traçado da Ladeira da Sé, com o perfil da subida', 'De que é feito um paralelepípedo do jogo', 'Amandinha de vários ângulos', 'As peças para montar o kart', 'O mapa com todas as ruas do jogo', 'Os catorze monumentos novos, em maquete', 'O desenho do som de cada bairro', 'Oito vozes comparadas numa frase'];
 cada('livro', () => {
-  const p = $('#paginas'); p.replaceChildren(...LIVRO.map((t, i) => { const im = new Image(); im.alt = t; im.loading = 'lazy'; im.width = 900; im.height = 640; im.src = `pagina/livro/${i + 1}.jpg`; return im; }));
+  const p = $('#paginas'); p.replaceChildren(...LIVRO.map((t, i) => { const im = new Image(); im.alt = t; im.loading = 'lazy'; im.width = 1205; im.height = 884; im.src = `pagina/livro/${i + 1}.jpg`; return im; }));
   p.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); p.scrollBy({ left: d * p.clientWidth * .7, behavior: calmo ? 'auto' : 'smooth' }); } };
 });
 cada('monumentos', () => {

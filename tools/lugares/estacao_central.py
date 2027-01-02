@@ -186,7 +186,7 @@ def gare(m, x0, x1, z1, z0, yb, n, larg=.42):
             for a in np.linspace(0, PI, 13)[1:-1]: m.tubo('tinta', [(.4*math.cos(a), yb-.1+.4*math.sin(a), .03), ((yr-yb)*.78*math.cos(a), yb-.1+(yr-yb)*.78*math.sin(a), .03)], .035, fe, 4, False)
 def zinco(m, q, col):
     """folha de zinco vista por cima e por baixo"""
-    m.quad('tinta', *q, col); m.quad('tinta', *[(x, y-.05, z) for x, y, z in q][::-1], cor(col, .62))
+    m.quad('tinta', *q[::-1], col); m.quad('tinta', *[(x, y-.05, z) for x, y, z in q], cor(col, .62))
 def ergue(m):
     for s in (-1, 1): torre(m, s); sobrado(m, s, -10.2 if s > 0 else -11.2)
     arco(m); salao(m)

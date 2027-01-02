@@ -155,7 +155,7 @@ func _bloco_longe(k: Vector2i, l: Array) -> void:
 		if tem == 16: continue
 		if tem == 0: livres = [Obra.ret(rc)]
 		else: for a in 4: for b in 4: if not o._cel.has(Vector2i(q.x * 4 + a, q.y * 4 + b)): livres.append(Obra.ret(Rect2(x + a * 16.0, z + b * 16.0, 16.0, 16.0)))
-		var pl := [x, z, T, o.alt(x, z), o.alt(x + T, z), o.alt(x, z + T), o.alt(x + T, z + T)]
+		var pl := [x, z, T, o.alt(x, z), o.alt(x + T, z), o.alt(x, z + T), o.alt(x + T, z + T)] + o.cantos_longe(x, z, T)
 		for e: Array in ag:
 			if not e[1].intersects(rc): continue
 			var nv := []

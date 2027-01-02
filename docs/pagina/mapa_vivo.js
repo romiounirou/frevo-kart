@@ -79,8 +79,17 @@ function toca(x, y) {
 
 // ---------------------------------------------------------------- a ficha: nome, ladeiras e o kart correndo
 const perfil = $('#f_perfil'); let corre = null, P = null, ouve = () => {};
-function caminho(ls) {      // a linha mais comprida, com a distância e a altura a cada dez metros
-  let m = null, c0 = 0; for (const l of ls) { let s = 0; for (let i = 2; i < l.p.length; i += 2) s += Math.hypot(l.p[i] - l.p[i - 2], l.p[i + 1] - l.p[i - 1]); if (s > c0) { c0 = s; m = l.p; } } if (!m) return null;
+const comprido = p => { let s = 0; for (let i = 2; i < p.length; i += 2) s += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return s; }, doAvesso = p => { const q = []; for (let i = p.length - 2; i >= 0; i -= 2) q.push(p[i], p[i + 1]); return q; };
+function emenda(ls) {      // junta os pedaços da rua que se encostam, sempre pelo mais reto, e devolve o maior caminho
+  const R = ls.map(l => Array.from(l.p)).filter(p => p.length > 3).sort((a, b) => comprido(b) - comprido(a)), livre = R.map(() => true); let maior = null, c0 = 0;
+  const segue = p => { for (;;) { const n = p.length, x = p[n - 2], z = p[n - 1], ux = x - p[n - 4], uz = z - p[n - 3], u = Math.hypot(ux, uz) || 1; let melhor = 0, qual = -1, vem = null;
+    R.forEach((r, i) => { if (!livre[i]) return; for (const q of [r, doAvesso(r)]) { const gx = q[0] - x, gz = q[1] - z, v = Math.hypot(gx, gz); if (v > 25) continue; const vx = q[2] - q[0], vz = q[3] - q[1], k = (ux * vx + uz * vz) / u / (Math.hypot(vx, vz) || 1);      // um vão curto é um pedacinho que ficou no nome do bairro vizinho
+        if (v < 1 ? k < .2 : k < .8 || (gx * ux + gz * uz) / u / v < .8) continue; const nota = k + (v < 1 ? 2 : 1 - v / 50); if (nota > melhor) { melhor = nota; qual = i; vem = q; } } });
+    if (qual < 0) return p; livre[qual] = false; p = p.concat(Math.hypot(vem[0] - x, vem[1] - z) < 1 ? vem.slice(2) : vem); } };
+  R.forEach((r, i) => { if (!livre[i]) return; livre[i] = false; const p = doAvesso(segue(doAvesso(segue(r)))), c = comprido(p); if (c > c0) { c0 = c; maior = p; } }); return maior;
+}
+function caminho(ls) {      // o maior caminho da rua, com a distância e a altura a cada dez metros
+  const m = emenda(ls); if (!m) return null; const c0 = comprido(m);
   const n = Math.max(8, Math.min(600, Math.round(c0 / 10))), x = [], z = []; let s = 0, j = 2, seg = Math.hypot(m[2] - m[0], m[3] - m[1]); for (let i = 0; i <= n; i++) { const t = c0 * i / n; while (t > s + seg && j < m.length - 2) { s += seg; j += 2; seg = Math.hypot(m[j] - m[j - 2], m[j + 1] - m[j - 1]); } const u = seg ? Math.min(1, (t - s) / seg) : 0; x.push(m[j - 2] + (m[j] - m[j - 2]) * u); z.push(m[j - 1] + (m[j + 1] - m[j - 1]) * u); }
   const cru = x.map((q, i) => altura(q, z[i])), d = c0 / n, r = Math.max(1, Math.round(30 / d)), h = cru.map((_, i) => { let a = 0, b = 0; for (let q = -r; q <= r; q++) { const k = Math.max(0, Math.min(n, i + q)), w = r + 1 - Math.abs(q); a += cru[k] * w; b += w; } return a / b; });
   return { c: c0, n, d, x, z, h, lo: Math.min(...h), hi: Math.max(...h) };

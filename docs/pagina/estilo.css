@@ -230,15 +230,16 @@ label{font-weight:700;display:block}
 #onda img{width:100%;min-height:150px;object-fit:fill}
 #onda i{position:absolute;inset:0 auto 0 0;width:4px;background:#fff;box-shadow:0 0 0 2px #0a1030}
 .antes{--v:50%;position:relative;aspect-ratio:16/9;overflow:hidden}
+.antes.largo{aspect-ratio:5/2}
 .antes img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .antes img+img{clip-path:inset(0 calc(100% - var(--v)) 0 0)}
 .antes i{position:absolute;inset:0 auto 0 var(--v);width:6px;margin-left:-3px;background:#fff;pointer-events:none}
-.antes i::after{content:"◀ ▶";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:#0a1030;padding:10px 12px;font-size:15px;white-space:nowrap}
+.antes i::after{content:"‹ ›";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:#0a1030;padding:4px 12px 8px;font-size:24px;line-height:1;font-weight:700;white-space:nowrap}
 .antes input{position:absolute;inset:0;height:100%;opacity:0;touch-action:pan-y}
 .antes:focus-within{outline:4px solid var(--ouro);outline-offset:3px}
 .paginas{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 4px 16px}
 .paginas img{flex:none;height:clamp(260px,32vw,430px);width:auto;max-width:none;scroll-snap-align:start;box-shadow:0 0 0 1px #0a103026,0 8px 20px #0a103033}
-@media(max-width:700px){.historia>div:first-child{grid-template-columns:minmax(0,1fr)}.fotos{grid-template-columns:1fr 1fr;gap:12px}.fotos>:last-child{grid-column:1/-1}#e_texto{min-height:7.6em}.antes{aspect-ratio:4/3}}
+@media(max-width:700px){.historia>div:first-child{grid-template-columns:minmax(0,1fr)}.fotos{grid-template-columns:1fr 1fr;gap:12px}.fotos>:last-child{grid-column:1/-1}#e_texto{min-height:7.6em}.antes,.antes.largo{aspect-ratio:4/3}}
 
 /* no jogo */
 .moldura{width:100%;background:#000;border:4px solid #fff;aspect-ratio:16/9}

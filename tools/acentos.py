@@ -1,0 +1,5 @@
+"""Nomes de rua que o mapa traz sem acento. Estão aqui só as palavras que o próprio mapa escreve com acento na maioria das outras ruas (conferido nos 10.365 nomes do Recife e de Olinda)."""
+import re, unicodedata
+CERTAS = 'Aliança Aluízio Álvaro André Aníbal Antônio Apolinário Aprígio Araújo Belém Beltrão Benício Bonifácio Brás Brasília Câmara Cândida Cândido César Céu Cícero Cláudio Clóvis Cônego Custódio Eládio Emílio Epitácio Estácio Estevão Eugênio Expedicionário Falcão Feijó Félix Flávio Frazão Góes Gonçalo Graças Guimarães Hélio Heráclio Hipólito Imbaúba Inácio Jaboatão Judá Júlio Júnior Lázaro Leão Lírio Lúcia Luís Mário Misericórdia Múcio Napoleão Olímpio Osório Otávio Pacífico Pádua Paraíso Paraná Pavão Pelópidas Piauí Rosário Saída Sávio Sérgio Sílvio Simões Sinhá Tapajós Távora Teófilo Teotônio Três Tupiraçaba Valença Virgílio'
+TROCA = {unicodedata.normalize('NFD', p).encode('ascii', 'ignore').decode(): p for p in CERTAS.split()}
+def acentua(nome): return re.sub(r'[^\W\d_]+', lambda m: TROCA.get(m[0], m[0]), nome)

@@ -1,6 +1,6 @@
 extends Node
 ## O mesmo ponto de uma pista em cinco etapas, para a página de lançamento: só as linhas do mapa, a malha, os volumes, as cores e a corrida pronta.
-## godot --fixed-fps 60 res://testes/etapas.tscn -- --ver=ladeira_se --pos=1000 --fila=2 --saida=pasta --cine=8:7:16:-2:1:-6:55 [--olha] (--olha: só a foto pronta, para escolher o lugar; --origem=lon,lat da pista em tools/rotas.py põe o mapa no lugar; várias posições e câmeras separadas por ;)
+## godot --fixed-fps 60 res://testes/etapas.tscn -- --ver=ladeira_se --pos=1000 --fila=2 --saida=pasta --cine=8:7:16:-2:1:-6:55 [--olha] (--olha: só a foto pronta, para escolher o lugar; --prova: a mesma vista com um efeito de luz desligado por vez; --origem=lon,lat da pista em tools/rotas.py põe o mapa no lugar; várias posições e câmeras separadas por ;)
 var c: Node
 func _tira(nome: String, antes := 4) -> void:
 	for i in antes: await RenderingServer.frame_post_draw
@@ -17,10 +17,18 @@ func _ready() -> void:
 		RenderingServer.render_loop_enabled = true; await _tira("pronto%s" % ("" if lista.size() == 1 else "_%d" % v), 9); RenderingServer.render_loop_enabled = lista.size() == 1
 	if a.has("olha"): print("FIM"); Jogo.sai(); return
 	get_tree().paused = true; var cam: Camera3D = get_viewport().get_camera_3d(); var t := cam.global_transform; var fv := cam.fov; var fixa := Camera3D.new(); fixa.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(fixa); fixa.global_transform = t; fixa.fov = fv; fixa.far = cam.far; fixa.near = cam.near; fixa.make_current()
+	if a.has("prova"):      # mancha esquisita na luz? a mesma vista com um efeito desligado por vez
+		var w := get_viewport(); var am: Environment = c.pista.ambiente; w.debug_draw = Viewport.DEBUG_DRAW_SSAO; await _tira("so_ssao"); w.debug_draw = Viewport.DEBUG_DRAW_NORMAL_BUFFER; await _tira("so_normais"); w.debug_draw = Viewport.DEBUG_DRAW_DISABLED
+		am.ssao_enabled = false; await _tira("sem_ssao"); am.ssao_enabled = true
+		for par: Array in [["ReflectionProbe", "sem_sonda"], ["Decal", "sem_decalque"]]:
+			var qs := c.find_children("*", par[0], true, false).filter(func(x: Node3D) -> bool: return x.visible); for x: Node3D in qs: x.visible = false
+			await _tira(par[1]); for x: Node3D in qs: x.visible = true
+		c.pista.sol.shadow_enabled = false; await _tira("sem_sombra"); print("FIM"); Jogo.sai(); return
 	for k in c.karts: k.visible = false
 	var povo: Node = c.pista.get_node_or_null("Povo"); if povo: povo.visible = false
 	var v := get_viewport(); v.debug_draw = Viewport.DEBUG_DRAW_UNSHADED; await _tira("cor"); v.debug_draw = Viewport.DEBUG_DRAW_LIGHTING; await _tira("barro"); v.debug_draw = Viewport.DEBUG_DRAW_WIREFRAME; await _tira("malha"); v.debug_draw = Viewport.DEBUG_DRAW_DISABLED
 	# as linhas do mapa: contorno das casas no chão e a beira da rua, no lugar certo
+	for x: Node in c.get_children(): if x is Node3D: (x as Node3D).visible = false
 	c.pista.visible = false; var cid := Cidade.eu(); var J: Dictionary = c.pista.J; var o := Vector2.ZERO; if a.has("origem"): var l := String(a.origem).split(","); o = cid.local(float(l[0]), float(l[1]))
 	var im := ImmediateMesh.new(); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.vertex_color_use_as_albedo = true; mt.no_depth_test = true; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; var mi := MeshInstance3D.new(); mi.mesh = im; add_child(mi)
 	var aqui := Vector2(t.origin.x, t.origin.z) + o; var q0 := Vector2i((aqui / cid.tam).floor()); var base: float = c.pista.ponto(c.eu.s, 0.0).y - cid.altura(c.eu.global_position.x + o.x, c.eu.global_position.z + o.y); im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, mt)

@@ -19,7 +19,7 @@ FK.cada('radio', () => {
   function pinta() {
     const tocando = MUS.dono() && MUS.dono().parentElement === $('#r_botoes') && !MUS.som.paused, v = tocando ? quadro(MUS.som.currentTime) : null, W = tela.width, H = tela.height, w = W / N; c.clearRect(0, 0, W, H);
     for (let b = 0; b < N; b++) { const q = v ? v[b] : .05 + .03 * Math.sin(b * .9); nivel[b] += (q - nivel[b]) * (q > nivel[b] ? .6 : .18); teto[b] = Math.max(nivel[b], teto[b] - .012); const n = 13, cheio = Math.round(nivel[b] * n); for (let k = 0; k < n; k++) { c.fillStyle = k < cheio ? (k > 10 ? '#e4262c' : k > 7 ? '#ff8a1f' : '#ffd21a') : '#1c2b66'; c.fillRect(b * w + 4, H - 8 - (k + 1) * 14, w - 8, 10); } const y = H - 8 - Math.min(n, Math.ceil(teto[b] * n) + 1) * 14; c.fillStyle = '#fff'; c.fillRect(b * w + 4, y, w - 8, 3); }
-    c.font = '46px "Lilita One","Arial Black",sans-serif'; c.fillStyle = '#fff'; c.textBaseline = 'top'; c.fillText(EST[qual][1], 18, 14); if (!tocando) { c.font = '700 22px Barlow,sans-serif'; c.fillStyle = '#c9d4f6'; c.fillText('Toque numa estação para ligar', 20, 64); }
+    c.font = '46px "Lilita One","Arial Black",sans-serif'; c.fillStyle = '#fff'; c.textBaseline = 'top'; c.fillText(EST[qual][1], 18, 14);
     if (vendo && (tocando || teto.some((q, b) => q > nivel[b] + .01))) requestAnimationFrame(pinta); else rodando = false;
   }
   const liga = () => { if (!rodando && vendo) { rodando = true; requestAnimationFrame(pinta); } };

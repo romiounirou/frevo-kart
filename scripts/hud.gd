@@ -331,7 +331,8 @@ func _process(_d: float) -> void:
 	if itv != _ite_ant: _pul_item = 1.0 if itv != "" else 0.0; _ite_ant = itv
 	_pul_lug = move_toward(_pul_lug, 0.0, d * 3.5); _pul_moe = move_toward(_pul_moe, 0.0, d * 5.0); _pul_item = move_toward(_pul_item, 0.0, d * 3.0)
 	var r: String = corrida.pista.mundo.rua if corrida.pista.mundo and corrida.pista.mundo.rua != "" else corrida.pista.rua(e.s); if r != _rua.text or _bai.text != String(corrida.pista.J.bairro): _rua.text = r; _bai.text = corrida.pista.J.bairro; var lim := 214.0 if _tem_ladeira() else 430.0; _rua.add_theme_font_size_override("font_size", clampi(int(25.0 * lim / maxf(1.0, Des.larg(Des.g(), r, 25))), 14, 25)); _placa.reset_size()
-	var alto: bool = cam_dentro(); if alto != _alto: _alto = alto; _marco.anchor_top = 0.0 if alto else 1.0; _marco.anchor_bottom = _marco.anchor_top; var ym := 154.0 if _tem_viz() else 58.0; _marco.offset_top = ym if alto else -128.0; _marco.offset_bottom = ym + 94.0 if alto else -34.0
+	var tq := not Som.toque.is_empty(); var alto := cam_dentro() or tq      # com os botões na tela, o rodapé é deles
+	if alto != _alto: _alto = alto; var livre: bool = tq and corrida.pista.mundo != null; _marco.anchor_top = 0.0 if alto else 1.0; _marco.anchor_bottom = _marco.anchor_top; var ym := 12.0 if livre else 154.0 if _tem_viz() else 58.0; _marco.offset_top = ym if alto else -128.0; _marco.offset_bottom = ym + 94.0 if alto else -34.0; _marco.offset_left = -262.0 if livre else -270.0; _marco.offset_right = 240.0 if livre else 270.0
 	_tm -= d; if _mq.size() and _tm <= 2.5: var mq: Array = _mq.pop_front(); marco(mq[0], mq[1])
 	_marco.modulate.a = move_toward(_marco.modulate.a, 1.0 if _tm > 0 else 0.0, d * 4); _ta -= d; _av.modulate.a = move_toward(_av.modulate.a, 1.0 if _ta > 0 else 0.0, d * 6)
 	_contra.visible = e.contramao > .8 and not e.fim; _qd += 1; if Jogo.avancado() or _qd % 2 == 0: _confere_painel()      # no celular, em metade dos quadros
