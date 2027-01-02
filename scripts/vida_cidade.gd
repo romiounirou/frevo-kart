@@ -42,22 +42,38 @@ func _rodam(dt: float, o: Vector3, fr: Vector3, _aberto: bool) -> Array:
 		if c.r == null:
 			if novo or (k + _quadro) % 10 == 0: _surge(c, o2, f2, novo)
 			continue
-		var r: Acervo.Rua = c.r; c.s += c.v * dt
+		var r: Acervo.Rua = c.r; c.s = maxf(0.0, c.s + c.v * dt)
 		if c.s >= r.L:
 			if c.prox.is_empty(): _some(c); continue
 			var era: Vector3 = c.p; var sobra: float = c.s - r.L; _entra(c, c.prox[0], c.prox[1]); c.s = sobra; r = c.r; c.d = era - (_ponto(c)[0] as Vector3); if c.d.length() > 9.0: c.d = Vector3.ZERO
 		var q := _ponto(c); c.d *= exp(-2.6 * dt); var pos: Vector3 = q[0] + c.d; var dq := Vector2(pos.x - o.x, pos.z - o.z).length_squared()
 		if dq > _raio * _raio: _some(c); continue
-		var anda: Vector3 = pos - c.p; var dir: Vector3 = q[1]; if c.e > .2 and anda.length() > .02: dir = anda.normalized()
+		var anda: Vector3 = pos - c.p; var dir: Vector3 = q[1]; if c.e > .2 and c.v > .3 and anda.length() > .02: dir = anda.normalized()
 		if dir.dot(c.u) < -.9: dir = (dir + (c.u as Vector3).cross(Vector3.UP)).normalized()      # meia-volta: vira para um lado, sem passar pelo nada
-		c.u = (c.u as Vector3).lerp(dir, 1.0 - exp(-7.0 * dt)).normalized(); c.p = pos; c.e = minf(1.0, c.e + dt * 3.0); var u: Vector3 = c.u; var x := u.cross(Vector3.UP).normalized()
-		_grava(c.m, c.i, Transform3D(Basis(x, x.cross(u).normalized(), -u).scaled(Vector3.ONE * maxf(.01, c.e)), pos)); if dq < 3600.0 and c.e > .5: perto.append([pos, u, c.co, 1.25 if c.co > 3.0 else .5 if c.co < 1.5 else .9, c.v])
+		c.u = (c.u as Vector3).lerp(dir, 1.0 - exp(-7.0 * dt)).normalized(); c.p = pos; c.e = minf(1.0, c.e + dt * 3.0); var u: Vector3 = c.u; var x := u.cross(Vector3.UP).normalized(); var some := dq < 160.0 and _tapa(c, o - pos, u, x, dt)
+		_grava(c.m, c.i, Transform3D(Basis(x, x.cross(u).normalized(), -u).scaled(Vector3.ONE * (.001 if some else maxf(.01, c.e))), pos)); if dq < 3600.0 and c.e > .5: perto.append([pos, u, c.co, 1.25 if c.co > 3.0 else .5 if c.co < 1.5 else .9, c.v, some])
 		if (k + _quadro) % 2: continue
 		var alvo: float = c.vel; var falta: float = r.L - c.s; if c.quina > .5: alvo = minf(alvo, sqrt(30.0 + 7.0 * maxf(0.0, falta - 3.0)))      # devagar na esquina
-		var w := eu - pos; var na := w.dot(u); if na > 0.0 and na < c.co + 8.0 and absf(w.dot(x)) < 2.4: alvo = 0.0
+		# Quem joga está na frente: o carro para longe o bastante para a câmera, que vem atrás do kart, não ficar dentro dele. Se ficou assim mesmo, dá ré até sair.
+		var w := eu - pos; var na := w.dot(u); var vg: float = na - c.co
+		var ali: bool = na > 0.0 and vg < 24.0 and absf(w.dot(x)) < 2.4; var re: bool = ali and vg < 7.6 and c.v < .4 and c.s > .6 and absf((o - pos).dot(u)) < c.co + 1.5
+		if not ali and falta < 24.0 and not c.prox.is_empty():      # quem joga está parado logo depois da esquina que este carro vai dobrar
+			var pr: Acervo.Rua = c.prox[0]; var vai: bool = c.prox[1]; var ep: Vector2 = pr.D[0] if vai else -pr.D[pr.n - 1]; var rk: Vector2 = Vector2(eu.x, eu.z) - pr.C[0 if vai else pr.n - 1]; var ak := rk.dot(ep)
+			if ak > -1.0 and ak < 16.0 and absf(rk.cross(ep)) < 3.4: ali = true; vg = falta + ak - c.co
+		if ali: alvo = minf(alvo, sqrt(24.0 * maxf(0.0, vg - 8.4)))
+		# O carro da frente: na mesma rua, pela distância andada; na rua em que este vai entrar, já antes da esquina; vindo de outra rua para a mesma, quem está mais perto passa; no cruzamento, pelo que se vê em linha reta (e só um dos dois cede).
 		for j in _carros.size():
-			if j == k or _carros[j].r == null: continue
-			var w2: Vector3 = _carros[j].p - pos; var n2 := w2.dot(u); if n2 > 0.0 and n2 < c.co + _carros[j].co + 4.5 and absf(w2.dot(x)) < 1.7 and u.dot(_carros[j].u) > -.3: alvo = minf(alvo, _carros[j].v * .8)
+			var cj: Dictionary = _carros[j]; if j == k or cj.r == null: continue
+			var w2: Vector3 = cj.p - pos; if w2.length_squared() > 1300.0: continue
+			var n2 := w2.dot(u); var ve: bool = absf(w2.dot(x)) < 1.7 and (u.dot(cj.u) > .5 or (u.dot(cj.u) > -.3 and j < k))
+			if is_same(cj.r, c.r) and cj.ida == c.ida: n2 = cj.s - c.s; ve = absf(cj.lat - c.lat) < 1.8
+			elif not c.prox.is_empty():
+				if is_same(cj.r, c.prox[0]) and cj.ida == c.prox[1]: n2 = falta + cj.s; ve = true
+				elif falta < 22.0 and not cj.prox.is_empty() and is_same(cj.prox[0], c.prox[0]) and cj.prox[1] == c.prox[1]: n2 = falta - cj.r.L + cj.s; ve = true
+			var fo: float = n2 - c.co - cj.co - 2.2
+			if ve and (n2 > 0.0 or (n2 == 0.0 and j < k)) and fo < 24.0: var vj := maxf(0.0, cj.v) * clampf(1.0 + fo * .3, 0.0, 1.0); alvo = minf(alvo, sqrt(vj * vj + 24.0 * maxf(0.0, fo)))
+			elif n2 < 0.0 and -n2 < c.co + cj.co + 1.4 and absf(w2.dot(x)) < 1.9: re = false      # sem espaço atrás
+		if re: alvo = -2.6
 		c.v = move_toward(c.v, alvo, dt * 2.0 * (9.0 if alvo < c.v else 3.2))
 	return perto
 func _some(c: Dictionary) -> void: c.r = null; _grava(c.m, c.i, NADA)
@@ -103,5 +119,5 @@ func _surge(c: Dictionary, o: Vector2, f: Vector2, novo: bool) -> void:
 		var m := mc.cid.marca[r.t]; var ida := _r.randf() < .5; if m & Cidade.CONTRA: ida = false
 		elif m & Cidade.MAO: ida = true
 		c.lat = 0.0; _entra(c, r, ida); c.s = _r.randf_range(.05, .9) * r.L; var q := _ponto(c); var v := Vector2(q[0].x, q[0].z); var d := v - o; var l := d.length(); c.r = null
-		if l > _raio - 12.0 or l < 20.0 or (not novo and l < _raio * .62 and d.dot(f) > -20.0) or _carros.any(func(k): return k.r != null and Vector2(k.p.x, k.p.z).distance_to(v) < 11.0): continue
+		if l > _raio - 12.0 or l < 20.0 or (not novo and l < _raio * .62 and d.dot(f) > -20.0) or _carros.any(func(k): return k.r != null and Vector2(k.p.x, k.p.z).distance_to(v) < 7.0 + c.co + k.co): continue
 		c.r = r; c.p = q[0]; c.u = q[1]; c.d = Vector3.ZERO; c.v = c.vel * .8; c.e = 1.0 if novo else .05; return

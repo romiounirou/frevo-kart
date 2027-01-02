@@ -604,6 +604,7 @@ python3 testes/saida.py --cidade                                              # 
 godot --headless --fixed-fps 60 res://testes/sons_cidade.tscn                  # cidade aberta: cada lugar com o som dele, o narrador e o rádio
 godot --headless --fixed-fps 60 res://testes/telas_cidade.tscn                 # cidade aberta: o mapa e a escolha de onde sair
 godot --headless --fixed-fps 60 res://testes/porta_cidade.tscn                 # cidade aberta: entra pelo menu, passa pela tela de carga e volta, várias vezes, sem deixar nada na memória
+godot --headless --fixed-fps 60 res://testes/parado.tscn                       # mundo aberto: para o kart na frente de um carro e confere que o trânsito não sobe na câmera
 godot --headless res://testes/anda_cidade.tscn -- "--de=rua da aurora" "--ate=avenida caxanga"   # dirige sozinho pela cidade, em tempo real
 ```
 

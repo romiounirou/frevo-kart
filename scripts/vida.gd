@@ -33,7 +33,15 @@ func _transito(q: int, d: Dictionary) -> void:
 			var m: String = FROTA[_carros.size() % FROTA.size()]
 			if m.begins_with("onibus") and float(v.w) < 8.5: m = "carro_%d" % _r.randi_range(0, 5)
 			conta[m] = conta.get(m, 0) + 1; _carros.append({"v": v, "s": v.l * (j + _r.randf_range(.1, .8)) / k, "vel": _r.randf_range(7.0, 11.5) * (.8 if m.begins_with("onibus") else 1.0), "ida": j % 2 == 0 or v.lat == 0.0, "m": m, "i": conta[m] - 1, "on": false})
+	_em_fila()
 	for m in conta: _mm[m] = _novo(m, conta[m], null, q > 1)
+## Quem vai logo à frente de cada carro, na mesma rua e no mesmo sentido: ninguém ultrapassa, e ninguém entra em ninguém quando a fila para.
+func _em_fila() -> void:
+	for a in _carros.size():
+		var c: Dictionary = _carros[a]; var perto := INF; c.co = 5.6 if String(c.m).begins_with("onibus") else 2.15; c.frente = -1; c.fr = 1.0
+		for b in _carros.size():
+			var d: Dictionary = _carros[b]; if b == a or d.ida != c.ida or not is_same(d.v, c.v): continue
+			var l := fposmod(float(d.s) - float(c.s), float(c.v.l)); if l < perto: perto = l; c.frente = b
 func _passeio(q: int, d: Dictionary) -> void:
 	if p.mundo: _abre_calcadas()
 	var np: int = ([12, 24, 44, 60][q] if d.get("passeio", []).size() else 0) if p.mundo == null else [20, 40, 96, 140][q]
@@ -73,19 +81,28 @@ func _conta(dt: float, o: Vector3, fr: Vector3) -> void:
 	if aberto: _anda_aberto(dt, o, fr, par)
 	else: _anda_na_pista(dt, o, fr, par)
 	_voam(dt, o, fr)
-## Os carros das ruas vizinhas. Devolve os que estão por perto: [posição, frente, meio comprimento, meia largura, velocidade].
+## A câmera está dentro deste carro? Depois de um instante ele some, até ela sair: melhor ver a rua do que a tela tomada pela lataria. (w é a câmera vista do carro.)
+func _tapa(c: Dictionary, w: Vector3, u: Vector3, x: Vector3, dt: float) -> bool:
+	var oni: bool = c.co > 3.0; var d: bool = absf(w.dot(u)) < c.co + .35 and absf(w.dot(x)) < (1.6 if oni else 1.2) and w.y > -1.0 and w.y < (3.4 if oni else 2.2)
+	c.lente = move_toward(float(c.get("lente", 0.0)), 1.0 if d else 0.0, dt * 7.0)
+	if c.lente >= 1.0: c.some = true
+	elif c.lente <= 0.0: c.some = false
+	return c.get("some", false)
+## Os carros das ruas vizinhas. Devolve os que estão por perto: [posição, frente, meio comprimento, meia largura, velocidade, escondido da câmera].
 func _rodam(dt: float, o: Vector3, _fr: Vector3, aberto: bool) -> Array:
 	var perto := []
-	for c in _carros:
-		var v: Dictionary = c.v; c.s = fmod(c.s + c.vel * dt * (1.0 if not c.on or not aberto else float(c.get("fr", 1.0))), v.l); var s: float = c.s if c.ida else v.l - c.s; var q := _na_via(v, s); var pos: Vector3 = q[0]; var dq := Vector2(pos.x - o.x, pos.z - o.z).length_squared()
+	for c: Dictionary in _carros:
+		var v: Dictionary = c.v; var an: float = c.vel * (c.fr if c.on and aberto else 1.0)
+		if c.frente >= 0: var ou: Dictionary = _carros[c.frente]; an = minf(an, maxf(0.0, fposmod(ou.s - c.s, v.l) - c.co - ou.co - 2.5) * 1.2)
+		c.s = fmod(c.s + an * dt, v.l); var s: float = c.s if c.ida else v.l - c.s; var q := _na_via(v, s); var pos: Vector3 = q[0]; var dq := Vector2(pos.x - o.x, pos.z - o.z).length_squared()
 		if dq > 52900.0:
 			if c.on: _grava(c.m, c.i, NADA); c.on = false
 			continue
 		c.on = true; var d: Vector3 = (q[1] if c.ida else -q[1]).normalized(); var x := d.cross(Vector3.UP).normalized(); var e := clampf(minf(c.s, v.l - c.s) / 5.0, .001, 1.0)
-		pos += x * float(v.lat); _grava(c.m, c.i, Transform3D(Basis(x, x.cross(d).normalized(), -d).scaled(Vector3.ONE * e), pos))
+		pos += x * float(v.lat); var some: bool = aberto and _tapa(c, o - pos, d, x, dt); _grava(c.m, c.i, Transform3D(Basis(x, x.cross(d).normalized(), -d).scaled(Vector3.ONE * (.001 if some else e)), pos))
 		if aberto and e > .5:      # no mundo aberto o trânsito freia para quem está na frente e dá para bater nele
-			var o2 := eu - pos; var na := o2.dot(d); var co: float = 5.6 if c.m.begins_with("onibus") else 2.15; c["fr"] = move_toward(float(c.get("fr", 1.0)), 0.0 if na > 0.0 and na < co + 8.0 and absf(o2.dot(x)) < 2.4 else 1.0, dt * 2.2)
-			if dq < 3600.0: perto.append([pos, d, co, 1.25 if co > 3.0 else .9, c.vel * c.fr])
+			var o2 := eu - pos; var na := o2.dot(d); c.fr = move_toward(c.fr, 0.0 if na > 0.0 and na < c.co + 10.5 and absf(o2.dot(x)) < 2.4 else 1.0, dt * 2.2)
+			if dq < 3600.0: perto.append([pos, d, c.co, 1.25 if c.co > 3.0 else .9, an, some])
 	return perto
 func _anda_na_pista(dt: float, o: Vector3, fr: Vector3, par: int) -> void:
 	for k in _gente.size():
