@@ -320,7 +320,7 @@ A partida usa a porta **UDP 24810**, ou uma das seguintes se ela estiver ocupada
 
 ## Conquistas
 
-São 36, em **Conquistas**, na primeira tela. Contam em qualquer aparelho, sem internet e sem conta. Para ligar no Game Center, no Play Games ou na Steam, siga [docs/lojas.md](docs/lojas.md).
+São 45, em **Conquistas**, na primeira tela. Contam em qualquer aparelho, sem internet e sem conta. Para ligar no Game Center, no Play Games ou na Steam, siga [docs/lojas.md](docs/lojas.md).
 
 ## Abertura
 
