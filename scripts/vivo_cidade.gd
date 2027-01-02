@@ -12,10 +12,10 @@ func _colhe(o: Vector2) -> void:
 	for t in mc.cid.trechos_em(Rect2(o + mc.O - Vector2.ONE * r, Vector2.ONE * r * 2.0)):
 		if mc.cid.classe[t] > 7 or mc.cid.marca[t] & Cidade.PONTE: continue
 		var q := mc.ac.rua(t)
-		for i in range(2, q.n - 2, 5): var v := q.C[i] + q.NR[i] * q.faixa(i); if v.distance_to(o) < r - 15.0 and mc._qd(v.x, v.y) and mc.dist(v.x, v.y) > 1.8: _pontos.append(v)
+		for i in range(2, q.n - 2, 5): var v := q.C[i] + q.NR[i] * q.faixa(i); if q.ponte[i] == 0 and v.distance_to(o) < r - 15.0 and mc._qd(v.x, v.y) and mc.dist(v.x, v.y) > 1.8: _pontos.append(v)
 func altura(_x: float, _z: float) -> float: return 0.0
 func ladeira(k: Kart) -> float:
-	var mc := m as MundoCidade; var o := k.global_position; var f := k.frente(k.yaw); return clampf((mc.solo(o.x + f.x * 1.6, o.z + f.z * 1.6) - mc.solo(o.x - f.x * 1.6, o.z - f.z * 1.6)) / 3.2, -.4, .4)
+	var mc := m as MundoCidade; var o := k.global_position; var f := k.frente(k.yaw); var era := mc.ry; mc.ry = o.y; var r := clampf((mc.solo(o.x + f.x * 1.6, o.z + f.z * 1.6) - mc.solo(o.x - f.x * 1.6, o.z - f.z * 1.6)) / 3.2, -.4, .4); mc.ry = era; return r
 func _aparece(n: Dictionary, de := 90.0, ate := 190.0) -> void: if _pontos.size(): var r := (m as MundoCidade).ob.rp; super(n, minf(de, r * .5), minf(ate, r - 20.0))
 func _novo_rumo(n: Dictionary) -> void:
 	if n.pede: return

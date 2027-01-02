@@ -13,7 +13,7 @@ signal falou(q: int, i: int)    # alguém da sala soltou uma das frases de FALAS
 
 const PORTA := Porteiro.PORTA   # a partida
 const PROCURA := 24811          # a pergunta "tem sala aí?"
-const PROTOCOLO := 4            # muda quando as mensagens mudam
+const PROTOCOLO := 5            # muda quando as mensagens mudam
 const MAX := 8
 const PERGUNTA := "FREVOKART?"
 const MODOS := ["rapida", "copa", "eliminacao", "batalha", "moedas"]

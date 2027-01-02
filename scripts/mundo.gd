@@ -65,6 +65,9 @@ func _alcances() -> void:
 func arvores() -> Array: return J.inst + vivo.V.barracas.map(func(b): return [b[0], b[1], b[2], base + .08, 1.0, b[3]])
 
 # ------------------------------------------------------------------ consulta do mapa
+## A altura de quem pergunta. Na cidade aberta há viaduto: o mesmo ponto do mapa tem o andar de cima e o de baixo (MundoCidade). Sem dizer nada, vale o de baixo.
+var ry := -INF
+func teto(_x: float, _z: float) -> float: return INF
 func _k(x: float, z: float) -> int: return (clampi(int((z - z0) / res), 0, A - 1) * L + clampi(int((x - x0) / res), 0, L - 1)) * 3
 func tipo(x: float, z: float) -> int: return m[_k(x, z) + 1] & 15
 func alcanca(x: float, z: float) -> bool: return m[_k(x, z) + 2] > 127
@@ -179,7 +182,7 @@ func _carro(k: Kart, q: Vector3) -> Vector3:
 	if v == null: return Vector3.ZERO
 	for t in v.carros_agora:
 		var o: Vector3 = t[0]; var dx := q.x - o.x; var dz := q.z - o.z
-		if dx * dx + dz * dz > 60.0: continue
+		if dx * dx + dz * dz > 60.0 or absf(k.global_position.y - o.y) > 2.6: continue      # o do viaduto não bate em quem passa embaixo
 		var fr: Vector3 = t[1]; var a := dx * fr.x + dz * fr.z; var l := -dx * fr.z + dz * fr.x; var ha: float = t[2]; var hl: float = t[3] + .72; ha += .9
 		if absf(a) < ha and absf(l) < hl:
 			var sai := Vector3(fr.x, 0, fr.z) * signf(a) * (ha - absf(a)) if ha - absf(a) < hl - absf(l) else Vector3(-fr.z, 0, fr.x) * signf(l) * (hl - absf(l))

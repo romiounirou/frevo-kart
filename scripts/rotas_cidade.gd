@@ -65,9 +65,10 @@ static func _curva(a: float) -> float: return 0.0 if a < .5 else (a - .5) * 12.0
 const PERTO := 900.0
 var exata := false; var _de := Vector2.ZERO
 func _rua(t: int) -> Acervo.Rua: return mc.ac.rua(t) if exata or mc.cid.meio(t).distance_squared_to(_de) < PERTO * PERTO else mc.ac.risco(t)
+func _nivel(o: Vector3) -> float: return mc.acima(o)
 func _acha(de: Vector2, para: Vector2, sai: Dictionary, rumo := Vector2.ZERO) -> void: mc.ac.segura(true); _de = de + mc.O; _procura(de, para, sai, rumo); mc.ac.segura(false)
 func _procura(de: Vector2, para: Vector2, sai: Dictionary, rumo: Vector2) -> void:
-	var c := mc.cid; var a := c.de_kart(de + mc.O, 260.0, mc.ac.tapadas); var b := c.de_kart(para + mc.O, 260.0, mc.ac.tapadas); if a.is_empty() or b.is_empty(): return
+	var c := mc.cid; var a := c.de_kart(de + mc.O, 260.0, mc.ac.tapadas, sai.get("na", 0.0)); var b := c.de_kart(para + mc.O, 260.0, mc.ac.tapadas, sai.get("nb", 0.0)); if a.is_empty() or b.is_empty(): return
 	if ilha.size() and ilha[c.de[a[0]]] != ilha[c.de[b[0]]]:      # uma das pontas é ilha: vai até onde a rua chega
 		if not liga(a[0]): a = _ligada(de + mc.O)
 		if not liga(b[0]): b = _ligada(para + mc.O)

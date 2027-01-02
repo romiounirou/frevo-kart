@@ -72,9 +72,10 @@ func _conta() -> void:
 	if c == null: erro = "sem mapa"; return
 	_marca("mapa"); trac = Tracado.new(c); etapa = "Desenhando a volta"; andamento = .05; _eixo(); _indexa(); _marca("eixo")
 	etapa = "Juntando as quadras"; _junta(); _marca("quadras"); if _desiste: erro = "largada no meio"; return
-	_centra(); _indexa(); _perfil(); _assenta_marcos(); _marca("centro")
+	_acha_altas(); _centra(); _indexa(); _perfil(); _assenta_marcos(); _marca("centro")
 	etapa = "Assentando o chão"; _vizinhas(); var q := Quarteirao.new(self); q.prepara(); _marca("frentes")
-	var t := []
+	var t := []; for r in altas + meus_altos: t.append(_viaduto.bind(r, q))
+	for r in altas_longe: t.append(_viaduto.bind(r, null))
 	for k: Vector2i in _blocos(): t.append(_bloco.bind(k))
 	if not velho: _verdes(q)
 	for i in range(0, n, 48): t.append(_fitas.bind(i, mini(i + 48, n - 1 if aberta else n)))
@@ -125,17 +126,36 @@ func _eixo() -> void:
 	if not aberta:
 		var cv := PackedFloat32Array(); cv.resize(n)
 		for i in n: cv[i] = absf((C[i] - C[i - 1]).angle_to(C[(i + 1) % n] - C[i]))
+		var tapa := _tapados()
 		var melhor := INF; var k0 := 0; var meu := int(receita.get("nome", -1))      # a largada fica na rua escolhida, no pedaço mais reto dela
 		for i in n:
 			var s := 0.0
 			for j in range(-20, 27): s += cv[posmod(i + j, n)]
 			if f.nome[i] != meu: s += 3.0
 			if f.ponte[i]: s += 1.5
+			if tapa.has(i): s += 2.0
 			if s < melhor - .002: melhor = s; k0 = i
 		C = _roda_lista(C, k0); hw = _roda_lista(hw, k0); arco = _roda_lista(arco, k0); nap = _roda_lista(nap, k0); mu = _roda_lista(mu, k0); nome = _roda_lista(nome, k0)
 	var b := caixa(C); O = b.get_center().round()
 	for i in n: C[i] -= O; hw[i] *= .5
 	_dirs()
+## Pontos da volta que ficam em cima de uma rampa ou embaixo de um viaduto: a largada, que tem um pórtico de oito metros, procura outro lugar. Aqui a fita ainda está em metros da cidade.
+func _tapados() -> Dictionary:
+	var s := {}; var g := {}
+	for i in n:
+		if c.sobe(arco[i] >> 1): s[i] = true
+		g.get_or_add(Vector2i((C[i] / 32.0).floor()), []).append(i)
+	for t in c.trechos_em(caixa(C).grow(24.0)):
+		if not c.sobe(t) or c.tocos.has(t): continue
+		var l := c.linha(t); var de := 0.0
+		for j in range(1, l.size()):
+			var d := l[j].distance_to(l[j - 1]); var q := ceili(d / 8.0)
+			for k in q + 1:
+				var p := l[j - 1].lerp(l[j], float(k) / maxi(q, 1)); if c.altura_de(t, (de + d * k / maxi(q, 1)) / maxf(c.comp[t], 1.0)) < .35: continue
+				var v := Vector2i((p / 32.0).floor())
+				for x in range(-1, 2): for z in range(-1, 2): for i: int in g.get(v + Vector2i(x, z), []): if C[i].distance_squared_to(p) < 484.0: s[i] = true
+			de += d
+	return s
 func _dirs() -> void:
 	D.resize(n); NR.resize(n)
 	for i in n: D[i] = (C[vz(i + 1)] - C[vz(i - 1)]).normalized(); NR[i] = Vector2(-D[i].y, D[i].x)
@@ -345,7 +365,7 @@ func livre(p: Vector2, r: float) -> bool:
 	return true
 ## Põe a pista no meio do vão que existe entre as casas e acerta a largura ao que cabe. O que ainda sobrar dentro dela é aparado.
 func _centra() -> void:
-	_arestas(); var e := PackedFloat32Array(); var d := PackedFloat32Array(); e.resize(n); d.resize(n)
+	_arestas(); _poe_rampas(); var e := PackedFloat32Array(); var d := PackedFloat32Array(); e.resize(n); d.resize(n)
 	for i in n: e[i] = raio(C[i], -NR[i], 16.0)[0]; d[i] = raio(C[i], NR[i], 16.0)[0]
 	var sh := PackedFloat32Array(); sh.resize(n); var e2 := _menor(e, 3, aberta); var d2 := _menor(d, 3, aberta)
 	for i in n: var falta := hw[i] + CALC + .5 - minf(e2[i], d2[i]); sh[i] = clampf((d2[i] - e2[i]) * .5, -3.2, 3.2) * clampf(falta / 1.5, 0.0, 1.0)
@@ -432,11 +452,13 @@ func _perfil() -> void:
 	kk = Tracado.borra(kk, 3.0, aberta); y = Tracado.borra(y, 8.0, aberta)
 	var g := 0.0; for i in n: g = maxf(g, absf(y[i] - y[vz(i - 1)]) / 2.0)
 	if g > .24: y = Tracado.borra(_modera(y, .24 * 2.0, aberta), 4.0, aberta)      # a ladeira mais forte medida em Olinda tem 24%; em alguns morros do Recife o satélite dá mais de 35%, e aí o kart pararia
+	y = _sobe_pista(y)
 	for i in n:
-		if nap[i]: continue
+		if nap[i] or anda[i]: continue
 		for p: PackedVector2Array in aguas: if Geometry2D.is_point_in_polygon(C[i], p): nap[i] = 1; break
 	var mm := nap.duplicate()
 	for i in n: if nap[i]: for j in range(-2, 3): mm[vz(i + j)] = 1
+	for i in n: if anda[i]: mm[i] = 0      # o viaduto tem o desenho dele
 	nap = mm; pontes = []; var a := 0 if aberta else nap.find(0)
 	if a >= 0:
 		var i := 0
@@ -450,7 +472,8 @@ func _perfil() -> void:
 				else: for k in range(i, j): nap[(a + k) % n] = 0
 				i = j
 			i += 1
-	yt = y
+	yt = y; for i in n: if anda[i]: nap[i] = 1
+	_junta_altas()
 var pontes: Array = []; var rampas: Array = []      # ladeiras com placa: [começo, fim, inclinação em %, negativa quando desce]
 ## Altura do chão num ponto qualquer: o relevo do mapa, que perto da pista se ajusta a ela.
 func alt(x: float, z: float) -> float:
@@ -464,6 +487,154 @@ func H(x: float, z: float) -> float:
 	if q.x > e + 15.0 or nap[i]: return b
 	var av := clampf((Vector2(x, z) - C[i]).dot(D[i]) / 2.0, -1.0, 1.0); var y := lerpf(yt[i], yt[vz(i + (1 if av > 0.0 else -1))], absf(av)); return lerpf(y, b, smoothstep(e + 1.0, e + 15.0, q.x))
 func Hp(p: Vector2) -> float: return H(p.x, p.y)
+# --- o que o desenho de um viaduto pergunta a quem o pede (scripts/viaduto.gd)
+func v_zero() -> Vector2: return Vector2.ZERO      # de onde se contam as medidas da textura do asfalto
+func v_perto(_p: Vector2) -> bool: return true
+func v_dentro(_p: Vector2) -> bool: return true      # este pedaço é meu?
+func v_chao(p: Vector2) -> float: return H(p.x, p.y)
+func v_vizinha(r: Acervo.Rua, p: Vector2, y: float) -> bool:      # outra rua na mesma altura: ali as duas se juntam e não há mureta. A pista da corrida tem sempre a dela
+	if r.pista: return false
+	var q := perto(p); var j := int(q.y); if q.x < hw[j] + LAT + .15 and absf(yt[j] + .16 - y) < .5: return true
+	for e: Array in _alto_em(p):
+		if e[6] == r.t: continue
+		var w := Geometry2D.get_closest_point_to_segment(p, e[0], e[1]); if w.distance_to(p) >= e[4] + .1: continue
+		var dy := absf(lerpf(e[2], e[3], w.distance_to(e[0]) / maxf((e[0] as Vector2).distance_to(e[1]), .01)) - y); if dy < .36 or dy < 1.5 and _mesma_esquina(r.t, e[6], p): return true
+	return false
+func _mesma_esquina(a: int, b: int, p: Vector2) -> bool:
+	for no: int in [c.de[a], c.para[a]]: if (no == c.de[b] or no == c.para[b]) and (c.nos[no] - O).distance_to(p) < 17.0: return true
+	return false
+func v_livre(r: Acervo.Rua, p: Vector2, raio_: float, y: float) -> bool:      # cabe um pilar aqui, fora da pista e do leito das ruas que passam embaixo?
+	if not r.pista: var q := perto(p); if q.x < hw[int(q.y)] + LAT + raio_ + .2: return false
+	for e: Array in _alto_em(p): if e[6] != r.t and minf(e[2], e[3]) < y - 1.0 and Geometry2D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p) < e[4] + raio_: return false
+	return true
+func v_coluna(_p: Vector2, _raio: float, _topo: float) -> void: pass
+
+# ---------------------------------------------------------------- viadutos
+## Os trechos que o mapa ergue, na mesma altura da cidade aberta (Acervo) e com o mesmo desenho (Viaduto). Os da corrida levam a pista dela em cima; os outros passam por cima, por baixo ou ao lado dela.
+var elev: Acervo; var anda := PackedByteArray()      # por ponto da pista: 0 no chão, 2 em cima de pilares, 3 rampa com parede
+var altas: Array[Acervo.Rua] = []; var altas_longe: Array[Acervo.Rua] = []; var meus_altos: Array[Acervo.Rua] = []
+var _sv := {}      # por célula de 16 m, perto de um viaduto: [a, b, altura em a, altura em b, meia largura, modo, trecho]
+const PASSA := 4.7      # com essa diferença de altura, o tabuleiro já passa por cima da pista sem encostar em ninguém
+func _acha_altas() -> void:
+	var b := caixa(C); b.position += O; var l := []
+	for t in c.trechos_em(b.grow(minf(longe_r, 700.0))): if c.sobe(t) and c.classe[t] < 10 and not c.tocos.has(t): l.append(t)
+	if l.is_empty(): return
+	l.sort(); elev = Acervo.new(c, O, base, false); elev.so_mapa = true
+	for t: int in l:
+		var r := elev.rua(t); if not r.sobe: continue
+		var d := perto(r.C[r.n - 1]).x
+		for i in range(0, r.n, 6): d = minf(d, perto(r.C[i]).x)
+		if d < R1 + 60.0: altas.append(r)
+		elif d < longe_r: altas_longe.append(r)
+## Onde a pista corre por um trecho que sobe: (altura, modo). Fora deles, o modo é -1.
+func _no_alto(i: int) -> Vector2:
+	var t := arco[i] >> 1; if elev == null or not c.sobe(t) or c.classe[t] > 9 or c.tocos.has(t): return Vector2(0, -1)
+	var r := elev.rua(t); if not r.sobe: return Vector2(0, -1)
+	var k := 0; var m := INF
+	for j in r.n:
+		var d := r.C[j].distance_squared_to(C[i])
+		if d < m: m = d; k = j
+	var av := (C[i] - r.C[k]).dot(r.D[k]) / 2.0; var v := clampi(k + (1 if av > 0.0 else -1), 0, r.n - 1); return Vector2(lerpf(r.y[k], r.y[v], clampf(absf(av), 0.0, 1.0)), r.ponte[k])
+## Na hora de achar o meio da rua, a parede de uma rampa vizinha conta como casa: a pista se afasta dela.
+func _poe_rampas() -> void:
+	var meus := {}; for a in arco: meus[a >> 1] = true
+	for r in altas:
+		if meus.has(r.t): continue
+		for i in r.n - 1:
+			if r.modo(i) < 2: continue
+			var q := perto((r.C[i] + r.C[i + 1]) * .5); if q.x > 40.0: continue
+			var j := int(q.y); var eu := _no_alto(j); var dy := (r.y[i] + r.y[i + 1]) * .5 - (eu.x if eu.y >= 0.0 else alt(C[j].x, C[j].y)); if dy < -2.2 or dy > PASSA or absf(dy) < 1.0: continue
+			for s: float in [-1.0, 1.0]:
+				var a := r.C[i] + r.NR[i] * s * (r.hw[i] + Viaduto.MURETA); var b := r.C[i + 1] + r.NR[i + 1] * s * (r.hw[i + 1] + Viaduto.MURETA); _ar.get_or_add(Vector2i((a / 8.0).floor()), []).append([a, b, -1]); var w := Vector2i((b / 8.0).floor()); if w != Vector2i((a / 8.0).floor()): _ar.get_or_add(w, []).append([a, b, -1])
+## A pista sobe com o viaduto, e a rua antes e depois dele chega na altura certa em trinta metros.
+func _sobe_pista(y: PackedFloat32Array) -> PackedFloat32Array:
+	anda.resize(n); anda.fill(0); if elev == null: return y
+	var dif := PackedFloat32Array(); dif.resize(n); var tem := PackedByteArray(); tem.resize(n)
+	for i in n:
+		var q := _no_alto(i); if q.y < 0.0: continue
+		tem[i] = 1; dif[i] = q.x - y[i]
+		if q.y >= 2.0: anda[i] = int(q.y)
+		elif q.y < 1.0: nap[i] = 0      # o mapa pode chamar de ponte, mas neste ponto ela já vai no chão
+	if tem.count(1) == 0: return y
+	var s := y.duplicate(); var mexe := tem.duplicate()
+	for i in n:
+		if tem[i]: s[i] = y[i] + dif[i]; continue
+		var v := 0.0; var w := 0.0
+		for l: int in [-1, 1]:
+			for k in range(1, 15):
+				if aberta and (i + l * k < 0 or i + l * k >= n): break
+				var j := vz(i + l * k); if tem[j] == 0: continue
+				var p := 1.0 - smoothstep(0.0, 1.0, k / 15.0); v += dif[j] * p * p; w += p; break
+		if w > 0.0: s[i] = y[i] + v / w; mexe[i] = 1
+	var z := Tracado.borra(s, 1.5, aberta); for i in n: if mexe[i]: s[i] = z[i]
+	return s
+## Pedaço da pista, de um ponto ao seguinte: 0 no chão, 2 em cima de pilares, 3 entre as paredes de uma rampa.
+func alto(i: int) -> int: var a := anda[vz(i)] if anda.size() else 0; var b := anda[vz(i + 1)] if anda.size() else 0; return 0 if a == 0 or b == 0 else maxi(a, b)
+## Com a altura da pista decidida: os viadutos dela viram fitas, com a calçada dentro da mureta, e os vizinhos se afastam dela.
+func _junta_altas() -> void:
+	if elev == null: return
+	var a := 0 if aberta else maxi(anda.find(0), 0); var i := 0
+	while i < n:
+		if anda[(a + i) % n] == 0: i += 1; continue
+		var j := i; while j < n and anda[(a + j) % n]: j += 1
+		var r := Acervo.Rua.new(); r.t = arco[(a + (i + j) / 2) % n] >> 1; r.cl = 4; r.ca = 0.0; r.sobe = true; r.pista = true
+		for k in range(i - 1, j + 1):
+			if aberta and (k < 0 or k >= n): continue
+			var x := vz(a + k); r.C.append(C[x]); r.D.append(D[x]); r.NR.append(NR[x]); r.hw.append(hw[x] + LAT - Viaduto.MURETA); r.y.append(yt[x] + .16); r.ponte.append(anda[x])
+		r.n = r.C.size(); r.cx = caixa(r.C).grow(12.0); i = j; if r.n > 3: meus_altos.append(r)
+	for k in altas.size(): altas[k] = _encosta(altas[k])
+	for r in altas + meus_altos: for k in r.n - 1: if r.modo(k) >= 2: _poe_alto(r.C[k], r.C[k + 1], r.y[k], r.y[k + 1], (r.hw[k] + r.hw[k + 1]) * .5, r.modo(k), r.t)
+## O vizinho que encostaria na pista é estreitado pelo lado dela. Onde não sobra largura para um carro, ele some: a pista já ocupa o lugar dele.
+func _encosta(r: Acervo.Rua) -> Acervo.Rua:
+	var o: Acervo.Rua = null
+	for i in r.n:
+		if r.ponte[i] < 2: continue
+		var q := perto(r.C[i]); var j := int(q.y); var dy := r.y[i] - yt[j]; if q.x > hw[j] + LAT + r.hw[i] + 1.0 or absf(dy) > PASSA: continue
+		var la := (r.C[i] - C[j]).dot(NR[j]); var s := 1.0 if la > 0.0 else -1.0; var junto := absf(r.NR[i].dot(NR[j])); var ext := r.hw[i] * junto; var lim := hw[j] + LAT + (.03 if absf(dy) < .6 else Viaduto.MURETA + .06); var fora := absf(la) + ext
+		if absf(la) - ext >= lim: continue
+		if o == null: o = r.copia()
+		if fora < lim + 2.6 or junto < .5: o.ponte[i] = 0; continue
+		o.C[i] = r.C[i] + NR[j] * s * ((lim + fora) * .5 - absf(la)); o.hw[i] = (fora - lim) * .5 / junto
+	return o if o else r
+func _poe_alto(a: Vector2, b: Vector2, ya: float, yb: float, h: float, md: int, t: int) -> void:
+	var q := ceili(a.distance_to(b) / 12.0); var ult := Vector2i(1 << 30, 0)
+	for j in q + 1:
+		var k := Vector2i((a.lerp(b, float(j) / maxi(q, 1)) / CT).floor())
+		if k != ult: ult = k; _sv.get_or_add(k, []).append([a, b, ya, yb, h, md, t])
+func _alto_em(p: Vector2) -> Array:
+	var s := []; if _sv.is_empty(): return s
+	var q := Vector2i((p / CT).floor())
+	for dx in range(-1, 2): for dz in range(-1, 2): s.append_array(_sv.get(q + Vector2i(dx, dz), []))
+	return s
+## Embaixo ou dentro de um viaduto ou de uma rampa: ali não cabe poste, fio nem copa.
+func coberto(p: Vector2, folga := 0.0) -> bool:
+	for e: Array in _alto_em(p): if e[5] > 1 and Geometry2D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p) < e[4] + Viaduto.MURETA + folga: return true
+	return false
+func _viaduto(r: Acervo.Rua, q: Quarteirao) -> void:
+	var m := Molde.new()
+	if q == null: m.no("viaduto"); Viaduto.longe(self, m, r); guarda(m); return
+	Viaduto.faz(self, m, r, q._sai("viaduto_%d_%d" % [r.t, int(r.pista)]).inst); Viaduto.pintura(self, m, r); guarda(m)
+## Os pedaços de uma rua que sobe em que ela ainda vai no chão.
+func _no_solo(r: Acervo.Rua) -> Array:
+	var s := []; var a := PackedVector2Array()
+	for i in r.n - 1:
+		if r.modo(i) < 2:
+			if a.is_empty(): a.append(r.C[i])
+			if i % 4 == 3 or i == r.n - 2 or r.modo(i + 1) > 1: a.append(r.C[i + 1])
+		elif a.size(): s.append(a); a = PackedVector2Array()
+	if a.size() > 1: s.append(a)
+	return s
+## Os corredores da pista que passam a menos de r do ponto, para recortar do chão. Embaixo do tabuleiro de pilares o terreno continua inteiro.
+func _corredores(p: Vector2, r: float) -> Array:
+	var s := []
+	for e: Array in trechos_perto(p, r):
+		if meus_altos.is_empty(): s.append(_faixa(e, LAT)); continue
+		var i: int = e[0] - 1; var fim: int = e[1] + 1; if aberta: i = maxi(i, 0); fim = mini(fim, n - 1)
+		while i < fim:
+			if alto(i) == 2: i += 1; continue
+			var j := i + 1; while j < fim and alto(j) != 2: j += 1
+			s.append(faixa(i, j, LAT)); i = j
+	return s
 
 # ---------------------------------------------------------------- ruas vizinhas
 var _rb := {}; var _cb := {}; var _seg := {}      # por bloco: [contorno, material, cor, altura, caixa]; por célula de 16 m: [a, b, meia largura, trecho]
@@ -478,24 +649,29 @@ func _vizinhas() -> void:
 		if cl < 10: mapa.append(Array(p).map(func(v): return [snappedf(v.x, .1), snappedf(v.y, .1)]))
 		if not perto_ and p.size() < 3: perto_ = perto((p[0] + p[-1]) * .5).x < R1 + 60.0
 		if not perto_: continue
-		var w: float = LR[cl]; var molha := false
-		if c.marca[t] & Cidade.PONTE:
-			for v in p: for g: PackedVector2Array in aguas: if Geometry2D.is_point_in_polygon(v, g): molha = true
-			if not molha and not nosso.has(t): continue      # viaduto: passa por cima, e aqui ainda não é desenhado
-		vias.append({"p": p, "w": w, "cl": cl, "t": t, "nosso": nosso.has(t)})
-		for i in p.size() - 1:
-			var q := ceili(p[i].distance_to(p[i + 1]) / 12.0); var ult := Vector2i(1 << 30, 0)
-			for j in q + 1: var k := Vector2i((p[i].lerp(p[i + 1], float(j) / q) / CT).floor()); if k != ult: ult = k; _seg.get_or_add(k, []).append([p[i], p[i + 1], w * .5, t])
+		if c.tocos.has(t): continue
+		var w: float = LR[cl]; var ru: Acervo.Rua = elev.rua(t) if elev and c.sobe(t) and cl < 10 else null; if ru and not ru.sobe: ru = null
 		var mat := "calcada" if cl >= 10 and cl != 13 else "areia" if cl == 13 else "paralelo" if c.bairro(t) in Quarteirao.HISTORICO and c.marca[t] & Cidade.OLINDA or c.bairro(t) == "Bairro do Recife" and cl in [4, 5, 6, 7] else "asfalto_rua"
-		for q: PackedVector2Array in _pedacos(p, 60.0):
-			for g in Geometry2D.offset_polyline(q, w * .5, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND): if not Geometry2D.is_polygon_clockwise(g): _poe(_rb, [alisa(g, .05), mat, Color.WHITE, 0.0 if cl < 10 else .07, caixa(g)])
-			if cl < 8:
-				for g in Geometry2D.offset_polyline(q, w * .5 + 1.9, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND): if not Geometry2D.is_polygon_clockwise(g): _poe(_cb, [alisa(g, .08), "calcada", Color("#e9dccb") if velho else Color.WHITE, .1, caixa(g)])
+		if ru: for i in ru.n - 1: if ru.modo(i) == 3: _poe_seg(ru.C[i], ru.C[i + 1], ru.hw[i] + Viaduto.MURETA, t)      # dentro da rampa nada se planta
+		for g0: PackedVector2Array in ([p] if ru == null else _no_solo(ru)):
+			vias.append({"p": g0, "w": w, "cl": cl, "t": t, "nosso": nosso.has(t), "sobe": ru != null})
+			for i in g0.size() - 1:
+				_poe_seg(g0[i], g0[i + 1], w * .5, t)
+				if altas.size() and cl < 10: _poe_alto(g0[i], g0[i + 1], Hp(g0[i]), Hp(g0[i + 1]), w * .5, 0, t)
+			for q: PackedVector2Array in _pedacos(g0, 60.0):
+				for g in Geometry2D.offset_polyline(q, w * .5, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND): if not Geometry2D.is_polygon_clockwise(g): _poe(_rb, [alisa(g, .05), mat, Color.WHITE, 0.0 if cl < 10 else .07, caixa(g)])
+				if cl < 8:
+					for g in Geometry2D.offset_polyline(q, w * .5 + 1.9, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND): if not Geometry2D.is_polygon_clockwise(g): _poe(_cb, [alisa(g, .08), "calcada", Color("#e9dccb") if velho else Color.WHITE, .1, caixa(g)])
 	const COMO := {"campo": ["grama", "#dfe8c8", .05], "praca": ["calcada", "#efe6d4", .07], "mangue": ["lama", "#ffffff", .0], "areia": ["areia", "#ffffff", .02], "verde": ["grama", "#ffffff", .04], "cemiterio": ["grama", "#e8e6d8", .04]}
 	for e: Array in chaos:
 		if e[0] == "agua": _poe(_gb, [e[1], "", Color.WHITE, 0.0, e[2]])
 		else: var q: Array = COMO[e[0]]; _poe(_gb, [e[1], q[0], Color(q[1]), q[2], e[2], e[0]])
 var _gb := {}
+func _poe_seg(a: Vector2, b: Vector2, h: float, t: int) -> void:
+	var q := ceili(a.distance_to(b) / 12.0); var ult := Vector2i(1 << 30, 0)
+	for j in q + 1:
+		var k := Vector2i((a.lerp(b, float(j) / maxi(q, 1)) / CT).floor())
+		if k != ult: ult = k; _seg.get_or_add(k, []).append([a, b, h, t])
 func _poe(g: Dictionary, e: Array) -> void:
 	var r: Rect2 = e[4]; var t := CT * BL
 	for x in range(floori(r.position.x / t), floori(r.end.x / t) + 1): for z in range(floori(r.position.y / t), floori(r.end.y / t) + 1): g.get_or_add(Vector2i(x, z), []).append(e)
@@ -596,7 +772,7 @@ func _bloco(k: Vector2i) -> void:
 	for a in BL: for b in BL:
 		var q := k * BL + Vector2i(a, b); if not _cel.has(q): continue
 		var x := q.x * CT; var z := q.y * CT; var rc := Rect2(x, z, CT, CT); var cor := []; var l2 := []
-		for s: Array in trechos_perto(rc.get_center(), 11.4 + 9.6 + 2.5): cor.append(_faixa(s, LAT))
+		cor = _corredores(rc.get_center(), 11.4 + 9.6 + 2.5)
 		for l: Array in ls: l2.append(l.filter(func(e): return e[4].intersects(rc)))
 		var g := Vector4.ONE if velho else Vector4(_vd[q], _vd[q + Vector2i.RIGHT], _vd[q + Vector2i.DOWN], _vd[q + Vector2i.ONE]); var gg := func(u: int, v: int) -> float: return lerpf(lerpf(g.x, g.y, u * .25), lerpf(g.z, g.w, u * .25), v * .25)
 		if _cel[q]:
@@ -725,7 +901,11 @@ func _fitas(i0: int, i1: int) -> void:
 	var m := Molde.new(); m.no("pista_%d" % (i0 / 48)); fita(m, "pista", i0, i1, _abaulada, _cor_pista, _u_lat)
 	for s: float in [-1.0, 1.0]:
 		m.no("pista_%d" % (i0 / 48)); fita(m, "calcada_pista", i0, i1, _p_calcada.bind(s), _cor_de.bind(Color("#d2ccc0")), _u_mod, -s)
-		m.no("meiofio_%d" % (i0 / 48)); fita(m, "concreto", i0, i1, _p_meiofio.bind(s), _cor_de.bind(Color("#bdb7ab")), _u_lat); fita(m, "concreto", i0, i1, _p_saia.bind(s), _cor_de.bind(Color("#b5afa3")), _u_saia)      # a saia fecha o degrau entre a calçada da pista e o terreno
+		m.no("meiofio_%d" % (i0 / 48)); fita(m, "concreto", i0, i1, _p_meiofio.bind(s), _cor_de.bind(Color("#bdb7ab")), _u_lat); var i := i0
+		while i < i1:      # a saia fecha o degrau entre a calçada da pista e o terreno; no viaduto quem fecha é a viga
+			if alto(i): i += 1; continue
+			var j := i + 1; while j < i1 and not alto(j): j += 1
+			fita(m, "concreto", i, j, _p_saia.bind(s), _cor_de.bind(Color("#b5afa3")), _u_saia); i = j
 	guarda(m)
 static func _ord(q: Array) -> PackedVector2Array:
 	if q[0].x > q[-1].x: q.reverse()
@@ -767,6 +947,15 @@ func _sombras() -> void:
 		var r := caixa(o.p); var topo := alt(o.c.x, o.c.y) + o.h
 		for x in range(maxi(0, floori((r.position.x - b.position.x) / 4.0)), mini(w - 1, ceili((r.end.x - b.position.x) / 4.0)) + 1): for z in range(maxi(0, floori((r.position.y - b.position.y) / 4.0)), mini(hh - 1, ceili((r.end.y - b.position.y) / 4.0)) + 1):
 			if topo > t[z * w + x] and Geometry2D.is_point_in_polygon(b.position + Vector2(x, z) * 4.0, o.p): t[z * w + x] = topo
+	var vt := PackedFloat32Array(); var vb := PackedFloat32Array()      # os viadutos vizinhos fazem sombra, mas a luz passa por baixo deles
+	if altas.size(): vt.resize(w * hh); vb.resize(w * hh)
+	for r in altas:
+		for i in range(0, r.n - 1, 2):
+			if r.modo(i) < 2: continue
+			var e := int(r.hw[i] / 4.0) + 1; var cx := roundi((r.C[i].x - b.position.x) / 4.0); var cz := roundi((r.C[i].y - b.position.y) / 4.0)
+			for x in range(maxi(0, cx - e), mini(w - 1, cx + e) + 1):
+				for z in range(maxi(0, cz - e), mini(hh - 1, cz + e) + 1):
+					if absf((b.position + Vector2(x, z) * 4.0 - r.C[i]).dot(r.NR[i])) < r.hw[i] + .5: vt[z * w + x] = r.y[i] + Viaduto.ALTO; vb[z * w + x] = r.y[i] - Viaduto.GROSSO if r.modo(i) == 2 else -INF
 	for e: Array in [["manha", 36.0, -80.0], ["meio", 57.0, 15.0], ["tarde", 24.0, 100.0], ["por", 9.5, 104.0]]:
 		var az := deg_to_rad(e[2]); var u := Vector2(-sin(az), cos(az)); var tg := tan(deg_to_rad(e[1])); var s := ""; var al := minf(140.0, 70.0 / tg)
 		for i in range(0, n, 2):
@@ -775,7 +964,7 @@ func _sombras() -> void:
 				while d < al:
 					var q := p + u * d; var x := roundi(q.x / 4.0); var z := roundi(q.y / 4.0)
 					if x < 0 or z < 0 or x >= w or z >= hh: break
-					if t[z * w + x] > y + d * tg: so = "1"; break
+					var k := z * w + x; var yy := y + d * tg; if t[k] > yy or vt.size() and vt[k] > yy and vb[k] < yy: so = "1"; break
 					d += 3.5
 				s += so
 		sombra[e[0]] = s

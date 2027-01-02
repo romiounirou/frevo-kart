@@ -9,12 +9,12 @@ p=os.environ.get('HTTPS_PROXY') or os.environ.get('https_proxy')
 if p: kw['proxy_options']=p
 s3=fs.S3FileSystem(anonymous=True,region='us-west-2',**kw)
 want={
- ('transportation','segment'):['id','names','class','subclass','subtype','width_rules','road_flags','connectors','access_restrictions','geometry'],
+ ('transportation','segment'):['id','names','class','subclass','subtype','width_rules','road_flags','level_rules','connectors','access_restrictions','geometry'],
  ('buildings','building'):['id','names','height','num_floors','class','subtype','geometry'],
  ('base','water'):['id','names','class','subtype','geometry'],
  ('base','land_use'):['id','names','class','subtype','geometry'],
  ('base','land'):['id','names','class','subtype','geometry'],
- ('base','infrastructure'):['id','names','class','subtype','geometry'],
+ ('base','infrastructure'):['id','names','class','subtype','source_tags','geometry'],
 }
 if CIDADE: want.update({('divisions','division_area'):['id','names','class','subtype','country','region','geometry'],('divisions','division'):['id','names','class','subtype','population','geometry']})
 for (th,ty),cols in want.items():

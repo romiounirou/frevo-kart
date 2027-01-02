@@ -14,7 +14,7 @@ const LOJAS := ["SAPATARIA", "LANCHONETE", "ÓTICA", "TECIDOS", "PAPELARIA", "DI
 const PASSO := {"colonial": 2.3, "ecletico": 2.5, "centro": 2.8}
 const ALFA := {"colonial": .85, "ecletico": .75, "centro": .25, "torre": .45}      # o que o shader fachada desenha nas paredes que não dão para a pista
 static var letras := {}      # texto -> [malha, largura]; feito na linha principal por prepara_letras() e letra()
-static func prepara_letras() -> void: for t: String in LOJAS: letra(t)
+static func prepara_letras() -> void: for t: String in LOJAS + Quarteirao.FRASES + ["VENDE-SE", "ESTACIONAMENTO"]: letra(t)
 static func letra(t: String) -> void:
 	if t == "" or letras.has(t): return
 	var q := TextMesh.new(); q.font = Visual.fonte_titulo(); q.text = t; q.font_size = 32; q.pixel_size = 1.0 / 32.0; q.depth = .10; q.curve_step = 6.0
@@ -217,29 +217,70 @@ func torre(p: PackedVector2Array, y: float, nf: int, cp: Color, cd: Color, det: 
 	return pe + alt + 1.1
 
 # ---------------------------------------------------------------- muro de casa, com portão
-## Muro entre dois pontos da calçada; a frente fica à direita de quem vai de a para b. jeito: 0 cheio, 1 mureta com grade, 2 cheio com faixa de cobogó, 3 só grade. portao: 0 nenhum, 1 chapa, 2 grade.
-func muro(a: Vector2, b: Vector2, ya: float, yb: float, h: float, c: Color, portao: int, jeito := 0, cg := Color("#2c3238")) -> void:
+## O feitio do que separa a calçada do terreno. Muro de rua nunca é uma chapa lisa: tem pilar a cada três metros, rodapé, tampa, portão; muito terreno tem só mureta com grade, cerca de mourão ou pilarete.
+class Feitio:
+	enum {CHEIO, MURETA, COBOGO, GRADE, CERCA, PILARETE}
+	var jeito := CHEIO; var h := 2.1; var c := Color.WHITE; var cg := Color("#2c3238"); var cp := Color.WHITE
+	var rodape := Color(0, 0, 0, 0); var paineis := []; var telha := false; var colunas := true
+	func alto() -> float: return h if jeito == CHEIO or jeito == COBOGO else minf(h, 1.9)      # por cima do que é vazado a câmera enxerga
+	func vazado() -> bool: return jeito == MURETA or jeito == GRADE
+const FERRO := ["#2c3238", "#f0ede4", "#3b5a4a", "#6b3b2a", "#20262b", "#27527a", "#8a8f92"]
+const COLUNA := ["#f0b82e", "#f6f1e4", "#c8452f", "#2f6f8f", "#f6f1e4", "#3f7f5a"]
+## Sorteia cores e acabamento; quem chama escolhe o jeito, a altura e a cor.
+func feitio(jeito: int, h: float, c: Color) -> Feitio:
+	var f := Feitio.new(); f.jeito = jeito; f.h = h; f.c = c; f.cg = cor(FERRO); var r := acaso(); f.cp = c if r < .45 else cor(COLUNA) if r < .8 else sombreia(c, .8)
+	if acaso() < .55: f.rodape = sombreia(c, .62) if acaso() < .6 else Color("#8d8a82")
+	return f
+## Entre dois pontos da calçada; a frente fica à direita de quem vai de a para b. portao: 1 garagem de chapa, 2 garagem de grade, mais 4 quando há também a porta de quem chega a pé.
+func muro(a: Vector2, b: Vector2, ya: float, yb: float, f: Feitio, portao := 0) -> void:
 	var l := a.distance_to(b); if l < .15: return
-	var e := (b - a) / l; var ex := Vector3(e.x, (yb - ya) / l, e.y); var ez := Vector3(e.x, 0, e.y).cross(Vector3.UP); m.T = Transform3D(Basis(ex, Vector3.UP, ez), Vector3(a.x, ya, a.y)); var x0 := 0.0
-	if portao and l > 4.6:
-		var w := minf(3.0 if portao == 1 else 3.3, l - 1.4); var g0 := rg.randf_range(.45, maxf(.5, l - w - .45)); _muro(x0, g0, h, c, jeito, cg); x0 = g0 + w
-		if portao == 1:
-			m.caixa("metal_velho", Vector3(g0 + w * .5, h * .5 - .02, -.02), Vector3(w, h - .1, .06), cg, "zZ")
-			for i in int(w / .5): m.caixa("metal", Vector3(g0 + .25 + i * .5, h * .5, .02), Vector3(.05, h - .14, .03), sombreia(cg, .8), "xXZ")
-		else: grade(g0, g0 + w, .04, h - .04, 0.0, cg); m.caixa("ferro", Vector3(g0 + w * .5, h - .03, 0), Vector3(w, .06, .05), cg, "YyzZ")
-		for x: float in [g0 - .13, g0 + w + .13]: m.caixa("parede", Vector3(x, h * .5 + .1, 0), Vector3(.28, h + .2, .28), c, "xXYzZ"); m.caixa("concreto", Vector3(x, h + .24, 0), Vector3(.36, .08, .36), Color("#e7e2d6"))
-	_muro(x0, l, h, c, jeito, cg); m.solta()
-func _muro(x0: float, x1: float, h: float, c: Color, jeito: int, cg: Color) -> void:
-	if x1 - x0 < .05: return
-	var hm: float = [h, .85, h - .62, .25][jeito]; var xm := (x0 + x1) * .5; var w := x1 - x0
-	m.quad_uv("parede", Vector3(x0, -.4, .09), Vector3(x1, -.4, .09), Vector3(x1, hm, .09), Vector3(x0, hm, .09), c, Vector2(x0, .4), Vector2(x1, .4), Vector2(x1, -hm), Vector2(x0, -hm)); m.quad_uv("parede", Vector3(x1, -.4, -.09), Vector3(x0, -.4, -.09), Vector3(x0, hm, -.09), Vector3(x1, hm, -.09), c, Vector2(x0, .4), Vector2(x1, .4), Vector2(x1, -hm), Vector2(x0, -hm))
-	m.caixa("concreto", Vector3(xm, hm + .04, 0), Vector3(w, .09, .26), Color("#efeae0"), "xXYyzZ")
-	if jeito == 2:
-		for f: float in [1.0, -1.0]: m.quad_uv("cobogo", Vector3(x0 if f > 0 else x1, hm + .08, .05 * f), Vector3(x1 if f > 0 else x0, hm + .08, .05 * f), Vector3(x1 if f > 0 else x0, h - .06, .05 * f), Vector3(x0 if f > 0 else x1, h - .06, .05 * f), Color("#f4f1e8"), Vector2(x0, .48), Vector2(x1, .48), Vector2(x1, 0), Vector2(x0, 0))
-		m.caixa("concreto", Vector3(xm, h, 0), Vector3(w, .12, .24), Color("#efeae0"), "xXYyzZ")
-	elif jeito:
-		grade(x0, x1, hm + .08, h, 0.0, cg); m.caixa("ferro", Vector3(xm, h, 0), Vector3(w, .05, .05), cg, "YyzZ")
-		for i in int(w / 2.6) + 1: m.caixa("parede" if jeito == 1 else "ferro", Vector3(clampf(x0 + i * 2.6, x0 + .12, x1 - .12), h * .5 + .04, 0), Vector3(.24, h + .1, .24) if jeito == 1 else Vector3(.07, h, .07), c if jeito == 1 else cg, "xXYzZ")
+	var e := (b - a) / l; var ex := Vector3(e.x, (yb - ya) / l, e.y); var ez := Vector3(e.x, 0, e.y).cross(Vector3.UP); m.T = Transform3D(Basis(ex, Vector3.UP, ez), Vector3(a.x, ya, a.y)); var h := f.h
+	if f.jeito == Feitio.CERCA: _cerca(l, f); m.solta(); return
+	if f.jeito == Feitio.PILARETE: _pilaretes(l, f); m.solta(); return
+	var vaos := []; var pe := 1.57 if portao & 4 else 0.0      # a porta de gente, com a coluna entre ela e a garagem
+	if portao & 3 and l > 4.6:
+		var w := minf(3.0 if portao & 1 else 3.3, l - 1.4); if l - w < pe + 1.0: pe = 0.0
+		var g0 := rg.randf_range(.45, maxf(.5, l - w - pe - .45)); vaos.append([g0, w, portao & 3]); if pe > 0.0: vaos.append([g0 + w + .62, .95, 4])
+	elif pe > 0.0 and l > 2.6: vaos.append([rg.randf_range(.5, l - 1.5), .95, 4])
+	var x0 := 0.0
+	for v: Array in vaos:
+		var g0: float = v[0]; var w: float = v[1]; var xm := g0 + w * .5; _muro(x0, g0, f, x0 > 0.0); x0 = g0 + w
+		match v[2]:
+			1:
+				m.caixa("metal_velho", Vector3(xm, h * .5 - .02, -.02), Vector3(w, h - .1, .06), f.cg, "zZ")
+				for i in int(w / .5): m.caixa("metal", Vector3(g0 + .25 + i * .5, h * .5, .02), Vector3(.05, h - .14, .03), sombreia(f.cg, .8), "xXZ")
+			2: grade(g0, x0, .04, h - .04, 0.0, f.cg); m.caixa("ferro", Vector3(xm, h - .03, 0), Vector3(w, .06, .05), f.cg, "YyzZ")
+			4:
+				var hp := minf(h, 2.1); m.caixa("metal_velho", Vector3(xm, hp * .5, -.01), Vector3(w, hp - .06, .05), f.cg, "zZ"); m.caixa("metal", Vector3(x0 - .14, hp * .48, .035), Vector3(.05, .16, .05), Color("#c9c4b6"), "xXYyZ")
+				if h > 2.3 and not f.vazado(): m.caixa("parede", Vector3(xm, (h + hp) * .5, 0), Vector3(w, h - hp, .18), f.c, "yzZ")
+		for x: float in [g0 - .13, x0 + .13]: m.caixa("parede", Vector3(x, h * .5 + .1, 0), Vector3(.28, h + .2, .28), f.cp, "xXYzZ"); m.caixa("concreto", Vector3(x, h + .24, 0), Vector3(.36, .08, .36), Color("#e7e2d6"))
+	_muro(x0, l, f, x0 > 0.0); m.solta()
+## Um pano de muro, dividido por pilares. do_vao: começa na coluna de um portão, que já faz as vezes de pilar.
+func _muro(x0: float, x1: float, f: Feitio, do_vao := false) -> void:
+	var w := x1 - x0; if w < .05: return
+	var h := f.h; var hm: float = [h, .85, h - .62, .25][f.jeito]; var xm := (x0 + x1) * .5; var np := maxi(1, roundi(w / 3.1)) if f.colunas or f.paineis.size() else 1; var pw := w / np
+	for i in np:
+		var a := x0 + i * pw; var b := a + pw; var c: Color = f.paineis[rg.randi() % f.paineis.size()] if f.paineis.size() else f.c
+		m.quad_uv("parede", Vector3(a, -.4, .09), Vector3(b, -.4, .09), Vector3(b, hm, .09), Vector3(a, hm, .09), c, Vector2(a, .4), Vector2(b, .4), Vector2(b, -hm), Vector2(a, -hm)); m.quad_uv("parede", Vector3(b, -.4, -.09), Vector3(a, -.4, -.09), Vector3(a, hm, -.09), Vector3(b, hm, -.09), c, Vector2(a, .4), Vector2(b, .4), Vector2(b, -hm), Vector2(a, -hm))
+		if f.colunas and (i > 0 or not do_vao):
+			var mu := f.jeito != Feitio.GRADE; var hp := h + .07; m.caixa("parede" if mu else "ferro", Vector3(a + .13, hp * .5 - .1, 0), Vector3(.27, hp + .2, .27) if mu else Vector3(.08, hp + .2, .08), f.cp if mu else f.cg, "xXYzZ")
+			if mu and not f.telha: m.caixa("concreto", Vector3(a + .13, hp + .03, 0), Vector3(.35, .07, .35), Color("#e7e2d6"), "xXYyzZ")
+	if f.rodape.a > 0.0 and hm > .6: m.caixa("parede", Vector3(xm, .12, .102), Vector3(w, .62, .03), f.rodape, "YZ")
+	if f.telha and not f.vazado():      # capa de telha, que escorre a chuva para os dois lados
+		var y0 := h + .02; var y1 := h + .17
+		m.quad_uv("telha", Vector3(x0, y0, .24), Vector3(x1, y0, .24), Vector3(x1, y1, 0), Vector3(x0, y1, 0), Color("#f3dccb"), Vector2(x0, .3), Vector2(x1, .3), Vector2(x1, 0), Vector2(x0, 0)); m.quad_uv("telha", Vector3(x1, y0, -.24), Vector3(x0, y0, -.24), Vector3(x0, y1, 0), Vector3(x1, y1, 0), Color("#f3dccb"), Vector2(x1, .3), Vector2(x0, .3), Vector2(x0, 0), Vector2(x1, 0))
+	else: m.caixa("concreto", Vector3(xm, hm + .04, 0), Vector3(w, .09, .26), Color("#efeae0"), "xXYyzZ")
+	if f.jeito == Feitio.COBOGO:
+		for z: float in [1.0, -1.0]: m.quad_uv("cobogo", Vector3(x0 if z > 0 else x1, hm + .08, .05 * z), Vector3(x1 if z > 0 else x0, hm + .08, .05 * z), Vector3(x1 if z > 0 else x0, h - .06, .05 * z), Vector3(x0 if z > 0 else x1, h - .06, .05 * z), Color("#f4f1e8"), Vector2(x0, .48), Vector2(x1, .48), Vector2(x1, 0), Vector2(x0, 0))
+		if not f.telha: m.caixa("concreto", Vector3(xm, h, 0), Vector3(w, .12, .24), Color("#efeae0"), "xXYyzZ")
+	elif f.vazado(): grade(x0, x1, hm + .08, h, 0.0, f.cg); m.caixa("ferro", Vector3(xm, h, 0), Vector3(w, .05, .05), f.cg, "YyzZ")
+## Mourão de concreto com quatro fios: a cerca dos terrenos de beira de avenida.
+func _cerca(l: float, f: Feitio) -> void:
+	var n := maxi(1, roundi(l / 2.4)); for i in n: m.caixa("concreto", Vector3((i + .5) * l / n, f.h * .5 - .15, 0), Vector3(.12, f.h + .3, .12), Color("#d5cfc3"), "xXYzZ")
+	for i in 4: m.caixa("ferro", Vector3(l * .5, f.h * (.22 + .24 * i), .065), Vector3(l, .022, .022), Color("#77736b"), "YZz")
+## Pilaretes: fecham para carro e deixam passar gente. São de estacionamento e de posto.
+func _pilaretes(l: float, f: Feitio) -> void:
+	var n := maxi(1, roundi(l / 1.5)); for i in n: var x := (i + .5) * l / n; m.caixa("concreto", Vector3(x, f.h * .5 - .1, 0), Vector3(.14, f.h + .2, .14), f.c, "xXYzZ"); m.caixa("concreto", Vector3(x, f.h * .72, 0), Vector3(.155, f.h * .2, .155), f.cp, "xXzZ")
 ## Guarita de prédio: cabine de vidro na linha do muro.
 func guarita(p: Vector2, olha: Vector2, y: float, c: Color) -> void:
 	var v := (olha - p).normalized(); var ex := Vector3(v.y, 0, -v.x); m.T = Transform3D(Basis(ex, Vector3.UP, Vector3(v.x, 0, v.y)), Vector3(p.x, y, p.y))

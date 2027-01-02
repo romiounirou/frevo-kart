@@ -21,8 +21,9 @@ func dica() -> String:
 ## O destino fica sempre numa rua a que se chega de kart: a porta do lugar famoso, ou o ponto tocado.
 func _marca() -> void:
 	var q := m.cid.de_kart(ponto, 420.0, fora); var v: Vector2 = m._ligado(q[2], ponto) if q.size() else ponto
+	var r := m.cid.de_kart(v, 12.0, fora) if sel == "" else []; var alto := m.cid.altura_em(r[0], v) if r.size() else 0.0      # quem toca num viaduto quer chegar em cima dele
 	for e: Dictionary in m.p.J.marcos: if sel != "" and e.id == sel: v = e.porta + m.O
-	v -= m.O; m.marca(Vector3(v.x, 0, v.y)); Som.toca("turbo", 1.0, -6.0); fechou.emit()
+	v -= m.O; m.marca(Vector3(v.x, alto, v.y)); Som.toca("turbo", 1.0, -6.0); fechou.emit()
 func _viaja() -> void: Jogo.lugar = ponto; Som.toca("turbo", 1.0, -6.0); fechou.emit(); Jogo.ir_corrida()
 func _em(v: Vector2) -> Vector2: return mp.na_tela(v + m.O)
 func por_cima() -> void:

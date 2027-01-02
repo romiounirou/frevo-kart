@@ -9,6 +9,12 @@ class Rua:
 	var C := PackedVector2Array(); var D := PackedVector2Array(); var NR := PackedVector2Array(); var hw := PackedFloat32Array(); var y := PackedFloat32Array(); var ponte := PackedByteArray()
 	## A que distância do meio vai quem dirige pela direita: longe dos carros parados na beira.
 	func faixa(i: int) -> float: return clampf(hw[i] - 3.1, 0.0, 1.9)
+	## Como vai o pedaço entre um ponto e o seguinte: 0 no chão, 1 ponte rente à água, 2 tabuleiro de viaduto em cima de pilares, 3 rampa com parede dos dois lados.
+	func modo(i: int) -> int: return 0 if ponte[i] == 0 or ponte[i + 1] == 0 else maxi(ponte[i], ponte[i + 1])
+	var sobe := false      # tem algum pedaço de viaduto ou de rampa
+	var pista := false      # é a pista da corrida em cima do viaduto (Obra): quem desenha o asfalto é ela
+	func copia() -> Rua:
+		var r := Rua.new(); r.t = t; r.n = n; r.cl = cl; r.ca = ca; r.L = L; r.cx = cx; r.C = C.duplicate(); r.D = D.duplicate(); r.NR = NR.duplicate(); r.hw = hw.duplicate(); r.y = y.duplicate(); r.ponte = ponte.duplicate(); r.sobe = sobe; r.pista = pista; return r
 	var presa := false      # passa por um bairro feito à mão em que alguma peça está na faixa de quem dirige: o trânsito não a usa
 var c: Cidade; var O := Vector2.ZERO; var base := -.9
 var areas: Array[Enxerto.Area] = []; var de_area := {}      # os bairros feitos à mão, e os monumentos que eles já trazem
@@ -16,11 +22,13 @@ var marcos: Array[Obra.Marco] = []; var pm := {}; var tapadas := {}      # pista
 ## Dois monumentos saem um pouco do lugar medido, para a rua ao lado caber inteira.
 const DESVIO := {"cinema": Vector2(2.0, 3.5), "misericordia": Vector2(-1.0, -4.5)}
 var presas := {}      # ruas com peça de um bairro feito à mão na faixa de quem dirige: os caminhos passam por outra (dados/presas.json, de testes/presas.gd)
+var so_mapa := false      # a rua com a linha e a largura do mapa, sem medir o vão entre as casas: é o que pede o Corra na sua rua, que já mediu as dele
 var _t := {}; var _r := {}; var _tr := Mutex.new(); var _uso := 0
 func _init(cidade: Cidade, o: Vector2, piso := -.9, com_bairros := true) -> void:
 	c = cidade; O = o; base = piso
 	if com_bairros: for id: String in Enxerto.TODOS: if Enxerto.existe(id): var a := Enxerto.le(id, o); if a: areas.append(a)
 	if areas.size(): var l = Enxerto._le("res://dados/presas.json"); for a in areas: for t in l.get(a.id, []): presas[int(t)] = true
+	for t: int in c.tocos: tapadas[t] = 1; presas[t] = true
 	_marcos()
 ## O bairro feito à mão em que o ponto cai, ou nada.
 func area_em(p: Vector2) -> Enxerto.Area:
@@ -165,7 +173,7 @@ func _faz(t: int) -> Rua:
 	if C.size() < 2: C = PackedVector2Array([l[0], l[-1]])
 	var n := C.size(); var w: float = Obra.LR[r.cl]; var meia := w * .5; r.n = n; r.L = q[2]; r.ca = 1.9 if r.cl < 8 else 0.0; r.hw.resize(n); r.hw.fill(meia); r.ponte.resize(n); var dir := _dirs(C)
 	var po := c.marca[t] & Cidade.PONTE != 0
-	if r.cl < 10 and not po:      # no meio do vão entre as casas, com a largura que cabe
+	if r.cl < 10 and not po and not so_mapa:      # no meio do vão entre as casas, com a largura que cabe
 		var cx := Obra.caixa(C).grow(16.0); var ar := {}
 		for h: Array in casas_em(cx): poe_arestas(ar, h[0], 0)
 		for m in marcos: if m.cx.intersects(cx): for p: PackedVector2Array in m.ps: poe_arestas(ar, p, 0)
@@ -177,10 +185,11 @@ func _faz(t: int) -> Rua:
 			for i in n:
 				var falta := meia + r.ca + .3 - minf(e2[i], d2[i]); var pta := minf(i, n - 1 - i) * PASSO; sh[i] = clampf((d2[i] - e2[i]) * .5, -3.0, 3.0) * clampf(falta / 1.5, 0.0, 1.0) * smoothstep(0.0, 12.0, pta)
 				W[i] = clampf((e2[i] + d2[i]) * .5 - r.ca - .15, minf(2.1, meia), meia)
+			if c.sobe(t): sh.fill(0.0); for i in n: W[i] = clampf(minf(e2[i], d2[i]) - r.ca - .15, minf(2.1, meia), meia)      # ao lado de uma rampa não há para onde se afastar
 			sh = Tracado.borra(sh, 4.0, true); W = Tracado.borra(Obra._menor(W, 2, true), 3.0, true)
 			for i in n: var nr := Vector2(-dir[i].y, dir[i].x); C[i] += nr * sh[i] * smoothstep(0.0, 8.0, minf(i, n - 1 - i) * PASSO); r.hw[i] = minf(W[i], meia)
 	r.C = C; r.D = _dirs(C); r.NR.resize(n); for i in n: r.NR[i] = Vector2(-r.D[i].y, r.D[i].x)
-	r.cx = Obra.caixa(C).grow(meia + 2.5); _altura(r, po)
+	r.cx = Obra.caixa(C).grow(meia + 2.5); _altura(r, po); _ergue(r)
 	for a in areas:
 		if r.cl < 10 and a.cx.intersects(r.cx): _ajeita(a, r); r.presa = r.presa or _presa(a, r)
 	return r
@@ -237,6 +246,47 @@ func _altura(r: Rua, po: bool) -> void:
 	if w.x < 0: return
 	var l := (w.y - w.x) * PASSO
 	for i in range(w.x, w.y + 1): var u := float(i - w.x) / maxi(1, w.y - w.x); r.ponte[i] = 1; r.y[i] += minf(maxf(minf(.9, l * .0075), 1.0 - r.y[i]), l * .03) * smoothstep(0.0, 1.0, minf(u, 1.0 - u) * 2.5)
+## Sobe a rua até a altura que o mapa guarda para ela (Cidade.perfil). O que lá é ponte vira tabuleiro em cima de pilares; o resto é rampa, com uma parede de cada lado até o chão.
+## A ponte rente à água continua como era, a menos que no meio dela já se esteja subindo.
+const RENTE := .35; const VAO := 3.4      # a partir de que altura há vão embaixo; menos que isso é aterro com parede, como nas cabeceiras de verdade
+func _ergue(r: Rua) -> void:
+	var pf := c.perfil(r.t); if pf.is_empty(): return
+	var n := r.n; var U: PackedFloat32Array = pf[0]; var A: PackedFloat32Array = pf[1]; var W: PackedFloat32Array = pf[2]; var E: PackedByteArray = pf[3]; var h := PackedFloat32Array(); h.resize(n); var e := PackedByteArray(); e.resize(n); var k := 0; var meia: float = Obra.LR[r.cl] * .5; var w := PackedFloat32Array(); w.resize(n); var alta := false; var aperta := false; var moi := false
+	for i in n:
+		var u := float(i) / (n - 1)
+		while k < U.size() - 2 and U[k + 1] < u: k += 1
+		var f := clampf((u - U[k]) / maxf(U[k + 1] - U[k], 1e-6), 0.0, 1.0); h[i] = lerpf(A[k], A[k + 1], f); e[i] = E[k] if f < .5 else E[k + 1]; w[i] = lerpf(W[k] if W[k] > 0.0 else meia, W[k + 1] if W[k + 1] > 0.0 else meia, f)
+		alta = alta or h[i] >= 1.0 or e[i] and h[i] >= RENTE; aperta = aperta or w[i] < meia - .05; moi = moi or r.ponte[i] == 1 and h[i] >= 1.0
+	for i in n:
+		r.y[i] += h[i]; if h[i] > RENTE: r.y[i] += (_planura(r.C[i]) - alt(r.C[i].x, r.C[i].y)) * smoothstep(RENTE, 2.6, h[i])
+		if not alta: continue
+		if h[i] >= RENTE and (r.ponte[i] == 0 or moi): r.ponte[i] = 2 if (e[i] or r.ponte[i] == 1) and h[i] >= VAO else 3; r.sobe = true; r.hw[i] = meia
+	if aperta: for i in n: r.hw[i] = minf(r.hw[i], w[i])
+	if r.sobe: _costura(r, 0); _costura(r, n - 1)
+	if aperta or r.sobe: var z := Tracado.borra(r.hw, 2.0, true); z[0] = r.hw[0]; z[n - 1] = r.hw[n - 1]; r.hw = z
+## O terreno em volta de um ponto, na média de cem metros: o viaduto passa por cima do buraco e do morrinho em vez de seguir os dois.
+func _planura(p: Vector2) -> float:
+	var s := alt(p.x, p.y)
+	for k in 8: var u := Vector2.from_angle(k * TAU / 8.0); var a := p + u * 24.0; var b := p + u * 50.0; s += alt(a.x, a.y) + alt(b.x, b.y)
+	return s / 17.0
+## Para onde um trecho sai de uma esquina: o rumo dos dois primeiros metros dele.
+func _sai(t: int, v: int) -> Vector2:
+	var l := c.linha(t); if c.de[t] != v: l.reverse()
+	var q: PackedVector2Array = Tracado.anel(l, PASSO, true)[0]; return (q[1] - q[0]).normalized() if q.size() > 1 else (l[-1] - l[0]).normalized()
+## Dois trechos altos que se continuam numa emenda do mapa acabam na mesma linha e com a mesma largura: sem isso sobraria uma cunha vazia entre os tabuleiros.
+func _costura(r: Rua, i: int) -> void:
+	if r.ponte[i] < 2: return
+	var v := c.de[r.t] if i == 0 else c.para[r.t]; var l := []
+	for k in range(c.viz_ini[v], c.viz_ini[v + 1]): var t := c.viz[k]; if c.classe[t] < 10 and c.sobe(t) and not tapadas.has(t): l.append([t, _sai(t, v)])
+	var melhor := func(t: int) -> Array:      # quem sai mais de frente para este
+		var d: Vector2 = l.filter(func(x): return x[0] == t)[0][1]; var m := -.64; var q := []
+		for x: Array in l: if x[0] != t and d.dot(x[1]) < m: m = d.dot(x[1]); q = x
+		return q
+	var par: Array = melhor.call(r.t); if par.is_empty(): return
+	var volta: Array = melhor.call(par[0]); if volta.is_empty() or volta[0] != r.t: return
+	var d1 := _sai(r.t, v); var d2: Vector2 = par[1]; var u := (d1 - d2).normalized() * (1.0 if i == 0 else -1.0); r.D[i] = u; r.NR[i] = Vector2(-u.y, u.x) / maxf(.7, sqrt((1.0 - d1.dot(d2)) * .5))
+	var pf := c.perfil(par[0]); var w2: float = pf[2][0 if c.de[par[0]] == v else -1]; var m2: float = Obra.LR[c.classe[par[0]]] * .5; if w2 <= 0.0: w2 = m2
+	r.hw[i] = minf(r.hw[i], w2); for j in range(1, mini(12, r.n)): var q := i + j if i == 0 else i - j; r.hw[q] = minf(r.hw[q], r.hw[i] + j * .18)
 ## O primeiro e o último ponto do pedaço que passa por cima da água, com dois metros de margem; -1 se não passa.
 func _molha(r: Rua) -> Vector2i:
 	var a := -1; var b := -1; var ag := chao_em(r.cx).filter(func(e): return e[0] == "agua"); if ag.is_empty(): return Vector2i(-1, -1)

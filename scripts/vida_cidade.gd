@@ -56,16 +56,16 @@ func _rodam(dt: float, o: Vector3, fr: Vector3, _aberto: bool) -> Array:
 		var alvo: float = c.vel; var falta: float = r.L - c.s; if c.quina > .5: alvo = minf(alvo, sqrt(30.0 + 7.0 * maxf(0.0, falta - 3.0)))      # devagar na esquina
 		# Quem joga está na frente: o carro para longe o bastante para a câmera, que vem atrás do kart, não ficar dentro dele. Se ficou assim mesmo, dá ré até sair.
 		var w := eu - pos; var na := w.dot(u); var vg: float = na - c.co
-		var ali: bool = na > 0.0 and vg < 24.0 and absf(w.dot(x)) < 2.4; var re: bool = ali and vg < 7.6 and c.v < .4 and c.s > .6 and absf((o - pos).dot(u)) < c.co + 1.5
+		var ali: bool = na > 0.0 and vg < 24.0 and absf(w.dot(x)) < 2.4 and absf(w.y - u.y * na) < 2.4; var re: bool = ali and vg < 7.6 and c.v < .4 and c.s > .6 and absf((o - pos).dot(u)) < c.co + 1.5
 		if not ali and falta < 24.0 and not c.prox.is_empty():      # quem joga está parado logo depois da esquina que este carro vai dobrar
 			var pr: Acervo.Rua = c.prox[0]; var vai: bool = c.prox[1]; var ep: Vector2 = pr.D[0] if vai else -pr.D[pr.n - 1]; var rk: Vector2 = Vector2(eu.x, eu.z) - pr.C[0 if vai else pr.n - 1]; var ak := rk.dot(ep)
-			if ak > -1.0 and ak < 16.0 and absf(rk.cross(ep)) < 3.4: ali = true; vg = falta + ak - c.co
+			if ak > -1.0 and ak < 16.0 and absf(rk.cross(ep)) < 3.4 and absf(eu.y - pr.y[0 if vai else pr.n - 1]) < 2.4 + ak * .1: ali = true; vg = falta + ak - c.co
 		if ali: alvo = minf(alvo, sqrt(24.0 * maxf(0.0, vg - 8.4)))
 		# O carro da frente: na mesma rua, pela distância andada; na rua em que este vai entrar, já antes da esquina; vindo de outra rua para a mesma, quem está mais perto passa; no cruzamento, pelo que se vê em linha reta (e só um dos dois cede).
 		for j in _carros.size():
 			var cj: Dictionary = _carros[j]; if j == k or cj.r == null: continue
 			var w2: Vector3 = cj.p - pos; if w2.length_squared() > 1300.0: continue
-			var n2 := w2.dot(u); var ve: bool = absf(w2.dot(x)) < 1.7 and (u.dot(cj.u) > .5 or (u.dot(cj.u) > -.3 and j < k))
+			var n2 := w2.dot(u); var ve: bool = absf(w2.dot(x)) < 1.7 and absf(w2.y - u.y * n2) < 2.4 and (u.dot(cj.u) > .5 or (u.dot(cj.u) > -.3 and j < k))      # quem passa no viaduto não faz parar quem vai por baixo
 			if is_same(cj.r, c.r) and cj.ida == c.ida: n2 = cj.s - c.s; ve = absf(cj.lat - c.lat) < 1.8
 			elif not c.prox.is_empty():
 				if is_same(cj.r, c.prox[0]) and cj.ida == c.prox[1]: n2 = falta + cj.s; ve = true

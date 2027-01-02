@@ -14,13 +14,15 @@ func _monta() -> void:
 			a.set_point_weight_scale(c, p)
 ## `volta` recebe um PackedVector2Array com um ponto a cada dois metros; vazio quando não há caminho.
 ## rumo: para onde quem pede está virado; na cidade inteira, o caminho de preferência não começa por uma meia-volta.
-func pede(de: Vector3, para: Vector3, volta: Callable, rumo := Vector3.ZERO) -> void: _fila.append([Vector2(de.x, de.z), Vector2(para.x, para.z), volta, Vector2(rumo.x, rumo.z)])
+func pede(de: Vector3, para: Vector3, volta: Callable, rumo := Vector3.ZERO) -> void: _fila.append([Vector2(de.x, de.z), Vector2(para.x, para.z), volta, Vector2(rumo.x, rumo.z), _nivel(de), _nivel(para)])
+## A quantos metros do chão está uma das pontas: na cidade inteira há viaduto, e o mesmo ponto do mapa tem duas ruas.
+func _nivel(_o: Vector3) -> float: return 0.0
 func passo() -> void:
 	if _t >= 0:
 		if not WorkerThreadPool.is_task_completed(_t): return
 		WorkerThreadPool.wait_for_task_completion(_t); _t = -1; pronto = true
 		if _vez.size(): var v: Dictionary = _vez; _vez = {}; if (v.volta as Callable).is_valid(): v.volta.call(v.rota)
-	if _t < 0 and _fila.size(): var q: Array = _fila.pop_front(); _vez = {"volta": q[2], "rota": PackedVector2Array()}; _t = WorkerThreadPool.add_task(_acha.bind(q[0], q[1], _vez, q[3]), true, "caminho")
+	if _t < 0 and _fila.size(): var q: Array = _fila.pop_front(); _vez = {"volta": q[2], "rota": PackedVector2Array(), "na": q[4], "nb": q[5]}; _t = WorkerThreadPool.add_task(_acha.bind(q[0], q[1], _vez, q[3]), true, "caminho")
 func fecha() -> void:
 	_fila.clear(); if _t >= 0: WorkerThreadPool.wait_for_task_completion(_t); _t = -1
 func _cel(o: Vector2) -> Vector2i:

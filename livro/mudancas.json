@@ -616,5 +616,29 @@
   "imagens": [
    "mudanca_74_transito_que_guarda_distancia_1.jpg"
   ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "O viaduto saiu do chão",
+  "texto": "Na cidade aberta, todo viaduto ficava deitado na rua de baixo. Agora 187 ruas saem do chão, com rampa, pilares e mureta, e o trânsito anda em cima e embaixo. A altura é calculada pelo que passa debaixo de cada um.",
+  "imagens": [
+   "mudanca_75_o_viaduto_saiu_do_chao_1.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "Muro com cara de muro",
+  "texto": "Onde o mapa não tem casa, o jogo punha uma parede lisa, e a calçada parecia cheia de tapume. Agora há pilar, mureta, grade, jardim, estacionamento e terreno aberto, como nas fotos das ruas.",
+  "imagens": [
+   "mudanca_76_muro_com_cara_de_muro_1.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "Corrida em dois andares",
+  "texto": "Em Corra na sua rua, a pista agora passa por baixo dos viadutos e também sobe neles. Em 96 corridas sorteadas perto de viadutos, nenhuma ficou com parede, poste ou pilar no caminho.",
+  "imagens": [
+   "mudanca_77_corrida_em_dois_andares_1.jpg"
+  ]
  }
 ]

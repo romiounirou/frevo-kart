@@ -1,6 +1,7 @@
 extends Node3D
 ## Ergue ruas de verdade do mapa e confere o resultado, sem tela:  godot --headless res://testes/rua.tscn -- --lote=6 --semente=1   ou   --nome="Rua do Futuro" [--bairro=Graças]
 ## Fotos (com desenhista):  … -- --nome="Rua do Futuro" --s=0,120,300:2:30 --saida=/pasta      cada foto: metros[:lado[:altura[:giro[:inclinação]]]]
+## Com --viadutos o sorteio é entre as ruas que sobem num viaduto e as que passam embaixo ou ao lado de um.
 var a := {}; var falhas := []
 ## Um erro de script numa linha de trabalho não derruba nada, só deixa a casa sem parede: aqui ele conta como falha.
 class Ouvido extends Logger:
@@ -16,10 +17,16 @@ func _ready() -> void:
 	elif a.has("t"): l.append(int(a.t))
 	else:
 		var rg := RandomNumberGenerator.new(); rg.seed = int(a.get("semente", "1"))
+		var altos := c.que_sobem().filter(func(t: int) -> bool: return c.corre(t) and not c.tocos.has(t) and Array(c.perfil(t)[1]).max() > 3.5) if a.has("viadutos") else []; altos.sort()
 		while l.size() < int(a.get("lote", "4")):
-			var t := rg.randi() % c.de.size(); if c.corre(t) and c.nome_de[t]: l.append(t)
+			var t := rg.randi() % c.de.size()
+			if altos.size():
+				t = altos[rg.randi() % altos.size()]
+				if l.size() % 2: var me := c.meio(t); var em := Array(c.trechos_em(Rect2(me, Vector2.ZERO).grow(90.0))).filter(func(x: int) -> bool: return c.corre(x) and not c.sobe(x)); if em.size(): t = em[rg.randi() % em.size()]
+			if c.corre(t) and (c.nome_de[t] or altos.size()): l.append(t)
 	for t: int in l: await _uma(c, t)
 	if ouvido.erros.size(): falhas.append("%d erros de script: %s" % [ouvido.erros.size(), ouvido.erros[0]])
+	if tot[2]: print("viadutos em %d das %d ruas: %d m de pista em cima deles e %d m embaixo" % [tot[2], l.size(), tot[0], tot[1]])
 	print("RUA: ", "PASSOU" if falhas.is_empty() else "FALHOU " + str(falhas)); Jogo.sai()
 func _uma(c: Cidade, t: int) -> void:
 	var t0 := Time.get_ticks_msec(); var v := Tracado.new(c).acha(t); var nm := c.rua(t) + ", " + c.bairro(t)
@@ -40,7 +47,7 @@ func _uma(c: Cidade, t: int) -> void:
 	print("%s: volta %d m (pedida %d) em %d ms, obra em %d ms, entrega em %d ms (%d partes, %d superfícies, %d mil triângulos)" % [nm, int(o.L), int(q.m), t1 - t0, t2 - t1, t3 - t2, cen.get_child_count(), sup, tri / 1000])
 	print("   tempos ", o.tempos, "  casas ", o.casas.size(), " longe ", o.longe.size(), " árvores e postes ", o.inst.size(), " gente ", o.publico.size(), " placas ", o.placas.size(), " pontes ", o.pontes.size(), " trânsito ", o.vida.transito.size(), " ladeiras ", o.rampas.map(func(r): return "%d a %d m: %d%%" % [r[0] * 2, r[1] * 2, r[2]])); var s := ""
 	for k: String in fam: s += "%s %dk/%d  " % [k, fam[k][0] / 1000, fam[k][1]]
-	print("   ", s); _confere(o, nm); _marcos(o, cen, nm)
+	print("   ", s); _confere(o, nm); _marcos(o, cen, nm); _altos(o, cen, nm)
 	cen.free(); if not a.has("s"): return
 	RenderingServer.render_loop_enabled = false; var p: Pista = load("res://cenas/pista_rua.tscn").instantiate(); add_child(p); var cam := Camera3D.new(); cam.far = 5000; cam.fov = 72; add_child(cam); cam.make_current(); RenderingServer.render_loop_enabled = true; var nf := 0
 	var pontos := String(a.s).split(",")
@@ -86,6 +93,34 @@ func _marcos(o: Obra, cen: Node3D, nm: String) -> void:
 					for w in k: var p := a.lerp(b, float(w) / k); var v := o.perto(Vector2(p.x, p.z)); var h := p.y - o.yt[int(v.y)]; if v.x < o.hw[int(v.y)] - .05 and h > .25 and h < 4.6: ruim += 1; toca[String(x.name)] = toca.get(String(x.name), 0) + 1
 		print("   marco %s (%s): a %.0f m do eixo, recuou %.1f m, assenta em %.1f (terreno %.1f)%s" % [m.id, m.nome, m.d, m.foi, m.y, o.c.altura(m.c.x + o.O.x, m.c.y + o.O.y) - o.base, "  NA RUA: %d %s" % [ruim, toca] if ruim else ""])
 		if ruim: falhas.append("%s: %s por cima da rua" % [nm, m.id])
+## Os viadutos: quanto da pista vai em cima deles, quanto passa embaixo, e se alguma parede, viga, mureta ou pilar ficou no caminho de quem corre.
+var tot := [0, 0, 0]      # metros em cima, metros embaixo, ruas com viaduto por perto
+func _altos(o: Obra, cen: Node3D, nm: String) -> void:
+	if o.elev == null: return
+	var sobe := 0; var emb := 0; var mais := 0.0; var folga := INF; var meus := {}; for x in o.arco: meus[x >> 1] = true
+	var ts := []; var tb := []      # onde, para as fotos
+	for i in o.n:
+		if o.alto(i): sobe += 2; mais = maxf(mais, o.yt[i] - o.alt(o.C[i].x, o.C[i].y)); if ts.is_empty() or ts[-1][1] < i - 1: ts.append([i, i])
+		if o.alto(i): ts[-1][1] = i
+		for e: Array in o._alto_em(o.C[i]):
+			var w := Geometry2D.get_closest_point_to_segment(o.C[i], e[0], e[1]); if e[5] < 2 or meus.has(e[6]) or w.distance_to(o.C[i]) > e[4]: continue
+			var y: float = lerpf(e[2], e[3], w.distance_to(e[0]) / maxf((e[0] as Vector2).distance_to(e[1]), .01)) - o.yt[i]; if y < 1.0: continue
+			emb += 2; folga = minf(folga, y - Viaduto.GROSSO); if tb.is_empty() or tb[-1] < i - 6: tb.append(i)
+			tb[-1] = i; break
+	if a.has("onde"): print("   em cima: ", ts.map(func(x): return "%d-%d" % [x[0] * 2, x[1] * 2]), "  embaixo: ", tb.map(func(x): return x * 2))
+	var ruim := 0; var vi := {}
+	for x: MeshInstance3D in cen.find_children("viaduto*", "MeshInstance3D", true, false):
+		var f := x.mesh.get_faces()
+		for i in range(0, f.size(), 3):
+			for j in 3:
+				var p0 := f[i + j]; var p1 := f[i + (j + 1) % 3]; var k := clampi(ceili(Vector2(p0.x - p1.x, p0.z - p1.z).length() / 1.5), 1, 60)
+				for w in k:
+					var p := p0.lerp(p1, float(w) / k); var v := o.perto(Vector2(p.x, p.z)); var q := int(v.y); if v.x > o.hw[q] + Obra.CALC - .45: continue
+					var h := p.y - o.yt[q]; if h < .24 or h > (4.2 if v.x < o.hw[q] else 3.3) or o.aberta and (q < 2 or q > o.n - 3): continue
+					ruim += 1; if not vi.has(q / 4) and vi.size() < 8: vi[q / 4] = "%d m (lado %.1f de %.1f, altura %.1f)" % [q * 2, o.lado(Vector2(p.x, p.z), q), o.hw[q], h]
+	tot[0] += sobe; tot[1] += emb; tot[2] += 1
+	print("   viadutos: %d vizinhos, %d ao longe; %d m da pista em cima (até %.1f m do chão), %d m embaixo (vão livre %.1f m)%s" % [o.altas.size(), o.altas_longe.size(), sobe, mais, emb, folga, "   NO CAMINHO: %d pontos %s" % [ruim, vi.values()] if ruim else ""])
+	if ruim: falhas.append("%s: %d pontos de viaduto no caminho" % [nm, ruim])
 ## O que tem de ser verdade em toda rua erguida.
 func _confere(o: Obra, nm: String) -> void:
 	var ruim := []; var dentro := 0; var solto := 0; var nan := 0; var avesso := 0
@@ -98,7 +133,7 @@ func _confere(o: Obra, nm: String) -> void:
 				var p := k.p[i].lerp(k.p[(i + 1) % k.p.size()], f); var q := o.perto(p); if q.x < o.hw[int(q.y)] + .6 and not alem.call(p, int(q.y)): dentro += 1; if dentro < 6: print("   casa a %.1f m do eixo, meia largura %.1f, aos %d m de %d, tipo %d, ponto %s" % [q.x, o.hw[int(q.y)], int(q.y) * 2, o.n * 2, k.tipo, p])
 	for e: Array in o.inst + o.publico.map(func(x): return ["gente", x[0], x[2], x[1]]):
 		var q := o.perto(Vector2(e[1], e[2])); var i := int(q.y)
-		if q.x < o.hw[i] + .35 and not alem.call(Vector2(e[1], e[2]), i): solto += 1
+		if q.x < o.hw[i] + .35 and absf(float(e[3]) - o.yt[i]) < 4.0 and not alem.call(Vector2(e[1], e[2]), i): solto += 1; print("   na pista: ", e[0], " aos ", i * 2, " m, ", snappedf(float(e[3]) - o.yt[i], .1), " m acima")      # no viaduto que passa por cima há postes, e isso é certo
 		if not is_finite(e[3]): nan += 1
 	if dentro: ruim.append("%d pontos de casa dentro da pista" % dentro)
 	if solto: ruim.append("%d coisas ou pessoas dentro da pista" % solto)

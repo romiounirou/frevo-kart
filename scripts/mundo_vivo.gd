@@ -117,7 +117,12 @@ func _recebe(r: PackedVector2Array, n: Dictionary) -> void:
 	n.rota = r; n.i = 0; n.espera = 1.5 if r.size() < 6 else 0.0; var k: Kart = n.k
 	if n.get("vira", false) and r.size() > 3: n.vira = false; var u := r[2] - r[0]; k.yaw = atan2(-u.x, -u.y); k.mov = k.yaw; k.reset_physics_interpolation()
 ## guia um kart pela sua rota; chamado no lugar da IA do circuito
-func pilota(k: Kart, dt: float) -> void:
+func pilota(k: Kart, dt: float) -> void: m.ry = k.global_position.y; _pilota(k, dt); m.ry = -INF
+## A altura da pista ao longo de um caminho, seguida ponto a ponto a partir de quem está nele: só assim se sabe se ele vai por cima ou por baixo do viaduto.
+func _altura_em(r: PackedVector2Array, ate: int, y: float) -> float:
+	for j in mini(ate + 1, r.size()): m.ry = y; y = m.chao(r[j].x, r[j].y)
+	m.ry = -INF; return y
+func _pilota(k: Kart, dt: float) -> void:
 	var n := _de(k); k.e_ac = 0.0; k.e_fr = 0.0; k.e_vi = 0.0; k.e_de = false
 	if n.is_empty() or segura: return
 	var r: PackedVector2Array = n.rota; n.espera = maxf(0.0, n.espera - dt); var corre: bool = not racha.is_empty() and racha.k == k
@@ -143,7 +148,7 @@ func pilota(k: Kart, dt: float) -> void:
 	if n.i > n.get("ult", -1) or n.i < n.ult - 30: n.ult = n.i; n.sem = 0.0
 	else: n.sem += dt
 	if n.total > 5.0 or n.sem > 6.0:      # enroscou de vez, parado ou indo e vindo no mesmo lugar: volta ao meio da rua um pouco adiante
-		n.total = 0.0; n.sem = 0.0; n.preso = 0.0; var j := mini(mi + 3, r.size() - 2); var v := r[j + 1] - r[j]; m.poe(k, Vector3(r[j].x, 0, r[j].y), atan2(-v.x, -v.y))
+		n.total = 0.0; n.sem = 0.0; n.preso = 0.0; var j := mini(mi + 3, r.size() - 2); var v := r[j + 1] - r[j]; m.poe(k, Vector3(r[j].x, k.global_position.y, r[j].y), atan2(-v.x, -v.y))
 ## Por onde passar entre carros e karts: a quantos metros da linha, para a direita, e com que velocidade. Conta onde cada um está em relação à linha, e não a quem dirige: numa ultrapassagem só volta para a faixa depois de passar.
 func _por_onde(k: Kart, atual: float, r: PackedVector2Array, mi: int, ali: Vector2, la: Vector2, o: Vector2) -> Array:
 	var f3 := k.frente(k.yaw); var fv := Vector2(f3.x, f3.z); var fl := Vector2(-fv.y, fv.x); var viz := []; var l := []; var longe := 8.0 + k.vel * .85
@@ -151,7 +156,7 @@ func _por_onde(k: Kart, atual: float, r: PackedVector2Array, mi: int, ali: Vecto
 	for x: Kart in c.karts: if x != k: l.append([x.global_position, .9, .72, x.frente(x.mov), x.vel])
 	for t in l:
 		var w := Vector2(t[0].x, t[0].z) - o; var na := w.dot(fv); var vem: bool = Vector2(t[3].x, t[3].z).dot(fv) < -.3
-		if na < -t[1] - 1.5 or na > longe + t[1] + (12.0 if vem else 0.0) or absf(w.dot(fl)) > 8.0: continue
+		if absf(t[0].y - k.global_position.y) > 2.0 + absf(na) * .14 or na < -t[1] - 1.5 or na > longe + t[1] + (12.0 if vem else 0.0) or absf(w.dot(fl)) > 8.0: continue
 		var j := clampi(mi + int(na * .5), 1, r.size() - 2); var md := INF; for q in range(maxi(1, j - 3), mini(r.size() - 1, j + 4)): var d := r[q].distance_squared_to(o + w); if d < md: md = d; j = q
 		var u := (r[j + 1] - r[j - 1]).normalized(); viz.append([(o + w - r[j]).dot(Vector2(-u.y, u.x)), na, t[2] + 1.05, vem, t[4], t[1]])      # [lado, à frente, folga de que precisa, vem de encontro, velocidade, meio comprimento]
 	if viz.is_empty(): return [0.0, 99.0]
@@ -187,10 +192,10 @@ func _achou(r: PackedVector2Array) -> void:
 		if _tent < 12: _procura()
 		else: racha = {}; c.avisa(c.eu, "Agora não dá")
 		return
-	var i := 1      # larga num trecho reto da rua, com lugar para os dois lado a lado
-	while i < mini(30, r.size() - 60) and (m.dist(r[i].x, r[i].y) < 2.7 or m.tipo(r[i].x, r[i].y) != 0 or absf((r[i + 1] - r[i]).angle_to(r[i + 5] - r[i + 4])) > .2): i += 1
+	var i := 1; var y := _altura_em(r, 1, c.eu.global_position.y); m.ry = y      # larga num trecho reto da rua, com lugar para os dois lado a lado
+	while i < mini(30, r.size() - 60) and (m.dist(r[i].x, r[i].y) < 2.7 or m.tipo(r[i].x, r[i].y) != 0 or absf((r[i + 1] - r[i]).angle_to(r[i + 5] - r[i + 4])) > .2): i += 1; y = m.chao(r[i].x, r[i].y); m.ry = y
 	r = r.slice(i); var u := (r[2] - r[0]).normalized(); var la := Vector2(-u.y, u.x); var a := atan2(-u.x, -u.y); var L := minf(1.35, m.dist(r[0].x, r[0].y) - 1.0); var eu: Kart = c.eu; var k: Kart = racha.k
-	m.poe(eu, Vector3(r[0].x - la.x * L, 0, r[0].y - la.y * L), a); m.poe(k, Vector3(r[0].x + la.x * L, 0, r[0].y + la.y * L), a); var n := _de(k); n.rota = r; n.i = 0; n.desvio = 0.0; n.preso = 0.0; n.total = 0.0; n.pede = false
+	m.poe(eu, Vector3(r[0].x - la.x * L, y + .1, r[0].y - la.y * L), a); m.poe(k, Vector3(r[0].x + la.x * L, y + .1, r[0].y + la.y * L), a); var n := _de(k); n.rota = r; n.i = 0; n.desvio = 0.0; n.preso = 0.0; n.total = 0.0; n.pede = false
 	racha.rota = r; racha.fase = "conta"; racha.t = 5.7; racha.tot = Rotas.comp(r); racha.meu = 0; var fim := r[-1]; racha.alvo = Vector3(fim.x, m.base, fim.y); segura = true; _ncont = 9; m._poe_farol(m._farol, racha.alvo); for f in m._coleta: f.visible = false
 	gps = r; _gps_i = 0; _gps_alvo = racha.alvo; Som.toca("sineta", 1.0, -4.0); Som.narra("racha", 2); c.hud.marco("Racha com %s" % Jogo.PILOTOS[k.id][0], "Chegada: %s. Vale qualquer caminho; a linha dourada mostra um." % m._acha_rua(fim, 40.0))
 func _falta_dele() -> float: return (racha.rota.size() - 1 - _de(racha.k).i) * Rotas.CEL

@@ -58,6 +58,8 @@ func _abre() -> bool:
 	meta = j; _base = 8 + n; f.close()
 	nos = secao("nos").to_vector2_array(); vert = secao("vertices").to_vector2_array(); ini = secao("trecho_ini").to_int32_array(); de = secao("trecho_a").to_int32_array(); para = secao("trecho_b").to_int32_array()
 	nome_de = secao("trecho_nome").to_int32_array(); bairro_de = secao("trecho_bairro"); classe = secao("trecho_classe"); marca = secao("trecho_marca"); procura = secao("procura").to_int32_array()
+	var at := secao("alto_t").to_int32_array(); _vi = secao("alto_ini").to_int32_array(); _vu = secao("alto_u"); _va = secao("alto_h"); _vl = secao("alto_w"); for i in at.size(): _alto[at[i]] = i
+	for i in secao("alto_fora").to_int32_array(): tocos[i] = true
 	var t = JSON.parse_string(secao("textos").get_string_from_utf8()); nomes = t.nomes; bairros = t.bairros; chaves = t.chaves; rotulos = JSON.parse_string(secao("rotulos").get_string_from_utf8())
 	for i in nomes.size(): nomes[i] = _nome(nomes[i])
 	var q := de.size(); comp.resize(q); var gr := PackedInt32Array(); gr.resize(nos.size() + 1); var todas := PackedInt32Array(); var aqui := PackedInt32Array(); todas.resize(bairros.size()); aqui.resize(bairros.size())
@@ -117,15 +119,48 @@ func trechos_em(r: Rect2) -> PackedInt32Array:
 ## A rua mais perto de um ponto: [trecho, distância, ponto na rua], ou vazio.
 func perto(p: Vector2, raio: float, so_corre := true) -> Array: return _perto(p, raio, CORRE if so_corre else 255, DENTRO if so_corre else 0, {})
 ## No mundo aberto vale toda rua em que se dirige, dos dois lados do limite das cidades, menos as de fora: as pistas de serviço que um monumento cobre (Acervo.tapadas).
-func de_kart(p: Vector2, raio: float, fora := {}) -> Array: return _perto(p, raio, CORRE, 0, fora)
-func _perto(p: Vector2, raio: float, ate: int, tem: int, fora: Dictionary) -> Array:
-	var m := raio; var r := []
+## nivel: a quantos metros do chão está quem pergunta. Com ele, quem passa embaixo de um viaduto não fica na rua de cima, nem o contrário.
+func de_kart(p: Vector2, raio: float, fora := {}, nivel := NAN) -> Array: return _perto(p, raio, CORRE, 0, fora, nivel)
+func _perto(p: Vector2, raio: float, ate: int, tem: int, fora: Dictionary, nivel := NAN) -> Array:
+	var m := INF; var r := []; var com := not is_nan(nivel)
 	for i in trechos_em(Rect2(p - Vector2.ONE * raio, Vector2.ONE * raio * 2.0)):
 		if classe[i] >= ate or marca[i] & tem != tem or fora.has(i): continue
+		var s := 0.0; var sobe_ := com and _alto.has(i); var pena := maxf(0.0, nivel - 1.2) * 12.0 if com else 0.0
 		for k in range(ini[i], ini[i + 1] - 1):
-			var q := Geometry2D.get_closest_point_to_segment(p, vert[k], vert[k + 1]); var d := q.distance_to(p)
-			if d < m: m = d; r = [i, d, q]
+			var q := Geometry2D.get_closest_point_to_segment(p, vert[k], vert[k + 1]); var d := q.distance_to(p); if sobe_: s += vert[k].distance_to(vert[k + 1])
+			if d >= raio: continue
+			if sobe_: pena = maxf(0.0, absf(altura_de(i, (s - q.distance_to(vert[k + 1])) / maxf(comp[i], .01)) - nivel) - 1.2) * 12.0
+			if d + pena < m: m = d + pena; r = [i, d, q]
 	return r
+
+# ---------------------------------------------------------------- viadutos: a altura do que sai do chão (tools/14_cidade.py, função viadutos)
+var _alto := {}; var _vi := PackedInt32Array(); var _vu: PackedByteArray; var _va: PackedByteArray; var _vl: PackedByteArray
+## Tocos que o mapa pendura num viaduto e que não têm como descer: não existem no jogo.
+var tocos := {}
+## Este trecho sai do chão, ou anda apertado ao lado de um que sai?
+func sobe(t: int) -> bool: return _alto.has(t)
+func que_sobem() -> Array: return _alto.keys()
+## O perfil de um trecho: [onde, de 0 a 1; altura acima do chão, em metros; meia largura, 0 se é a da classe; 1 onde o mapa diz que é ponte]. Vazio: a rua vai toda no chão.
+func perfil(t: int) -> Array:
+	var k: int = _alto.get(t, -1); if k < 0: return []
+	var u := PackedFloat32Array(); var a := PackedFloat32Array(); var w := PackedFloat32Array(); var e := PackedByteArray()
+	for i in range(_vi[k], _vi[k + 1]): var h := _va.decode_u16(i * 2); u.append(_vu.decode_u16(i * 2) / 65535.0); a.append((h & 32767) * .01); w.append(_vl[i] * .1); e.append(h >> 15)
+	return [u, a, w, e]
+## A quantos metros do chão passa um ponto do trecho; u: de 0, no começo dele, a 1.
+func altura_de(t: int, u: float) -> float:
+	var k: int = _alto.get(t, -1); if k < 0: return 0.0
+	var a := _vi[k]; var b := _vi[k + 1] - 1; var x := clampf(u, 0.0, 1.0) * 65535.0
+	while a < b - 1 and _vu.decode_u16(a * 2 + 2) < x: a += 1
+	var u0 := _vu.decode_u16(a * 2); var u1 := _vu.decode_u16(a * 2 + 2); return lerpf(_va.decode_u16(a * 2) & 32767, _va.decode_u16(a * 2 + 2) & 32767, clampf((x - u0) / maxf(u1 - u0, 1.0), 0.0, 1.0)) * .01
+## O mesmo, no ponto da rua mais perto de p.
+func altura_em(t: int, p: Vector2) -> float:
+	if not _alto.has(t): return 0.0
+	var m := INF; var s := 0.0; var o := 0.0
+	for k in range(ini[t], ini[t + 1] - 1):
+		var q := Geometry2D.get_closest_point_to_segment(p, vert[k], vert[k + 1]); var d := q.distance_squared_to(p)
+		if d < m: m = d; o = s + vert[k].distance_to(q)
+		s += vert[k].distance_to(vert[k + 1])
+	return altura_de(t, o / maxf(comp[t], .01))
 ## Sem acento, sem maiúscula e sem sinal: "Av. Boa Viagem" e "av boa viagem" ficam iguais.
 const TROCA := {"á": "a", "à": "a", "â": "a", "ã": "a", "ä": "a", "é": "e", "ê": "e", "è": "e", "í": "i", "ì": "i", "ó": "o", "ô": "o", "õ": "o", "ò": "o", "ú": "u", "ü": "u", "ù": "u", "ç": "c", "ñ": "n"}
 const ABREVIA := {"av": "avenida", "r": "rua", "tv": "travessa", "trav": "travessa", "dr": "doutor", "dra": "doutora", "prof": "professor", "profa": "professora", "gov": "governador", "pca": "praca", "pc": "praca", "eng": "engenheiro", "cel": "coronel", "gal": "general", "cap": "capitao", "des": "desembargador", "pres": "presidente", "sen": "senador", "pe": "padre", "sta": "santa", "sto": "santo", "est": "estrada", "cons": "conselheiro", "alm": "almirante", "mal": "marechal", "ten": "tenente", "dep": "deputado", "mons": "monsenhor"}

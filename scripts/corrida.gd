@@ -582,7 +582,9 @@ func nasce_arma(a: Dictionary) -> void:
 	_poe_arma(a, 0.0); no.reset_physics_interpolation()
 func _poe_arma(a: Dictionary, _dt: float) -> void:
 	var no: Node3D = a.no; var e: Vector3 = no.scale; var p := pista.base_em(a.s, a.lat)
-	if pista.mundo: p = Transform3D(Basis(Vector3.UP, a.yaw), Vector3(a.p.x, pista.mundo.chao(a.p.x, a.p.z), a.p.z))      # longe do circuito vale a rua onde a coisa está
+	if pista.mundo:      # longe do circuito vale a rua onde a coisa está, no andar em que ela foi jogada
+		pista.mundo.ry = a.p.y + .6; var h := pista.mundo.chao(a.p.x, a.p.z); pista.mundo.ry = -INF; if absf(h - a.p.y) < 2.5: a.p.y = h
+		p = Transform3D(Basis(Vector3.UP, a.yaw), Vector3(a.p.x, h, a.p.z))
 	match a.tipo:
 		"coco", "manga": no.global_position = Vector3(a.p.x, p.origin.y + .05, a.p.z); no.rotation = Vector3(-a.t * 16.0, a.yaw, 0)
 		"moeda": no.global_position = Vector3(a.p.x, p.origin.y + .55 + absf(sin(a.t * 7.0)) * .5, a.p.z); no.rotation = Vector3(0, a.yaw + a.t * 13.0, 0)
@@ -591,14 +593,16 @@ func _poe_arma(a: Dictionary, _dt: float) -> void:
 		"tubarao": no.global_position = p.origin + Vector3.UP * (.15 + sin(a.t * 7.0) * .32); no.rotation = p.basis.get_euler() + Vector3(cos(a.t * 7.0) * .18, sin(a.t * 11.0) * .16, 0)
 	no.scale = e
 func _junto(k: Kart, a: Dictionary, r: float) -> bool:
-	if pista.mundo: return Vector2(k.global_position.x - a.p.x, k.global_position.z - a.p.z).length_squared() < r * r
+	if pista.mundo: return absf(k.global_position.y - a.p.y) < 2.6 and Vector2(k.global_position.x - a.p.x, k.global_position.z - a.p.z).length_squared() < r * r
 	return absf(dist_s(k.s, a.s)) < r and absf(k.lat - a.lat) < r
 ## Leva a arma adiante um passo; quem ela acerta é assunto de _armas.
 func _anda_arma(a: Dictionary, dt: float) -> void:
 	var tp: String = a.tipo
 	if pista.mundo and not tp in ["bolo", "tapioca"]:
 		a.p += Vector3(-sin(a.yaw), 0, -cos(a.yaw)) * a.v * dt
+		pista.mundo.ry = a.p.y
 		if pista.mundo.dist(a.p.x, a.p.z) < .3: var r := pista.mundo.grad(a.p.x, a.p.z); var dv := Vector3(-sin(a.yaw), 0, -cos(a.yaw)); a.p += r * .5; a.q += 1; if r != Vector3.ZERO and dv.dot(r) < 0.0: dv = dv.bounce(r); a.yaw = atan2(-dv.x, -dv.z)
+		pista.mundo.ry = -INF
 		if a.t > (7.0 if tp != "moeda" else 2.6) or a.q > (1 if tp in ["manga", "moeda"] else 4): a.vivo = false
 	elif tp in ["coco", "manga", "moeda"]:
 		a.p += Vector3(-sin(a.yaw), 0, -cos(a.yaw)) * a.v * dt; var q := pista.projeta(a.p, a.idx, 9); a.s = q.x; a.lat = q.y; a.idx = pista.ind(q.x); var lim := pista.limite(q.x, q.y) + .2

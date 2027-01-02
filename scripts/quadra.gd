@@ -26,13 +26,13 @@ func alt(x: float, z: float) -> float: return ac.alt(x, z)
 
 # ---------------------------------------------------------------- de perto
 func ergue() -> void:
-	_le(); _niveis(); _junta_casas(); _solo(); _margens(); _pontilhoes(); if _desiste: return
+	_le(); _niveis(); _junta_casas(); _solo(); _margens(); _pontilhoes(); _viadutos(); if _desiste: return
 	var d := _casario(); if _desiste: return
 	_beiradas(); _plantas(); _estaciona(); gente_varanda = d.varandas; _indice(); _enfeites(); _malhas(); _limpa(); pronto = true
 ## Depois de pronta, fica só o que o jogo consulta enquanto se dirige: as ruas, o tipo do chão e as alturas.
 func _limpa() -> void: _rb = {}; _cb = {}; _gb = {}; _ar = {}; _vd = {}; casas = []; minhas = []; C = PackedVector2Array(); D = C; NR = C; batem = []; redondos = []; pecas_inst = []; _alt = {}; _cel = {}
 
-var _sg := {}      # célula de 24 m -> pedaços de rua: [a, b, altura em a, em b, meia largura, calçada, rua]
+var _sg := {}      # célula de 24 m -> pedaços de rua: [a, b, altura em a, em b, meia largura, calçada, rua, modo (Acervo.Rua.modo)]
 func _le() -> void:
 	var g := R.grow(MARGEM); var l := Array(c.trechos_em(Rect2(g.position + O, g.size))); var hs := 0; var tot := 0; l.sort_custom(func(x, y): return c.classe[x] < c.classe[y] if c.classe[x] != c.classe[y] else x < y)
 	for t: int in l:
@@ -41,12 +41,15 @@ func _le() -> void:
 		ruas.append(r); var nm := c.nome_de[t]; var antiga := c.marca[t] & Cidade.OLINDA and c.bairro(t) in Quarteirao.HISTORICO
 		if r.cl < 10: tot += r.n; hs += r.n if antiga else 0
 		for i in r.n:
-			if r.cl >= 10 or not g.has_point(r.C[i]) or areas.size() and r.ponte[i] == 0 and feito(r.C[i]): continue
+			if r.cl >= 10 or r.ponte[i] > 1 or not g.has_point(r.C[i]) or areas.size() and r.ponte[i] == 0 and feito(r.C[i]): continue      # casa nenhuma olha para o viaduto
 			C.append(r.C[i]); D.append(r.D[i]); NR.append(r.NR[i]); hw.append(r.hw[i] + r.ca - CALC); yt.append(r.y[i]); arco.append(t * 2); nome.append(nm); nap.append(r.ponte[i])
-		for i in range(0, r.n - 1, 4):
-			var j := mini(i + 4, r.n - 1); var a := r.C[i]; var b := r.C[j]; if not g.grow(8.0).has_point(a) and not g.grow(8.0).has_point(b): continue
-			if areas.size() and r.ponte[i] == 0 and r.ponte[j] == 0 and feito(a) and feito(b): continue
-			_sg.get_or_add(Vector2i(((a + b) * .5 / SG).floor()), []).append([a, b, r.y[i], r.y[j], (r.hw[i] + r.hw[j]) * .5, r.ca, ruas.size() - 1, r.ponte[i] != 0 and r.ponte[j] != 0])
+		var i := 0
+		while i < r.n - 1:
+			var j := mini(i + 4, r.n - 1); var md := r.modo(i); if r.sobe: for x in range(i + 1, j): if r.modo(x) != md: j = x; break      # onde a rampa começa, o pedaço acaba
+			var a := r.C[i]; var b := r.C[j]; var q := i; i = j; if not g.grow(8.0).has_point(a) and not g.grow(8.0).has_point(b): continue
+			if areas.size() and r.ponte[q] == 0 and r.ponte[j] == 0 and feito(a) and feito(b): continue
+			if not r.sobe: md = int(r.ponte[q] != 0 and r.ponte[j] != 0)
+			_sg.get_or_add(Vector2i(((a + b) * .5 / SG).floor()), []).append([a, b, r.y[q], r.y[j], (r.hw[q] + r.hw[j]) * .5, r.ca, ruas.size() - 1, md])
 	if C.is_empty(): _empresta()
 	n = C.size(); hist = hs * 2 > tot; velho = hist; aberta = true; chaos = ac.chao_em(g)
 	for e: Array in chaos: if e[0] == "agua": aguas.append(e[1])
@@ -183,11 +186,11 @@ func _solo() -> void:
 		if e[0] == "agua": _poe(_gb, [e[1], "", Color.WHITE, 0.0, e[2]])
 		else: var q: Array = COMO[e[0]]; _poe(_gb, [e[1], q[0], Color(q[1]), q[2], e[2], e[0]])
 	_quintais(); _bloco(k); _marcas()
-## Os pedaços de uma rua que passam dentro de um retângulo: [[início, fim]...]. so: 0, só os que vão no chão; 1, só os que vão em cima de uma ponte.
+## Os pedaços de uma rua que passam dentro de um retângulo: [[início, fim]...]. so: só os que vão desse modo (0 no chão, 1 em ponte rente à água).
 func _dentro(ru: Acervo.Rua, g: Rect2, so := -1) -> Array:
 	var s := []; var a := -1
 	for i in ru.n - 1:
-		var v := (g.has_point(ru.C[i]) or g.has_point(ru.C[i + 1])) and not (areas.size() and ru.ponte[i] == 0 and ru.ponte[i + 1] == 0 and feito(ru.C[i]) and feito(ru.C[i + 1])); if so >= 0 and v: v = int(ru.ponte[i] != 0 and ru.ponte[i + 1] != 0) == so
+		var v := (g.has_point(ru.C[i]) or g.has_point(ru.C[i + 1])) and not (areas.size() and ru.ponte[i] == 0 and ru.ponte[i + 1] == 0 and feito(ru.C[i]) and feito(ru.C[i + 1])); if so >= 0 and v: v = ru.modo(i) == so
 		if v: a = i if a < 0 else a
 		elif a >= 0: s.append([a, i]); a = -1
 	if a >= 0: s.append([a, ru.n - 1])
@@ -231,14 +234,15 @@ func _margens() -> void:
 				m.quad("cais", Vector3(u.x, minf(nivel(hu), agua_em(u.x, u.y)) - 1.5, u.y), Vector3(v.x, minf(nivel(hv), agua_em(v.x, v.y)) - 1.5, v.y), Vector3(v.x, hv + .12, v.y), Vector3(u.x, hu + .12, u.y), Color.WHITE)
 	guarda(m)
 ## Ponte sobre a água: tabuleiro, calçadas, guarda-corpo, viga e pilares.
-var vaos := []      # [a, b, altura em a, em b, meia largura, calçada]
+var vaos := []      # [a, b, altura em a, em b, meia largura, calçada, modo, rumo, comprimento]
+func _vao(a: Vector2, b: Vector2, ya: float, yb: float, w: float, ca: float, md: int) -> void: var l := maxf(a.distance_to(b), .01); vaos.append([a, b, ya, yb, w, ca, md, (b - a) / l, l])
 func _pontilhoes() -> void:
 	var m := Molde.new(); var cl := Color("#d9d3c5")
 	for ru: Acervo.Rua in ruas:
 		m.no("ponte"); var ca := maxf(ru.ca, .3)
 		for i in ru.n - 1:
-			if ru.ponte[i] == 0 or ru.ponte[i + 1] == 0: continue
-			var A := ru.C[i]; var B := ru.C[i + 1]; if R.grow(4.0).has_point((A + B) * .5): vaos.append([A, B, ru.y[i], ru.y[i + 1], (ru.hw[i] + ru.hw[i + 1]) * .5, ca])
+			if ru.modo(i) != 1: continue
+			var A := ru.C[i]; var B := ru.C[i + 1]; if R.grow(4.0).has_point((A + B) * .5): _vao(A, B, ru.y[i], ru.y[i + 1], (ru.hw[i] + ru.hw[i + 1]) * .5, ca, 1)
 			if not R.has_point((A + B) * .5): continue
 			var ya := ru.y[i]; var yb := ru.y[i + 1]; var na := ru.NR[i]; var nb := ru.NR[i + 1]; var h0 := ru.hw[i]; var h1 := ru.hw[i + 1]
 			var P := func(s: float, lat0: float, lat1: float, dy: float, fim: bool) -> Vector3: var w: Vector2 = B + nb * s * lat1 if fim else A + na * s * lat0; return Vector3(w.x, (yb if fim else ya) + dy, w.y)
@@ -256,6 +260,49 @@ func _pontilhoes() -> void:
 			if i % 9 == 4 and ru.L > 30.0: m.caixa("concreto", Vector3(A.x, (ya - .75 - 1.6) * .5, A.y), Vector3(.9, ya - .75 + 1.6, (h0 + ca) * 1.5), cl, "xXzZ", atan2(-ru.D[i].y, ru.D[i].x))
 		if ru.cl in [10, 11, 15]: _ponta(m, ru, ca, cl, false); _ponta(m, ru, ca, cl, true)
 	guarda(m)
+## Viadutos e rampas (scripts/viaduto.gd): o desenho, a altura em que a roda pisa e o que segura o kart. Quem está em cima bate na mureta; quem está embaixo, no pilar e na parede da rampa.
+var sobe := false
+func _viadutos() -> void:
+	var m := Molde.new()
+	for ru: Acervo.Rua in ruas:
+		if not ru.sobe or ru.cl >= 10: continue
+		sobe = true; Viaduto.faz(self, m, ru, pecas_inst); Viaduto.pintura(self, m, ru)
+		for i in ru.n - 1:
+			var md := ru.modo(i); if md < 2: continue
+			var A := ru.C[i]; var B := ru.C[i + 1]; var me := (A + B) * .5; if not R.grow(4.0).has_point(me): continue
+			_vao(A, B, ru.y[i], ru.y[i + 1], (ru.hw[i] + ru.hw[i + 1]) * .5 + .1, 0.0, md); if not R.has_point(me): continue
+			var y := (ru.y[i] + ru.y[i + 1]) * .5; var alto := y - v_chao(me); var livre_ := false
+			for s: float in [-1.0, 1.0]:
+				if v_vizinha(ru, Viaduto._beira(ru, i, s), y): livre_ = true; continue
+				var a := A + ru.NR[i] * s * (ru.hw[i] + .12); var b := B + ru.NR[i + 1] * s * (ru.hw[i + 1] + .12); var de := y - 1.5 if md == 2 else y - alto * .5
+				batem.append([a, b, false, "mureta", de, y + 3.0]); if md == 3: batem.append([A + ru.NR[i] * s * (ru.hw[i] + Viaduto.MURETA), B + ru.NR[i + 1] * s * (ru.hw[i + 1] + Viaduto.MURETA), false, "rampa", -INF, de])
+			if md == 3 and alto > .9 and not livre_: var w0 := ru.NR[i] * (ru.hw[i] + .3); var w1 := ru.NR[i + 1] * (ru.hw[i + 1] + .3); _cheios.append([PackedVector2Array([A - w0, A + w0, B + w1, B - w1]), minf(ru.y[i], ru.y[i + 1])])
+	guarda(m)
+var _cheios := []      # o corpo das rampas: [contorno, altura de cima]
+func v_zero() -> Vector2: return R.position
+func v_perto(p: Vector2) -> bool: return R.grow(30.0).has_point(p)
+func v_dentro(p: Vector2) -> bool: return R.has_point(p)
+func v_chao(p: Vector2) -> float: return H(p.x, p.y) if hh.size() else alt(p.x, p.y)
+## O ponto cai no leito de outra rua que vai na mesma altura? Ali as duas se juntam e não há mureta.
+func v_vizinha(ru: Acervo.Rua, p: Vector2, y: float) -> bool:
+	var q := Vector2i((p / SG).floor())
+	for dx in range(-1, 2): for dz in range(-1, 2):
+		for e: Array in _sg.get(q + Vector2i(dx, dz), []):
+			if ruas[e[6]] == ru or ruas[e[6]].cl >= 10: continue
+			var w := Geometry2D.get_closest_point_to_segment(p, e[0], e[1]); if w.distance_to(p) >= e[4] + .1: continue
+			var dy := absf(lerpf(e[2], e[3], w.distance_to(e[0]) / maxf((e[0] as Vector2).distance_to(e[1]), .01)) - y); if dy < .36 or dy < 1.5 and _esquina_de(ru.t, ruas[e[6]].t, p): return true
+	return false
+## As duas ruas se encontram numa esquina perto deste ponto? Numa esquina em ladeira, a poucos metros dela as duas já estão em alturas um pouco diferentes.
+func _esquina_de(a: int, b: int, p: Vector2) -> bool:
+	for no: int in [c.de[a], c.para[a]]: if (no == c.de[b] or no == c.para[b]) and (c.nos[no] - ac.O).distance_to(p) < 17.0: return true
+	return false
+## Cabe uma coluna aqui, sem ficar no leito de nenhuma rua que passa embaixo?
+func v_livre(ru: Acervo.Rua, p: Vector2, raio: float, y: float) -> bool:
+	var q := Vector2i((p / SG).floor())
+	for dx in range(-1, 2): for dz in range(-1, 2):
+		for e: Array in _sg.get(q + Vector2i(dx, dz), []): if ruas[e[6]] != ru and ruas[e[6]].cl < 10 and minf(e[2], e[3]) < y - 1.0 and Geometry2D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p) < e[4] + raio: return false
+	return true
+func v_coluna(p: Vector2, raio: float, topo: float) -> void: redondos.append([p, raio, topo])
 ## Um pedaço de corrimão de ponta a ponta: na rampa, ele desce com ela em vez de fazer degrau. w e h: meia largura e meia altura.
 func _barra(m: Molde, a: Vector3, b: Vector3, w: float, h: float, cor: Color) -> void:
 	var e := Vector2(b.x - a.x, b.z - a.z).normalized(); var s := Vector3(-e.y, 0, e.x) * w; var u := Vector3(0, h, 0)
@@ -272,11 +319,18 @@ func _ponta(m: Molde, ru: Acervo.Rua, ca: float, cl: Color, fim: bool) -> void:
 	m.caixa("pedra", Vector3(mi.x, y + .92, mi.y), Vector3(l + .26, .14, .26), cl, "xXyYzZ", gi); m.caixa("pedra", Vector3(mi.x, y + .42, mi.y), Vector3(l, .10, .12), cl, "yYzZ", gi)
 	for g: Vector2 in [g0, mi, g1]: m.caixa("pedra", Vector3(g.x, y + .45, g.y), Vector3(.24, .92, .24), cl, "xXzZ", gi)
 	batem.append([g0, g1, false, "ponte"])
-## O ponto está no leito de outra rua? classes: só valem as abaixo desta.
+## O ponto está no leito de outra rua? classes: só valem as abaixo desta. O viaduto que passa por cima não conta.
 func _noutra(ru: Acervo.Rua, p: Vector2, classes := 99) -> bool:
 	var q := Vector2i((p / SG).floor())
 	for dx in range(-1, 2): for dz in range(-1, 2):
-		for e: Array in _sg.get(q + Vector2i(dx, dz), []): if ruas[e[6]] != ru and ruas[e[6]].cl < classes and Geometry2D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p) < e[4] + .1: return true
+		for e: Array in _sg.get(q + Vector2i(dx, dz), []): if e[7] != 2 and ruas[e[6]] != ru and ruas[e[6]].cl < classes and Geometry2D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p) < e[4] + .1: return true
+	return false
+## Embaixo ou dentro de um viaduto ou de uma rampa: ali não cabe poste, fio nem copa.
+func coberto(p: Vector2, folga := 0.0) -> bool:
+	if not sobe: return false
+	var q := Vector2i((p / SG).floor())
+	for dx in range(-1, 2): for dz in range(-1, 2):
+		for e: Array in _sg.get(q + Vector2i(dx, dz), []): if e[7] > 1 and Geometry2D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p) < e[4] + Viaduto.MURETA + folga: return true
 	return false
 
 ## Água parada em todo buraco do chão, menos no do bairro feito à mão, que traz o chão dele.
@@ -294,6 +348,7 @@ class Tira extends Obra:
 	func alt(x: float, z: float) -> float: return mae.alt(x, z)
 	func H(x: float, z: float) -> float: return mae.H(x, z)
 	func na_rua(p: Vector2, folga := 0.0) -> Array: return mae.na_rua(p, folga)
+	func coberto(p: Vector2, folga := 0.0) -> bool: return mae.coberto(p, folga)
 	func tipo_chao(p: Vector2) -> String: return mae.tipo_chao(p)
 	func perto(p: Vector2) -> Vector2:
 		var md := INF; var mi := 0
@@ -303,10 +358,10 @@ class Beira extends Quarteirao:
 	func _barreira(_i: int, _j: int, _s: float, _q: int, _m: Molde, _d: Dictionary, _rr: RandomNumberGenerator, _g: int) -> void: pass
 	func _laje_cheia(_k: Obra.Casa, _fr: Array, _y: float, _fa: Fachadas, _d: Dictionary) -> void: pass
 	## Na cidade aberta toda rua é caminho: muro nenhum atravessa o leito de outra.
-	func _ergue_muro(fa: Fachadas, a: Vector2, b: Vector2, ya: float, yb: float, h: float, c: Color, portao: int, jeito := 0, cg := Color("#2c3238")) -> void:
+	func _ergue_muro(fa: Fachadas, a: Vector2, b: Vector2, ya: float, yb: float, f: Fachadas.Feitio, portao := 0) -> void:
 		var q := maxi(1, ceili(a.distance_to(b) / 1.2)); var mae := (o as Tira).mae
 		for x in q + 1: var v := a.lerp(b, float(x) / q); if o.na_rua(v, .5).size() or mae.areas.size() and mae.feito(v): return      # nem entra no bairro feito à mão
-		super(fa, a, b, ya, yb, h, c, portao, jeito, cg)
+		super(fa, a, b, ya, yb, f, portao)
 const PASSEIO := 15      # a classe do calçadão colado numa avenida
 func _beiradas() -> void:
 	var m := Molde.new(); m.g1 = LADO; m.g2 = LADO
@@ -324,8 +379,10 @@ func _beiradas() -> void:
 			q._placas(); q._ladeiras(); q.fecha()
 			for x: Array in q.segs: batem.append([x[0], x[1], x[2] > 2.0, "muro"])
 			for x: Array in t.inst:
-				if areas.size() and feito(Vector2(x[1], x[2])): continue
-				pecas_inst.append(x); if String(x[0]).begins_with("poste"): redondos.append([Vector2(x[1], x[2]), .16])
+				if areas.size() and feito(Vector2(x[1], x[2])) or coberto(Vector2(x[1], x[2]), .5): continue
+				pecas_inst.append(x); var nm := String(x[0]); var px := Vector2(x[1], x[2])
+				if nm.begins_with("poste"): redondos.append([px, .16])
+				elif nm.begins_with("carro"): parados.append([px, -Vector2(sin(x[5]), cos(x[5])), 2.05, .88])      # os do estacionamento também são sólidos
 			nomes_rua.append_array(t.placas); for mo in t.prontos: m.soma(mo)
 			for s: float in [-1.0, 1.0]:      # por onde a gente passa
 				var l := PackedVector2Array(); var yy := PackedFloat32Array(); for i in t.n: l.append(t.borda(i, s * (t.hw[i] + CALC - ru.ca * .5))); yy.append(t.yt[i] + .10)
@@ -372,8 +429,9 @@ func _estaciona() -> void:
 			if ru.hw[i] - maxf(ru.faixa(i - 1), ru.faixa(i + 1)) < 2.95: continue      # a rua está mudando de largura: o carro ficaria na faixa de quem passa
 			var p := ru.C[i] + ru.NR[i] * s * (ru.hw[i] - 1.0); var d := ru.D[i] * s * -1.0; if not livre(p, 1.1) or parados.any(func(x): return x[0].distance_to(p) < 5.2) or _esquina(ru, p) or _na_faixa(ru, i, p, d): continue
 			parados.append([p, d, 2.05, .88]); pecas_inst.append(["carro_%d" % qual, p.x, p.y, H(p.x, p.y) + .02, 1.0, atan2(-d.x, -d.y)])
-## Um carro parado aqui encosta na linha de quem passa? Acontece no lado de dentro de uma curva fechada.
+## Um carro parado aqui encosta na linha de quem passa? Acontece no lado de dentro de uma curva fechada, e onde a mesma rua volta por perto.
 func _na_faixa(ru: Acervo.Rua, i: int, p: Vector2, d: Vector2) -> bool:
+	for j in range(0, ru.n, 2): if absi(j - i) > 6 and ru.C[j].distance_to(p) < ru.hw[j] + 1.4: return true
 	for j in range(maxi(0, i - 6), mini(ru.n, i + 7)):
 		for lat: float in [0.0, ru.faixa(j), -ru.faixa(j)]:
 			var v := ru.C[j] + ru.NR[j] * lat - p; if Vector2(maxf(0.0, absf(v.dot(d)) - 2.05), maxf(0.0, absf(v.cross(d)) - .88)).length() < 1.05: return true
@@ -382,29 +440,33 @@ func _na_faixa(ru: Acervo.Rua, i: int, p: Vector2, d: Vector2) -> bool:
 func _esquina(ru: Acervo.Rua, p: Vector2) -> bool:
 	var q := Vector2i((p / SG).floor())
 	for dx in range(-1, 2): for dz in range(-1, 2):
-		for e: Array in _sg.get(q + Vector2i(dx, dz), []): if ruas[e[6]] != ru and Geometry2D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p) < e[4] + 3.4: return true
+		for e: Array in _sg.get(q + Vector2i(dx, dz), []): if e[7] != 2 and ruas[e[6]] != ru and Geometry2D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p) < e[4] + 3.4: return true
 	return false
 
 # ---------------------------------------------------------------- o que o jogo pergunta enquanto se dirige
 const CB := 8.0; const FOLGA := 3.0
 var bw := {}      # célula de 8 m -> paredes que passam a menos de três metros dela: [a, b, alta]
-var bc := {}      # célula de 8 m -> o que é fechado e toca nela: [contorno, caixa, tapa a vista]
-var br := {}      # célula de 8 m -> postes e troncos por perto: [centro, raio]
+var bc := {}      # célula de 8 m -> o que é fechado e toca nela: [contorno, caixa, tapa a vista, altura de cima]
+var br := {}      # célula de 8 m -> postes, troncos e pilares por perto: [centro, raio, altura de cima (só os pilares)]
+var bt := {}      # célula de 8 m -> os vãos de ponte e de viaduto que passam nela
 func _indice() -> void:
 	for e: Array in parados:      # carro parado bate como uma parede baixa
 		var o: Vector2 = e[0]; var f: Vector2 = e[1] * e[2]; var l: Vector2 = Vector2(-e[1].y, e[1].x) * e[3]; var p := PackedVector2Array([o - f - l, o + f - l, o + f + l, o - f + l]); _fechado(p, false)
 		for i in 4: batem.append([p[i], p[(i + 1) % 4], false, "carro"])
 	for e: Array in batem: _parede(e)
+	for e: Array in _cheios: _fechado(e[0], true, false, e[1])
+	for e: Array in vaos:
+		var r := _celulas(Rect2(e[0], Vector2.ZERO).expand(e[1]).grow(float(e[4]) + float(e[5])), false); for x in range(r.position.x, r.end.x): for z in range(r.position.y, r.end.y): bt.get_or_add(Vector2i(x, z), []).append(e)
 	for o in casas:      # casa e monumento param o kart em toda quadra em que tocam, cada uma com as suas células: um prédio enorme já é sólido antes de chegar a quadra do meio dele
 		if not caixa(o.p).grow(FOLGA).intersects(R): continue
-		_fechado(o.p, true, true); var q := "marco" if o.tipo == 9 else "casa"
+		_fechado(o.p, true, true, v_chao(o.c) + o.h); var q := "marco" if o.tipo == 9 else "casa"
 		for i in o.p.size(): _parede([o.p[i], o.p[(i + 1) % o.p.size()], true, q], true)
 	for e: Array in redondos:
 		var r := Rect2(e[0], Vector2.ZERO).grow(FOLGA)
 		for x in range(floori(r.position.x / CB), floori(r.end.x / CB) + 1): for z in range(floori(r.position.y / CB), floori(r.end.y / CB) + 1): br.get_or_add(Vector2i(x, z), []).append(e)
 ## Tudo o que uma quadra usa. Fica lido e pronto antes de a cidade aparecer: o primeiro coqueiro ou a primeira rua de paralelepípedo não seguram a tela. O teste quadras confere que não falta nenhum.
 const MATERIAIS := ["agua", "areia", "asfalto_rua", "cais", "calcada", "chao_longe", "cimento", "cobogo", "concreto", "emissivo_letra", "esq_escura", "esquadria", "fachada", "ferro", "gradil", "grama", "laje", "laje_longe", "lama", "madeira", "metal", "metal_velho", "moldura", "paralelo", "parede", "parede_nova", "pedra", "plastico", "reboco", "tecido", "telha", "telha_longe", "tinta", "vidro_escuro", "vidro_simples"]
-const PECAS := ["arvore", "carro_0", "carro_1", "carro_2", "carro_3", "carro_4", "carro_5", "castanhola", "coqueiro", "coqueiro_b", "coqueiro_c", "ficus", "flamboyant", "imperial", "mangueira", "poste", "poste_colonial", "poste_duplo", "poste_ponte"]
+const PECAS := ["arbusto_0", "arbusto_1", "arbusto_2", "arvore", "capim_0", "capim_1", "carro_0", "carro_1", "carro_2", "carro_3", "carro_4", "carro_5", "castanhola", "coqueiro", "coqueiro_b", "coqueiro_c", "ficus", "flamboyant", "imperial", "mangueira", "poste", "poste_colonial", "poste_duplo", "poste_ponte"]
 ## As células de 8 m que um retângulo toca. minhas_: só as desta quadra.
 const QC := int(LADO / CB)
 func _celulas(r: Rect2, minhas_: bool) -> Rect2i:
@@ -415,8 +477,8 @@ func _parede(e: Array, minhas_ := false) -> void:
 	for x in range(r.position.x, r.end.x): for z in range(r.position.y, r.end.y):
 		if longa: var w := Vector2(x + .5, z + .5) * CB; if Geometry2D.get_closest_point_to_segment(w, a, b).distance_to(w) > FOLGA + 5.7: continue
 		bw.get_or_add(Vector2i(x, z), []).append(e)
-func _fechado(p: PackedVector2Array, alta := true, minhas_ := false) -> void:
-	var cx := caixa(p); var e := [p, cx, alta]; var r := _celulas(cx, minhas_)
+func _fechado(p: PackedVector2Array, alta := true, minhas_ := false, topo := INF) -> void:
+	var cx := caixa(p); var e := [p, cx, alta, topo]; var r := _celulas(cx, minhas_)
 	for x in range(r.position.x, r.end.x): for z in range(r.position.y, r.end.y): bc.get_or_add(Vector2i(x, z), []).append(e)
 ## O tipo do chão (0 rua, 1 calçada, 2 mato, 3 praça, 4 quintal, 5 água), descoberto só nos pontos por onde alguém passa e guardado de meio em meio metro.
 const TP := int(LADO * 2.0); const ALTO := [0.0, .10, .045, .07, .03, 0.0]
@@ -430,21 +492,41 @@ func _tipo(p: Vector2) -> int:
 	var q := Vector2i((p / SG).floor()); var r := 9
 	for dx in range(-1, 2): for dz in range(-1, 2):
 		for e: Array in _sg.get(q + Vector2i(dx, dz), []):
+			if e[7] > 1: continue      # o que está embaixo do viaduto é o chão de verdade
 			var d: float = Geometry2D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p) - e[4]
 			if d < 0.0: return 0
 			if d < e[5]: r = 1
 	if r == 1: return 1
 	for e: Array in chaos: if e[2].has_point(p) and Geometry2D.is_point_in_polygon(p, e[1]): return 5 if e[0] == "agua" else 3 if e[0] == "praca" else 2
 	return 4
-## A altura em que a roda pisa. Em cima de uma ponte, a do tabuleiro.
-func piso(x: float, z: float) -> float:
-	if vaos.size(): var y := _tabuleiro(Vector2(x, z)); if y > -90.0: return y
+## A altura em que a roda pisa. Em cima de uma ponte, a do tabuleiro. ry: a altura de quem pergunta, para saber em que andar ele está; sem ela, vale o andar de baixo.
+func piso(x: float, z: float, ry := -INF) -> float:
+	if vaos.size(): var y := _tabuleiro(Vector2(x, z), ry); if y > -90.0: return y
 	return H(x, z) + ALTO[tipo_em(x, z)]
-func _tabuleiro(p: Vector2) -> float:
-	for e: Array in vaos:
-		var w := Geometry2D.get_closest_point_to_segment(p, e[0], e[1]); var d := p.distance_to(w); if d > e[4] + e[5]: continue
-		return lerpf(e[2], e[3], e[0].distance_to(w) / maxf(e[0].distance_to(e[1]), .01)) + (.10 if d > e[4] else 0.0)
-	return -99.0
+## O tabuleiro em que se pisa neste ponto, ou -99. A ponte rente à água e a rampa valem sempre, porque embaixo delas não se passa; o viaduto, só para quem já está à altura dele.
+const PASSO_ALTO := 1.2
+func _tabuleiro(p: Vector2, ry := -INF) -> float: return _leito(p, ry).x
+## A altura e o modo do tabuleiro. Um pedaço responde pelo que está ao lado dele; além da ponta, só se nenhum outro cobrir o ponto (a beira de fora de uma curva): senão, na ladeira, valeria a altura de alguns metros adiante.
+func _leito(p: Vector2, ry: float) -> Vector2:
+	var l = bt.get(Vector2i((p / CB).floor())); if l == null: return Vector2(-99, 0)
+	var r := Vector2(-99, 0); var s := r
+	for e: Array in l:
+		var v: Vector2 = p - e[0]; var u: Vector2 = e[7]; var t := v.dot(u); var c: float = e[8]; var f := clampf(t, 0.0, c); var d := (v - u * f).length(); if d > e[4] + e[5]: continue
+		var y := lerpf(e[2], e[3], f / c) + (.10 if d > e[4] else 0.0); if e[6] == 2 and y > ry + PASSO_ALTO: continue
+		if t > -.2 and t < c + .2:
+			if y > r.x: r = Vector2(y, e[6])
+		elif y > s.x: s = Vector2(y, e[6])
+	return r if r.x > -90.0 else s
+## A face de baixo do tabuleiro que passa por cima deste ponto, para quem está à altura ry.
+func teto(p: Vector2, ry: float) -> float:
+	var l = bt.get(Vector2i((p / CB).floor())); var r := INF; if l == null: return r
+	for e: Array in l:
+		if e[6] != 2: continue
+		var w := Geometry2D.get_closest_point_to_segment(p, e[0], e[1]); if p.distance_to(w) > e[4] + .35: continue
+		var y := lerpf(e[2], e[3], e[0].distance_to(w) / maxf(e[0].distance_to(e[1]), .01)); if y > ry + PASSO_ALTO: r = minf(r, y - Viaduto.GROSSO)
+	return r
+## Em que andar se está: 0 no chão, 1 em ponte rente à água, 2 em cima de um viaduto, 3 numa rampa.
+func andar(p: Vector2, ry := -INF) -> int: return int(_leito(p, ry).y)
 
 # ---------------------------------------------------------------- o que vai para a tela
 var malhas := []       # [nome, malha, materiais], com as medidas a partir do meio da quadra
@@ -494,7 +576,7 @@ func de_longe() -> void:
 		for g in Geometry2D.intersect_polygons(e[1], quadro): (ag if e[0] == "agua" else faz).append([g, caixa(g), "margem" if e[0] == "agua" else "areia" if e[0] == "areia" else "chao_longe"])
 	for ru: Acervo.Rua in ruas:
 		if ru.cl > 8: continue
-		for e: Array in _dentro(ru, R.grow(8.0)): for f: PackedVector2Array in _corredor(ru, e[0], e[1], .6): faz.push_front([f, caixa(f), "asfalto_rua"])
+		for e: Array in _dentro(ru, R.grow(8.0), 0): for f: PackedVector2Array in _corredor(ru, e[0], e[1], .6): faz.push_front([f, caixa(f), "asfalto_rua"])
 	for a in 2: for b in 2:
 		var x := R.position.x + a * T; var z := R.position.y + b * T; var rc := Rect2(x, z, T, T); var pl := [x, z, T, alt(x, z), alt(x + T, z), alt(x, z + T), alt(x + T, z + T)] + cantos_longe(x, z, T); var liv := [ret(rc)]
 		for e: Array in ag:
@@ -538,10 +620,11 @@ func _cais_longe(m: Molde, p: PackedVector2Array, rc: Rect2, pl: Array) -> void:
 func _pontes_longe(m: Molde) -> void:
 	var cl := Color("#d9d3c5")
 	for ru: Acervo.Rua in ruas:
+		if ru.sobe and ru.cl < 10: Viaduto.longe(self, m, ru)
 		var i := 0; var ca := maxf(ru.ca, .3)
 		while i < ru.n - 1:
-			var j := mini(i - i % 3 + 3, ru.n - 1); if ru.ponte[i] == 0 or ru.ponte[j] == 0: j = i + 1
-			var a := i; i = j; if ru.ponte[a] == 0 or ru.ponte[j] == 0 or not R.has_point((ru.C[a] + ru.C[j]) * .5): continue
+			var j := mini(i - i % 3 + 3, ru.n - 1); if ru.ponte[i] != 1 or ru.ponte[j] != 1: j = i + 1
+			var a := i; i = j; if ru.ponte[a] != 1 or ru.ponte[j] != 1 or not R.has_point((ru.C[a] + ru.C[j]) * .5): continue
 			var na := ru.NR[a] * (ru.hw[a] + ca); var nb := ru.NR[j] * (ru.hw[j] + ca); var ya := ru.y[a]; var yb := ru.y[j]; var A := ru.C[a]; var B := ru.C[j]
 			m.quad("asfalto_rua", Vector3(A.x - na.x, ya, A.y - na.y), Vector3(A.x + na.x, ya, A.y + na.y), Vector3(B.x + nb.x, yb, B.y + nb.y), Vector3(B.x - nb.x, yb, B.y - nb.y), Color.WHITE)
 			m.quad("concreto", Vector3(A.x + na.x, ya - .85, A.y + na.y), Vector3(B.x + nb.x, yb - .85, B.y + nb.y), Vector3(B.x + nb.x, yb + 1.0, B.y + nb.y), Vector3(A.x + na.x, ya + 1.0, A.y + na.y), cl)

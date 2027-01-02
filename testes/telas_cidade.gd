@@ -42,6 +42,9 @@ func _ready() -> void:
 	var z0 := m.mp.centro; var arr := [Vector2(400, 300), Vector2(700, 330), Vector2(1100, 340)]; for i in 3: await _mouse(m, arr[i], i == 0, i == 2)
 	ok(m.mp.centro != z0 and not m.mp._arr, "o mapa larga o mouse quando o botão sobe em cima do painel"); z0 = m.mp.centro; await _mouse(m, Vector2(500, 200), false, false); ok(m.mp.centro == z0, "e não anda mais sozinho")
 	m._aperta(1); await q(3); ok(w.destino == Vector3.INF, "tirar o destino"); m.fechou.emit(); await q(4)
+	# destino em cima de um viaduto: a altura vai junto
+	c.hud._abre_mapa(); await q(8); m = c.hud._mapao; await ate(func(): return m.mp.c != null); var vt: int = cid.que_sobem().filter(func(t: int) -> bool: return cid.corre(t) and w.vivo.rotas.liga(t) and cid.nome_de[t] and cid.comp[t] > 300.0 and cid.altura_em(t, cid.meio(t)) > 6.0)[0]; m._toca(cid.meio(vt)); var onde_v := "%s, %s" % [m.nome, m.onde]; m._aperta(1); await q(4)
+	var so: float = w.destino.y - w.ac.alt(w.destino.x, w.destino.z); ok(so > 4.0, "destino em cima do viaduto, a %.1f m do chão: %s" % [so, onde_v]); await ate(func(): return w.vivo.gps.size() > 0, 12.0); ok(w.vivo.gps.size() > 20, "a linha dourada chega lá: %d m" % int(Rotas.comp(w.vivo.gps))); w.marca(Vector3.INF); await q(4)
 	# viagem: só para estrela já visitada
 	c.hud._abre_mapa(); await q(8); m = c.hud._mapao; m.sel = "se"; var e: Dictionary = cid.marcos["se"]; m.ponto = Vector2(e.x, e.z); m.nome = e.nome; ok(m.botoes().size() == 2, "sem visita não há viagem"); Mundo.guardado("cidade").lugares[e.nome] = 1; ok(m.botoes().size() == 3, "com visita, há"); m.fechou.emit(); await q(4)
 	var ca: Array = v._carros.filter(func(k): return k.r != null); var fora := ca.filter(func(k): return w._qd(k.p.x, k.p.z) != null and w.dist(k.p.x, k.p.z) < .2).size(); ok(fora <= 1, "%d de %d carros encostados em parede" % [fora, ca.size()])

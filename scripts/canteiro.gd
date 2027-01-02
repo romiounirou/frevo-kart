@@ -118,13 +118,21 @@ const ALC := {"miudo": [90.0, 120.0, 170.0, 260.0, 45.0, 60.0, 90.0, 140.0], "me
 func alcances() -> void:
 	for k: Vector3i in _nos: _realca(_nos[k], k)
 	for e: Array in _pend: if e[2]: _realca(e[2], e[0])      # a que estava sendo pendurada nessa hora também
-func _realca(n: Node3D, k: Vector3i) -> void: for o in n.get_children(): if o is MeshInstance3D: o.visibility_range_end = 0.0; veste(o, k.z == 1)
+func _realca(n: Node3D, k: Vector3i) -> void:
+	for o in n.get_children():
+		if o is MeshInstance3D: o.visibility_range_end = 0.0; veste(o, k.z == 1)
+		elif o is MultiMeshInstance3D: _ate_onde(o)
+## Mato e moita são muitos e pequenos: cada qualidade os mostra até uma distância, contada do meio da quadra.
+const ALCP := {"capim": [110.0, 130.0, 160.0, 220.0, 85.0, 95.0, 110.0, 130.0], "arbusto": [130.0, 160.0, 220.0, 300.0, 90.0, 105.0, 125.0, 170.0]}
+func _ate_onde(o: MultiMeshInstance3D) -> void:
+	var nm := String(o.name).split("_")[0]; if not ALCP.has(nm): return
+	o.visibility_range_end = ALCP[nm][int(Jogo.cfg.qualidade) + (0 if Jogo.avancado() else 4)]; o.visibility_range_end_margin = 8.0; if nm == "capim" or not Jogo.avancado(): o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 ## Outra qualidade, outro raio: o que passou do novo limite sai já na próxima conta, e o que falta entra na fila.
 func raio(r: Vector2) -> void: rp = r.x; rl = r.y; _t = 0.0
 func _plantas(r: Node3D, nm: String, b: PackedFloat32Array) -> void:
 	var ma: Mesh = Visual.malha("obj_" + nm); if ma == null: return
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = ma; mm.instance_count = b.size() / 12; mm.buffer = b
-	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.name = nm; r.add_child(o)
+	var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.name = nm; _ate_onde(o); r.add_child(o)
 
 # ---------------------------------------------------------------- na tela de carga
 ## Ergue tudo o que se vê do ponto de partida antes de a cidade aparecer, com todos os núcleos. Roda fora da linha principal; diz quanto falta em andamento.
