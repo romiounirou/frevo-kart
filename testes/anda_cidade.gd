@@ -9,7 +9,7 @@ func _ready() -> void:
 	t0 = Time.get_ticks_msec(); Jogo.aberta = CidadeAberta.comeca({"lugar": Jogo.lugar}); while not Jogo.aberta.pronto and Jogo.aberta.erro == "": await get_tree().process_frame
 	Jogo.aberta.espera(); print("quadras de partida em ", Time.get_ticks_msec() - t0, " ms, ", Jogo.aberta.ob._feitas.size(), " quadras"); if Jogo.aberta.erro != "": print("ERRO ", Jogo.aberta.erro); get_tree().quit(1); return
 	t0 = Time.get_ticks_msec(); c = load("res://cenas/corrida.tscn").instantiate(); add_child(c); w = c.pista.mundo; print("cena em ", Time.get_ticks_msec() - t0, " ms"); c._tc = .05
-	c.eu.evento.connect(func(_q, tp): bat[tp] = bat.get(tp, 0) + 1; if tp == "parede": var o: Vector3 = c.eu.global_position; var h := "%s (%d,%d)" % [w.rua, roundi(o.x / 8.0) * 8, roundi(o.z / 8.0) * 8]; muros[h] = muros.get(h, 0) + 1; if Jogo.args.has("quem"): _quem(o); if Jogo.args.has("retrato") and _rt.distance_to(Vector2(o.x, o.z)) > 45.0: _rt = Vector2(o.x, o.z); _retrato(Vector2(o.x, o.z))); n = {"k": c.eu, "rota": PackedVector2Array(), "i": 0, "preso": 0.0, "espera": 99999.0, "desvio": 0.0, "pede": true, "total": 0.0}; w.vivo.gente.append(n); c.eu.auto = true
+	c.eu.evento.connect(_evento); n = {"k": c.eu, "rota": PackedVector2Array(), "i": 0, "preso": 0.0, "espera": 99999.0, "desvio": 0.0, "pede": true, "total": 0.0}; w.vivo.gente.append(n); c.eu.auto = true
 	while not w.vivo.rotas.pronto: await get_tree().process_frame
 	var fim := _lugar(String(Jogo.args.get("ate", "avenida caxanga"))) - w.O; t0 = Time.get_ticks_msec(); w.vivo.rotas.exata = true; w.vivo.rotas.pede(c.eu.global_position, Vector3(fim.x, 0, fim.y), func(r): n.rota = r; n.i = 0; print("caminho de ", int(Rotas.comp(r)), " m em ", Time.get_ticks_msec() - t0, " ms"), c.eu.frente(c.eu.yaw))
 	_o = c.eu.global_position; _y = _o.y; t0 = Time.get_ticks_msec(); _t0u = Time.get_ticks_usec(); w.ob.pior = 0.0; w.ob.ms_aqui = 0.0; w.ob.pior_pede = 0.0; print("na partida, o quadro mais longo levou ", snappedf(Canteiro.pior_quadro, .1), " ms"); Canteiro.pior_quadro = 0.0
@@ -28,11 +28,24 @@ func _process(dt: float) -> void:
 	if quadros / 60.0 > alvo or n.i >= n.rota.size() - 5 or Time.get_ticks_msec() - t0 > int(Jogo.args.get("lim", "60")) * 1000:
 		var s := quadros / 60.0; print("andou ", int(metros), " m em ", snappedf(s, .1), " s de jogo, ", snappedf(metros / s, .1), " m/s; faltam ", int((n.rota.size() - n.i) * 2), " m"); print("  eventos ", bat, "  bairros ", bairros.keys(), "  muros ", muros); print("  quadras erguidas ", w.ob.erguidas, ", ", w.ob.ms_fora, " ms fora da linha principal; aqui ", snappedf(w.ob.ms_aqui / quadros, .01), " ms por quadro, pior ", snappedf(w.ob.pior, .1), "; perto ", w.ob.vivas.size(), " na tela ", w.ob._nos.size(), " na fila ", w.ob.falta())
 		_pesa(); print("  pior quadro de montagem ", snappedf(Canteiro.pior_quadro, .1), " ms, pior lista ", snappedf(w.ob.pior_pede, .1), " ms; memória a cada 20 s: ", peso); print("  degraus ", saltos.size(), " ", saltos.slice(0, 12)); if peso.size() > 4: ok(peso[-1] < peso[1] * 1.35 + 60, "a memória não cresce com o passeio (%d MB aos 40 s, %d no fim)" % [peso[1], peso[-1]])
-		ok(fila == 0, "a rua está sempre pronta 60 m à frente (%d quadros sem)" % fila); ok(saltos.size() < 3, "sem degrau na rua"); ok(int(bat.get("parede", 0)) < 2 + metros / 200.0, "poucas batidas (%d)" % int(bat.get("parede", 0))); ok(metros > s * 9.0, "anda de verdade"); print("CIDADE ABERTA: ", "PASSOU" if falhou == 0 else "FALHOU"); set_process(false); get_tree().quit()
+		ok(fila == 0, "a rua está sempre pronta 60 m à frente (%d quadros sem)" % fila); ok(saltos.size() < 3, "sem degrau na rua"); ok(int(bat.get("parede", 0)) < 2 + metros / 200.0, "poucas batidas em parede (%d)" % int(bat.get("parede", 0))); ok(int(bat.get("carro", 0)) < 8 + metros / 80.0, "poucos esbarrões no trânsito (%d)" % int(bat.get("carro", 0))); ok(metros > s * 9.0, "anda de verdade"); print("CIDADE ABERTA: ", "PASSOU" if falhou == 0 else "FALHOU"); set_process(false); get_tree().quit()
 
 ## Quanto o jogo ocupa: o que ficou para trás tem de ir embora.
 var peso := []
 func _pesa() -> void: peso.append(int(OS.get_static_memory_usage() / 1048576.0))
+func _evento(_q, tp) -> void:
+	var o: Vector3 = c.eu.global_position; var h := "%s (%d,%d)" % [w.rua, roundi(o.x / 8.0) * 8, roundi(o.z / 8.0) * 8]
+	if tp == "parede" and Jogo.args.has("quem"): _quem(o)
+	if tp == "parede" and _carro(o): tp = "carro"
+	bat[tp] = bat.get(tp, 0) + 1
+	if tp != "parede": return
+	muros[h] = muros.get(h, 0) + 1
+	if Jogo.args.has("retrato") and _rt.distance_to(Vector2(o.x, o.z)) > 45.0: _rt = Vector2(o.x, o.z); _retrato(Vector2(o.x, o.z))
+## Encostar num carro do trânsito não é bater numa parede: conta à parte.
+func _carro(o: Vector3) -> bool:
+	var f: Vector3 = c.eu.frente(c.eu.yaw)
+	for x in c.pista.vida.carros_agora: var v: Vector3 = x[0] - o; if absf(v.dot(f)) < 9.0 and absf(v.dot(Vector3(-f.z, 0, f.x))) < 5.0: return true
+	return false
 func _quem(o: Vector3) -> void:
 	var f: Vector3 = c.eu.frente(c.eu.yaw); var l := []
 	for x in c.pista.vida.carros_agora: var v: Vector3 = x[0] - o; var na := v.dot(f); var at := v.dot(Vector3(-f.z, 0, f.x)); if absf(na) < 9.0 and absf(at) < 5.0: l.append("carro frente %.1f lado %.1f meio %.1f sentido %.1f" % [na, at, x[2], f.dot(x[1])])
