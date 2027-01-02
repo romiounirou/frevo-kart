@@ -88,7 +88,10 @@ func _marcos(o: Obra, cen: Node3D, nm: String) -> void:
 		if ruim: falhas.append("%s: %s por cima da rua" % [nm, m.id])
 ## O que tem de ser verdade em toda rua erguida.
 func _confere(o: Obra, nm: String) -> void:
-	var ruim := []; var dentro := 0; var solto := 0; var nan := 0; var alem := func(p: Vector2, i: int) -> bool: return o.aberta and (i == 0 or i == o.n - 1) and (p - o.C[i]).dot(o.D[i]) * (1.0 if i else -1.0) > -.3      # a rua sem saída acaba na parede da última casa, atrás da barreira
+	var ruim := []; var dentro := 0; var solto := 0; var nan := 0; var avesso := 0
+	for k in o.casas + o.longe: if k.tipo != 9 and Geometry2D.is_polygon_clockwise(k.p): avesso += 1
+	if avesso: ruim.append("%d casas do avesso" % avesso)
+	var alem := func(p: Vector2, i: int) -> bool: return o.aberta and (i == 0 or i == o.n - 1) and (p - o.C[i]).dot(o.D[i]) * (1.0 if i else -1.0) > -.3      # a rua sem saída acaba na parede da última casa, atrás da barreira
 	for k in o.casas:
 		for i in k.p.size():
 			for f: float in [0.0, .5]:

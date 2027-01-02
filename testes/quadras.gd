@@ -1,6 +1,6 @@
 extends Node
 ## Ergue as quadras da cidade aberta em volta de um lugar e mede: tempo de cada uma, triângulos, e se as vizinhas se encontram sem degrau.
-## Confere também se um prédio que passa por várias quadras é sólido e tem o mesmo contorno em todas, se o mar segue depois do fim dos dados, se as pontes existem de longe, se a água fica plana e abaixo da margem e se as listas de materiais e de peças estão completas.
+## Confere também se um prédio que passa por várias quadras é sólido e tem o mesmo contorno em todas, se o mar segue depois do fim dos dados, se as pontes existem de longe, se a água fica plana e abaixo da margem, se as paredes olham para fora e se as listas de materiais e de peças estão completas.
 ## godot --headless res://testes/quadras.tscn -- --em="rua da aurora" --r=230 --longe=700
 func _ready() -> void:
 	var c := Cidade.eu(); var em: String = Jogo.args.get("em", "rua da aurora"); var r := float(Jogo.args.get("r", "230")); var lg := float(Jogo.args.get("longe", "700")); var P := _lugar(c, em); print("lugar: ", em, " ", P)
@@ -20,7 +20,7 @@ func _ready() -> void:
 	print("perto: %d ms de relógio, %.0f ms de um núcleo por quadra (pior %d), %d mil triângulos por quadra" % [t1 - t0, ms[0] / perto.size(), pior[0], tr[0] / perto.size() / 1000]); print("longe: %d ms de relógio, %.0f ms por quadra (pior %d), %.1f mil triângulos por quadra" % [t2 - t1, ms[1] / maxi(1, longe.size()), pior[1], tr[1] / 1000.0 / maxi(1, longe.size())])
 	print("ruas lidas: ", ac._r.size(), ", quadras do mapa: ", ac._t.size()); var tp := {}
 	for q: Quadra in perto: for k in q.tempos: tp[k] = tp.get(k, 0) + q.tempos[k]
-	print("etapas (ms por quadra): ", tp.keys().map(func(k): return "%s %.1f" % [k, float(tp[k]) / perto.size()])); _degraus(perto); _solidos(perto); _listas(perto + longe); _passeios(perto); _mar(c); _pontes(c, ac); _agua(perto, ac)
+	print("etapas (ms por quadra): ", tp.keys().map(func(k): return "%s %.1f" % [k, float(tp[k]) / perto.size()])); _degraus(perto); _solidos(perto); _listas(perto + longe); _passeios(perto); _mar(c); _pontes(c, ac); _agua(perto, ac); _avesso(perto, ac)
 	print("QUADRAS: ", "PASSOU" if ruins == 0 else "FALHOU (%d)" % ruins); get_tree().quit(ruins)
 var ruins := 0
 func ok(b: bool, q: String) -> void: print(("  ok     " if b else "  FALHOU ") + q); if not b: ruins += 1
@@ -39,6 +39,13 @@ func _solidos(l: Array) -> void:
 				if ar < .5: continue
 				n += 1; if not g[k2].has(h): falta.append([k, k2, cx.get_center().round(), snappedf(ar, .1)])
 	ok(falta.is_empty(), "%d prédios em mais de uma quadra (o maior tem %d m), todos sólidos e iguais nas duas" % [n, int(maior)] if falta.is_empty() else "%d de %d prédios somem ou mudam na quadra vizinha: %s" % [falta.size(), n, falta.slice(0, 4)])
+## Toda parede olha para fora, também nas casas aparadas para a rua passar. Com o contorno ao contrário a da frente some, vê-se a casa por dentro e a caixa d'água parece solta no ar.
+func _avesso(l: Array, ac: Acervo) -> void:
+	var n := 0; var ruim := []
+	for q: Quadra in l:
+		var z := Quadra.new(ac, q.k); z._le(); z._niveis(); z._junta_casas()
+		for o in z.minhas: if o.tipo != 9: n += 1; if Geometry2D.is_polygon_clockwise(o.p): ruim.append(o.c.round())
+	ok(ruim.is_empty(), "%d casas com as paredes para fora" % n if ruim.is_empty() else "%d de %d casas do avesso: %s" % [ruim.size(), n, ruim.slice(0, 4)])
 ## Nenhum material e nenhuma peça fora das listas que a tela de carga lê antes.
 func _listas(l: Array) -> void:
 	var f := {}; var usa := {}

@@ -593,7 +593,7 @@ godot --headless res://testes/telas_rede.tscn                                 # 
 godot --headless --script res://testes/cidade.gd                              # o mapa das cidades, a busca por nome e sessenta voltas sorteadas
 godot --headless res://testes/mapa.tscn                                       # a tela do mapa: toque, arrasto, busca, teclado e controle
 godot --headless res://testes/rua.tscn -- --lote=5 --semente=4 --iguais       # ergue ruas sorteadas e confere se saem iguais no computador e no celular
-godot --headless --fixed-fps 60 res://testes/quadras.tscn                      # cidade aberta: as quadras sobem, descem e se encontram sem degrau
+godot --headless --fixed-fps 60 res://testes/quadras.tscn                      # cidade aberta: as quadras se encontram sem degrau, e as paredes olham para fora
 godot --headless --fixed-fps 60 res://testes/caminho_livre.tscn                # cidade aberta: nenhuma rua tapada, em lugares sorteados
 godot --headless --fixed-fps 60 res://testes/marco_rua.tscn                    # cidade aberta: nenhum monumento por cima de rua
 xvfb-run -a godot --resolution 640x360 res://testes/avesso.tscn -- --q=0 --cru --voltas=24 --saida=/tmp/av  # os monumentos: nenhuma fresta nem parede faltando

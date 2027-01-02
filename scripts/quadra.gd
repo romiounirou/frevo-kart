@@ -151,7 +151,7 @@ func _apara(o: Casa, r: float) -> bool:
 	for h: PackedVector2Array in g: var a := area(h); if a > ma: ma = a; melhor = h
 	if melhor.is_empty(): return false
 	o.p = alisa(melhor, .32); if o.p.size() < 3: return false
-	if not Geometry2D.is_polygon_clockwise(o.p): o.p.reverse()
+	if Geometry2D.is_polygon_clockwise(o.p): o.p.reverse()      # o motor conta o sentido com y para cima, e no mapa z cresce para baixo: virado ao contrário, a casa sai do avesso
 	o.a = area(o.p); o.c = meio(o.p); return true
 ## O leito de uma rua entre dois pontos dela, mais uma folga de cada lado, em pedaços curtos de largura igual.
 func _corredor(ru: Acervo.Rua, a: int, b: int, fora: float) -> Array:
