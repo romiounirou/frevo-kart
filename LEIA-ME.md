@@ -422,7 +422,7 @@ Para Android, além do modelo de exportação, são precisos o Java, um SDK com 
 SDK_ANDROID=/pasta/sdk CHAVE=/pasta/chave.keystore CHAVE_SENHA=senha tools/exporta_android.sh
 ```
 
-O Godot deixa céus e texturas soltos dentro do APK. O roteiro os comprime sem perder nada (`tools/aperta_apk.py`), alinha e assina de novo. Na versão 2.3, 468 MB viraram 394 MB; outros 42 MB já tinham saído antes, com as pistas em Brotli (`tools/comprime_cenas.py`).
+O Godot deixa céus e texturas soltos dentro do APK. O roteiro os comprime sem perder nada (`tools/aperta_apk.py`), alinha e assina de novo. Na versão 2.4, 492 MB viraram 418 MB; outros 42 MB já tinham saído antes, com as pistas em Brotli (`tools/comprime_cenas.py`).
 
 Windows, Linux e Android levam os shaders já montados no pacote (o "shader baker" do Godot): sem isso, a primeira corrida parava para montar um por um, e num celular a carga podia congelar. Por isso a exportação precisa de uma placa de vídeo com Vulkan, ou do `xvfb-run` com a de mentira do Mesa, que os roteiros já chamam. Três cuidados:
 
