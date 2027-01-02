@@ -115,6 +115,7 @@ const chave = t => limpa(t).replace(/ /g, '_');
 function veRua(r) { const km = r.m < 1000 ? `${r.m} m` : `${(r.m / 1000).toFixed(1).replace('.', ',')} km`; ficha(r.nome, `${r.onde}, ${km}`, RUAS[r.i].filter(l => l.c !== 15).length ? RUAS[r.i] : null, r.bairro && window.SONS && window.SONS.bairros[chave(r.bairro)] ? b => FK.falaDe(b, 'bairros', chave(r.bairro)) : null, 'Ouvir o bairro'); }
 function veLugar(l) { busca.value = ''; achadas = []; lista(); ficha(l.nome, l.texto, null, window.SONS && window.SONS.lugares[l.id] ? b => FK.falaDe(b, 'lugares', l.id) : null, 'Ouvir o narrador'); voa(l.x, l.z, Math.max(cam.k, .3)); }
 FK.vePista = ([id, nome, km]) => { if (!W) mede(); busca.value = ''; achadas = []; lista(); ficha(nome, km, PISTAS[id], b => FK.voz.toca(b, 'pista_' + id), 'Ouvir a apresentação'); };
+FK.procura = (rua, bairro) => { if (!W) mede(); const r = LUGAR.find(r => r.nome === rua && r.bairro === bairro); busca.value = rua; achadas = acha(rua).filter(q => q !== r); if (r) achadas.unshift(r); achadas.length = Math.min(4, achadas.length); vale = 0; lista(); if (achadas.length) veRua(achadas[0]); };
 $('#f_ouvir').onclick = ev => ouve(ev.currentTarget); $('#f_corre').onclick = () => larga();
 
 // ---------------------------------------------------------------- procura de rua: a lista vem do mesmo arquivo que o jogo usa

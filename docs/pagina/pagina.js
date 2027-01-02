@@ -170,15 +170,30 @@ cada('pilotos', () => {
   $('#p_ouvir').onclick = e => fala(e.currentTarget, 'piloto_' + PILOTOS[qual][0]); escolhe(0);
 });
 
+// ---------------------------------------------------------------- tiras que rolam de lado: setas na tela e no teclado
+function rola(trilho, antes, depois) {
+  const anda = d => trilho.scrollBy({ left: d * Math.max(300, trilho.clientWidth * .8), behavior: calmo ? 'auto' : 'smooth' });
+  $(antes).onclick = () => anda(-1); $(depois).onclick = () => anda(1);
+  trilho.onkeydown = e => { if (e.target === trilho && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); anda(e.key === 'ArrowRight' ? 1 : -1); } };
+}
+
 // ---------------------------------------------------------------- pistas, cada uma com o seu desenho
 cada('pistas', () => {
   const trilho = $('#trilho');
   const risco = id => { if (!M || !M.pistas[id]) return ''; const p = FK.linhas(M.pistas[id])[0].p; let a = 1e9, b = 1e9, d = -1e9, f = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); d = Math.max(d, p[i]); b = Math.min(b, p[i + 1]); f = Math.max(f, p[i + 1]); } const k = Math.min(68 / (d - a), 50 / (f - b)), ox = 42 - (a + d) / 2 * k, oy = 33 - (b + f) / 2 * k; let s = ''; for (let i = 0; i < p.length; i += 2) s += `${(p[i] * k + ox).toFixed(1)},${(p[i + 1] * k + oy).toFixed(1)} `; return `<svg viewBox="0 0 84 66" aria-hidden="true"><polyline points="${s}" fill="none" stroke="#ffd21a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>`; };
   trilho.innerHTML = PISTAS.map(([id, nome, km, diz], i) => `<div data-i="${i}"><button class="fala"><img src="pagina/pistas/${id}.jpg" alt="" loading="lazy" width="720" height="405"><span><b class="gorda">${nome}</b><small>${km}</small>${diz}</span></button>${risco(id)}<button class="ver">Ver no mapa</button></div>`).join('');
   trilho.onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = b.parentElement.dataset.i; if (b.className === 'fala') fala(b.parentElement, 'pista_' + PISTAS[i][0]); else if (FK.vePista) { FK.vePista(PISTAS[i]); $('#rua').scrollIntoView({ behavior: calmo ? 'auto' : 'smooth' }); } };
-  const anda = d => trilho.scrollBy({ left: d * Math.max(300, trilho.clientWidth * .8), behavior: calmo ? 'auto' : 'smooth' });
-  $('#antes').onclick = () => anda(-1); $('#depois').onclick = () => anda(1);
-  trilho.onkeydown = e => { if (e.target === trilho && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); anda(e.key === 'ArrowRight' ? 1 : -1); } };
+  rola(trilho, '#antes', '#depois');
+});
+
+// ---------------------------------------------------------------- o passeio pela cidade: uma foto por bairro, o narrador que chega lá e a rua no mapa
+const PASSEIO = [['orla', 'Avenida Boa Viagem', 'Boa Viagem', 'Recife'], ['saudade', 'Rua da Saudade', 'Boa Vista', 'Recife'], ['mocidade', 'Rua da Mocidade', 'Morro da Conceição', 'Recife'], ['amparo', 'Rua do Amparo', 'Amparo', 'Olinda'],
+  ['chagas', 'Avenida Chagas Ferreira', 'Passarinho', 'Recife'], ['cravo', 'Rua do Cravo', 'Rio Doce', 'Olinda'], ['moxoto', 'Rua Rio Moxotó', 'Ibura', 'Recife']];
+cada('passeio', () => {
+  const t = $('#passeio'), chave = b => b.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ /g, '_');
+  t.innerHTML = PASSEIO.map(([id, rua, bairro, cidade], i) => `<div data-i="${i}"><button class="fala"><img src="pagina/bairros/${id}.jpg" alt="Kart na ${rua}" loading="lazy" width="960" height="540"><span><b class="gorda">${bairro}</b><small>${rua}, ${cidade}</small></span></button><button class="ver">Ver no mapa</button></div>`).join('');
+  t.onclick = e => { const b = e.target.closest('button'); if (!b) return; const q = PASSEIO[b.parentElement.dataset.i]; if (b.className === 'fala') FK.falaDe(b.parentElement, 'bairros', chave(q[2])); else if (FK.procura) { FK.procura(q[1], q[2]); $('#rua').scrollIntoView({ behavior: calmo ? 'auto' : 'smooth' }); } };
+  rola(t, '#b_antes', '#b_depois');
 });
 
 // ---------------------------------------------------------------- controles com paradas marcadas: hora do dia e etapas

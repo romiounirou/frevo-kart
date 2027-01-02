@@ -588,6 +588,7 @@ python3 testes/saida.py                                                       # 
 python3 tools/confere_texturas.py                                             # toda textura do mundo com compressão da placa e versões menores
 python3 testes/linhas.py                                                      # armadilhas do GDScript numa linha só; um segundo
 godot --headless res://testes/compila.tscn                                    # todo script abre? dois segundos
+godot --headless --script res://testes/ceu_borrao.gd                          # o desfoque de movimento deixa o céu quieto quando a câmera anda; dois segundos
 python3 testes/rede.py --tudo                                                 # corridas em rede com várias cópias do jogo; uns onze minutos
 godot --headless res://testes/telas_rede.tscn                                 # as telas do jogo em rede, por teclado, toque e controle
 godot --headless --script res://testes/cidade.gd                              # o mapa das cidades, a busca por nome e sessenta voltas sorteadas

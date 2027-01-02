@@ -145,6 +145,7 @@ label{font-weight:700;display:block}
 .larga{background:var(--noite);color:#fff}
 .larga>img{width:100%;max-height:74vh;object-fit:cover}
 #cidade .duas{align-items:start}
+#cidade .cabeca{margin-top:clamp(36px,4.5vw,64px)}
 .gira{position:relative;touch-action:pan-y;cursor:grab}
 .gira:active{cursor:grabbing}
 .gira canvas{width:100%;height:auto}

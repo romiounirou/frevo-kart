@@ -3,7 +3,7 @@ Uso: python3 tools/16_pagina.py [ruas] [mapa] [logo] [perfil] [rostos] [pistas] 
      python3 tools/16_pagina.py giro=pasta marcos=pasta      as folhas de girar, com as fotos de testes/giro.tscn
      python3 tools/16_pagina.py filme=abertura.mp4      a cena de abertura em 720 linhas (o arquivo sai de tools/filme_abertura.sh)
 
-Pede Pillow, brotli, shapely, scipy, fontTools, o ffmpeg e o poppler (pdftotext e pdftoppm). Os dois arquivos orla*.jpg são fotos do jogo tiradas à mão por testes/foto_cidade.tscn: a ferramenta não mexe neles."""
+Pede Pillow, brotli, shapely, scipy, fontTools, o ffmpeg e o poppler (pdftotext e pdftoppm). Os dois arquivos orla*.jpg e os de bairros/ são fotos do jogo tiradas à mão por testes/foto_cidade.tscn: a ferramenta não mexe neles."""
 import sys, os, json, math, struct, subprocess
 import numpy as np
 from PIL import Image

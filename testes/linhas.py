@@ -1,6 +1,7 @@
-"""Acha duas armadilhas do GDScript escrito em linhas compactas:
+"""Acha duas armadilhas do GDScript escrito em linhas compactas e uma dos shaders:
 1. num `if` de uma linha só com outro `if` dentro, o `elif`/`else` da linha seguinte pertence ao de dentro, e não ao de fora;
-2. em `for x in l: faz(x); return r`, o `return` está dentro do laço, que acaba na primeira volta.
+2. em `for x in l: faz(x); return r`, o `return` está dentro do laço, que acaba na primeira volta;
+3. shader que soma luz (`blend_add`) sem `fog_disabled`: a névoa entra somada, e o brilho vira um retângulo claro.
     python3 testes/linhas.py            # todos os scripts do projeto"""
 import re, sys, glob, os
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ruim = 0
@@ -33,4 +34,8 @@ for f in sorted(glob.glob(RAIZ + "/scripts/*.gd") + glob.glob(RAIZ + "/testes/*.
         k = i + 1
         while k < len(ls) and limpa(ls[k]).strip() == "": k += 1
         if k < len(ls) and re.match(re.escape(t) + r"(elif|else)\b", limpa(ls[k])) and ifs(c) > 1: ruim += 1; print(f"{os.path.relpath(f, RAIZ)}:{i + 1}: {l.strip()[:150]}")
+# Shader que soma luz ao que há atrás (blend_add) não pode receber névoa: ela entraria somada, e o brilho viraria um retângulo claro.
+for f in sorted(glob.glob(RAIZ + "/shaders/*.gdshader")):
+    m = re.search(r"render_mode([^;]*);", open(f).read())
+    if m and "blend_add" in m[1] and "fog_disabled" not in m[1]: ruim += 1; print(f"{os.path.relpath(f, RAIZ)}: soma luz sem fog_disabled")
 print("LINHAS:", "PASSOU" if not ruim else f"{ruim} para olhar"); sys.exit(ruim > 0)

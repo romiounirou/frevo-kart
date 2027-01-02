@@ -37,11 +37,15 @@ func _render_callback(_t: int, dados: RenderData) -> void:
 		for k in _tmp: _rd.free_rid(_tmp[k])
 		_tmp.clear(); var f := RDTextureFormat.new(); f.width = t.x; f.height = t.y; f.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT; f.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT; _tmp[t] = _rd.texture_create(f, RDTextureView.new())
 	for v in b.get_view_count():
-		# matriz que leva a posição de tela atual para a do quadro anterior (céu e o que não grava vetor)
-		var pr := Projection(Vector4(1, 0, 0, 0), Vector4(0, -1, 0, 0), Vector4(0, 0, -.5, 0), Vector4(0, 0, .5, 1)) * cena.get_view_projection(v); var vp := pr * Projection(cena.get_cam_transform().affine_inverse()); var rep: Projection = _ant.get(v, vp) * vp.inverse(); _ant[v] = vp
+		var pj := cena.get_view_projection(v); var tc := cena.get_cam_transform(); var an: Array = _ant.get(v, [pj, tc]); var rep := volta(an[0], an[1], pj, tc); _ant[v] = [pj, tc]
 		var c := b.get_color_layer(v); var p := b.get_depth_layer(v); var m := b.get_velocity_layer(v)
 		if not c.is_valid() or not p.is_valid() or not m.is_valid(): return
 		_passa(c, p, m, _tmp[t], t, rep, 0.0); _passa(_tmp[t], p, m, c, t, rep, 1.0)
+## Matriz que leva a posição de tela atual para a do quadro anterior (céu e o que não grava vetor). A projeção do motor já vem com o y para baixo e a profundidade
+## ao contrário: corrigi-la de novo punha o céu a um palmo da câmera, e ele borrava inteiro, com as estrelas riscando como chuva. Das posições só entra a diferença
+## entre as duas câmeras: longe do meio do mapa, números grandes perderiam precisão. Teste: testes/ceu_borrao.gd.
+static func volta(pa: Projection, ta: Transform3D, pj: Projection, tc: Transform3D) -> Projection:
+	var bi := ta.basis.inverse(); return pa * Projection(Transform3D(bi * tc.basis, bi * (tc.origin - ta.origin))) * pj.inverse()
 func _passa(de: RID, p: RID, m: RID, para: RID, t: Vector2i, rep: Projection, copia: float) -> void:
 	var A := RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE; var us := UniformSetCacheRD.get_cache(_sh, 0, [_uni(0, A, [_am, de]), _uni(1, A, [_am, p]), _uni(2, A, [_am, m]), _uni(3, RenderingDevice.UNIFORM_TYPE_IMAGE, [para])])
 	var d := PackedFloat32Array(); for i in 4: d.append_array([rep[i].x, rep[i].y, rep[i].z, rep[i].w])

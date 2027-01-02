@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 // Faísca de metal: risco fino com cabeça branca e cauda que esfria.
 uniform vec3 cor = vec3(1.0, .5, .12);
 varying float vida;
