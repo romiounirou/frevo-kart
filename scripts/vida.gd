@@ -16,8 +16,10 @@ func _novo(malha: String, n: int, mat: Material = null, sombra := false) -> Mult
 	if mat: o.material_override = mat
 	add_child(o); return m
 func _ready() -> void:
-	_r.seed = 12; var q := p._q(); var J: Dictionary = p.J; var d: Dictionary = J.get("vida", {})
-	# trânsito
+	_r.seed = 12; var q := p._q(); var d: Dictionary = p.J.get("vida", {})
+	_transito(q, d); _passeio(q, d); _no_ceu(q); _segs = d.get("passeio", [])
+	for m in _mm: var z := PackedFloat32Array(); z.resize(_mm[m].instance_count * 12); _buf[m] = z
+func _transito(q: int, d: Dictionary) -> void:
 	var teto: int = [18, 30, 46, 60][q]; var conta := {}
 	for v in d.get("transito", []):
 		var pts := PackedVector3Array(); var ac := PackedFloat32Array([0.0])
@@ -32,13 +34,14 @@ func _ready() -> void:
 			if m.begins_with("onibus") and float(v.w) < 8.5: m = "carro_%d" % _r.randi_range(0, 5)
 			conta[m] = conta.get(m, 0) + 1; _carros.append({"v": v, "s": v.l * (j + _r.randf_range(.1, .8)) / k, "vel": _r.randf_range(7.0, 11.5) * (.8 if m.begins_with("onibus") else 1.0), "ida": j % 2 == 0 or v.lat == 0.0, "m": m, "i": conta[m] - 1, "on": false})
 	for m in conta: _mm[m] = _novo(m, conta[m], null, q > 1)
-	# gente andando
+func _passeio(q: int, d: Dictionary) -> void:
 	if p.mundo: _abre_calcadas()
 	var np: int = ([12, 24, 44, 60][q] if d.get("passeio", []).size() else 0) if p.mundo == null else [20, 40, 96, 140][q]
 	for i in 5: if np: _mm["g%d" % i] = _novo("passante_%d" % i, ceili(np / 5.0), _mat_gente(), q > 1)
 	for i in np: _gente.append({"m": "g%d" % (i % 5), "i": i / 5, "g": null, "s": 0.0, "dir": 1.0, "vel": _r.randf_range(1.05, 1.6), "on": false})
 	if p.mundo: _abre_rodas(q)
-	# pássaros em três bandos
+## Pássaros em três bandos, pipas e barcos.
+func _no_ceu(q: int) -> void:
 	var na: int = [10, 18, 27, 36][q]; var ma := ShaderMaterial.new(); ma.shader = load("res://shaders/ave.gdshader"); _mm["ave"] = _novo("ave", na, ma)
 	for i in na: _aves.append({"b": i % 3, "f": _r.randf() * TAU, "o": Vector3(_r.randf_range(-9, 9), _r.randf_range(-3, 3), _r.randf_range(-9, 9)), "e": _r.randf_range(.9, 1.3)})
 	# pipas no céu, longe dos prédios altos
@@ -47,8 +50,6 @@ func _ready() -> void:
 		for i in npi: var k := int(p.n * (i + .5) / npi); _pipas.append({"o": p.pts[k] + p.nrm[k] * _r.randf_range(34, 70) * (1 if i % 2 else -1) + Vector3(0, _r.randf_range(26, 46), 0), "f": _r.randf() * TAU})
 	for t: Transform3D in p.barcos: _barcos.append({"t": t, "f": _r.randf() * TAU})
 	if _barcos.size(): _mm["barco"] = _novo(p.barco, _barcos.size(), null, q > 1)
-	_segs = d.get("passeio", [])
-	for m in _mm: var z := PackedFloat32Array(); z.resize(_mm[m].instance_count * 12); _buf[m] = z
 var eu := Vector3.INF; var carros_agora := []; var _novos := []      # mundo aberto: onde está quem joga e os carros por perto [posição, frente, meio comprimento, meia largura]
 func _mat_gente() -> ShaderMaterial: var m: ShaderMaterial = Visual.material("gente").duplicate(); m.set_shader_parameter("gesto", 7); return m
 func _na_via(v: Dictionary, s: float) -> Array:
@@ -68,7 +69,13 @@ func _grava(m: String, i: int, t: Transform3D) -> void:
 	var b: PackedFloat32Array = _buf[m]; var k := i * 12; var a := t.basis; var o := t.origin; _sujo[m] = true
 	b[k] = a.x.x; b[k + 1] = a.y.x; b[k + 2] = a.z.x; b[k + 3] = o.x; b[k + 4] = a.x.y; b[k + 5] = a.y.y; b[k + 6] = a.z.y; b[k + 7] = o.y; b[k + 8] = a.x.z; b[k + 9] = a.y.z; b[k + 10] = a.z.z; b[k + 11] = o.z
 func _conta(dt: float, o: Vector3, fr: Vector3) -> void:
-	_t += dt; _quadro += 1; var par := _quadro % 2; var aberto := p.mundo != null; var perto := []
+	_t += dt; _quadro += 1; var par := _quadro % 2; var aberto := p.mundo != null; _novos = _rodam(dt, o, fr, aberto)
+	if aberto: _anda_aberto(dt, o, fr, par)
+	else: _anda_na_pista(dt, o, fr, par)
+	_voam(dt, o, fr)
+## Os carros das ruas vizinhas. Devolve os que estão por perto: [posição, frente, meio comprimento, meia largura, velocidade].
+func _rodam(dt: float, o: Vector3, _fr: Vector3, aberto: bool) -> Array:
+	var perto := []
 	for c in _carros:
 		var v: Dictionary = c.v; c.s = fmod(c.s + c.vel * dt * (1.0 if not c.on or not aberto else float(c.get("fr", 1.0))), v.l); var s: float = c.s if c.ida else v.l - c.s; var q := _na_via(v, s); var pos: Vector3 = q[0]; var dq := Vector2(pos.x - o.x, pos.z - o.z).length_squared()
 		if dq > 52900.0:
@@ -78,10 +85,10 @@ func _conta(dt: float, o: Vector3, fr: Vector3) -> void:
 		pos += x * float(v.lat); _grava(c.m, c.i, Transform3D(Basis(x, x.cross(d).normalized(), -d).scaled(Vector3.ONE * e), pos))
 		if aberto and e > .5:      # no mundo aberto o trânsito freia para quem está na frente e dá para bater nele
 			var o2 := eu - pos; var na := o2.dot(d); var co: float = 5.6 if c.m.begins_with("onibus") else 2.15; c["fr"] = move_toward(float(c.get("fr", 1.0)), 0.0 if na > 0.0 and na < co + 8.0 and absf(o2.dot(x)) < 2.4 else 1.0, dt * 2.2)
-			if dq < 3600.0: perto.append([pos, d, co, 1.25 if co > 3.0 else .9])
-	_novos = perto
-	if aberto: _anda_aberto(dt, o, fr, par)
-	else: for k in _gente.size():
+			if dq < 3600.0: perto.append([pos, d, co, 1.25 if co > 3.0 else .9, c.vel * c.fr])
+	return perto
+func _anda_na_pista(dt: float, o: Vector3, fr: Vector3, par: int) -> void:
+	for k in _gente.size():
 		var g: Dictionary = _gente[k]
 		if g.g == null:
 			if (k + _quadro) % 10 == 0: _chama(g, o, fr)
@@ -93,6 +100,7 @@ func _conta(dt: float, o: Vector3, fr: Vector3) -> void:
 		var q := p.base_em(g.s, 0.0); var w := p._f(p.hw, g.s); var lat := signf(g.g[2]) * (w + absf(g.g[2])); var pos := q.origin + q.basis.x * lat; var dl := Vector2(pos.x - o.x, pos.z - o.z)
 		if dl.length_squared() > 14400.0 or (dl.dot(Vector2(fr.x, fr.z)) < -14.0): g.g = null; _grava(g.m, g.i, NADA); continue
 		var d: Vector3 = -q.basis.z * float(g.dir); d.y = 0; d = d.normalized(); g.e = minf(1.0, g.e + dt * 5.0); _grava(g.m, g.i, Transform3D(Basis(d.cross(Vector3.UP), Vector3.UP, -d).scaled(Vector3.ONE * g.e), pos + Vector3(0, .10, 0)))
+func _voam(dt: float, o: Vector3, fr: Vector3) -> void:
 	var fr2 := Vector3(fr.x, 0, fr.z).normalized()
 	for i in _aves.size():
 		var a: Dictionary = _aves[i]; var h: float = _t * (.16 + .03 * a.b) + a.b * 2.1; var ce := _centro + Vector3(cos(h) * (46 + 16 * a.b), 24 + 7 * a.b + sin(_t * .4 + a.f) * 2.0, sin(h) * (46 + 16 * a.b)); var d := Vector3(-sin(h), 0, cos(h)); _grava("ave", i, Transform3D(Basis(d.cross(Vector3.UP), Vector3.UP, -d).scaled(Vector3.ONE * a.e), ce + a.o + Vector3(sin(_t * .6 + a.f), 0, cos(_t * .5 + a.f)) * 1.6))
@@ -147,10 +155,10 @@ func _anda_aberto(dt: float, o: Vector3, fr: Vector3, par: int) -> void:
 		if g.s > v.l - .1: g.dir = -1.0; g.s = v.l - .1
 		elif g.s < .1: g.dir = 1.0; g.s = .1
 		if k % 2 != par: continue
-		var a: PackedFloat32Array = v.a; var i := clampi(a.bsearch(g.s) - 1, 0, a.size() - 2); var q0: Vector2 = v.p[i]; var q1: Vector2 = v.p[i + 1]; var u := (q1 - q0).normalized(); var pos := q0.lerp(q1, clampf((g.s - a[i]) / maxf(a[i + 1] - a[i], .01), 0, 1)) + Vector2(-u.y, u.x) * float(g.lat); var dl := pos - o2
+		var a: PackedFloat32Array = v.a; var i := clampi(a.bsearch(g.s) - 1, 0, a.size() - 2); var q0: Vector2 = v.p[i]; var q1: Vector2 = v.p[i + 1]; var u := (q1 - q0).normalized(); var fa := clampf((g.s - a[i]) / maxf(a[i + 1] - a[i], .01), 0, 1); var pos := q0.lerp(q1, fa) + Vector2(-u.y, u.x) * float(g.lat); var dl := pos - o2; var yc: float = lerpf(v.y[i], v.y[i + 1], fa) if v.has("y") else y
 		if dl.length_squared() > 14400.0 or (dl.dot(f2) < -30.0 and dl.length_squared() > 1600.0): g.g = null; _grava(g.m, g.i, NADA); continue
 		g.d = _foge(pos, g.d, dt * 2.0); var ds: Vector2 = g.d; pos += ds; var alt := minf(ds.length(), 1.0) * absf(sin(_t * 9.0 + k)) * .22 if ds.length_squared() > .04 else 0.0
-		g.u = (g.u as Vector2).lerp(u * g.dir, 1.0 - exp(-10.0 * dt)); var d := Vector3(g.u.x, 0, g.u.y).normalized(); g.e = minf(1.0, g.e + dt * 5.0); _grava(g.m, g.i, Transform3D(Basis(d.cross(Vector3.UP), Vector3.UP, -d).scaled(Vector3.ONE * g.e), Vector3(pos.x, y + alt, pos.y)))
+		g.u = (g.u as Vector2).lerp(u * g.dir, 1.0 - exp(-10.0 * dt)); var d := Vector3(g.u.x, 0, g.u.y).normalized(); g.e = minf(1.0, g.e + dt * 5.0); _grava(g.m, g.i, Transform3D(Basis(d.cross(Vector3.UP), Vector3.UP, -d).scaled(Vector3.ONE * g.e), Vector3(pos.x, yc + alt, pos.y)))
 	for k in _rodas.size():
 		var g: Dictionary = _rodas[k]; var perto: bool = g.o.distance_squared_to(o2) < 10000.0
 		if not perto:

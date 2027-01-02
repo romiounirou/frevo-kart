@@ -73,6 +73,13 @@ static func _alta_definicao(m: Material) -> void:
 		for u in m.shader.get_shader_uniform_list():
 			var v = m.get_shader_parameter(u.name)
 			if v is Texture2D: m.set_shader_parameter(u.name, _versao(v))
+## Abre um material e as imagens dele sem mexer em nada do que está na tela: pode ser chamada de outra linha de execução. Enquanto alguém guardar a lista que volta, usar o material não lê mais nada do disco.
+static func aquece(n: String) -> Array:
+	var c := "res://materiais/%s.tres" % n; if not ResourceLoader.exists(c): return []
+	var l := [load(c)]; if not hd(): return l
+	for d: String in ResourceLoader.get_dependencies(c):      # pelo arquivo, e não pelo shader: perguntar ao shader para tudo até a linha principal atender
+		var x := d.get_slice("::", d.get_slice_count("::") - 1); var a := "res://texturas/hd/" + x.get_file().get_basename() + ".webp"; if x.begins_with("res://texturas/") and ResourceLoader.exists(a): l.append(load(a))
+	return l
 static func troca_qualidade() -> void:
 	for k in _mat:
 		if _mat[k]: ajusta_shader(_mat[k]); _alivia(_mat[k], k); _alta_definicao(_mat[k])

@@ -1,0 +1,49 @@
+extends Node
+## Fotos da cidade aberta: o jogo de verdade dirigindo sozinho, com fotos nos segundos pedidos. Entre uma foto e outra nada é desenhado, para andar depressa.
+## testes/foto_cidade.tscn -- --saida=pasta "--de=rua da aurora;alto da se" [--ate="avenida caxanga"] --fotos=1,6,12 [--hora=tarde] [--mapa] [--marca] [--limpo] [--alto=40]
+## Vários lugares de uma vez: separados por ponto e vírgula. --alto põe a câmera tantos metros acima da rua, olhando para a frente.
+## --olha=x:y:z:ax:ay:az:fov põe a câmera num ponto e aponta para outro, os dois em metros a partir do kart (x para leste, z para o sul). Várias, separadas por "|"; com "facho:" na frente, conta a partir do facho de uma entrega.
+var c: Node; var w: MundoCidade; var n := {}; var _q := 0; var _l := []; var _pasta := ""; var _tirando := false; var _nome := ""; var _k := 0
+func _ready() -> void:
+	var a := Jogo.args; _pasta = String(a.get("saida", ".")); RenderingServer.render_loop_enabled = false; set_process(false)
+	for de: String in String(a.get("de", "")).split(";"):
+		_nome = Cidade.limpa(de).replace(" ", "_") if de != "" else "casa"; await _abre(de)
+		_l = Array(String(a.get("fotos", "1,6")).split(",")).map(func(x): return float(x)); _q = 0; set_process(true)
+		while _l.size() or _tirando: await get_tree().process_frame
+		set_process(false); w = null; c.queue_free(); await get_tree().process_frame; await get_tree().process_frame
+	print("FIM"); Jogo.sai()
+func _abre(de: String) -> void:
+	var a := Jogo.args; var t := Time.get_ticks_msec()
+	Jogo.modo = "livre"; Jogo.pista = "cidade"; Jogo.lugar = CidadeAberta.lugar_de(de); if a.has("hora"): Jogo.hora = String(a.hora)
+	Jogo.aberta = CidadeAberta.comeca({"lugar": Jogo.lugar}); while not Jogo.aberta.pronto and Jogo.aberta.erro == "": await get_tree().process_frame
+	Jogo.aberta.espera(); if Jogo.aberta.erro != "": print("ERRO ", Jogo.aberta.erro); get_tree().quit(1); return
+	c = load("res://cenas/corrida.tscn").instantiate(); add_child(c); w = c.pista.mundo; c._tc = .05; if a.has("limpo"): c.hud.visible = false
+	n = {"k": c.eu, "rota": PackedVector2Array(), "i": 0, "preso": 0.0, "espera": 99999.0, "desvio": 0.0, "pede": true, "total": 0.0}; w.vivo.gente.append(n); c.eu.auto = true
+	while not w.vivo.rotas.pronto: await get_tree().process_frame
+	var o: Vector3 = c.eu.global_position; var fim := Vector2.INF
+	if a.has("ate"): fim = CidadeAberta.lugar_de(String(a.ate)) - w.O
+	else: var p := w.ponto_de_rua(Vector2(o.x, o.z), 260.0, 700.0); fim = p[0] if p.size() else fim
+	if fim != Vector2.INF: w.vivo.rotas.pede(o, Vector3(fim.x, 0, fim.y), func(r): n.rota = r; n.i = 0; print("caminho de ", int(Rotas.comp(r)), " m"))
+	if a.has("marca") and fim != Vector2.INF: w.marca(Vector3(fim.x, 0, fim.y))      # o destino aparece no mapa, com a linha dourada
+	print(_nome, " aberta em ", Time.get_ticks_msec() - t, " ms")
+func _process(_d: float) -> void:
+	if w == null or _tirando: return
+	_q += 1; var t := _q / 60.0; if _l.is_empty(): return
+	if t >= _l[0] - .2 and not RenderingServer.render_loop_enabled: RenderingServer.render_loop_enabled = true
+	if t < _l[0]: return
+	_tirando = true; var s: float = _l.pop_front(); var cam: Camera3D = get_viewport().get_camera_3d(); var alta: Camera3D = null
+	if Jogo.args.has("mapa") and _l.is_empty(): c.hud._abre_mapa(); for i in 40: await get_tree().process_frame
+	if Jogo.args.has("alto"):
+		var h := float(Jogo.args.alto); alta = Camera3D.new(); add_child(alta); alta.fov = 62.0; alta.far = cam.far; alta.attributes = cam.attributes; var f := -cam.global_basis.z; f.y = 0.0; alta.look_at_from_position(cam.global_position - f.normalized() * h * .7 + Vector3.UP * h, cam.global_position + f.normalized() * h * .9); alta.make_current(); for i in 3: await get_tree().process_frame
+	var arq := "%s/%s_%03d.jpg" % [_pasta, _nome, int(s)]; var o: Vector3 = c.eu.global_position
+	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(arq, .92)
+	print("foto ", arq.get_file(), "  rua ", w.rua, ", ", w.bairro, "  vel ", snappedf(c.eu.vel, .1), "  em ", Vector2i(o.x, o.z), "  quadras ", w.ob.vivas.size(), "/", w.ob._nos.size(), "  desenhos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), "  triângulos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), "  placa ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) >> 20, " MB (texturas ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) >> 20, ", malhas ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) >> 20, ")  memória ", OS.get_static_memory_usage() >> 20, " MB")
+	if alta: alta.queue_free(); cam.make_current()
+	for k: String in String(Jogo.args.get("olha", "")).split("|", false):
+		o = c.eu.global_position + Vector3(-sin(c.eu.mov), 0, -cos(c.eu.mov)) * c.eu.vel * 4.0 / 60.0      # onde o kart vai estar quando a foto sair
+		if k.begins_with("facho:"): k = k.trim_prefix("facho:"); o = w.ent(0)      # a partir da coleta mais próxima
+		var v := k.split(":"); var li := Camera3D.new(); add_child(li); li.fov = float(v[6]) if v.size() > 6 else 50.0; li.far = cam.far; li.attributes = cam.attributes; li.look_at_from_position(o + Vector3(float(v[0]), float(v[1]), float(v[2])), o + Vector3(float(v[3]), float(v[4]), float(v[5]))); li.make_current(); for r in cam.reflexos: r.fonte = li      # a água reflete o que esta câmera vê
+		for i in 4: await RenderingServer.frame_post_draw
+		_k += 1; get_viewport().get_texture().get_image().save_jpg("%s/%s_%03d_cam%d.jpg" % [_pasta, _nome, int(s), _k], .92); print("câmera ", _k, " ", k); cam.make_current(); for r in cam.reflexos: r.fonte = cam
+		li.queue_free()
+	RenderingServer.render_loop_enabled = false; _tirando = false

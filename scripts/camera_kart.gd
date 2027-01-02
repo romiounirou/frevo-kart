@@ -38,7 +38,7 @@ func _tomada(n: int) -> void:
 ## a câmera não passa da barreira (na corrida) nem atravessa parede (no mundo aberto) e não encosta no chão
 func _segura(c: Vector3, alt: float) -> Vector3:
 	var p := alvo.pista
-	if p.mundo: c = p.mundo.camera(alvo.global_position, c); c.y = maxf(c.y, p.mundo.base + alt); return c
+	if p.mundo: c = p.mundo.camera(alvo.global_position, c); c.y = maxf(c.y, p.mundo.solo(c.x, c.z) + alt); return c
 	var q := p.projeta(c, alvo.idx, 9); var lim := p.limite(q.x, q.y) + .45
 	if absf(q.y) > lim: c -= p.nrm[p.ind(q.x)] * (q.y - signf(q.y) * lim)
 	c.y = maxf(c.y, q.z + alt); return c

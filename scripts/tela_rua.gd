@@ -87,7 +87,7 @@ func _no_lugar(k: String) -> void:
 	var c := mapa.c; var t := c.rua_de(k); if t < 0: return
 	var p := Vector2(c.marcos[k].x, c.marcos[k].z); mapa.voa(Rect2(p - Vector2(260, 260), Vector2(520, 520))); _escolhe(t)
 func _escolhe(t: int) -> void:
-	var c := mapa.c; Som.toca("clique", 1.25, -8.0); esc = {"t": t, "rua": c.rua(t) if c.rua(t) != "" else "Ruas de " + c.bairro(t), "bairro": c.bairro(t), "cidade": c.municipio(t)}; _pensa = true; aviso = ""; voltas = []; lista = []; _ts = 0.0; _ass = []; mapa.acende(PackedVector2Array(), c.linha(t), c.meio(t)); _livre(); _pede("t", t)
+	var c := mapa.c; Som.toca("clique", 1.25, -8.0); esc = {"t": t, "rua": c.rua(t) if c.rua(t) != "" else "Ruas de " + (c.bairro(t) if c.bairro(t) != "" else c.municipio(t)), "bairro": c.bairro(t), "cidade": c.municipio(t)}; _pensa = true; aviso = ""; voltas = []; lista = []; _ts = 0.0; _ass = []; mapa.acende(PackedVector2Array(), c.linha(t), c.meio(t)); _livre(); _pede("t", t)
 ## O pedaço da volta que fica na rua escolhida.
 static func minha(c: Cidade, q: Dictionary) -> PackedVector2Array:
 	var r := PackedVector2Array(); var l: Array = q.arcos; var n := l.size(); var e := func(a: int) -> bool: return (q.nome and c.nome_de[a >> 1] == q.nome) or a >> 1 == q.get("t", -1)
@@ -138,7 +138,7 @@ static func faz_receita(c: Cidade, t: int, v: Dictionary) -> Dictionary:
 	var nm := c.nome_de[t]; var tem := false; var l: PackedVector2Array = v.linha if v.has("linha") else _pontos(c, v.arcos)
 	for a: int in v.arcos: if c.nome_de[a >> 1] == nm: tem = true
 	var ab := Tracado.new(c).aberta(v.arcos)
-	return {"t": t, "arcos": v.arcos, "nome": nm if tem else c.nome_de[int(v.arcos[0]) >> 1], "titulo": c.rua(t) if c.rua(t) != "" else "Ruas de " + c.bairro(t), "bairro": c.bairro(t), "cidade": c.municipio(t), "semente": absi(hash(v.arcos)) % 100000, "voltas": 1 if ab else quantas(v.m), "aberta": ab, "chave": "%x" % absi(hash(v.arcos)), "onde": c.meio(t), "m": v.m, "linha": l}
+	return {"t": t, "arcos": v.arcos, "nome": nm if tem else c.nome_de[int(v.arcos[0]) >> 1], "titulo": c.rua(t) if c.rua(t) != "" else "Ruas de " + (c.bairro(t) if c.bairro(t) != "" else c.municipio(t)), "bairro": c.bairro(t), "cidade": c.municipio(t), "semente": absi(hash(v.arcos)) % 100000, "voltas": 1 if ab else quantas(v.m), "aberta": ab, "chave": "%x" % absi(hash(v.arcos)), "onde": c.meio(t), "m": v.m, "linha": l}
 ## O que viaja pela rede: só números. Cada aparelho tem a cidade inteira e ergue a sua cópia, igual à dos outros.
 static func ficha(r: Dictionary) -> Dictionary: return {"t": r.t, "arcos": r.arcos} if r.has("arcos") else {}
 ## A ficha que chegou vira receita, ou {} se não descrever um caminho que exista no mapa: cada trecho emenda no seguinte, sem passar duas vezes na mesma esquina.
@@ -254,7 +254,7 @@ func _des_base() -> void:
 	for i in lista.size():
 		var r := _r_item(i); var q: Dictionary = lista[i]; var m := i == marcada; Des.placa(b, r.grow(2), T, Color.TRANSPARENT, 0.0); Des.placa(b, r, Des.AZUL if m else Color("#1a2c6e"), Color("#17409a") if m else Color("#142257"), 0.0); var s: String = q.rua; var tam := 21
 		while Des.larg(Des.g(), s, tam) > 372.0 and tam > 14: tam -= 1
-		Des.texto(b, Des.g(), r.position + Vector2(14, 21), s, tam, Color.WHITE, {ow = 5}); Des.texto(b, Des.g(), r.position + Vector2(14, 38), "%s, %s" % [q.bairro, q.cidade], 15, Des.OURO, {ow = 4})
+		Des.texto(b, Des.g(), r.position + Vector2(14, 21), s, tam, Color.WHITE, {ow = 5}); Des.texto(b, Des.g(), r.position + Vector2(14, 38), Cidade.lugar(q.bairro, q.cidade), 15, Des.OURO, {ow = 4})
 	if on and lista.is_empty() and aviso != "": Des.placa(b, Rect2(38, 146, 404, 58), Color(T, .9), Color.TRANSPARENT, 0.0); var y := 168.0; for s in Des.linhas(Des.g(), aviso, 18, 380): Des.texto(b, Des.g(), Vector2(50, y), s, 18, Color.WHITE); y += 22
 	for i in 2: var c := _zoom(i); Des.disco(b, c + Vector2(2, 4), 27, Color(T, .4)); Des.disco(b, c, 27, T); Des.disco(b, c, 23.5, Des.AZUL); b.draw_rect(Rect2(c - Vector2(10, 2.5), Vector2(20, 5)), Color.WHITE); if i == 0: b.draw_rect(Rect2(c - Vector2(2.5, 10), Vector2(5, 20)), Color.WHITE)
 	if not mapa.pronto(): Des.texto(b, Des.t(), z * .5, "Abrindo o mapa…", 34, Color.WHITE, {al = 1, ow = 11, inc = .12}); return
@@ -262,7 +262,7 @@ func _des_base() -> void:
 		Des.quad(b, [Vector2(0, z.y - 110), Vector2(z.x, z.y - 110), z, Vector2(0, z.y)], [li, li, Color(T, .92), Color(T, .92)]); Des.texto(b, Des.g(), Vector2(z.x * .5, z.y - 26), aviso if aviso != "" and not on else "Arraste o mapa e toque numa rua. Se preferir, digite o nome dela ou peça um sorteio.", 21, Color.WHITE, {al = 1, ow = 7}); Des.texto(b, Des.g(), Vector2(z.x - 16, z.y - 8), "Mapa: © colaboradores do OpenStreetMap", 13, Color(1, 1, 1, .7), {al = 2, ow = 4}); return
 	# painel da rua escolhida
 	var rp := _r_painel(); Des.quad(b, [rp.position - Vector2(0, 70), Vector2(z.x, rp.position.y - 70), Vector2(z.x, rp.position.y + 20), Vector2(0, rp.position.y + 20)], [li, li, Color(T, .93), Color(T, .93)]); b.draw_rect(Rect2(0, rp.position.y + 20, z.x, rp.size.y), Color(T, .93)); var e := Des.mola(_ts * 3.0); var x := 56.0 - (1.0 - e) * 200.0; var y := rp.position.y
-	var ba := "%s, %s" % [esc.bairro, esc.cidade]; Des.quadro(b, Rect2(-60, y - 4, Des.larg(Des.g(), ba, 22) + 150, 36), Des.BRASA, Des.VERM, Color.WHITE, 3.0); Des.texto(b, Des.g(), Vector2(56, y + 21), ba, 22, Color.WHITE, {ow = 6})
+	var ba := Cidade.lugar(esc.bairro, esc.cidade); Des.quadro(b, Rect2(-60, y - 4, Des.larg(Des.g(), ba, 22) + 150, 36), Des.BRASA, Des.VERM, Color.WHITE, 3.0); Des.texto(b, Des.g(), Vector2(56, y + 21), ba, 22, Color.WHITE, {ow = 6})
 	var lw := z.x - 700.0; var tam := 60; while Des.larg(Des.t(), esc.rua, tam) > lw and tam > 26: tam -= 1
 	Des.letreiro(b, Vector2(x, y + 92), esc.rua, tam); var yb := y + 112.0
 	if _pensa: Des.texto(b, Des.g(), Vector2(60, yb + 24), "Desenhando a volta…", 23, Color.WHITE, {ow = 7}); return

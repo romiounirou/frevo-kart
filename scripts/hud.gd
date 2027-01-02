@@ -207,7 +207,7 @@ func _des_frevo(_z: Vector2) -> void:
 ## Mundo aberto: seta grande que aponta para a entrega ou, sem entrega, para a sombrinha mais próxima quando ela está perto.
 var _alvo_s := [Vector3.INF, ""]
 func _aponta() -> void:
-	var mu: Mundo = corrida.pista.mundo; var o := eu.global_position; var al := mu.destino; var cor := Des.OURO; var tx := "Entrega"
+	var mu: Mundo = corrida.pista.mundo; var o := eu.global_position; var al := mu.destino; var cor := Des.OURO; var tx := mu.rotulo()
 	if mu.vivo.racha.has("alvo") and mu.vivo.racha.fase != "procura": al = mu.vivo.racha.alvo; tx = "Chegada"
 	if al == Vector3.INF:
 		var md := 60.0 * 60.0; cor = Color("#ff5fa2"); tx = "Sombrinha"
@@ -294,6 +294,11 @@ func aviso(x: String) -> void: _av.text = x; _ta = 1.7
 func volta(v: int, tv: float) -> void: aviso(("Última volta!   " if v == int(corrida.pista.J.voltas) else "Volta %d   " % v) + Jogo.tempo(tv)); _ta = 2.6
 func cam_dentro() -> bool: return eu != null and eu._dentro
 func marco(n: String, x: String) -> void: _mn.text = n; _mt.text = x; _tm = 5.0
+## Para o que pode esperar a vez: a placa que já está na tela fica ao menos dois segundos e meio, para dar tempo de ler.
+var _mq := []
+func marco_depois(n: String, x: String) -> void:
+	if _tm <= 2.5: marco(n, x)
+	elif _mq.size() < 4: _mq.append([n, x])
 func chegou(l: int) -> void: _cont.text = ("Você venceu!" if l == 1 and Jogo.modo in ["eliminacao", "batalha", "moedas"] else "%dº lugar!" % l) if not Jogo.modo in ["tempo", "passeio"] else Jogo.tempo(eu.tempo_final); _cont.modulate.a = 1; _cont.scale = Vector2.ONE; _cont.add_theme_font_size_override("font_size", 150); if corrida.rd: var tw := create_tween(); tw.tween_interval(4.0); tw.tween_property(_cont, "modulate:a", 0.0, .5)      # sai da frente de quem vai assistir ao resto
 func _process(_d: float) -> void:
 	var d := _d
@@ -314,7 +319,7 @@ func _process(_d: float) -> void:
 		"moedas": normal = "Moedas: %d" % e.moedas; tempo_txt = Jogo.tempo(maxf(.001, corrida.restam)); cor = Color("#ff6a5a") if corrida.restam < 15.0 else Des.OURO
 		"passeio": normal = "Pontos vistos: %d de %d" % [corrida._nomes_marcos().filter(func(n): return corrida.vistos.has(n)).size(), corrida._nomes_marcos().size()]
 	if corrida.pista.mundo:
-		var mu: Mundo = corrida.pista.mundo; var ns: int = mu.J.sombrinhas.size(); normal = "Sombrinhas: %d de %d" % [ns - mu.sombr.size(), ns]; tempo_txt = "Entregas: %d" % mu.feitas; cor = Color.WHITE
+		var mu: Mundo = corrida.pista.mundo; normal = mu.placar(); tempo_txt = "Entregas: %d" % mu.feitas; cor = Color.WHITE
 		if not mu.entrega.is_empty(): normal = "Entrega em %d s" % ceili(mu.restam); var fd: Vector3 = mu.destino - e.global_position; tempo_txt = "Faltam %d m" % int(Vector2(fd.x, fd.z).length()); cor = Color("#ff6a5a") if mu.restam < 8.0 else Des.OURO
 		if mu.vivo.racha.get("fase", "") in ["conta", "vale"]:
 			var ra := mu.vivo._falta_dele() - mu.vivo._falta_minha(); normal = "Racha: faltam %d m" % int(mu.vivo._falta_minha()); tempo_txt = "Lado a lado" if absf(ra) < 4.0 else ("Na frente: %d m" if ra > 0.0 else "Atrás: %d m") % int(absf(ra)); cor = Des.OURO if ra > -4.0 else Color("#ff6a5a")
@@ -324,9 +329,10 @@ func _process(_d: float) -> void:
 	var itv := e.item if e.sorteio <= 0.0 else ""
 	if itv != _ite_ant: _pul_item = 1.0 if itv != "" else 0.0; _ite_ant = itv
 	_pul_lug = move_toward(_pul_lug, 0.0, d * 3.5); _pul_moe = move_toward(_pul_moe, 0.0, d * 5.0); _pul_item = move_toward(_pul_item, 0.0, d * 3.0)
-	var r: String = corrida.pista.mundo.rua if corrida.pista.mundo and corrida.pista.mundo.rua != "" else corrida.pista.rua(e.s); if r != _rua.text: _rua.text = r; _bai.text = corrida.pista.J.bairro; var lim := 214.0 if _tem_ladeira() else 430.0; _rua.add_theme_font_size_override("font_size", clampi(int(25.0 * lim / maxf(1.0, Des.larg(Des.g(), r, 25))), 14, 25)); _placa.reset_size()
+	var r: String = corrida.pista.mundo.rua if corrida.pista.mundo and corrida.pista.mundo.rua != "" else corrida.pista.rua(e.s); if r != _rua.text or _bai.text != String(corrida.pista.J.bairro): _rua.text = r; _bai.text = corrida.pista.J.bairro; var lim := 214.0 if _tem_ladeira() else 430.0; _rua.add_theme_font_size_override("font_size", clampi(int(25.0 * lim / maxf(1.0, Des.larg(Des.g(), r, 25))), 14, 25)); _placa.reset_size()
 	var alto: bool = cam_dentro(); if alto != _alto: _alto = alto; _marco.anchor_top = 0.0 if alto else 1.0; _marco.anchor_bottom = _marco.anchor_top; var ym := 154.0 if _tem_viz() else 58.0; _marco.offset_top = ym if alto else -128.0; _marco.offset_bottom = ym + 94.0 if alto else -34.0
-	_tm -= d; _marco.modulate.a = move_toward(_marco.modulate.a, 1.0 if _tm > 0 else 0.0, d * 4); _ta -= d; _av.modulate.a = move_toward(_av.modulate.a, 1.0 if _ta > 0 else 0.0, d * 6)
+	_tm -= d; if _mq.size() and _tm <= 2.5: var mq: Array = _mq.pop_front(); marco(mq[0], mq[1])
+	_marco.modulate.a = move_toward(_marco.modulate.a, 1.0 if _tm > 0 else 0.0, d * 4); _ta -= d; _av.modulate.a = move_toward(_av.modulate.a, 1.0 if _ta > 0 else 0.0, d * 6)
 	_contra.visible = e.contramao > .8 and not e.fim; _qd += 1; if Jogo.avancado() or _qd % 2 == 0: _confere_painel()      # no celular, em metade dos quadros
 var _qd := 0; var _alto := false; var _opc: Control; var _qf := -1
 ## Quadros por segundo e quanto trabalho a imagem dá, para quem liga o medidor nas opções.
@@ -392,15 +398,16 @@ func _virou(x: String) -> void:
 func _meio(v: VBoxContainer) -> void:
 	var mu: Mundo = corrida.pista.mundo
 	if mu == null: v.add_child(_botao("Recomeçar", func(): Jogo.ir_corrida())); return
-	v.add_child(_botao("Mapa do bairro", func(): _abre_mapa(true)))
-	if mu.vivo.racha.is_empty(): v.add_child(_botao("Voltar para a rua", func(): pausa(); mu.desvira(eu)))
-	else: v.add_child(_botao("Desistir do racha", func(): pausa(); mu.vivo.desiste()))
-var _mapao: MapaGrande; var _da_pausa := false
+	v.add_child(_botao("Mapa da cidade" if mu is MundoCidade else "Mapa do bairro", func(): _abre_mapa(true)))
+	if not mu.vivo.racha.is_empty(): v.add_child(_botao("Desistir do racha", func(): pausa(); mu.vivo.desiste())); return
+	v.add_child(_botao("Voltar para a rua", func(): pausa(); mu.desvira(eu)))
+	if not mu.entrega.is_empty(): v.add_child(_botao("Desistir da entrega", func(): pausa(); mu.desiste()))
+var _mapao: Control; var _da_pausa := false
 func _abre_mapa(da_pausa := false) -> void:
 	if _mapao or corrida.mostrou or corrida.pista.mundo == null or corrida.pista.mundo.saindo or (is_instance_valid(Jogo._tela) and not get_tree().paused): return
 	_da_pausa = da_pausa; get_tree().paused = true
 	if _pausa: _pausa.visible = false
-	_mapao = MapaGrande.new(corrida); _geral().add_child(_mapao); _mapao.fechou.connect(_fecha_mapa)
+	_mapao = MapaAberto.new(corrida) if corrida.pista.mundo is MundoCidade else MapaGrande.new(corrida); _geral().add_child(_mapao); _mapao.connect("fechou", _fecha_mapa)
 func _fecha_mapa() -> void:
 	_mapao.queue_free(); _mapao = null; _qf = Engine.get_process_frames()
 	if _pausa: _pausa.queue_free(); _pausa = null

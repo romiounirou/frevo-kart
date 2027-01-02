@@ -59,6 +59,16 @@ def anel(m,mat,poly,e,z,p,col,fora=True,corta=None):
     if corta is not None: r=r.difference(box(-99,-99,99,corta))
     m.perfil(mat,r,(0,0,z),X,Y,Z,p,col)
 CIM=[(0,0),(.05,0),(.05,.05),(.08,.09),(.15,.115),(.15,.17),(.20,.20),(.245,.265),(.245,.315),(0,.34)]      # perfil da cimalha (z, y)
+def rasas(m,a,b,linhas,col,fr,passo=3.5,w=1.05,margem=1.5,alfa=.35,e=.12,mat=MO,fora=()):
+    """janelas rasas por cima de uma parede pronta (plano z=0, de x=a até x=b), para os lados que nenhuma foto mostra: é estimativa. linhas=[(peitoril, verga)]; fora=[(x0,x1)] são trechos sem janela"""
+    L=b-a-2*margem; n=max(1,int(L/passo+1e-6)+1); c=(a+b)/2
+    for i in range(n):
+        x=c+(i-(n-1)/2)*passo
+        if any(u-w/2<x<v+w/2 for u,v in fora): continue
+        for y0,y1 in linhas:
+            m.add('esquadria',[(x-w/2,y0,.03),(x+w/2,y0,.03),(x+w/2,y1,.03),(x-w/2,y1,.03)],[(0,0,1)]*4,[(0,2 if y1-y0>1.5 else 1),(2,2 if y1-y0>1.5 else 1),(2,0),(0,0)],np.array([*cor(col),alfa]),[0,1,2,0,2,3])
+            for s in(-1,1): m.caixa(mat,(x+s*(w+e)/2,(y0+y1)/2,.035),(e,y1-y0,.09),fr,faces='xXZ')
+            m.caixa(mat,(x,y1+e*.6,.045),(w+e*2.4,e*1.2,.12),fr,faces='xXYyZ'); m.caixa(mat,(x,y0-.05,.06),(w+e*2.4,.1,.15),fr,faces='xXYyZ')
 def cimalha(m,x0,x1,y,col,k=1.0,z=0.,mat=MO,perf=CIM,pontas=True):
     P=[(z+a*k,y+b*k) for a,b in perf]
     for (za,ya),(zb,yb) in zip(P,P[1:]): m.quad(mat,(x0,ya,za),(x1,ya,za),(x1,yb,zb),(x0,yb,zb),col)

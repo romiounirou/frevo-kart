@@ -13,7 +13,7 @@ signal falou(q: int, i: int)    # alguém da sala soltou uma das frases de FALAS
 
 const PORTA := Porteiro.PORTA   # a partida
 const PROCURA := 24811          # a pergunta "tem sala aí?"
-const PROTOCOLO := 3            # muda quando as mensagens mudam
+const PROTOCOLO := 4            # muda quando as mensagens mudam
 const MAX := 8
 const PERGUNTA := "FREVOKART?"
 const MODOS := ["rapida", "copa", "eliminacao", "batalha", "moedas"]
@@ -117,7 +117,7 @@ func abre(onde := PORTA, anuncia := true, acesso := "") -> bool:
 	if p == null: ultimo = "Não consegui abrir a sala. Outro programa pode estar usando a porta %d." % onde; return false
 	_poe_segredo(_novo_segredo()); papel = "dono"; _eu = 1; _liga(p); _dentro = true; ultimo = ""; _dif = 0.0; gente = {1: _ficha()}
 	var modo: String = Jogo.modo if Jogo.modo in MODOS else "rapida"
-	sala = {"id": "%08x" % (randi() ^ Time.get_ticks_usec()), "nome": nome_de(1), "modo": modo, "classe": Jogo.classe, "pista": Jogo.pista if Jogo.pista != "rua" or Jogo.receita.size() else Jogo.PISTAS[0], "rua": TelaRua.ficha(Jogo.receita) if Jogo.pista == "rua" else {}, "hora": "", "copa": Jogo.copa_qual, "maquina": true, "fase": "sala", "acesso": ("codigo" if Jogo.cfg.sala_porta else "casa") if servico() == "" else Jogo.cfg.sala_acesso if Jogo.cfg.sala_acesso in ACESSOS else "codigo", "codigo": "", "heranca": "", "larga": 0.0, "resta": 0.0, "anonima": false, "fora": []}
+	sala = {"id": "%08x" % (randi() ^ Time.get_ticks_usec()), "nome": nome_de(1), "modo": modo, "classe": Jogo.classe, "pista": Jogo.corrivel(), "rua": TelaRua.ficha(Jogo.receita) if Jogo.corrivel() == "rua" else {}, "hora": "", "copa": Jogo.copa_qual, "maquina": true, "fase": "sala", "acesso": ("codigo" if Jogo.cfg.sala_porta else "casa") if servico() == "" else Jogo.cfg.sala_acesso if Jogo.cfg.sala_acesso in ACESSOS else "codigo", "codigo": "", "heranca": "", "larga": 0.0, "resta": 0.0, "anonima": false, "fora": []}
 	if acesso != "": sala.acesso = acesso
 	sala.anonima = publica(); _sem_rua()
 	Diario.anota("abri uma sala para %s" % {"casa": "quem está no mesmo Wi-Fi", "codigo": "quem tiver o código", "todos": "qualquer pessoa"}[sala.acesso])

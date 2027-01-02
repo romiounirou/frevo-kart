@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter1d, gaussian_filter, map_coordinates
 from PIL import Image
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from malha import *; from marcos import *; from torre import torre_cristal, molhe, escultura; import rotas, marcos as MARCOS, bairros as BA, ruas_vivas, retornos, novas14, ladeira_se as LSE, livre as MUNDO
+from malha import *; from marcos import *; from torre import torre_cristal, molhe, escultura; from teatro import teatro; import rotas, marcos as MARCOS, bairros as BA, ruas_vivas, retornos, novas14, ladeira_se as LSE, livre as MUNDO
 k=sys.argv[1]; DEST=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); T0=time.time()
 P=rotas.PISTAS[k]; R=rotas.rota(k); f=R['f']; C=R['C']; n=len(C); hw=R['w']/2; fechado=P['fechado']; L=R['L']; nomes=R['nome']; ponte=R['ponte']
 NB=k in BA.NOVAS; LS=k==LSE.K; OL=k=='olinda' or LS; BV=k in('boa_viagem','bairro_novo','teimosa'); TR=k=='travessia'; RE=k in('recife_antigo','ilha','pontes','derby','caxanga','universitaria','agamenon'); RV=k=='apipucos'; N3=k in BA.CORRIDA or k in('rosa_silva','ilha'); VM=k=='via_mangue'; PRAIA=k=='boa_viagem'; MARCOS.NOMES=BA.LOJAS; mu=R['mu']
@@ -579,7 +579,7 @@ for j in ordem:
                 if ig.intersects(VAZIO): sh=ig.intersection(VAZIO).area/w+2; ig=shapely.affinity.translate(ig,*(-u*min(sh,18)))
                 ala=p.difference(ig.buffer(.3))
                 for q in partes(ala):
-                    if q.area>30: m.extrude('fachada',q,y-3,y+7.5,(*cor(BR),.85)); telhado(m,q,y+7.5,tel[0])
+                    if q.area>30: m.extrude('fachada',q,y-3,y+7.5,(*cor(BR),.85),tampa=False); telhado(m,q,y+7.5,tel[0],voltas=5)
                 alvo=ig; frente=top+u*30
                 finais.append(ig.buffer(.6))
             else: alvo=rr; frente=fr

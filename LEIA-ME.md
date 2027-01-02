@@ -216,7 +216,7 @@ Quem termina entre os três primeiros comemora do seu jeito, com a câmera de fr
 | Batalha de balões | Três balões por kart, três minutos | Sim |
 | Caça às moedas | Dois minutos para juntar mais moedas que os outros | Sim |
 | Passeio | Sem rivais, visitando os pontos famosos | Não |
-| Mundo aberto | O bairro inteiro, sem contenções | Não |
+| Mundo aberto | Recife e Olinda inteiros, ou um de dois bairros feitos à mão, sem contenções | Não |
 
 Na copa, o empate de pontos vai para quem venceu mais etapas e, depois, para quem chegou na frente na última. Na batalha, com o mesmo número de balões, valem os acertos.
 
@@ -238,7 +238,22 @@ O que é medido e o que é inventado está em [O que é real e o que é estimado
 
 ### Mundo aberto
 
-Abre ao vencer o duelo do capítulo 7 da carreira, Coração do Recife. São dois bairros, **Recife Antigo** (16 hectares de rua, calçada e praça) e **Parque 13 de Maio, Santo Amaro e Boa Vista** (30 hectares), ligados por uma passagem marcada com luz rosa.
+Abre ao vencer o duelo do capítulo 7 da carreira, Coração do Recife. São três lugares para escolher.
+
+#### A cidade inteira
+
+Recife e Olinda ligados pelas ruas de verdade: 126 bairros, do cais ao morro. As quadras aparecem à frente e somem atrás de quem dirige, sem tela de carga no caminho.
+
+- **De onde sair:** onde você parou da última vez, um dos lugares conhecidos ou qualquer rua, tocando no mapa.
+- **Mapa e caminho:** tecla **M**, direcional para baixo no controle, ou pela pausa. Toque numa rua e escolha **Marcar destino**: uma linha dourada mostra o caminho pelas ruas, respeitando a mão de cada uma, e a seta no alto diz quanto falta. Aos lugares que você já visitou dá para ir direto, em **Ir até lá**.
+- **Para achar:** 44 lugares famosos, com o monumento no lugar certo, e os 126 bairros. Quem acha tudo ganha duzentas moedas.
+- **Pelo caminho:** entregas, rachas com os conhecidos, moedas, trânsito que anda pela mão certa e freia para você, e gente na calçada. Nas ruas de pedestre do centro passa o kart, mas nenhum carro.
+
+Contorno e altura das casas, árvores, postes e ladeiras vêm dos mesmos mapas de Corra na sua rua, e as fachadas são inventadas do mesmo jeito. **Recife Antigo e o entorno do Parque 13 de Maio aparecem ali na versão feita à mão**, prédio por prédio: quem vem de fora entra neles pelas pontes, sem perceber a troca.
+
+#### Os dois bairros feitos à mão
+
+Os mesmos dois, sozinhos, para um passeio mais curto: **Recife Antigo** (16 hectares de rua, calçada e praça) e **Parque 13 de Maio, Santo Amaro e Boa Vista** (30 hectares), ligados por uma passagem marcada com luz rosa.
 
 - **Sombrinhas:** vinte escondidas em cada bairro. Cada uma vale cinco moedas.
 - **Entregas:** passe por uma luz azul, siga a seta e chegue ao destino antes do tempo acabar. Vale oito moedas.
@@ -364,7 +379,7 @@ As ruas mais estreitas ganharam largura para a corrida. De fachada a fachada, a 
 
 **Ladeiras de Olinda e Travessia:** as duas passam pelo Alto da Sé e usam os mesmos modelos da Ladeira da Sé. São comuns às duas a Sé, a Caixa d'Água, o Museu de Arte Sacra, o Observatório e o Carmo; nas Ladeiras entram também São Pedro, a Misericórdia e a Academia, e na Travessia, o Mercado Eufrásio Barbosa. Para a rua alargada caber, saíram do lugar a Misericórdia (6,8 m), a Caixa d'Água (5,4), o Museu e a Academia (4,4), o Eufrásio (2,6) e a Sé (2,5). Onde a rua é a mesma, o casario, os muros, as barracas e o mirante também são os medidos nas fotos: 328 m no Alto da Sé e 198 m na Avenida Liberdade, nas Ladeiras; 154 m no Alto da Sé e 724 m na Avenida Sigismundo Gonçalves, na Travessia. No resto dessas duas pistas, o casario segue o contorno do mapa, com fachadas e cores estimadas.
 
-**Corra na sua rua:** vêm de mapas e de satélites abertos as ruas com nome e mão, o contorno dos prédios, a água, as praças, as árvores (lugar e altura) e o relevo. A altura dos prédios é a do mapa quando existe e, nos outros, uma estimativa por satélite, de quatro em quatro metros. São **inventados** as fachadas, as cores, os muros, os postes, os carros e as pessoas, sorteados conforme o bairro: sobrado colorido no sítio histórico, prédio na orla, casa com muro no subúrbio. Os monumentos das pistas prontas entram com o modelo deles, no ponto do mapa em que ficam; igreja ou mercado que não está em nenhuma pista sai inventado. As ladeiras vêm do relevo por satélite, acertado no sítio histórico de Olinda pelas alturas medidas em fotos. A rua ganha largura quando é estreita demais para os karts.
+**Corra na sua rua e a cidade aberta:** vêm de mapas e de satélites abertos as ruas com nome e mão, o contorno dos prédios, a água, as praças, as árvores (lugar e altura) e o relevo. A altura dos prédios é a do mapa quando existe e, nos outros, uma estimativa por satélite, de quatro em quatro metros. São **inventados** as fachadas, as cores, os muros, os postes, os carros e as pessoas, sorteados conforme o bairro: sobrado colorido no sítio histórico, prédio na orla, casa com muro no subúrbio. Os monumentos das pistas prontas entram com o modelo deles, no ponto do mapa em que ficam; igreja ou mercado que não está em nenhuma pista sai inventado. As ladeiras vêm do relevo por satélite, acertado no sítio histórico de Olinda pelas alturas medidas em fotos. A rua ganha largura quando é estreita demais para os karts. Na cidade aberta, Recife Antigo e 13 de Maio são os bairros feitos à mão, com a fidelidade descrita acima.
 
 **Torre de Cristal, de Francisco Brennand:** a forma, as cores, os azulejos e as aberturas seguem duas fotos de licença livre, uma do lado norte e outra do lado oeste, e a altura de 32 metros é a [publicada](https://pt.wikipedia.org/wiki/Parque_das_Esculturas_Francisco_Brennand). São estimativa o lado que dá para o mar aberto, as portas do sul e do leste, a beirada da coroa, o tamanho e o lugar das esculturas em volta e as pedras do molhe, uma a uma.
 
@@ -567,6 +582,15 @@ godot --headless res://testes/telas_rede.tscn                                 # 
 godot --headless --script res://testes/cidade.gd                              # o mapa das cidades, a busca por nome e sessenta voltas sorteadas
 godot --headless res://testes/mapa.tscn                                       # a tela do mapa: toque, arrasto, busca, teclado e controle
 godot --headless res://testes/rua.tscn -- --lote=5 --semente=4 --iguais       # ergue ruas sorteadas e confere se saem iguais no computador e no celular
+godot --headless --fixed-fps 60 res://testes/quadras.tscn                      # cidade aberta: as quadras sobem, descem e se encontram sem degrau
+godot --headless --fixed-fps 60 res://testes/caminho_livre.tscn                # cidade aberta: nenhuma rua tapada, em lugares sorteados
+godot --headless --fixed-fps 60 res://testes/marco_rua.tscn                    # cidade aberta: nenhum monumento por cima de rua
+godot --headless --fixed-fps 60 res://testes/caminhos.tscn -- --n=40           # cidade aberta: toda rota sorteada tem de ter caminho
+godot --headless --fixed-fps 60 res://testes/presas.tscn                       # cidade aberta: ruas dos dois bairros feitos à mão com peça na faixa; com -- --grava, refaz a lista
+python3 testes/saida.py --cidade                                              # fecha o jogo com a cidade subindo e andando por ela; com --desenha, com desenho de verdade
+godot --headless --fixed-fps 60 res://testes/telas_cidade.tscn                 # cidade aberta: o mapa e a escolha de onde sair
+godot --headless --fixed-fps 60 res://testes/porta_cidade.tscn                 # cidade aberta: entra pelo menu, passa pela tela de carga e volta, várias vezes, sem deixar nada na memória
+godot --headless res://testes/anda_cidade.tscn -- "--de=rua da aurora" "--ate=avenida caxanga"   # dirige sozinho pela cidade, em tempo real
 ```
 
 Estes precisam de tela, mesmo que seja a do `xvfb-run`:
@@ -649,7 +673,7 @@ Dá para acrescentar imagens no fim do comando.
 - **Mercado da Ribeira:** além das fotos, a descrição publicada pelo [Diario de Pernambuco](https://www.diariodepernambuco.com.br/vida-urbana/2026/04/11712870-mpf-investiga-risco-de-desabamento-no-mercado-da-ribeira-em-olinda-laudos-de-iphan-e-defesa-civil-apontam-irregularidades-ha-anos.html) e pela [Folha de Pernambuco](https://www.folhape.com.br/noticias/olinda-lanca-edital-para-restauracao-do-mercado-da-ribeira/486162/).
 - **Torre de Cristal:** fotos usadas como referência, nenhuma está no jogo: "Torre de Cristal - Parque de Esculturas Francisco Brennand", de A. Júnior (CC BY 2.0), e "Crystal column sculture in Recife, Brazil" (CC0), as duas do Wikimedia Commons.
 - **Relevo:** AWS Terrain Tiles (Mapzen/Tilezen).
-- **Corra na sua rua:** além do mapa acima, altura de prédios do [Open Buildings 2.5D Temporal](https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_Research_open-buildings-temporal_v1), do Google (CC BY 4.0), e copas de árvores do [Canopy Height Maps v2](https://registry.opendata.aws/dataforgood-fb-forestsv2/), da Meta e do World Resources Institute (CC BY 4.0), as duas convertidas para o formato do jogo. O relevo foi produzido com o Copernicus WorldDEM-30 © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, cedido no programa COPERNICUS pela União Europeia e pela ESA; todos os direitos reservados.
+- **Cidade aberta e Corra na sua rua:** além do mapa acima, altura de prédios do [Open Buildings 2.5D Temporal](https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_Research_open-buildings-temporal_v1), do Google (CC BY 4.0), e copas de árvores do [Canopy Height Maps v2](https://registry.opendata.aws/dataforgood-fb-forestsv2/), da Meta e do World Resources Institute (CC BY 4.0), as duas convertidas para o formato do jogo. O relevo foi produzido com o Copernicus WorldDEM-30 © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, cedido no programa COPERNICUS pela União Europeia e pela ESA; todos os direitos reservados.
 - **Céu da noite:** posições das estrelas do catálogo do d3-celestial (© Olaf Frohn, licença BSD de 3 cláusulas); Via Láctea a partir do panorama de ESO/S. Brunier (CC BY 4.0, recortado, projetado e recolorido); Lua da NASA/GSFC/Arizona State University (domínio público).
 - **Letras:** Lilita One e Barlow Semi Condensed, licença SIL OFL, em `fontes/OFL.txt`.
 - **Quackbo:** personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D.

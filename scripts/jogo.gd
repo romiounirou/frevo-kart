@@ -96,6 +96,7 @@ var cfg := {"qualidade": 2, "musica": 0.7, "efeitos": 0.9, "narracao": 0.9, "des
 var args := {}
 var _tela: CanvasLayer
 var na_rua := false                 # Corra na sua rua: em vez da lista de pistas, o mapa da cidade
+var aberta: CidadeAberta; var lugar := Vector2.ZERO      # a cidade inteira aberta e de onde se sai nela, em metros do mapa
 var obra: Obra; var receita := {}; var foto_mapa: Texture2D      # a rua erguida na hora, o que a define (scripts/tela_rua.gd) e o mapa que fica no fundo enquanto ela sobe
 var no_mapa := false                # o menu abre direto no mapa da cidade
 func chave() -> String: return pista if pista != "rua" else "rua_" + String(receita.get("chave", ""))      # recorde e fantasma são de cada traçado
@@ -108,8 +109,8 @@ func ergue_ja() -> void:
 ## O nome que pode aparecer para quem não escolheu a rua: numa lista de salas ou no diário, ela fica sem nome.
 func nome_pista(id: String) -> String: return INFO[id][0] if INFO.has(id) else "Uma rua do mapa"
 ## Nome, lugar, descrição, voltas e quilômetros de uma pista, feita à mão ou montada na hora.
-func info(id: String) -> Array: return INFO[id] if INFO.has(id) else [receita.get("titulo", "Sua rua"), "%s, %s" % [receita.get("bairro", "Recife"), receita.get("cidade", "Recife")], "", int(receita.get("voltas", 2)), float(receita.get("m", 1000.0)) / 1000.0]
-const LIVRES := ["recife_antigo", "treze_maio"]      # bairros do mundo aberto
+func info(id: String) -> Array: return INFO[id] if INFO.has(id) else ["A cidade inteira", "Recife e Olinda", "", 1, 0.0] if id == "cidade" else [receita.get("titulo", "Sua rua"), Cidade.lugar(receita.get("bairro", ""), receita.get("cidade", "Recife")), "", int(receita.get("voltas", 2)), float(receita.get("m", 1000.0)) / 1000.0]
+const LIVRES := ["recife_antigo", "treze_maio", "cidade"]      # bairros do mundo aberto
 var chegou_a_pe := false            # veio do bairro vizinho pela passagem
 var tinha_recorde := false
 
@@ -154,7 +155,8 @@ func _ready() -> void:
 	aplica_tela(); _acorda_motor()
 	Conquistas.ouvinte = _avisa_conquista; Lojas.inicia()
 	if args.has("pista"):
-		pista = args.pista; if pista == "rua": receita = TelaRua.por_nome(String(args.get("rua", "Rua do Futuro")), int(args.get("traco", 0))); na_rua = true
+		pista = args.pista; if pista == "cidade": lugar = CidadeAberta.lugar_de(String(args.get("lugar", "")))
+		if pista == "rua": receita = TelaRua.por_nome(String(args.get("rua", "Rua do Futuro")), int(args.get("traco", 0))); na_rua = true
 		if falta_montar(): await monta_shaders(false)      # só nos testes, com --monta
 		ir_corrida.call_deferred()
 
@@ -163,10 +165,25 @@ func _ready() -> void:
 ## depois das outras; na terceira volta não sobrou nada. Se a placa ainda está preparando os desenhos da rua, a fila leva uns segundos: a janela some logo e o resto acaba
 ## escondido. No celular não há janela para esconder, e quem fechou quer sair já: passados três segundos, fecha de vez (tudo já foi salvo). Prova: testes/saida.tscn (com --direto, sai como antes).
 var _saindo := false
+## Trabalho largado no meio em outra linha de execução. Esperar parado por ele pode dar impasse: para abrir um material, ele aguarda a vez numa fila do motor que só anda com a linha principal.
+## Fica aqui até acabar sozinho, e então `fim` desfaz o que sobrou. fios: linhas de execução (Thread) ou números de tarefa.
+var _soltos := []
+func solta(fios: Array, fim := Callable()) -> void: _soltos.append([fios.filter(func(f): return f != null), fim])
+func _recolhe_soltos() -> void:
+	for e: Array in _soltos.duplicate():
+		if e[0].any(func(f): return f.is_alive() if f is Thread else not WorkerThreadPool.is_task_completed(f)): RenderingServer.force_sync(); continue
+		for f in e[0]:
+			if f is Thread: f.wait_to_finish()
+			else: WorkerThreadPool.wait_for_task_completion(f)
+		_soltos.erase(e); if e[1].is_valid(): e[1].call()
 func sai(codigo := 0) -> void:
 	if _saindo: return
 	_saindo = true; if obra: obra.larga()
+	if aberta: aberta.larga()
 	get_tree().paused = true; RenderingServer.render_loop_enabled = false; AudioServer.set_bus_mute(0, true); var t0 := Time.get_ticks_msec(); var celular := OS.get_name() in ["Android", "iOS"]; var some := not celular
+	while _soltos.size() and Time.get_ticks_msec() - t0 < (3000 if celular else 20000):
+		if some and Time.get_ticks_msec() - t0 > 250: some = false; DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+		_recolhe_soltos(); await get_tree().process_frame
 	for i in 3:
 		var t := WorkerThreadPool.add_task(func() -> void: pass)
 		while not WorkerThreadPool.is_task_completed(t):
@@ -377,8 +394,18 @@ func ajusta_calor(f: float) -> void:
 	_teste = 0.0; _tq = 0.0; _nq = 0; _bom = 0; _ruim = 0
 	_poe_escala(); _ritmo(); var c := get_tree().current_scene
 	if c and c.has_method("esfria"): c.esfria(frio)
+## Modelos abertos em segundo plano pelo mundo aberto. Se ele fecha no meio da leitura, o que chegar depois é solto: não fica na memória à toa.
+var _sobras := []
+func pede_modelo(cam: String) -> void:
+	if cam in _sobras: _sobras.erase(cam)
+	else: ResourceLoader.load_threaded_request(cam)
+func larga_modelo(cam: String) -> void: if not cam in _sobras: _sobras.append(cam)
+func _solta_sobra() -> void:
+	var e := ResourceLoader.load_threaded_get_status(_sobras[0]); if e == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+	var cam: String = _sobras.pop_front(); if e == ResourceLoader.THREAD_LOAD_LOADED: ResourceLoader.load_threaded_get(cam)
 func _process(d: float) -> void:
-	Lojas.passo()
+	Lojas.passo(); if _sobras.size(): _solta_sobra()
+	if _soltos.size(): _recolhe_soltos()
 	if movel():
 		_parado += d; _tr -= d; if _tr <= 0.0: _tr = .5; _ritmo()
 		_tc -= d; if _tc <= 0.0 and OS.has_feature("android"): _tc = 10.0; ajusta_calor(_le_calor())      # o Android pede ao menos 10 s entre leituras
@@ -468,8 +495,10 @@ var indo_correr := false        # a corrida está carregando
 func ir_corrida() -> void:
 	indo_correr = true
 	if modo == "livre" and not pista in LIVRES: pista = LIVRES[0]
-	if pista == "rua" and receita.is_empty(): pista = PISTAS[0]
+	elif modo != "livre": pista = corrivel()
 	_troca("res://cenas/corrida.tscn", info(pista)[0], info(pista)[1])
+## A pista escolhida, se nela dá para correr. A cidade aberta só existe no mundo livre, e a rua do mapa, só depois de escolhida.
+func corrivel() -> String: return pista if pista in PISTAS or pista == "rua" and receita.size() else PISTAS[0]
 func ir_abertura() -> void:
 	if modo == "livre": modo = "passeio"      # senão o Marco Zero viria com o bairro inteiro
 	_troca("res://cenas/abertura.tscn", "Frevo Kart", "")
@@ -496,7 +525,7 @@ func _troca(cena: String, titulo: String, sub: String) -> void:
 	await get_tree().process_frame
 	if v != _vez: return
 	# carrega o modelo da pista em segundo plano, com progresso real
-	var ergue := correndo and pista == "rua"; var alvo := "res://modelos/pista_%s.glb" % ("recife_antigo" if abre else MODELO.get(pista, pista) if correndo and not ergue else PISTAS[0])
+	var ergue := correndo and pista == "rua"; var cidade := correndo and pista == "cidade" and modo == "livre"; var alvo := "res://modelos/pista_%s.glb" % ("recife_antigo" if abre else MODELO.get(pista, pista) if correndo and not ergue else PISTAS[0])
 	if ergue:      # Corra na sua rua: em vez de carregar, constrói
 		if obra == null or obra.receita.get("chave", "") != receita.chave or obra.erro != "":
 			if obra: obra.larga()
@@ -508,14 +537,21 @@ func _troca(cena: String, titulo: String, sub: String) -> void:
 		while not obra.entrega(7.0):
 			c.progresso = .64 + .2 * obra.parte(); c.etapa = "Abrindo a rua"; await get_tree().process_frame
 			if v != _vez: return
+	elif cidade:      # a cidade inteira: ergue o que se vê de onde se sai; o resto sobe enquanto se dirige
+		if aberta: aberta.larga()
+		aberta = CidadeAberta.comeca({"lugar": lugar})
+		while not aberta.acabou():
+			c.progresso = .02 + aberta.andamento() * .8; c.etapa = aberta.etapa; await get_tree().process_frame
+			if v != _vez: return
+		aberta.espera(); if aberta.erro != "": push_error("cidade: " + aberta.erro); modo = "livre"; pista = LIVRES[0]; _troca("res://cenas/menu.tscn", "Frevo Kart", ""); return
 	else: ResourceLoader.load_threaded_request(alvo, "", true)      # texturas, materiais e malhas em vários núcleos
-	var bairro := "res://modelos/livre_%s.glb" % pista if correndo and modo == "livre" else ""
+	var bairro := "res://modelos/livre_%s.glb" % pista if correndo and modo == "livre" and not cidade else ""
 	if bairro != "": ResourceLoader.load_threaded_request(bairro, "", true)
 	var pr := []
-	while not ergue and ResourceLoader.load_threaded_get_status(alvo, pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	while not ergue and not cidade and ResourceLoader.load_threaded_get_status(alvo, pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		c.progresso = pr[0] * 0.8; await get_tree().process_frame
 		if v != _vez: return
-	var guarda = [ResourceLoader.load_threaded_get(alvo) if not ergue else null]
+	var guarda = [ResourceLoader.load_threaded_get(alvo) if not ergue and not cidade else null]
 	if bairro != "":
 		while ResourceLoader.load_threaded_get_status(bairro, pr) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			c.progresso = .5 + pr[0] * 0.35; await get_tree().process_frame

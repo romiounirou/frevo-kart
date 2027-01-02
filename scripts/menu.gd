@@ -1,8 +1,8 @@
 extends Control
 ## Menu: modos, escolha de piloto (com kart em 3D), pista, opções, ajuda, créditos e pódio da copa.
 const CREDITOS := """Ruas, rios, contornos dos prédios e pontes: © colaboradores do OpenStreetMap (licença ODbL), via Overture Maps Foundation.
-Relevo: AWS Terrain Tiles (Mapzen/Tilezen). Em Corra na sua rua, Copernicus WorldDEM-30 © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, cedido no programa COPERNICUS pela União Europeia e pela ESA; todos os direitos reservados.
-Altura dos prédios e das árvores, em Corra na sua rua: Google Open Buildings 2.5D Temporal; Meta e World Resources Institute, Canopy Height Maps v2 (ambos CC BY 4.0, adaptados).
+Relevo: AWS Terrain Tiles (Mapzen/Tilezen). Na cidade aberta e em Corra na sua rua, Copernicus WorldDEM-30 © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, cedido no programa COPERNICUS pela União Europeia e pela ESA; todos os direitos reservados.
+Altura dos prédios e das árvores, na cidade aberta e em Corra na sua rua: Google Open Buildings 2.5D Temporal; Meta e World Resources Institute, Canopy Height Maps v2 (ambos CC BY 4.0, adaptados).
 Fotos de rua, só como referência: colaboradores do Mapillary (CC BY-SA 4.0) e do Wikimedia Commons.
 Céu da noite: estrelas do catálogo do d3-celestial (© Olaf Frohn, BSD), Via Láctea de ESO/S. Brunier (CC BY 4.0, adaptada), Lua da NASA/GSFC/ASU.
 Fontes: Lilita One e Barlow Semi Condensed (SIL OFL).
@@ -191,7 +191,7 @@ const MODO_TX := {
 	"batalha": "Três balões por kart. Acerte os outros, proteja os seus e seja o último de pé.",
 	"moedas": "Dois minutos para juntar mais moedas do que todo mundo. Bateu, perdeu algumas.",
 	"passeio": "Sem rivais e sem pressa. Visite os pontos famosos do circuito e veja a cidade.",
-	"livre": "As contenções saem e o bairro inteiro é seu: Recife Antigo e Parque 13 de Maio, com entregas, rachas, rampas, rodas de frevo e sombrinhas escondidas.",
+	"livre": "As contenções saem e a cidade inteira é sua: 126 bairros do Recife e de Olinda, entregas, rachas e 44 lugares famosos. No Recife Antigo e no Parque 13 de Maio há também rampas e sombrinhas escondidas.",
 }
 func modos() -> void:
 	_limpa(inicio); _vitrine_visivel(false); _titulo("Dois jogadores" if Jogo.dois else "Escolha o modo"); var l: Array = Jogo.MODOS_DUPLA if Jogo.dois else Jogo.MODOS.keys(); var alt := 51.0 if l.size() > 9 else 57.0 if l.size() > 8 else 65.0 if l.size() > 5 else 96.0; var foco: Button
@@ -202,7 +202,7 @@ func modos() -> void:
 			if id == "carreira": carreira(); return
 			if id == "livre" and not Carreira.mundo(): Som.toca("clique", .6, -4.0); return
 			if Jogo.na_rua: Jogo.modo = Jogo.modo if Jogo.modo in TelaRua.MODOS and not Jogo.dois else "rapida"; pilotos(); return      # a moto, o modo e a hora se escolhem no próprio mapa
-			if Jogo.pista == "rua": Jogo.pista = Jogo.PISTAS[0]
+			if Jogo.pista == "rua" or Jogo.pista == "cidade" and id != "livre": Jogo.pista = Jogo.PISTAS[0]
 			Jogo.modo = id
 			(pilotos if id == "passeio" else motos).call(), 430, alt)
 		_poe(b, Rect2(34 + (l.size() - 1 - i) * alt * Des.INC, 106 + i * (alt + 6), 430, alt)); b.focus_entered.connect(func(): est.id = id; est.t = _t); bs.append(b)
@@ -222,17 +222,23 @@ func modos() -> void:
 	_botao_voltar(inicio); _desliza(bs); (foco if foco else bs[0]).grab_focus()
 func _des_cadeado(c: Control, p: Vector2) -> void:
 	Des.disco(c, p, 62, Color(Des.TINTA, .8)); c.draw_arc(p + Vector2(0, -12), 20, PI, TAU, 24, Des.OURO, 9.0, true); c.draw_rect(Rect2(p + Vector2(-30, -10), Vector2(60, 42)), Des.OURO); Des.disco(c, p + Vector2(0, 7), 6.5, Des.TINTA); c.draw_rect(Rect2(p + Vector2(-2.5, 8), Vector2(5, 14)), Des.TINTA)
-## Mundo aberto: escolhe por qual bairro começar e mostra o que já se achou em cada um.
+## Mundo aberto: a cidade inteira ou um dos dois bairros feitos à mão, e o que já se achou em cada um.
 func bairros() -> void:
-	_quem = 0; _limpa(garagem); _vitrine_visivel(false); _titulo("Por onde começar?"); var bs := []
-	for i in Jogo.LIVRES.size():
-		var id: String = Jogo.LIVRES[i]; var b := _botao({"recife_antigo": "Recife Antigo"}.get(id, Jogo.INFO[id][0]), func(): Jogo.hora = ""; Jogo.pista = id; Jogo.ir_corrida(), 500, 66); _poe(b, Rect2(92 + i * 580, 520, 500, 66)); bs.append(b); var g := Mundo.guardado(id)
-		var pn := Control.new(); pn.mouse_filter = MOUSE_FILTER_IGNORE; _poe(pn, Rect2(110 + i * 580, 118, 490, 380)); pn.draw.connect(func():
+	_quem = 0; _limpa(garagem); _vitrine_visivel(false); _titulo("Por onde começar?"); var bs := []; var ids := ["cidade"]; ids.append_array(Jogo.LIVRES.filter(func(q): return q != "cidade"))
+	for i in ids.size():
+		var id: String = ids[i]; var gr := i == 0; var r := Rect2(92, 104, 560, 372) if gr else Rect2(716, 104 + (i - 1) * 284, 472, 160); var ir := (func(): saida()) if gr else (func(): Jogo.hora = ""; Jogo.pista = id; Jogo.ir_corrida())
+		var b := _botao({"recife_antigo": "Recife Antigo"}.get(id, Jogo.info(id)[0]), ir, r.size.x, 72 if gr else 54); _poe(b, Rect2(r.position.x, r.end.y + (16 if gr else 8), r.size.x, 72 if gr else 54)); bs.append(b); var g := Mundo.guardado(id)
+		var pn := Control.new(); pn.mouse_filter = MOUSE_FILTER_IGNORE; _poe(pn, Rect2(r.position + Vector2(14, 0), r.size - Vector2(28, 0))); pn.draw.connect(func():
 			var on := b.has_focus(); Des.quadro(pn, Rect2(Vector2.ZERO, pn.size), Des.AZUL, Des.NOITE, Des.OURO if on else Color.WHITE, 5.0 if on else 3.0); Des.foto(pn, Des.postal(id), Rect2(Vector2.ZERO, pn.size), Color.WHITE, Des.INC, 1.06 + (.05 * sin(_t * .4) if on else 0.0)))
-		var tx := Control.new(); tx.mouse_filter = MOUSE_FILTER_IGNORE; _poe(tx, Rect2(92 + i * 580, 600, 500, 90)); tx.draw.connect(func():
-			Des.texto(tx, Des.g(), Vector2(250, 26), "%d%% do bairro     Sombrinhas %d de 20" % [Mundo.porcento(id), g.sombrinhas.size()], 23, Color.WHITE, {al = 1, ow = 7}); Des.texto(tx, Des.g(), Vector2(250, 56), "Entregas %d     Rampas %d     Rodas %d     Rachas %d" % [int(g.entregas), g.saltos.size(), g.rodas.size(), int(g.rachas)], 20, Des.OURO, {al = 1, ow = 6}))
+		var l := ["%d%% do bairro     Sombrinhas %d de 20     Entregas %d" % [Mundo.porcento(id), g.sombrinhas.size(), int(g.entregas)]]
+		if gr: var k := Mundo.contas(id); l = ["%d%% da cidade     Bairros %d de %d" % [Mundo.porcento(id), k[0][1], k[0][2]], "Lugares famosos %d de %d     Entregas %d     Rachas %d" % [k[1][1], k[1][2], int(g.entregas), int(g.rachas)]]
+		var tx := Control.new(); tx.mouse_filter = MOUSE_FILTER_IGNORE; _poe(tx, Rect2(r.position.x, r.end.y + (94 if gr else 64), r.size.x, 64)); tx.draw.connect(func():
+			for n in l.size(): Des.texto(tx, Des.g(), Vector2(tx.size.x * .5, 26 + n * 30), l[n], (23 if gr else 19) if n == 0 else 20, Color.WHITE if n == 0 else Des.OURO, {al = 1, ow = 7}))
 	var tw := _pag.create_tween().set_loops(); tw.tween_callback(func(): for c in _pag.get_children(): if c is Control: c.queue_redraw()); tw.tween_interval(.05)
-	_botao_voltar(garagem); _desliza(bs); bs[maxi(0, Jogo.LIVRES.find(Jogo.pista))].grab_focus()
+	_botao_voltar(garagem); _desliza(bs); bs[maxi(0, ids.find(Jogo.pista))].grab_focus()
+## De onde sair na cidade inteira: um lugar pronto, o último ponto ou qualquer rua do mapa.
+func saida() -> void:
+	_limpa(); _vitrine_visivel(false); _fundo = "nada"; var s := TelaSaida.new(); s.fechou.connect(bairros); s.sai.connect(func(): Jogo.hora = ""; Jogo.pista = "cidade"; Jogo.ir_corrida()); _pag.add_child(s)
 func conquistas() -> void:
 	_limpa(inicio); _vitrine_visivel(false); _fundo = "nada"; var s := TelaConquistas.new(); s.voltar.connect(inicio); _pag.add_child(s)
 ## A cilindrada: quatro motos no lugar da dificuldade. Cada uma muda a velocidade da prova e o quanto os rivais apertam.
@@ -364,7 +370,7 @@ func ajuda() -> void:
 				var x: float = X[q]
 				for s: String in String(AJUDA[k][q]).split("  ", false): var w := maxf(34.0, Des.larg(Des.g(), s, 20) + 20); c.draw_style_box(Visual.caixa(Color("#aab4d6"), 6), Rect2(x, y + 4, w, 28)); c.draw_style_box(Visual.caixa(Color.WHITE, 6), Rect2(x, y + 3, w, 25)); Des.texto(c, Des.g(), Vector2(x + w * .5, y + 23), s, 20, Des.TINTA, {al = 1}); x += w + 8
 			Des.texto(c, Des.g(), Vector2(X[3], y + 26), AJUDA[k][3], 22, Color.WHITE, {ow = 6})
-		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada e ladeira", "Pise no acelerador quando o 1 aparecer. Na subida o kart perde força; na descida, dispara."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Quem está perto", "No alto, a placa azul é de quem está à frente e a vermelha, de quem vem atrás, com a diferença em segundos."], ["Mundo aberto", "Luz azul é entrega, rosa é a passagem. Encoste num conhecido e aperte Item para um racha. O mapa abre com M ou na pausa."], ["Jogar em rede", "Uma pessoa abre a sala. No mesmo Wi-Fi ela aparece na lista; de outra casa, entre com o código ou cole o convite."], ["Dois na mesma tela", "Teclado dividido ou dois controles. Funciona em Corrida, Eliminação, Batalha e Caça às moedas."]]
+		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada e ladeira", "Pise no acelerador quando o 1 aparecer. Na subida o kart perde força; na descida, dispara."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Quem está perto", "No alto, a placa azul é de quem está à frente e a vermelha, de quem vem atrás, com a diferença em segundos."], ["Mundo aberto", "Mapa: M ou pausa. Toque numa rua e marque o destino. Luz azul é entrega. Encoste num conhecido e aperte Item: racha!"], ["Jogar em rede", "Uma pessoa abre a sala. No mesmo Wi-Fi ela aparece na lista; de outra casa, entre com o código ou cole o convite."], ["Dois na mesma tela", "Teclado dividido ou dois controles. Funciona em Corrida, Eliminação, Batalha e Caça às moedas."]]
 		if DisplayServer.is_touchscreen_available() or Jogo.args.has("toque"): D[7] = ["Na tela de toque", "Em Opções, Controles: vire deslizando, com setas ou inclinando o aparelho, e escolha se o kart acelera sozinho."]
 		for i in 8:
 			var p := Vector2(78 + (i % 4) * (z.x - 140) / 4.0, 516 + (i / 4) * 104); Des.texto(c, Des.t(), p, D[i][0], 25, Des.OURO, {ow = 9, inc = .12}); var L := Des.linhas(Des.g(), D[i][1], 18, (z.x - 140) / 4.0 - 22.0)

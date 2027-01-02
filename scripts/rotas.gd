@@ -13,13 +13,14 @@ func _monta() -> void:
 			var p: float = [1.0, 4.0, 5.0, 2.6, 4.0, 9.0][mini(tp, 5)]; if d < 3.0: p += (3.0 - d) * .9
 			a.set_point_weight_scale(c, p)
 ## `volta` recebe um PackedVector2Array com um ponto a cada dois metros; vazio quando não há caminho.
-func pede(de: Vector3, para: Vector3, volta: Callable) -> void: _fila.append([Vector2(de.x, de.z), Vector2(para.x, para.z), volta])
+## rumo: para onde quem pede está virado; na cidade inteira, o caminho de preferência não começa por uma meia-volta.
+func pede(de: Vector3, para: Vector3, volta: Callable, rumo := Vector3.ZERO) -> void: _fila.append([Vector2(de.x, de.z), Vector2(para.x, para.z), volta, Vector2(rumo.x, rumo.z)])
 func passo() -> void:
 	if _t >= 0:
 		if not WorkerThreadPool.is_task_completed(_t): return
 		WorkerThreadPool.wait_for_task_completion(_t); _t = -1; pronto = true
 		if _vez.size(): var v: Dictionary = _vez; _vez = {}; if (v.volta as Callable).is_valid(): v.volta.call(v.rota)
-	if _t < 0 and _fila.size(): var q: Array = _fila.pop_front(); _vez = {"volta": q[2], "rota": PackedVector2Array()}; _t = WorkerThreadPool.add_task(_acha.bind(q[0], q[1], _vez), false, "caminho")
+	if _t < 0 and _fila.size(): var q: Array = _fila.pop_front(); _vez = {"volta": q[2], "rota": PackedVector2Array()}; _t = WorkerThreadPool.add_task(_acha.bind(q[0], q[1], _vez, q[3]), true, "caminho")
 func fecha() -> void:
 	_fila.clear(); if _t >= 0: WorkerThreadPool.wait_for_task_completion(_t); _t = -1
 func _cel(o: Vector2) -> Vector2i:
@@ -32,7 +33,7 @@ func _cel(o: Vector2) -> Vector2i:
 				var q := c + Vector2i(i, j); if r.has_point(q) and not a.is_point_solid(q) and Vector2(i, j).length_squared() < md: md = Vector2(i, j).length_squared(); melhor = q
 		if melhor.x >= 0: return melhor
 	return Vector2i(-1, -1)
-func _acha(de: Vector2, para: Vector2, sai: Dictionary) -> void:
+func _acha(de: Vector2, para: Vector2, sai: Dictionary, _rumo := Vector2.ZERO) -> void:
 	var c0 := _cel(de); var c1 := _cel(para); if c0.x < 0 or c1.x < 0: return
 	var l := a.get_id_path(c0, c1, false); if l.size() < 2: return
 	var p := PackedVector2Array(); for c in l: p.append(Vector2(m.x0 + (c.x + .5) * CEL, m.z0 + (c.y + .5) * CEL))

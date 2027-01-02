@@ -7,7 +7,7 @@ extends Node
 ## godot --headless --rendering-method forward_plus res://testes/materiais.tscn -- --do_zero ; godot --headless --rendering-method mobile res://testes/materiais.tscn -- --movel --toque
 ## Com --confere não grava: diz se falta algum.
 const PASTA := "res://materiais/codigo/"
-const CENAS := [["menu", ""], ["rapida", "olinda"], ["rapida", "via_mangue"], ["batalha", "recife_antigo"], ["livre", "treze_maio"], ["rapida", "santo_amaro"], ["rapida", "novo_cais"], ["rapida", "ladeira_se"], ["rapida", "rua"]]
+const CENAS := [["menu", ""], ["rapida", "olinda"], ["rapida", "via_mangue"], ["batalha", "recife_antigo"], ["livre", "treze_maio"], ["rapida", "santo_amaro"], ["rapida", "novo_cais"], ["rapida", "ladeira_se"], ["rapida", "rua"], ["livre", "cidade"]]
 var _achei := {}      # chave -> material
 func chave(m: Material) -> String:
 	if m is ShaderMaterial: return "shader:" + (m.shader.resource_path if m.shader and m.shader.resource_path != "" else m.shader.code.md5_text() if m.shader else "")
@@ -69,6 +69,7 @@ func _ready() -> void:
 			if x[0] == "menu": Jogo.ir_menu()
 			else:
 				if x[1] == "rua": Jogo.receita = TelaRua.por_nome("rua da aurora")
+				if x[1] == "cidade": Jogo.lugar = CidadeAberta.lugar_de("rua da aurora")
 				Jogo.pista = x[1]; Jogo.args["pista"] = x[1]; Jogo.ir_corrida()
 			var c: Node = null; await get_tree().process_frame
 			while c == null or Jogo._tela != null or (x[0] != "menu" and (c.get("karts") == null or c.karts.size() < 1)): await get_tree().process_frame; c = get_tree().current_scene

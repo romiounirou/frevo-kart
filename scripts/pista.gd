@@ -22,7 +22,7 @@ var noite := 0.0
 var raios := 0.0            # força dos raios de sol na tela
 var molhado := 0.0
 var _mat_agua: ShaderMaterial
-var _lamp := PackedVector3Array()
+var _lamp := PackedVector3Array(); var planos: Array[MeshInstance3D] = []      # a água e o fundo dela: na cidade inteira andam com quem joga
 var _luzes: Array[OmniLight3D] = []
 var _tl := 0.0
 
@@ -67,8 +67,8 @@ var ar := 30.0
 var asf := 45.0
 var calor := 0.0                # 0 fresco, 1 sol a pino
 func _clima() -> Dictionary:
-	hora = Jogo.hora if not Engine.is_editor_hint() and HORAS.has(Jogo.hora) else HORA_PADRAO[id]; var h: Dictionary = HORAS[hora]; var c: Dictionary = CLIMA[id].duplicate(); var de: String = h.de
-	if hora == HORA_PADRAO[id] and ResourceLoader.exists("res://texturas/ceus/%s.hdr" % id): de = id
+	hora = Jogo.hora if not Engine.is_editor_hint() and HORAS.has(Jogo.hora) else HORA_PADRAO.get(id, "manha"); var h: Dictionary = HORAS[hora]; var c: Dictionary = CLIMA.get(id, CLIMA.rua).duplicate(); var de: String = h.de
+	if hora == HORA_PADRAO.get(id, "") and ResourceLoader.exists("res://texturas/ceus/%s.hdr" % id): de = id
 	else:
 		for k in CLIMA[de]: if not k in ["raso", "fundo", "cl", "onda"]: c[k] = CLIMA[de][k]
 		if not CLIMA[de].has("estrelas"): c.erase("estrelas")
@@ -105,7 +105,7 @@ func _ready() -> void:
 	carrega(); monta()
 
 func carrega() -> void:
-	J = Jogo.obra.J if id == "rua" else JSON.parse_string(FileAccess.get_file_as_string("res://dados/pista_%s.json" % id if palco == "" else "res://dados/abre_%s.json" % palco))      # "rua": a pista que o jogo ergueu na hora (scripts/obra.gd)
+	J = Jogo.obra.J if id == "rua" else Jogo.aberta.J if id == "cidade" else JSON.parse_string(FileAccess.get_file_as_string("res://dados/pista_%s.json" % id if palco == "" else "res://dados/abre_%s.json" % palco))      # "rua": a pista que o jogo ergueu na hora (scripts/obra.gd)
 	n = J.x.size(); fechado = J.fechado; calc = J.get("calc", [2.2, 2.2]); passo = J.passo; L = J.comprimento if fechado else passo * (n - 1)
 	if fechado: passo = L / n
 	pts.resize(n); dir.resize(n); nrm.resize(n); hw.resize(n); linha.resize(n); raio.resize(n); par.resize(n)
@@ -198,7 +198,7 @@ func monta() -> void:
 	var c := _clima(); noite = c.noite
 	RenderingServer.global_shader_parameter_set("noite", noite)
 	raios = c.gr; molhado = .55 if id == "pontes" and hora == "noite" else .0; RenderingServer.global_shader_parameter_set("calor", calor); RenderingServer.global_shader_parameter_set("molhado", molhado)
-	if not Engine.is_editor_hint() and Jogo.modo == "livre" and Mundo.existe(id): mundo = Mundo.new(); add_child(mundo); mundo.monta(self)
+	if not Engine.is_editor_hint() and Jogo.modo == "livre" and (id == "cidade" or Mundo.existe(id)): mundo = MundoCidade.new() if id == "cidade" else Mundo.new(); add_child(mundo); mundo.monta(self)
 	_ceu(c); _agua(c); _barcos(); _placas(); _povoa(); _alcances()
 	if noite > .1 and not Engine.is_editor_hint():
 		for i in (6 if Jogo.cfg.qualidade == 0 else 12):
@@ -209,19 +209,23 @@ var _pai: Node3D
 func _povoa() -> void:
 	if _pai: remove_child(_pai); _pai.queue_free()
 	_pai = Node3D.new(); _pai.name = "Povo"; add_child(_pai); _lamp.clear(); _dono.clear(); _instancias(); if mundo == null: _publico()
-	_chao_vivo(); vida = null; if not Engine.is_editor_hint() and palco == "": vida = Vida.new(self); _pai.add_child(vida)
+	_chao_vivo(); vida = null; if not Engine.is_editor_hint() and palco == "": vida = VidaCidade.new(self) if mundo is MundoCidade else Vida.new(self); _pai.add_child(vida)
+## Até onde se veem os frisos, grades e letreiros dos prédios, separados por tools/importa_pista.gd: daí em diante têm menos de um ponto na tela. Quatro qualidades no computador, quatro no celular.
+const PERTO := {"miudo": [160.0, 280.0, 450.0, 600.0, 100.0, 160.0, 320.0, 600.0], "medio": [260.0, 420.0, 700.0, 900.0, 160.0, 260.0, 500.0, 900.0], "letra": [180.0, 300.0, 450.0, 600.0, 120.0, 180.0, 340.0, 600.0]}
+## As outras partes, só no celular. Zero: sem limite.
+const CEL := {"predio": [520.0, 800.0, 0.0, 0.0], "muro": [170.0, 280.0, 450.0, 0.0], "enfeite": [130.0, 220.0, 380.0, 0.0], "fios": [90.0, 170.0, 300.0, 0.0], "abrigo": [200.0, 320.0, 0.0, 0.0], "barreira": [300.0, 450.0, 0.0, 0.0], "meiofio": [220.0, 350.0, 0.0, 0.0], "corrimao": [220.0, 350.0, 600.0, 0.0], "mureta": [320.0, 480.0, 0.0, 0.0], "deck": [260.0, 420.0, 700.0, 0.0], "leste": [450.0, 700.0, 0.0, 0.0], "alca": [450.0, 700.0, 0.0, 0.0], "dossel": [600.0, 900.0, 0.0, 0.0], "chao": [900.0, 1400.0, 0.0, 0.0], "pista": [900.0, 1400.0, 0.0, 0.0]}
 ## No celular, miudezas e quadras distantes deixam de ser desenhadas: os prédios de longe têm malha própria.
 func _alcances() -> void:
 	var tl := not Engine.is_editor_hint() and not Jogo.avancado() and _q() < 2      # a torre de Brennand vem em dois detalhes no mesmo modelo
 	for t: Node3D in find_children("marco_cristal*", "Node3D", true, false): t.visible = String(t.name).ends_with("_leve") == tl
 	if Engine.is_editor_hint(): return
-	var cel := not Jogo.avancado(); var perto := {"miudo": [100.0, 160.0, 320.0, 600.0] if cel else [160.0, 280.0, 450.0, 600.0], "medio": [160.0, 260.0, 500.0, 900.0] if cel else [260.0, 420.0, 700.0, 900.0], "letra": [120.0, 180.0, 340.0, 600.0] if cel else [180.0, 300.0, 450.0, 600.0]}      # frisos, grades e letreiros dos prédios, separados por tools/importa_pista.gd: daí em diante têm menos de um ponto na tela
-	for g: String in perto:
+	var cel := not Jogo.avancado()
+	for g: String in PERTO:
 		for m: GeometryInstance3D in find_children(g + "_*", "GeometryInstance3D", true, false):
-			m.visibility_range_end = perto[g][_q()]; m.visibility_range_end_margin = 8.0
+			m.visibility_range_end = PERTO[g][_q() + (4 if cel else 0)]; m.visibility_range_end_margin = 8.0
 			if cel: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _q() > 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not cel: return
-	var A := {"predio": [520.0, 800.0, 0.0, 0.0], "muro": [170.0, 280.0, 450.0, 0.0], "enfeite": [130.0, 220.0, 380.0, 0.0], "fios": [90.0, 170.0, 300.0, 0.0], "abrigo": [200.0, 320.0, 0.0, 0.0], "barreira": [300.0, 450.0, 0.0, 0.0], "meiofio": [220.0, 350.0, 0.0, 0.0], "corrimao": [220.0, 350.0, 600.0, 0.0], "mureta": [320.0, 480.0, 0.0, 0.0], "deck": [260.0, 420.0, 700.0, 0.0], "leste": [450.0, 700.0, 0.0, 0.0], "alca": [450.0, 700.0, 0.0, 0.0], "dossel": [600.0, 900.0, 0.0, 0.0], "chao": [900.0, 1400.0, 0.0, 0.0], "pista": [900.0, 1400.0, 0.0, 0.0]}
+	var A := CEL
 	for m: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		var k := String(m.name).split("_")[0].rstrip("0123456789L"); if k.begins_with("alca"): k = "alca"
 		if A.has(k): m.visibility_range_end = A[k][_q()]; m.visibility_range_end_margin = 15.0
@@ -296,9 +300,11 @@ func apaga_espelhos() -> void:
 	for m in [Visual.material("pista"), _mat_poca]: if m: m.set_shader_parameter("tem_espelho", 0.0); m.set_shader_parameter("espelho", null)
 func _agua(c: Dictionary) -> void:
 	var a := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); a.mesh = pm; a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m: ShaderMaterial = Visual.material("agua").duplicate(); m.set_shader_parameter("raso", c.raso); m.set_shader_parameter("fundo", c.fundo); m.set_shader_parameter("clareza", c.cl); m.set_shader_parameter("onda", c.onda); m.set_shader_parameter("passos", [0, 10, 18, 26][_q()]); m.set_shader_parameter("espuma", 1.0 if id == "boa_viagem" or J.get("mar", false) else .6)
+	var riacho: ShaderMaterial = Visual.material("agua"); var m: ShaderMaterial = riacho.duplicate()
+	for x: ShaderMaterial in [riacho, m]:      # o riacho das ruas erguidas na hora tem a cor do rio
+		x.set_shader_parameter("raso", c.raso); x.set_shader_parameter("fundo", c.fundo); x.set_shader_parameter("clareza", c.cl); x.set_shader_parameter("onda", c.onda); x.set_shader_parameter("passos", [0, 10, 18, 26][_q()]); x.set_shader_parameter("espuma", 1.0 if id == "boa_viagem" or J.get("mar", false) else .6)
 	Visual.ajusta_shader(m); _mat_agua = m; a.layers = Reflexo.CAMADA; a.material_override = m; a.position.y = .02; add_child(a)
-	var f := MeshInstance3D.new(); var p2 := PlaneMesh.new(); p2.size = Vector2(9000, 9000); f.mesh = p2; f.position.y = -4.0; var mf := StandardMaterial3D.new(); mf.albedo_color = c.fundo.lerp(Color(.35, .32, .22), .35); mf.roughness = 1.0; f.material_override = mf; add_child(f)
+	var f := MeshInstance3D.new(); var p2 := PlaneMesh.new(); p2.size = Vector2(9000, 9000); f.mesh = p2; f.position.y = -4.0; var mf := StandardMaterial3D.new(); mf.albedo_color = c.fundo.lerp(Color(.35, .32, .22), .35); mf.roughness = 1.0; f.material_override = mf; add_child(f); planos = [a, f]
 func multi(malha: Mesh, T: Array, vis := 0.0, sombra := true, mat: Material = null, de := 0.0) -> void:
 	var g := {}
 	for t: Transform3D in T:
@@ -374,6 +380,7 @@ func plateia(v: bool) -> void: for q in _plateia: if is_instance_valid(q): q.vis
 ## Capim no pé das barreiras, folhas debaixo das árvores, papel picado nas ladeiras e tampas de bueiro.
 const VERDES := ["arvore", "mangueira", "coqueiro", "imperial", "baoba", "mangue_a", "mangue_b"]
 func _chao_vivo() -> void:
+	if id == "cidade": return      # aqui o circuito é só um ponto de partida: capim e bueiro nasceriam no meio da rua
 	var r := RandomNumberGenerator.new(); r.seed = 21; var q := _q(); var verde := {}; var festa := id in ["olinda", "ladeira_se", "recife_antigo", "casa_forte"]; var cap := [[], []]; var fol := [[], []]; var bu := []; var dens: float = [.30, .55, .9, 1.2][q]
 	for v in J.inst: if v[0] in VERDES: verde[Vector2i(floori(float(v[1]) / 12.0), floori(float(v[2]) / 12.0))] = v[0] != "coqueiro"
 	for i in n:

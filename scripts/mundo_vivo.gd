@@ -127,26 +127,45 @@ func pilota(k: Kart, dt: float) -> void:
 	var o := Vector2(k.global_position.x, k.global_position.z); var md := 1e9; var mi: int = n.i
 	for j in range(maxi(0, n.i - 2), mini(n.i + 16, r.size())): var d := r[j].distance_squared_to(o); if d < md: md = d; mi = j
 	n.i = mi; var fr := clampf(4.0 + k.vel * .36, 5.0, 14.0); var ia := mini(mi + int(fr / 2.0) + 1, r.size() - 1); var u := (r[ia] - r[maxi(0, ia - 2)]).normalized(); var la := Vector2(-u.y, u.x)
-	# contorna carro e kart que estejam no caminho
-	var quer := 0.0; var f3 := k.frente(k.yaw); var fv := Vector2(f3.x, f3.z); var alvos := []
-	for t in m.p.vida.carros_agora: alvos.append([t[0], t[2], t[3]])
-	for x: Kart in c.karts: if x != k: alvos.append([x.global_position, .9, .7])
-	for t in alvos:
-		var w := Vector2(t[0].x, t[0].z) - o; var na := w.dot(fv); var at := w.dot(Vector2(-fv.y, fv.x))
-		if na > 0.0 and na < 5.0 + k.vel * .7 + t[1] and absf(at) < 1.9 + t[2]:
-			var a := r[ia] + la * 2.7; var b := r[ia] - la * 2.7; quer = 2.7 if (m.dist(a.x, a.y) if at < 0.0 else m.dist(a.x, a.y) - 1.0) > (m.dist(b.x, b.y) if at > 0.0 else m.dist(b.x, b.y) - 1.0) else -2.7
-	n.desvio = move_toward(n.desvio, quer, dt * 7.0); var alvo: Vector2 = r[ia] + la * float(n.desvio); if m.dist(alvo.x, alvo.y) < 1.3: alvo = r[ia]
+	# contorna carro e kart que estejam no caminho: a escolha se refaz algumas vezes por segundo
+	n.olha = int(n.get("olha", 0)) + 1; if n.olha % 4 == 1: n.passa = _por_onde(k, n.desvio, r, mi, r[ia], la, o)
+	n.desvio = move_toward(n.desvio, n.passa[0], dt * 7.0); var alvo: Vector2 = r[ia] + la * float(n.desvio); if m.dist(alvo.x, alvo.y) < 1.2: alvo = r[ia]
 	var d2 := alvo - o; var er := wrapf(atan2(-d2.x, -d2.y) - k.yaw, -PI, PI); k.e_vi = clampf(er * 3.2, -1, 1); var vs := 99.0
 	for q in [3, 5, 8, 12, 16]:
 		var j := mini(mi + q, r.size() - 3); if j < 2: continue
 		var g := absf((r[j] - r[j - 2]).angle_to(r[j + 2] - r[j])); var rr := 4.0 / maxf(g, .02); var vc := sqrt(rr * (27.0 if corre else 20.0)); vs = minf(vs, sqrt(vc * vc + 2.0 * 14.0 * maxf(0.0, q * 2.0 - 4.0)))
+	vs = minf(vs, n.passa[1])      # sem lugar para passar: acompanha quem vai à frente
 	k.e_ac = 1.0; if k.vel > vs + .8: k.e_ac = 0.0; k.e_fr = clampf((k.vel - vs) * .2, 0, 1)
 	if absf(er) > 1.3 and k.vel > 6.0: k.e_ac = 0.0; k.e_fr = 1.0
 	if absf(k.vel) < 1.6 and k.rodando <= 0.0: n.preso += dt; n.total += dt
 	else: n.preso = maxf(0.0, n.preso - dt * 2.0); n.total = maxf(0.0, n.total - dt)
 	if n.preso > 1.1: k.e_ac = 0.0; k.e_fr = 1.0; k.e_vi = -k.e_vi; if n.preso > 2.2: n.preso = 0.0
-	if n.total > 5.0:      # enroscou de vez: volta ao meio da rua um pouco adiante
-		n.total = 0.0; n.preso = 0.0; var j := mini(mi + 3, r.size() - 2); var v := r[j + 1] - r[j]; m.poe(k, Vector3(r[j].x, 0, r[j].y), atan2(-v.x, -v.y))
+	if n.i > n.get("ult", -1) or n.i < n.ult - 30: n.ult = n.i; n.sem = 0.0
+	else: n.sem += dt
+	if n.total > 5.0 or n.sem > 6.0:      # enroscou de vez, parado ou indo e vindo no mesmo lugar: volta ao meio da rua um pouco adiante
+		n.total = 0.0; n.sem = 0.0; n.preso = 0.0; var j := mini(mi + 3, r.size() - 2); var v := r[j + 1] - r[j]; m.poe(k, Vector3(r[j].x, 0, r[j].y), atan2(-v.x, -v.y))
+## Por onde passar entre carros e karts: a quantos metros da linha, para a direita, e com que velocidade. Conta onde cada um está em relação à linha, e não a quem dirige: numa ultrapassagem só volta para a faixa depois de passar.
+func _por_onde(k: Kart, atual: float, r: PackedVector2Array, mi: int, ali: Vector2, la: Vector2, o: Vector2) -> Array:
+	var f3 := k.frente(k.yaw); var fv := Vector2(f3.x, f3.z); var fl := Vector2(-fv.y, fv.x); var viz := []; var l := []; var longe := 8.0 + k.vel * .85
+	for t in m.p.vida.carros_agora: l.append([t[0], t[2], t[3], t[1], t[4] if t.size() > 4 else 8.0])
+	for x: Kart in c.karts: if x != k: l.append([x.global_position, .9, .72, x.frente(x.mov), x.vel])
+	for t in l:
+		var w := Vector2(t[0].x, t[0].z) - o; var na := w.dot(fv); var vem: bool = Vector2(t[3].x, t[3].z).dot(fv) < -.3
+		if na < -t[1] - 1.5 or na > longe + t[1] + (12.0 if vem else 0.0) or absf(w.dot(fl)) > 8.0: continue
+		var j := clampi(mi + int(na * .5), 1, r.size() - 2); var md := INF; for q in range(maxi(1, j - 3), mini(r.size() - 1, j + 4)): var d := r[q].distance_squared_to(o + w); if d < md: md = d; j = q
+		var u := (r[j + 1] - r[j - 1]).normalized(); viz.append([(o + w - r[j]).dot(Vector2(-u.y, u.x)), na, t[2] + 1.05, vem, t[4], t[1]])      # [lado, à frente, folga de que precisa, vem de encontro, velocidade, meio comprimento]
+	if viz.is_empty(): return [0.0, 99.0]
+	var cand := [0.0, atual]; for v: Array in viz: cand.append(v[0] + v[2] + .05); cand.append(v[0] - v[2] - .05)
+	var menor := INF; var s := 0.0; var lim := 99.0
+	for x: float in cand:
+		if absf(x) > 6.0: continue
+		var cu := absf(x - atual) * .3 + absf(x) * .22; var li := 99.0
+		for v: Array in viz:
+			if absf(v[0] - x) >= v[2]: continue
+			var vao: float = maxf(0.0, v[1] - v[5] - 1.0); cu += (30.0 if v[3] else 14.0) / (1.0 + vao * .06); li = minf(li, (3.0 + vao * .5) if v[3] else maxf(3.0, v[4] + (vao - 2.0) * .7))
+		if x != 0.0: var q := ali + la * x; if m.dist(q.x, q.y) < 1.25: cu += 40.0
+		if cu < menor: menor = cu; s = x; lim = li
+	return [s, lim]
 ## quanto da velocidade máxima cada um usa: passeio tranquilo ou racha
 func ritmo(k: Kart) -> float:
 	if racha.is_empty() or racha.k != k: return .56
@@ -190,13 +209,13 @@ func _anda_racha(dt: float) -> void:
 	if du < 5.5 and (not dele or du <= dk): _acaba_racha(true)
 	elif dele: _acaba_racha(false)
 func _acaba_racha(venci: bool) -> void:
-	var k: Kart = racha.k; var nome: String = Jogo.PILOTOS[k.id][0]; racha = {}; segura = false; gps = PackedVector2Array(); _gps_alvo = Vector3.INF; m._farol.visible = false; m._perto_coleta(c.eu.global_position); var n := _de(k); n.rota = PackedVector2Array(); n.espera = 4.0
+	var k: Kart = racha.k; var nome: String = Jogo.PILOTOS[k.id][0]; racha = {}; segura = false; gps = PackedVector2Array(); _gps_alvo = Vector3.INF; m._apaga_farol(); m._perto_coleta(c.eu.global_position); var n := _de(k); n.rota = PackedVector2Array(); n.espera = 4.0
 	if venci:
 		var g := Mundo.guardado(m.p.id); g.rachas = int(g.rachas) + 1; m.paga(15); c.eu.moedas += 15; c.eu.vibra = 2.0; Som.toca("vitoria"); Som.narra("venceu", 2); c.efe.estoura("chegada", c.eu.global_position + Vector3.UP); c.hud.marco("Você venceu o racha!", "%s ficou para trás. Você ganhou 15 moedas." % nome); Conquistas.soma("rachas"); Jogo.salva(); m.confere()
 	else: k.vibra = 2.5; Som.toca("derrota", 1.0, -4.0); Som.narra("perdeu", 2); c.hud.marco("%s chegou primeiro" % nome, "Encoste em alguém e peça outro racha.")
 func desiste() -> void:
 	if racha.is_empty(): return
-	var k: Kart = racha.k; racha = {}; segura = false; gps = PackedVector2Array(); _gps_alvo = Vector3.INF; m._farol.visible = false; m._perto_coleta(c.eu.global_position); var n := _de(k); n.rota = PackedVector2Array(); c.hud.marco("Racha cancelado", "Fica para outro dia.")
+	var k: Kart = racha.k; racha = {}; segura = false; gps = PackedVector2Array(); _gps_alvo = Vector3.INF; m._apaga_farol(); m._perto_coleta(c.eu.global_position); var n := _de(k); n.rota = PackedVector2Array(); c.hud.marco("Racha cancelado", "Fica para outro dia.")
 
 # ------------------------------------------------------------------ laço
 func passo(dt: float) -> void:
@@ -205,7 +224,9 @@ func passo(dt: float) -> void:
 	perto_de = null
 	if pode():
 		var md := 121.0
-		for n in gente: var d: float = n.k.global_position.distance_squared_to(k.global_position); if d < md: md = d; perto_de = n.k
+		for n in gente:
+			var d: float = n.k.global_position.distance_squared_to(k.global_position)
+			if n.k != k and d < md: md = d; perto_de = n.k
 		if perto_de and Input.is_action_just_pressed("item") and k.item == "": desafia(perto_de)
 	if _tv <= 0.0:
 		_tv = 1.0
@@ -225,5 +246,8 @@ func _linha(k: Kart, dt: float) -> void:
 	if _gps_pediu or _gps_t > 0.0 or not (alvo != _gps_alvo or longe or gps.is_empty()): return
 	_gps_t = 1.2; _gps_pediu = true
 	if alvo != _gps_alvo: gps = PackedVector2Array()
-	_gps_alvo = alvo; rotas.pede(k.global_position, alvo, func(r: PackedVector2Array): _gps_pediu = false; if m.destino == alvo and racha.is_empty(): gps = r; _gps_i = 0)
+	_gps_alvo = alvo; rotas.pede(k.global_position, alvo, _chega_gps.bind(alvo), k.frente(k.yaw))
+func _chega_gps(r: PackedVector2Array, alvo: Vector3) -> void:
+	_gps_pediu = false; if r.size() < 2: _gps_t = 15.0      # não há caminho: pergunta de novo daqui a pouco, e não sem parar
+	if m.destino == alvo and racha.is_empty(): gps = r; _gps_i = 0
 func resta_gps() -> PackedVector2Array: return gps.slice(mini(int(racha.meu) if racha.has("meu") else _gps_i, gps.size()))

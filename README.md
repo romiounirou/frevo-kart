@@ -15,8 +15,8 @@ Do Marco Zero ao Alto da Sé, o traçado de cada pista sai do mapa: rua, esquina
 - **18 pilotos** com jeito próprio, do Passista ao Tung Tung Tung Sahur, cada um com o seu golpe especial.
 - **Dez modos:** carreira, corrida, corra na sua rua, copa, contra o relógio, eliminação, batalha de balões, caça às moedas, passeio e mundo aberto.
 - **Corra na sua rua:** procure no mapa uma rua do Recife ou de Olinda e o jogo ergue a pista ali, na hora e sem internet, sozinho ou com amigos. Contorno e altura dos prédios, árvores e ladeiras são medidos; as fachadas são inventadas. Perto dos pontos famosos aparece o monumento deles, e rua sem saída vira corrida de ponta a ponta.
-- **Mundo aberto:** sem contenções, por todas as ruas do Recife Antigo e do entorno do Parque 13 de Maio, com entregas, sombrinhas escondidas e uma passagem entre os dois bairros.
-- **42 conquistas**, que valem sem internet e já saem prontas para Game Center, Play Games e Steam.
+- **Mundo aberto:** sem contenções e sem tela de carga, por Recife e Olinda inteiros, com mapa, destino, entregas, rachas, trânsito e 44 lugares famosos para achar. Recife Antigo e o entorno do Parque 13 de Maio estão lá dentro feitos à mão, e também sozinhos, com sombrinhas escondidas.
+- **45 conquistas**, que valem sem internet e já saem prontas para Game Center, Play Games e Steam.
 - **Abertura em tempo real**, "A rua é da gente", com os dezoito pilotos.
 - **Carreira em dez capítulos**, com duelos, pilotos para liberar e kart para montar peça por peça.
 - **Quatro motos no lugar da dificuldade:** Cinquentinha, Pipoca 100, Leque 150 e Barro 300.
@@ -35,6 +35,8 @@ Do Marco Zero ao Alto da Sé, o traçado de cada pista sai do mapa: rua, esquina
 | **Coração do Recife** | Ilha do Porto Digital · Parque 13 de Maio · Rosa e Silva · Novo Cais · Alamedas de Santo Amaro |
 
 <table>
+<tr><td><img src="docs/cidade.jpg" alt="O Teatro de Santa Isabel visto de cima, com a cidade em volta"></td><td><img src="docs/cidade_mapa.jpg" alt="O mapa do mundo aberto, com um destino marcado"></td></tr>
+<tr><td align="center">Mundo aberto: 3.303 km de rua, do Recife a Olinda</td><td align="center">O caminho até o destino, pela mão certa de cada rua</td></tr>
 <tr><td><img src="docs/ladeira_se.jpg" alt="A subida da Ladeira da Sé"></td><td><img src="docs/misericordia.jpg" alt="O salto na ladeira da Misericórdia"></td></tr>
 <tr><td align="center">Ladeira da Sé: a subida, com o mar atrás</td><td align="center">Ladeira da Sé: o salto na Misericórdia</td></tr>
 <tr><td><img src="docs/travessia.jpg" alt="A Travessia chega à Sé no fim da tarde"></td><td><img src="docs/olinda.jpg" alt="Rua do Amparo, em Olinda"></td></tr>

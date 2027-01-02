@@ -42,7 +42,10 @@
   "rede_vinte": "frevokart.rede_vinte",
   "rede_dez": "frevokart.rede_dez",
   "casa_cheia": "frevokart.casa_cheia",
-  "rede_volta": "frevokart.rede_volta"
+  "rede_volta": "frevokart.rede_volta",
+  "cidade_dez": "frevokart.cidade_dez",
+  "cidade_toda": "frevokart.cidade_toda",
+  "guia": "frevokart.guia"
  },
  "play_games": {
   "primeira_corrida": "",
@@ -86,7 +89,10 @@
   "rede_vinte": "",
   "rede_dez": "",
   "casa_cheia": "",
-  "rede_volta": ""
+  "rede_volta": "",
+  "cidade_dez": "",
+  "cidade_toda": "",
+  "guia": ""
  },
  "steam": {
   "primeira_corrida": "PRIMEIRA_CORRIDA",
@@ -130,6 +136,9 @@
   "rede_vinte": "REDE_VINTE",
   "rede_dez": "REDE_DEZ",
   "casa_cheia": "CASA_CHEIA",
-  "rede_volta": "REDE_VOLTA"
+  "rede_volta": "REDE_VOLTA",
+  "cidade_dez": "CIDADE_DEZ",
+  "cidade_toda": "CIDADE_TODA",
+  "guia": "GUIA"
  }
 }

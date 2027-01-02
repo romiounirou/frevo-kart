@@ -9,8 +9,8 @@ var _dica: String = DICAS[randi() % DICAS.size()]
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	if pista == "rua": for p: Vector2 in Jogo.receita.linha: _pts.append(p)
-	elif pista != "":
-		var j = JSON.parse_string(FileAccess.get_file_as_string("res://dados/pista_%s.json" % pista))
+	elif pista != "" and pista != "cidade":      # a cidade inteira não tem um traçado para mostrar
+		var j = JSON.parse_string(FileAccess.get_file_as_string("res://dados/pista_%s.json" % pista)); if not j is Dictionary: return
 		for i in j.x.size(): _pts.append(Vector2(j.x[i], j.z[i]))
 		if j.fechado: _pts.append(_pts[0])
 ## O menu continua vivo por baixo desta tela: sem isto, um Enter ou um Voltar apertado durante a carga ainda valeria lá.

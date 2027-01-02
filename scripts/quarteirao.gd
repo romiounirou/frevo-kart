@@ -44,9 +44,11 @@ func _estilo(k: Obra.Casa) -> void:
 
 # ---------------------------------------------------------------- o que há de cada lado, ponto a ponto
 func prepara() -> void:
-	n = o.n
 	for k in o.casas: _estilo(k)
 	for k in o.longe: _estilo(k)
+	frentes()
+func frentes() -> void:
+	n = o.n
 	for q in 2:
 		var s := -1.0 if q == 0 else 1.0; var e := PackedByteArray(); var w := PackedInt32Array(); var v := PackedFloat32Array()
 		for i in n:
@@ -174,6 +176,11 @@ func _bloco_longe(k: Vector2i, l: Array) -> void:
 	o.guarda(m)
 
 # ---------------------------------------------------------------- muros, portões e barreiras
+## Na cidade aberta cada muro também vira parede para o kart: [a, b, altura].
+var segs = null; var dobra := true
+func _ergue_muro(fa: Fachadas, a: Vector2, b: Vector2, ya: float, yb: float, h: float, c: Color, portao: int, jeito := 0, cg := Color("#2c3238")) -> void:
+	if segs != null: segs.append([a, b, h])
+	fa.muro(a, b, ya, yb, h, c, portao, jeito, cg)
 func _beira(q: int) -> void:
 	var s := -1.0 if q == 0 else 1.0; var m := Molde.new(); var fa := Fachadas.new(m); var d := _sai("beira_%d" % q); var e: PackedByteArray = st[q]; var w: PackedInt32Array = quem[q]; var i0 := 0; var rr := RandomNumberGenerator.new(); rr.seed = 7 + q
 	if not o.aberta: for i in n: if e[i] != e[i - 1] or w[i] != w[i - 1]: i0 = i; break
@@ -186,10 +193,10 @@ func _beira(q: int) -> void:
 		elif t == VAZIO: _terreno(i, j, s, q, m, fa, P)
 		elif t != COLADA and not (t == AGUA and o.nap[i % n]): _barreira(i - 1, j, s, q, m, d, rr, 3 if t == BOCA else 2 if t == ABERTO else 1)
 		elif aberta: _barreira(i, j, s, q, m, d, rr, 1)
-		if t == BOCA:      # o muro dobra a esquina
+		if t == BOCA and dobra:      # o muro dobra a esquina
 			for x: Array in [[i, ant], [j, e[j % n] if not o.aberta or j < n else -1]]:
 				if x[1] != RECUO and x[1] != VAZIO: continue
-				var a: Vector2 = P.call(x[0]); var fim := minf(11.0, maxf(3.0, vao[q][o.vz(x[0] + (-1 if x[0] == i else 1))] + 1.0)); var b: Vector2 = a + o.NR[o.vz(x[0])] * s * fim; m.no("muro_%d_%d" % [o.vz(x[0]) / 48, q]); fa.muro(a, b, o.Hp(a), o.Hp(b), 2.3, fa.cor(Fachadas.MURO), 0)
+				var a: Vector2 = P.call(x[0]); var fim := minf(11.0, maxf(3.0, vao[q][o.vz(x[0] + (-1 if x[0] == i else 1))] + 1.0)); var b: Vector2 = a + o.NR[o.vz(x[0])] * s * fim; m.no("muro_%d_%d" % [o.vz(x[0]) / 48, q]); _ergue_muro(fa, a, b, o.Hp(a), o.Hp(b), 2.3, fa.cor(Fachadas.MURO), 0)
 		ant = t; i = j
 	o.guarda(m)
 func _muro_casa(k: Obra.Casa, i: int, j: int, s: float, q: int, m: Molde, fa: Fachadas, P: Callable, d: Dictionary) -> void:
@@ -204,7 +211,7 @@ func _muro_casa(k: Obra.Casa, i: int, j: int, s: float, q: int, m: Molde, fa: Fa
 	for x in seg:
 		var a0 := i + (j - i) * x / seg; var b0 := i + (j - i) * (x + 1) / seg; if b0 <= a0: continue
 		var a: Vector2 = P.call(a0); var b: Vector2 = P.call(b0); if s > 0.0: var z := a; a = b; b = z
-		m.no("muro_%d_%d" % [o.vz(a0) / 48, q]); fa.muro(a, b, o.Hp(a), o.Hp(b), h, c, gate if x == onde else 0, jeito, cg)
+		m.no("muro_%d_%d" % [o.vz(a0) / 48, q]); _ergue_muro(fa, a, b, o.Hp(a), o.Hp(b), h, c, gate if x == onde else 0, jeito, cg)
 	if torre and j - i > 6 and not curvo: var g := i + 2; var v: float = vao[q][o.vz(g)]; if v > 3.6: var p: Vector2 = o.borda(g, s * (o.hw[o.vz(g)] + Obra.CALC + 1.6)); if o.livre(p, 1.2): fa.guarita(p, o.C[o.vz(g)], o.Hp(p), c)
 	if (k.tipo == 2 or k.tipo == 4) and jeito == 0 and not curvo and j - i > 7: _mural(mid, s, h, m, fa)
 ## Terreno sem casa à vista: muro comprido, às vezes com um mural.
@@ -216,7 +223,7 @@ func _terreno(i: int, j: int, s: float, q: int, m: Molde, fa: Fachadas, P: Calla
 		while z < y:
 			var u := mini(y, z + (1 if o.kk[o.vz(z)] > .02 else 3)); var a: Vector2 = P.call(z); var b: Vector2 = P.call(u); if u - z == 1: reto = false
 			if s > 0.0: var t := a; a = b; b = t
-			m.no("muro_%d_%d" % [o.vz(z) / 48, q]); fa.muro(a, b, o.Hp(a), o.Hp(b), h, c, 0); z = u
+			m.no("muro_%d_%d" % [o.vz(z) / 48, q]); _ergue_muro(fa, a, b, o.Hp(a), o.Hp(b), h, c, 0); z = u
 		if reto and y - x > 6 and fa.acaso() < .6: _mural((x + y) / 2, s, h, m, fa)
 		x = y
 func _mural(i: int, s: float, h: float, m: Molde, fa: Fachadas) -> void:
@@ -258,8 +265,9 @@ func _postes() -> void:
 	while i < n - 5:
 		var q := (sp + k) % 2 if larga or o.velho else sp; var s := -1.0 if q == 0 else 1.0; var j := i
 		for v: int in [0, 1, -1, 2, -2, 3, -3]: if not st[q][o.vz(i + v)] in [BOCA, AGUA]: j = o.vz(i + v); break
-		if not o.nap[j]:
-			var p := o.borda(j, s * (o.hw[j] + Obra.CALC - .45)); d.inst.append(["poste_colonial" if o.velho else "poste", p.x, p.y, o.yt[j] + .16, 1.0, atan2(o.NR[j].y * s, -o.NR[j].x * s)])
+		var p := o.borda(j, s * (o.hw[j] + Obra.CALC - .45))
+		if not o.nap[j] and (dobra or o.na_rua(p, .4).is_empty()):      # na cidade aberta, nem na boca de outra rua
+			d.inst.append(["poste_colonial" if o.velho else "poste", p.x, p.y, o.yt[j] + .16, 1.0, atan2(o.NR[j].y * s, -o.NR[j].x * s)])
 			if not o.velho: postes.append([j, q, Vector3(p.x, o.yt[j] + .16, p.y)])
 		i += 13 if larga or o.velho else 14; k += 1
 func _fios() -> void:
@@ -373,12 +381,30 @@ func _arvores() -> void:
 			if not o.livre(p, .75) or o.na_rua(p, .5).size() or o.tipo_chao(p) == "agua" or o.perto(p).x < o.hw[j] + Obra.CALC + .9: continue
 			ja[g] = true; l.append([q.x, p, v[i + 2], v[i + 3], j])
 	l.sort_custom(func(x, y): return x[0] < y[0])
+	for v: Dictionary in o.vias:
+		if not orla(o.c, v.t): continue
+		for e: Array in coqueiros(v.p, v.w * .5, v.t):
+			var p: Vector2 = e[0]; var q := o.perto(p); var g := Vector2i((p / 2.4).floor()); if ja.has(g) or q.x > Obra.R1 + 30.0 or q.x < o.hw[int(q.y)] + Obra.CALC + 1.4 or o.na_rua(e[1], 1.0).size() or o.na_rua(p, 1.0).size() or not o.livre(p, .75) or o.tipo_chao(p) == "agua": continue
+			ja[g] = true; d.inst.append(["coqueiro", p.x, p.y, o.Hp(p), e[2], e[3]])
 	for e: Array in l.slice(0, 1500):
 		var p: Vector2 = e[1]; var alt: float = e[2]; var fina: bool = e[3] < .17 * alt + .9; var z := _zona(e[4]); var k := "arvore"; var base := 6.9; var r := rg.randf()
 		if alt > 6.0 and r < (.60 if z == ORLA else .30 if fina else .10): k = "coqueiro"; base = 10.25
 		elif alt > 13.0 and z == CHIQUE and r > .93: k = "imperial"; base = 18.7
 		elif alt > 9.5: k = "mangueira"; base = 9.6
 		d.inst.append([k, p.x, p.y, o.Hp(p), clampf(alt / base, .5, 1.75), rg.randf() * TAU])
+## O calçadão da praia tem coqueiro do lado do mar, mas o mapa das copas quase não os pega. A fileira é de verdade; o lugar de cada um é estimado, e sempre o mesmo.
+static func orla(c: Cidade, t: int) -> bool: return c.classe[t] == 15 and c.rua(t).begins_with("Calçadão")
+## Dos dois lados do passeio: [lugar, ponto que não pode cair em rua, tamanho, giro]. Quem chama fica só com o lado do mar.
+static func coqueiros(l: PackedVector2Array, meia: float, t: int) -> Array:
+	var rg := RandomNumberGenerator.new(); rg.seed = t * 31 + 11; var r := []; var s := 4.0
+	for i in l.size() - 1:
+		var d := l[i].distance_to(l[i + 1]); if d < .01: continue
+		var u := (l[i + 1] - l[i]) / d; var nr := Vector2(-u.y, u.x)
+		while s < d:
+			var p := l[i] + u * s; var a := meia + rg.randf_range(1.8, 7.0); var tm := rg.randf_range(.74, 1.14); var gi := rg.randf() * TAU; s += rg.randf_range(5.0, 12.0)
+			for q: float in [-1.0, 1.0]: r.append([p + nr * q * a, p + nr * q * (meia + 6.0), tm, gi])
+		s -= d
+	return r
 func _boca(j: int, i: int) -> bool: var d := j - i if o.aberta else posmod(j - i + n / 2, n) - n / 2; return d > -22 and d < 9
 func _carros() -> void:
 	var d := _sai("carros"); var rg := RandomNumberGenerator.new(); rg.seed = 31; var ja := []; var tr := []

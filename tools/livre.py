@@ -161,7 +161,7 @@ class Livre:
     # ------------------------------------------------------------------
     def _mapa(s):
         G = s.G; k, BASE, reg, corr, agua, terra = [G[q] for q in ('k', 'BASE', 'reg', 'corr', 'agua', 'terra')]; x0, z0, x1, z1 = reg.bounds; x0 = math.floor(x0) - 4; z0 = math.floor(z0) - 4; W = int((x1 + 4 - x0) / RES) // 4 * 4 + 4; A = int((z1 + 4 - z0) / RES) // 4 * 4 + 4
-        im = Image.new('L', (W, A), 0); dr = ImageDraw.Draw(im); ia = Image.new('L', (W, A), 0); da = ImageDraw.Draw(ia); f = lambda c: [((x - x0) / RES, (z - z0) / RES) for x, z in np.asarray(c)[:, :2]]
+        im = Image.new('L', (W, A), 0); dr = ImageDraw.Draw(im); ia = Image.new('L', (W, A), 0); da = ImageDraw.Draw(ia); ip = Image.new('L', (W, A), 0); dp = ImageDraw.Draw(ip); f = lambda c: [((x - x0) / RES, (z - z0) / RES) for x, z in np.asarray(c)[:, :2]]
         lo, hi = BASE + .36, BASE + 1.9
         for M in (G['m'], s.m):
             for (no, mat), b in M.b.items():
@@ -169,18 +169,21 @@ class Livre:
                 P = np.concatenate(b[0]); I = np.concatenate(b[4]).reshape(-1, 3); t = P[I]; ok = (t[:, :, 1].max(1) > lo) & (t[:, :, 1].min(1) < hi); t = t[ok]
                 if no.split('_')[0] != 'gradeado':      # o que tampa a câmera
                     for q in ((t[(t[:, :, 1].max(1) > BASE + 1.8)][:, :, [0, 2]] - [x0, z0]) / RES): da.polygon([tuple(v) for v in q], fill=16, outline=16)
-                for q in ((t[:, :, [0, 2]] - [x0, z0]) / RES): dr.polygon([tuple(v) for v in q], fill=255, outline=255)
+                for q in ((t[:, :, [0, 2]] - [x0, z0]) / RES): (dp if no == 'pontes_livre' else dr).polygon([tuple(v) for v in q], fill=255, outline=255)
         def pinta(d, geo, v):
             for p in partes(geo):
                 d.polygon(f(p.exterior.coords), fill=v)
         for p in G['gb'][G['STRtree'](G['gb']).query(reg, 'intersects')]:
             q = p if not corr.intersects(p) else p.difference(corr.buffer(.1)); pinta(dr, q, 255); pinta(da, q, 16)
+        im2 = Image.new('L', (W, A), 0); dr2 = ImageDraw.Draw(im2); s.tira = []; RB = shapely.boundary(G['RU'])
         for q in G['inst'] + s.inst:
             t, x, z = q[0], q[1], q[2]
             if t.startswith('carro') or t.startswith('onibus'):
-                l, w = (2.15, .88) if t.startswith('carro') else (5.6, 1.25); u = np.array([-math.sin(q[5]), -math.cos(q[5])]); v = np.array([-u[1], u[0]]); c = np.array([x, z]); dr.polygon(f([c + u * l + v * w, c + u * l - v * w, c - u * l - v * w, c - u * l + v * w]), fill=255)
+                meio = G['RU'].contains(Point(x, z)) and RB.distance(Point(x, z)) > 1.75      # parado no meio da rua, para fechar uma esquina da corrida: na cidade inteira ele sai
+                if meio: s.tira.append([round(float(x), 2), round(float(z), 2)])
+                l, w = (2.15, .88) if t.startswith('carro') else (5.6, 1.25); u = np.array([-math.sin(q[5]), -math.cos(q[5])]); v = np.array([-u[1], u[0]]); c = np.array([x, z]); (dr2 if meio else dr).polygon(f([c + u * l + v * w, c + u * l - v * w, c - u * l - v * w, c - u * l + v * w]), fill=255)
             elif t in RAIO: r = RAIO[t] * (q[4] if t in ('mangueira', 'baoba', 'ficus') else 1); dr.ellipse([(x - r - x0) / RES, (z - r - z0) / RES, (x + r - x0) / RES, (z + r - z0) / RES], fill=255)
-        B = np.asarray(im) > 0
+        solto = np.asarray(im) > 0; B = solto | (np.asarray(im2) > 0) | (np.asarray(ip) > 0)      # solto: sem as pontes e sem o fecho da borda, para o bairro entrar na cidade inteira
         dent = Image.new('L', (W, A), 0); pinta(ImageDraw.Draw(dent), reg.buffer(-FORA), 1); dent = np.asarray(dent) > 0; B = B | ~dent
         # chão: 0 rua, 1 calçada, 2 grama, 3 praça de cimento, 5 água
         ti = Image.new('L', (W, A), 5); dt = ImageDraw.Draw(ti)
@@ -192,13 +195,14 @@ class Livre:
             ti.paste(v, mask=g.point(lambda q: q * 255))
         camada(terra, 3); camada(G['GR'], 2); camada(G['CA'], 1); camada(G['RU'], 0);
         if not G['ALA'].is_empty: camada(G['ALA'], 1)
-        camada(s.deck, 0); C, NR, hw, n = [G[q] for q in ('C', 'NR', 'hw', 'n')]
-        camada(corr, 1); camada(shapely.union_all([Polygon([C[i] - NR[i] * hw[i], C[i] + NR[i] * hw[i], C[(i + 1) % n] + NR[(i + 1) % n] * hw[(i + 1) % n], C[(i + 1) % n] - NR[(i + 1) % n] * hw[(i + 1) % n]]).buffer(.02) for i in range(n)]), 0); ti = np.asarray(ti)
+        antes = ti.copy(); camada(s.deck, 0); C, NR, hw, n = [G[q] for q in ('C', 'NR', 'hw', 'n')]
+        pista_ = shapely.union_all([Polygon([C[i] - NR[i] * hw[i], C[i] + NR[i] * hw[i], C[(i + 1) % n] + NR[(i + 1) % n] * hw[(i + 1) % n], C[(i + 1) % n] - NR[(i + 1) % n] * hw[(i + 1) % n]]).buffer(.02) for i in range(n)]); camada(corr, 1); camada(pista_, 0); ti, antes = antes, ti; camada(corr, 1); camada(pista_, 0); ti, antes = np.asarray(antes), np.asarray(ti)
         d = np.where(B, -nd.distance_transform_edt(B), nd.distance_transform_edt(~B)) * RES; p = int(SAI / RES)
         alc = nd.label(d > 1.05)[0]; ini = C[4]; r_ = alc[int((ini[1] - z0) / RES), int((ini[0] - x0) / RES)]; anda = (alc == r_) & (ti != 5); print('  dá para andar em', round(anda.sum() * RES * RES / 1e4, 1), 'hectares de', round(dent.sum() * RES * RES / 1e4, 1), flush=True)
         mini = lambda M, f=np.mean: f(M[:A // p * p, :W // p * p].reshape(A // p, p, W // p, p), axis=(1, 3))
         D = np.clip(mini(d) * 10 + 128, 0, 255).astype('u1'); TI = ti[p // 2::p, p // 2::p][:D.shape[0], :D.shape[1]]; TA = mini(np.asarray(ia), np.max).astype('u1'); bio = io.BytesIO(); Image.merge('RGB', [Image.fromarray(q) for q in (D, TI | TA, (mini(anda, np.max) * 255).astype('u1'))]).save(bio, 'PNG', optimize=True)
         if os.environ.get('VER'): Image.merge('RGB', [Image.fromarray(q) for q in ((TI * 40).astype('u1'), D, (mini(anda, np.max) * 255).astype('u1'))]).save(f"{os.environ['VER']}/livre_{k}.png")
+        s._enxerto(k, reg, BASE, x0, z0, solto, antes, TA, mini, p)
         # pontos do passeio: sombrinhas escondidas bem espalhadas, fileiras de moedas no meio das ruas, entregas e a passagem para o bairro vizinho
         rg = random.Random(9); zz, xx = np.nonzero(anda & (d > 1.7)); es = np.random.default_rng(4).choice(len(xx), 6000, replace=False); P = np.c_[xx[es] * RES + x0, zz[es] * RES + z0]; tp = ti[zz[es], xx[es]]
         def espalha(Q, n_, ini_):
@@ -218,6 +222,14 @@ class Livre:
             if nn and r['class'] not in ('service',): nomes.append([nn, [[round(float(v), 1) for v in q] for q in np.asarray(g.simplify(1.5).coords)[:, :2]]]) if g.geom_type == 'LineString' else None
         J = dict(id=k, x0=x0, z0=z0, res=SAI, larg=D.shape[1], alt=D.shape[0], base=round(BASE + .02, 3), mapa=base64.b64encode(bio.getvalue()).decode(), inst=[[q[0]] + [round(float(v), 2) for v in q[1:]] for q in s.inst], sombrinhas=ar(somb), moedas=ar(moe), entregas=ar(ent), passagem=ar([passa])[0], vizinho=viz[0], vizinho_nome=viz[1], ruas=nomes)
         json.dump(J, open(f"{G['DEST']}/dados/livre_{k}.json", 'w'), ensure_ascii=False, separators=(',', ':')); print('  mapa', D.shape, len(bio.getvalue()) // 1024, 'KB', len(moe), 'moedas', flush=True)
+
+    def _enxerto(s, k, reg, BASE, x0, z0, solto, ti, TA, mini, p):
+        """o mesmo bairro visto pela cidade inteira (scripts/enxerto.gd): onde ele começa e acaba, onde bate e que chão é; 15 é o lado de fora, que fica por conta da cidade"""
+        A, W = solto.shape; dent = Image.new('L', (W, A), 0); ImageDraw.Draw(dent).polygon([((x - x0) / RES, (z - z0) / RES) for x, z in reg.exterior.coords], fill=1); ti = np.where(np.asarray(dent) > 0, ti, 15)
+        d = np.where(solto, -nd.distance_transform_edt(solto), nd.distance_transform_edt(~solto)) * RES; D = np.clip(mini(d) * 10 + 128, 0, 255).astype('u1'); TI = ti[p // 2::p, p // 2::p][:D.shape[0], :D.shape[1]].astype('u1'); bio = io.BytesIO()
+        Image.merge('RGB', [Image.fromarray(q) for q in (D, TI | TA, np.zeros_like(D))]).save(bio, 'PNG', optimize=True); O = s.G['rotas'].PISTAS[k]['origem']
+        J = dict(id=k, origem=[round((O[0] + 34.92) * 111320 * math.cos(math.radians(-8.05)), 2), round(-(O[1] + 8.05) * 110574, 2)], x0=x0, z0=z0, res=SAI, larg=D.shape[1], alt=D.shape[0], base=round(BASE, 3), reg=[[round(float(v), 2) for v in q] for q in reg.exterior.coords[:-1]], tira=s.tira, mapa=base64.b64encode(bio.getvalue()).decode())
+        json.dump(J, open(f"{s.G['DEST']}/dados/enxerto_{k}.json", 'w'), separators=(',', ':')); print('  enxerto', D.shape, len(bio.getvalue()) // 1024, 'KB', len(s.tira), 'carros fora', flush=True)
 
 def k_ant(G): return G['k'] == 'recife_antigo'
 def partes_l(g):

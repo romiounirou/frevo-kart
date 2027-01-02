@@ -107,7 +107,7 @@ def quartel(m,p,f,y,rg):
         for xx in(-4.5,0,4.5): m.caixa('pedra',(x+xx,9.4,1.93),(1.9,3.2,.12),cd); m.caixa('vidro_escuro',(x+xx,9.4,2.0),(1.4,2.7,.06),'#7f95a1',faces='Z')
         q=Polygon([(-6.9,0),(6.9,0),(0,2.6)]); m.perfil('parede_nova',q,(x,15.5,-.6),(1,0,0),(0,1,0),(0,0,1),2.6,cd); m.tubo('metal',[(x,17.5,.6),(x,24,.6)],.09,'#e8ecef',8)
         m.caixa('tecido',(x+1.4,22.9,.6),(2.7,.9,.03),'#1d4fb8'); m.caixa('tecido',(x+1.4,22.0,.6),(2.7,.9,.03),'#ffffff')
-        with m.com(np.eye(3),(x,12.7,2.0)): texto(m,'plastico','QUARTEL DO DERBY',.80,.14,'#2e3b46')
+        with m.com(np.eye(3),(x,12.7,2.0)): texto(m,'plastico','QUARTEL DO DERBY',.66,.14,'#2e3b46')
 def capela(m,p,frente,y,H=6.4): igreja(m,p.minimum_rotated_rectangle,frente,y,H=H,torres=1,cp='#fbf8f0',cporta='#2b5f86')
 def neogotica(m,p,frente,y):
     """Matriz de Casa Forte: nave clara, torre na frente, janelas ogivais e agulha"""

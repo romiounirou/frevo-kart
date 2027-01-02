@@ -31,8 +31,18 @@ def limites():
     return cid, area, b
 
 # ---------------------------------------------------------------- ruas
-CLASSES = ['trunk', 'primary', 'secondary', 'tertiary', 'residential', 'living_street', 'pedestrian', 'unclassified', 'unknown', 'service', 'footway', 'steps', 'path', 'track', 'cycleway']
+CLASSES = ['trunk', 'primary', 'secondary', 'tertiary', 'residential', 'living_street', 'pedestrian', 'unclassified', 'unknown', 'service', 'footway', 'steps', 'path', 'track', 'cycleway', 'promenade']      # 'promenade' não vem do mapa: ver passeios()
 CORRE = 9                                 # até aqui a rua serve de pista; daqui em diante só aparece no cenário e no mapa
+LARGA = [14, 12, 11, 9, 7, 6.5, 7, 7, 5]      # a largura de cada classe de rua no jogo (Obra.LR)
+def passeios(E):
+    """O mapa traz como rua de pedestre o calçadão da orla e os passeios no canteiro das avenidas. Colados numa rua, eles são a calçada dela, e não outra rua: viram 'promenade', que se desenha como calçada larga e em que não se corre."""
+    PED = CLASSES.index('pedestrian'); ru = [(shapely.LineString(e[2]), LARGA[e[3]] / 2) for e in E if e[3] < CORRE and e[3] != PED]; tr = shapely.STRtree([g for g, _ in ru]); n = 0; m = 0.
+    for e in E:
+        if e[3] != PED or not (e[4] == '' or e[4].startswith(('Calçadão', 'Parque'))): continue
+        g = shapely.LineString(e[2]); k = max(1, math.ceil(g.length / 4)); cola = 0
+        for p in g.interpolate((np.arange(k) + .5) / k, normalized=True): cola += any(ru[j][0].distance(p) - ru[j][1] < 5.4 for j in tr.query(p.buffer(13)))
+        if e[4].startswith('Calçadão') or (g.length > 20 and cola > .5 * k): e[3] = CLASSES.index('promenade'); n += 1; m += g.length
+    diz('passeios colados numa rua:', n, 'com', round(m), 'm')
 def ruas(cid, area, bairros):
     cols = ['names', 'class', 'subtype', 'road_flags', 'connectors', 'access_restrictions']; (nm, cl, st, fl, cn, ar), g = le('segment', cols)
     perto = shapely.intersects(g, area.buffer(250)); shapely.prepare(area)
@@ -79,6 +89,7 @@ def ruas(cid, area, bairros):
     E = [e for e, v in zip(E, vivo) if v]; diz('depois de juntar', len(E), '(', n_, 'emendas )')
     for e in E:      # alisa o desenho sem mexer nas pontas
         if len(e[2]) > 3: q = np.asarray(shapely.simplify(shapely.LineString(e[2]), .35).coords); e[2] = q if len(q) > 1 else e[2]
+    passeios(E)
     # renumera os nós usados, em ordem de lugar: fica perto na memória o que é perto na rua
     us = sorted({e[0] for e in E} | {e[1] for e in E}, key=lambda q: (int(X[q][0] // 256), int(X[q][1] // 256))); idx = {q: i for i, q in enumerate(us)}; N = np.array([X[q] for q in us]); E.sort(key=lambda e: idx[e[0]])
     # bairro de cada trecho: o menor contorno que contém o meio dele

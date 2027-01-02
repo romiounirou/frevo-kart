@@ -3,7 +3,7 @@ Referencial de cada função: origem no chão, no meio da fachada principal; x p
 import math, numpy as np, shapely, shapely.affinity, shapely.ops
 from shapely.geometry import Polygon, LineString, Point, box
 from malha import *
-from casario import contorno, folha
+from casario import contorno, folha, rasas
 X,Y,Z=(1,0,0),(0,1,0),(0,0,1); PI=math.pi
 # ---- cor e manchas -------------------------------------------------------------------------------------------------
 def _h(i,j,s): v=np.sin(i*127.1+j*311.7+s*74.7)*43758.5453; return v-np.floor(v)
@@ -559,6 +559,8 @@ def museu(m):
     with lado(m,'d',xd,0):
         v=box(5.4,4.35,6.65,6.71); jamba(m,'pedra',v,-.34,0,PD); parede(m,box(0,yb,D,hm+.02),[v],PA); m.perfil('pedra',v.buffer(.22,join_style='mitre').difference(v).difference(box(-9,-9,99,4.35)),(0,0,0),X,Y,Z,.045,PD); folha(m,v,-.32,VP,1.,2,4); _sacada(m,6.02,4.32,2.0,lam,VI)
     muro(m,(xd,-D),(-5.6,-D),yb,hm+.32,PA); muro(m,(-5.6,zb),(xe,zb),yb,hb,PA); muro(m,(-5.6,-D),(-5.6,zb),yb,hm+.02,PA)
+    with m.com(rotY(math.pi),(0,0,-D)): rasas(m,-xd,5.6,((5.75,7.5),),VP,PD,3.9,1.1,1.8,1.); rasas(m,-xd,-9.6,((1.2,3.1),),VP,PD,3.9,1.1,1.6,1.)      # janelas do fundo: estimativa
+    with m.com(rotY(math.pi),(0,0,zb)): rasas(m,5.6,-xe,((1.2,3.1),(5.3,7.2)),VP,PD,3.6,1.1,1.6,1.)
     with lado(m,'d',-5.63,0): parede(m,Polygon([(4.8,8.2),(-zb,8.2),(-zb,hb),(-zc,hc),(4.8,11.2)]),[],PA)
     # ---- beirais e telhado do corpo principal, com a tacaniça da direita
     e=.52; yt=hm+3*.13+.05; X1=xd+e; Z1,Z0=e,-D-e; d=(Z1-Z0)/2; inc=.45; yc_=yt+d*inc; zm=(Z0+Z1)/2; xl=t2[1]

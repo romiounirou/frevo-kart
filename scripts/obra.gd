@@ -7,7 +7,7 @@ const LAT := CALC + .12
 const R1 := 118.0                 # até aqui, a contar do eixo: chão, ruas e casas completas
 const CT := 16.0                  # malha do chão
 const BL := 6                     # células de chão por bloco
-const LR := [14.0, 12.0, 11.0, 9.0, 7.0, 6.5, 7.0, 7.0, 5.0, 4.5, 2.2, 2.0, 1.6, 2.5, 2.0]      # largura das ruas vizinhas, por classe (Cidade: textos.classes)
+const LR := [14.0, 12.0, 11.0, 9.0, 7.0, 6.5, 7.0, 7.0, 5.0, 4.5, 2.2, 2.0, 1.6, 2.5, 2.0, 6.0]      # largura das ruas vizinhas, por classe (Cidade: textos.classes). A última é o calçadão colado numa avenida: calçada larga, e não rua
 class Casa:
 	var p: PackedVector2Array; var h := 3.4; var tipo := 0; var id := 0; var c := Vector2.ZERO; var a := 0.0; var d := 0.0; var i := 0; var y := 0.0; var yb := 0.0
 	var est := "centro"; var nf := 1; var cp := Color.WHITE; var cd := Color.WHITE; var ce := Color.WHITE; var ct := Color.WHITE; var telha := true; var loja := false; var vao := INF; var zona := 0; var marco := -1
@@ -205,7 +205,7 @@ func _junta() -> void:
 	_acha_marcos()
 	for x in range(floori(g.position.x / c.tam), floori(g.end.x / c.tam) + 1): for z in range(floori(g.position.y / c.tam), floori(g.end.y / c.tam) + 1): _quadras[Vector2i(x, z)] = []; t.append(_junta_quadra.bind(Vector2i(x, z)))
 	for q: Vector2i in _quadras:
-		if not _costas.has(q.y): _costas[q.y] = _costa(q.y)
+		if not _costas.has(q.y): _costas[q.y] = c.costa(q.y)
 		if not mar: mar = _ve_mar(q, b.grow(260.0))
 	_roda(t, .15)
 	# cada núcleo acaba na sua hora: junta-se sempre na mesma ordem, para a rua sair igual em todos os aparelhos da sala
@@ -216,16 +216,7 @@ func _junta() -> void:
 	_quadras.clear(); var ordem := func(x: Casa, y: Casa) -> bool: return x.id < y.id or x.id == y.id and (x.c.x < y.c.x or x.c.x == y.c.x and x.c.y < y.c.y)
 	casas.sort_custom(ordem); longe.sort_custom(ordem)
 var _quadras := {}; var areias := []; var cobre := {}      # areia [contorno, caixa]; metros quadrados de casa em cada célula de 64 m
-## Onde a terra acaba: em cada linha de quadras, a última que não é só água. Dali para leste é o Atlântico, mesmo onde os dados já terminaram.
-var mar := false; var _costas := {}
-func _costa(z: int) -> int:
-	for d: int in [0, -1, 1, -2, 2, -3, 3, -4, 4, -6, 6, -8, 8]:
-		for x in range(50, -50, -1):
-			var q := Vector2i(x, z + d); if not c.tem_quadra(q): continue
-			var a := 0.0
-			for e: Array in c.chao(q): if e[0] == "agua": a += area(e[1])
-			if a < c.tam * c.tam * .97: return x
-	return 1 << 20
+var mar := false; var _costas := {}      # linha de quadras do mapa -> onde a terra acaba (Cidade.costa)
 ## A volta passa perto do mar? Nesse caso, a água da rua ganha a cor e as ondas dele.
 func _ve_mar(q: Vector2i, b: Rect2) -> bool:
 	var r := Rect2(Vector2(q) * c.tam, Vector2.ONE * c.tam); if q.x < _costas[q.y] or not r.intersects(b): return false
@@ -620,10 +611,10 @@ func _pedaco(m: Molde, x: float, z: float, t: float, h00: float, h10: float, h01
 ## Altura do chão dentro de uma célula: os mesmos dois planos que _chapa desenha.
 static func _plano(pl: Array, v: Vector2) -> float:
 	var u: float = (v.x - pl[0]) / pl[2]; var w: float = (v.y - pl[1]) / pl[2]; return pl[3] + (pl[4] - pl[3]) * u + (pl[6] - pl[4]) * w if u >= w else pl[3] + (pl[6] - pl[5]) * u + (pl[5] - pl[3]) * w
-## A água parada fica em y 0. Num vale mais alto, o riacho corre na altura em que está o chão dali, uns palmos abaixo da margem.
-static func nivel(h: float) -> float: return lerpf(0.0, h - .55, smoothstep(1.7, 3.4, h))
+## A água parada fica em y 0, até três metros abaixo da rua, como nos cais da planície. Onde o terreno é mais alto, ela sobe junto; num vale de morro, o riacho corre a menos de um metro da margem.
+static func nivel(h: float) -> float: return (h - lerpf(2.6, .8, smoothstep(6.0, 14.0, h))) * smoothstep(3.1, 4.2, h)
 func _riacho(m: Molde, p: PackedVector2Array, ag: PackedVector2Array, pl: Array) -> void:
-	if maxf(maxf(pl[3], pl[4]), maxf(pl[5], pl[6])) <= 1.75: return
+	if maxf(maxf(pl[3], pl[4]), maxf(pl[5], pl[6])) <= 3.12: return
 	var q := [pl[0], pl[1], pl[2], nivel(pl[3]), nivel(pl[4]), nivel(pl[5]), nivel(pl[6])]; for g in Geometry2D.intersect_polygons(p, ag): _chapa(m, "agua", g, q, 0.0, Color.WHITE)
 ## A beirada de uma calçada ou praça, que fica uns centímetros acima do que está em volta. Sem ela, de lado, via-se pela fresta o que há por baixo.
 func _beiral(m: Molde, p: PackedVector2Array, pl: Array, dy: float) -> void:
@@ -788,7 +779,7 @@ func _fecha() -> void:
 	for i in n: if rs.is_empty() or rs[-1][1] != c.nomes[nome[i]]: if nome[i] or rs.is_empty(): rs.append([i, c.nomes[nome[i]]])
 	var par := []; par.resize(n); par.fill(1.0 if velho else 0.0); var ag := []
 	for p: PackedVector2Array in aguas: if area(p) > 250.0: ag.append(Array(p).map(func(v): return [v.x, v.y]))
-	J = {"id": "rua", "passo_sombra": 2, "sombra": sombra, "nome": receita.get("titulo", ""), "bairro": receita.get("bairro", ""), "voltas": 1 if aberta else receita.get("voltas", 2), "calc": [CALC, CALC], "fechado": not aberta, "comprimento": L, "largada": il * L / (n - 1) if aberta else 0.0, "chegada": ic * L / (n - 1) if aberta else 0.0, "passo": L / (n - 1 if aberta else n), "x": x, "y": y, "z": z, "hw": w, "par": par, "linha": Array(linha), "raio": Array(curva), "ruas": rs, "placas": placas, "marcos": [], "publico": publico, "inst": inst, "mapa": mapa, "varandas": varandas, "vida": vida, "agua": ag, "mar": mar, "ilhas": []}
+	J = {"id": "rua", "passo_sombra": 2, "sombra": sombra, "nome": receita.get("titulo", ""), "bairro": receita.bairro if receita.get("bairro", "") != "" else receita.get("cidade", ""), "voltas": 1 if aberta else receita.get("voltas", 2), "calc": [CALC, CALC], "fechado": not aberta, "comprimento": L, "largada": il * L / (n - 1) if aberta else 0.0, "chegada": ic * L / (n - 1) if aberta else 0.0, "passo": L / (n - 1 if aberta else n), "x": x, "y": y, "z": z, "hw": w, "par": par, "linha": Array(linha), "raio": Array(curva), "ruas": rs, "placas": placas, "marcos": [], "publico": publico, "inst": inst, "mapa": mapa, "varandas": varandas, "vida": vida, "agua": ag, "mar": mar, "ilhas": []}
 	var fam := []
 	for m in marcos:
 		if m.fora or m.nome == "": continue

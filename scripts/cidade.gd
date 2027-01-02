@@ -59,8 +59,11 @@ func _abre() -> bool:
 	nos = secao("nos").to_vector2_array(); vert = secao("vertices").to_vector2_array(); ini = secao("trecho_ini").to_int32_array(); de = secao("trecho_a").to_int32_array(); para = secao("trecho_b").to_int32_array()
 	nome_de = secao("trecho_nome").to_int32_array(); bairro_de = secao("trecho_bairro"); classe = secao("trecho_classe"); marca = secao("trecho_marca"); procura = secao("procura").to_int32_array()
 	var t = JSON.parse_string(secao("textos").get_string_from_utf8()); nomes = t.nomes; bairros = t.bairros; chaves = t.chaves; rotulos = JSON.parse_string(secao("rotulos").get_string_from_utf8())
-	var q := de.size(); comp.resize(q); var gr := PackedInt32Array(); gr.resize(nos.size() + 1)
+	for i in nomes.size(): nomes[i] = _nome(nomes[i])
+	var q := de.size(); comp.resize(q); var gr := PackedInt32Array(); gr.resize(nos.size() + 1); var todas := PackedInt32Array(); var aqui := PackedInt32Array(); todas.resize(bairros.size()); aqui.resize(bairros.size())
 	for i in q:
+		if nome_de[i] and nomes[nome_de[i]] == "": nome_de[i] = 0
+		if classe[i] < CORRE: todas[bairro_de[i]] += 1; if marca[i] & DENTRO: aqui[bairro_de[i]] += 1
 		var l := 0.0; var p := vert[ini[i]]; var ca := Vector2i((p / CEL).floor()); _poe(ca, i)
 		for k in range(ini[i] + 1, ini[i + 1]):
 			var v := vert[k]; var d := v.distance_to(p); l += d
@@ -69,11 +72,18 @@ func _abre() -> bool:
 			if cb != ca: ca = cb; _poe(ca, i)
 			p = v
 		comp[i] = l; gr[de[i] + 1] += 1; gr[para[i] + 1] += 1
+	for b in bairros.size(): if bairros[b] != "" and aqui[b] and aqui[b] * 10 >= todas[b] * 4: daqui[bairros[b]] = aqui[b]
 	for i in nos.size(): gr[i + 1] += gr[i]
 	viz_ini = gr.duplicate(); viz.resize(q * 2)
 	for i in q: viz[gr[de[i]]] = i; gr[de[i]] += 1; viz[gr[para[i]]] = i; gr[para[i]] += 1
 	var m = JSON.parse_string(FileAccess.get_file_as_string(MARCOS)) if FileAccess.file_exists(MARCOS) else null; if m is Dictionary: marcos = m
 	_abre_quadras(); return true
+## O mapa às vezes traz dois nomes para a mesma rua, separados por ponto e vírgula, ou um fim em inglês que veio de outra base: fica um nome só. Rua com nome de loja ou de restaurante é pista de serviço deles: fica sem nome.
+const LOJAS := ["Burger", "McDonald's", "Banco", "Shopping", "Base"]
+static func _nome(n: String) -> String:
+	if ";" in n: var l := Array(n.split(";")).map(func(x): return x.strip_edges()); n = l[0]; for x: String in l: if x.split(" ")[0] in ["Rua", "Avenida", "Ponte", "Praça", "Travessa", "Estrada"]: n = x; break
+	for f: String in [" lane", " avenue", " passage"]: n = n.trim_suffix(f)
+	return "" if n.split(" ")[0] in LOJAS else n
 func _poe(c: Vector2i, i: int) -> void:
 	var l = _grade.get(c)
 	if l == null: l = []; _grade[c] = l
@@ -86,7 +96,13 @@ func linha(t: int) -> PackedVector2Array: return vert.slice(ini[t], ini[t + 1])
 func corre(t: int) -> bool: return classe[t] < CORRE and marca[t] & DENTRO != 0
 func rua(t: int) -> String: return nomes[nome_de[t]]
 func bairro(t: int) -> String: return bairros[bairro_de[t]]
-func municipio(t: int) -> String: return "Olinda" if marca[t] & OLINDA else "Recife"
+## De que cidade é a rua. Vazio: já fica do outro lado do limite das duas.
+func municipio(t: int) -> String: return "Olinda" if marca[t] & OLINDA else "Recife" if marca[t] & DENTRO else ""
+## Os bairros do Recife e de Olinda: os que têm deste lado do limite pelo menos quatro em cada dez ruas. O mapa traz também a beira das cidades vizinhas.
+var daqui := {}
+## "Casa Forte, Recife", ou só a cidade onde o mapa não diz o bairro.
+func onde(t: int) -> String: return lugar(bairro(t), municipio(t))
+static func lugar(b: String, m: String) -> String: return m if b == "" else b if m == "" else "%s, %s" % [b, m]
 func meio(t: int) -> Vector2:
 	var alvo := comp[t] * .5; var p := vert[ini[t]]
 	for k in range(ini[t] + 1, ini[t + 1]):
@@ -99,10 +115,13 @@ func trechos_em(r: Rect2) -> PackedInt32Array:
 	for x in range(a.x, b.x + 1): for y in range(a.y, b.y + 1): for i: int in _grade.get(Vector2i(x, y), []): v[i] = true
 	return PackedInt32Array(v.keys())
 ## A rua mais perto de um ponto: [trecho, distância, ponto na rua], ou vazio.
-func perto(p: Vector2, raio: float, so_corre := true) -> Array:
+func perto(p: Vector2, raio: float, so_corre := true) -> Array: return _perto(p, raio, CORRE if so_corre else 255, DENTRO if so_corre else 0, {})
+## No mundo aberto vale toda rua em que se dirige, dos dois lados do limite das cidades, menos as de fora: as pistas de serviço que um monumento cobre (Acervo.tapadas).
+func de_kart(p: Vector2, raio: float, fora := {}) -> Array: return _perto(p, raio, CORRE, 0, fora)
+func _perto(p: Vector2, raio: float, ate: int, tem: int, fora: Dictionary) -> Array:
 	var m := raio; var r := []
 	for i in trechos_em(Rect2(p - Vector2.ONE * raio, Vector2.ONE * raio * 2.0)):
-		if so_corre and not corre(i): continue
+		if classe[i] >= ate or marca[i] & tem != tem or fora.has(i): continue
 		for k in range(ini[i], ini[i + 1] - 1):
 			var q := Geometry2D.get_closest_point_to_segment(p, vert[k], vert[k + 1]); var d := q.distance_to(p)
 			if d < m: m = d; r = [i, d, q]
@@ -124,7 +143,7 @@ func acha(texto: String, quantos := 40) -> Array:
 	for x: String in [q2, " ".join(Array(q2.split(" ")).map(func(w): return str(NUMEROS.find(w)) if w in NUMEROS else w))]: if not (" " + x) in jeitos: jeitos.append(" " + x)
 	for p in q.split(" ", false): if not p in ["de", "da", "do", "das", "dos", "e"]: pal.append(" " + p)
 	for i in range(0, procura.size(), 5):
-		var ch: String = " " + String(chaves[procura[i]]); var n := 0.0
+		var ch: String = " " + String(chaves[procura[i]]); var n := 0.0; if nomes[procura[i]] == "": continue
 		for x in jeitos: if ch.contains(x): n = maxf(n, 4.0 if ch.ends_with(x) else 3.0)
 		if n == 0.0 and ch.contains(q2): n = 1.6
 		if n < 3.0 and pal.size() > 1:      # todas as palavras, em qualquer ordem, inclusive a do bairro e a da cidade; as do nome da rua valem mais
@@ -165,6 +184,19 @@ func altura(x: float, z: float) -> float:
 	var u := (x - _rel_x) / _rel_p - .5; var v := (z - _rel_z) / _rel_p - .5; var i := clampi(int(floorf(u)), 0, _rel_w - 2); var j := clampi(int(floorf(v)), 0, _rel_h - 2); u = clampf(u - i, 0.0, 1.0); v = clampf(v - j, 0.0, 1.0); var k := j * _rel_w + i
 	return lerpf(lerpf(_alt[k], _alt[k + 1], u), lerpf(_alt[k + _rel_w], _alt[k + _rel_w + 1], u), v)
 func tem_quadra(q: Vector2i) -> bool: return _q.has(q)
+## Este arquivo não chama nenhum outro do jogo: as ferramentas e os testes o usam sozinho, sem abrir o resto.
+static func _area(p: PackedVector2Array) -> float:
+	var s := 0.0; for i in p.size(): s += p[i - 1].cross(p[i])
+	return absf(s) * .5
+## Onde a terra acaba: em cada linha de quadras, a última que não é só água. Dali para leste é o Atlântico, mesmo onde os dados já terminaram.
+func costa(z: int) -> int:
+	for d: int in [0, -1, 1, -2, 2, -3, 3, -4, 4, -6, 6, -8, 8]:
+		for x in range(50, -50, -1):
+			var q := Vector2i(x, z + d); if not tem_quadra(q): continue
+			var a := 0.0
+			for e: Array in chao(q): if e[0] == "agua": a += _area(e[1])
+			if a < tam * tam * .97: return x
+	return 1 << 20
 ## Prédios de uma quadra: [contorno (horário visto de cima), altura, tipo, número próprio]. tipo: 0 comum, 1 igreja, 2 escola, 3 galpão, 4 público, 5 estádio, 6 cobertura.
 func predios(q: Vector2i) -> Array:
 	var k: int = _q.get(q, -1); var s := []; if k < 0: return s

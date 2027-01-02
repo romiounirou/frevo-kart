@@ -172,6 +172,37 @@ def mapa_livre(k, amplia=1, janela=None):
     if janela: o = o[janela[1]:janela[3], janela[0]:janela[2]]
     im = Image.fromarray(o); im = im.resize((im.width * amplia, im.height * amplia), Image.NEAREST) if amplia > 1 else im; im.save(s); return s
 
+# ------------------------------------------------------------------ a cidade inteira: as ruas do arquivo que o próprio jogo consulta
+CID = (-34.92, -8.05); CID_K = (111320 * math.cos(math.radians(CID[1])), 110574.)      # a mesma origem de tools/14_cidade.py
+def na_cidade(k):
+    """o traçado de uma pista em metros do mapa da cidade"""
+    import sys; sys.path.insert(0, RAIZ + '/tools') if RAIZ + '/tools' not in sys.path else None
+    import rotas
+    lo, la = rotas.PISTAS[k]['origem']; kx = 111320 * math.cos(math.radians(la)); G = pista(k); return [(((lo + x / kx) - CID[0]) * CID_K[0], -((la - z / CID_K[1]) - CID[1]) * CID_K[1]) for x, z in zip(G['x'], G['z'])]
+def mapa_ruas(cx, cz, alto_m, W, H, nome='mapa_das_ruas.jpg'):
+    """Todas as ruas do Recife e de Olinda, lidas de dados/cidade.bin; (cx, cz) é o meio do quadro e alto_m a altura dele, em metros. Desenhado uma vez (pede brotli) e guardado em livro/arquivo: apague o arquivo para refazer."""
+    if os.path.exists(f'{ARQ}/{nome}'): return nome
+    import brotli
+    from PIL import ImageDraw
+    b = open(RAIZ + '/dados/cidade.bin', 'rb').read(); n = struct.unpack('<I', b[4:8])[0]; M = json.loads(b[8:8 + n]); S = lambda k, d: np.frombuffer(brotli.decompress(b[8 + n + int(M['secoes'][k][0]):8 + n + int(M['secoes'][k][0]) + int(M['secoes'][k][1])]), d)
+    V = S('vertices', '<f4').reshape(-1, 2); I = S('trecho_ini', '<i4'); C = S('trecho_classe', 'u1'); K = S('trecho_marca', 'u1'); Q = S('indice', '<i4').reshape(-1, 12); cc, cn, cv = S('chao_classe', 'u1'), S('chao_n', '<u2'), S('chao_v', '<u2').reshape(-1, 2)
+    e = H * 2 / alto_m; fx = lambda p: [tuple(q) for q in (p - np.array([cx, cz])) * e + np.array([W, H])]; im = Image.new('RGB', (W * 2, H * 2), NOITE); d = ImageDraw.Draw(im); T = M['tam']; COR = {'agua': '#2f74d8', 'mangue': '#1d5a55', 'areia': '#d9c690', 'verde': '#1a4560', 'praca': '#1f6a55', 'campo': '#1a4560', 'cemiterio': '#1a4560'}; mar = {}
+    for L in Q:
+        v = L[11]; a = 0.
+        for i in range(L[9], L[9] + L[10]):
+            p = cv[v:v + cn[i]] / 16. + np.array([L[0], L[1]]) * T; v += cn[i]; k = M['chao'][cc[i]]
+            if k == 'agua': a += abs(np.dot(p[:, 0] - p[0, 0], np.roll(p[:, 1], 1)) - np.dot(p[:, 1], np.roll(p[:, 0] - p[0, 0], 1))) / 2
+            if len(p) > 2: d.polygon(fx(p), fill=COR[k])
+        mar.setdefault(int(L[1]), {})[int(L[0])] = a > .97 * T * T
+    for z, q in mar.items():      # o mapa acaba no mar aberto: a cor segue até a margem da página
+        x = max(q)
+        if q[x]:
+            while q.get(x - 1): x -= 1
+            (x0, y0), (_, y1) = fx(np.array([[x, z], [x, z + 1]]) * T); d.rectangle((min(x0, W * 2) - 1, y0 - 1, W * 2, y1 + 1), fill=COR['agua'])
+    for de, ate, larg_, cor in ((6, 9, 1, '#7f93d6'), (4, 6, 2, '#b9c7f2'), (3, 4, 3, '#ffffff'), (0, 3, 5, OURO)):
+        for i in np.nonzero((C >= de) & (C < ate) & (K & 8 > 0))[0]: d.line(fx(V[I[i]:I[i + 1]]), fill=cor, width=larg_, joint='curve')
+    im.resize((W, H), Image.LANCZOS).save(f'{ARQ}/{nome}', quality=88, optimize=True); return nome
+
 # ------------------------------------------------------------------ um piloto esculpido, desenhado aqui a partir do modelo do jogo
 def escultura(arq, partes=None, giro=180, sobe=8, lado=1000, enq=None):
     """partes = nomes dos nós que entram; enq = (cx, cy, altura) do quadro, em metros, já girado. Luz de cima à esquerda, com sombra própria"""

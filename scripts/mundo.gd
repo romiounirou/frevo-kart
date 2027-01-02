@@ -25,6 +25,7 @@ static func guardado(id: String) -> Dictionary:
 
 ## O que já se fez num bairro: [nome, feito, total]. As entregas e os rachas contam até uma meta, para dar para completar.
 static func contas(id: String) -> Array:
+	if id == "cidade": return MundoCidade.contas_daqui()
 	var g := guardado(id); var V: Dictionary = _vivos.get(id, {})
 	if V.is_empty(): var v: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://dados/vivo_%s.json" % id)); var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://dados/pista_%s.json" % id)); V = {"rampas": v.rampas.size(), "rodas": v.rodas.size(), "marcos": j.marcos.size()}; _vivos[id] = V
 	return [["Sombrinhas", g.sombrinhas.size(), 20], ["Lugares famosos", mini(g.lugares.size(), V.marcos), V.marcos], ["Rampas", g.saltos.size(), V.rampas], ["Rodas de frevo", g.rodas.size(), V.rodas], ["Entregas", mini(int(g.entregas), META_ENT), META_ENT], ["Rachas vencidos", mini(int(g.rachas), META_RAC), META_RAC]]
@@ -50,9 +51,11 @@ func monta(pista: Pista) -> void:
 		var l := PackedVector2Array()
 		for v in q[1]: l.append(Vector2(v[0], v[1]))
 		nomes.append([q[0], l])
+static func troca_em(q: int, av: bool) -> float: return ([60.0, 85.0, 125.0, 260.0] if av else [30.0, 55.0, 95.0, 160.0])[q]
+static func beira(q: int, av: bool) -> float: return ([140.0, 220.0, 380.0, 600.0] if av else [80.0, 130.0, 220.0, 360.0])[q]
 ## Perto, a fachada com janela, varanda e cobogó; longe, só a parede com a textura. A miudeza da rua some com a distância.
 func _alcances() -> void:
-	var q := int(Jogo.cfg.qualidade); var av := Jogo.avancado(); var troca: float = ([60.0, 85.0, 125.0, 260.0] if av else [30.0, 55.0, 95.0, 160.0])[q]; var pe: float = ([140.0, 220.0, 380.0, 600.0] if av else [80.0, 130.0, 220.0, 360.0])[q]
+	var q := int(Jogo.cfg.qualidade); var av := Jogo.avancado(); var troca := troca_em(q, av); var pe := beira(q, av)
 	for n: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		match String(n.name).split("_")[0]:
 			"fach": n.visibility_range_end = troca; n.visibility_range_end_margin = 4.0; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q > 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -102,6 +105,23 @@ func anda(k: Kart, q: Vector3, dt: float) -> Vector3:
 	var meu: bool = k == c.eu
 	if meu: _bat = maxf(0.0, _bat - dt)
 	if meu and _agua > 0.0: return _boia(k, q, dt)
+	q = _encosta(k, q, meu)
+	if not meu:      # os conhecidos seguem uma rota: se saírem do mapa, voltam ao meio da rua
+		if dist(q.x, q.z) < -.6 or tipo(q.x, q.z) == 5: desvira(k); return k.global_position
+		k.fora_piso = tipo(q.x, q.z) == 2; return Vector3(q.x, chao(q.x, q.z), q.z)
+	# preso dentro de alguma coisa: volta ao último ponto bom
+	if dist(q.x, q.z) < -1.0: _volta_ao_bom(k); return k.global_position
+	_ts += dt; var tp := tipo(q.x, q.z)
+	if tp == 5 and not k.ar and dist(q.x, q.z) > .3: _mergulha(k, q); return q
+	if _ts > .45 and tp != 5 and dist(q.x, q.z) > 1.5 and alcanca(q.x, q.z): _ts = 0.0; _seguros.append([q, k.yaw]); if _seguros.size() > 5: _seguros.pop_front()
+	k.fora_piso = tp == 2
+	if k._vez % 20 == 0: k.idx = p.indice_global(q)
+	var r := p.projeta(q, k.idx, 9); k.s = r.x; k.lat = r.y; k.idx = p.ind(r.x); k.prog = r.x; k.contramao = 0.0
+	return Vector3(q.x, chao(q.x, q.z), q.z)
+func _mergulha(k: Kart, q: Vector3) -> void:
+	_agua = 1.5; var ya := nivel_agua(q.x, q.z) + .3; Som.toca("agua", .8); c.efe.estoura("agua", Vector3(q.x, ya, q.z)); c.efe.estoura("agua", Vector3(q.x, ya, q.z), k.frente(k.mov) * .6 + Vector3.UP); c.treme(k, .8); c.avisa(k, "Banho de rio!"); Conquistas.soma("mergulhos")
+## Empurra para fora do que é sólido e faz a batida.
+func _encosta(k: Kart, q: Vector3, meu: bool) -> Vector3:
 	var f := k.frente(k.yaw) * .52; var nor := Vector3.ZERO
 	for it in 3:
 		var pior := 0.0; var g := Vector3.ZERO
@@ -113,19 +133,7 @@ func anda(k: Kart, q: Vector3, dt: float) -> Vector3:
 	var cc := _carro(k, q)
 	if cc != Vector3.ZERO: q += cc; nor += cc.normalized()
 	if nor != Vector3.ZERO: _bateu(k, nor.normalized(), meu)
-	if not meu:      # os conhecidos seguem uma rota: se saírem do mapa, voltam ao meio da rua
-		if dist(q.x, q.z) < -.6 or tipo(q.x, q.z) == 5: desvira(k); return k.global_position
-		k.fora_piso = tipo(q.x, q.z) == 2; return Vector3(q.x, chao(q.x, q.z), q.z)
-	# preso dentro de alguma coisa: volta ao último ponto bom
-	if dist(q.x, q.z) < -1.0: _volta_ao_bom(k); return k.global_position
-	_ts += dt; var tp := tipo(q.x, q.z)
-	if tp == 5 and not k.ar and dist(q.x, q.z) > .3:
-		_agua = 1.5; Som.toca("agua", .8); c.efe.estoura("agua", Vector3(q.x, .3, q.z)); c.efe.estoura("agua", Vector3(q.x, .3, q.z), k.frente(k.mov) * .6 + Vector3.UP); c.treme(k, .8); c.avisa(k, "Banho de rio!"); Conquistas.soma("mergulhos"); return q
-	if _ts > .45 and tp != 5 and dist(q.x, q.z) > 1.5 and alcanca(q.x, q.z): _ts = 0.0; _seguros.append([q, k.yaw]); if _seguros.size() > 5: _seguros.pop_front()
-	k.fora_piso = tp == 2
-	if k._vez % 20 == 0: k.idx = p.indice_global(q)
-	var r := p.projeta(q, k.idx, 9); k.s = r.x; k.lat = r.y; k.idx = p.ind(r.x); k.prog = r.x; k.contramao = 0.0
-	return Vector3(q.x, chao(q.x, q.z), q.z)
+	return q
 func _bateu(k: Kart, n: Vector3, meu := true) -> void:
 	var dv := k.frente(k.mov) * signf(k.vel + .001); var imp := -dv.dot(n) * absf(k.vel); k.bate_lado = signf(-n.dot(k.global_basis.x))
 	if imp <= 0.0: return
@@ -140,9 +148,17 @@ func _bateu(k: Kart, n: Vector3, meu := true) -> void:
 func _boia(k: Kart, q: Vector3, dt: float) -> Vector3:
 	_agua -= dt; k.vel = move_toward(k.vel, 0.0, 30.0 * dt); k.ar = false
 	if _agua <= 0.0: _volta_ao_bom(k); c.efe.estoura("pouso", k.global_position); return k.global_position
-	return Vector3(k.global_position.x, move_toward(k.global_position.y, .1 + sin(_agua * 9.0) * .12, dt * 3.4), k.global_position.z)
+	return Vector3(k.global_position.x, move_toward(k.global_position.y, nivel_agua(q.x, q.z) + .1 + sin(_agua * 9.0) * .12, dt * 3.4), k.global_position.z)
+## Altura da água naquele ponto. Nos bairros feitos à mão ela é sempre zero.
+func nivel_agua(_x: float, _z: float) -> float: return 0.0
 func _volta_ao_bom(k: Kart) -> void:
 	var s: Array = _seguros[0] if _seguros.size() else [passagem, k.yaw]; poe(k, s[0], s[1]); k.imune = 1.5; _agua = 0.0
+## O facho amarelo mostra para onde ir. Acabou a entrega ou o racha, ele some; na cidade inteira, volta para o destino que a pessoa marcou no mapa.
+func _apaga_farol() -> void: _farol.visible = false
+## Há entregas para pegar agora?
+func oferece() -> bool: return entrega.is_empty() and vivo.racha.is_empty()
+## Larga a entrega no meio (botão da pausa).
+func desiste() -> void: if not entrega.is_empty(): c.hud.marco("Entrega cancelada", "Há outros fachos azuis esperando por aí."); _acaba(c.eu.global_position)
 func poe(k: Kart, q: Vector3, a: float) -> void:
 	if c == null or k == c.eu: _agua = 0.0; vivo._salto = {}      # quem foi posto em outro lugar não saltou até lá
 	k.global_position = Vector3(q.x, chao(q.x, q.z), q.z); k.yaw = a; k.mov = a; k.vel = 0.0; k.emp = Vector3.ZERO; k.der = 0; k.ar = false; k.vy = 0.0; k._chao_ant = k.global_position.y; k._gv = 0.0; k.idx = p.indice_global(q); k.rotation = Vector3(0, a, 0); k.reset_physics_interpolation(); var cm: CameraKart = c.cam_de(k) if c.jogs.size() else null; if cm: cm.ini = true
@@ -233,7 +249,7 @@ func ent(i: int) -> Vector3: var q: Array = J.entregas[posmod(i, J.entregas.size
 var _ords := []
 func _perto_coleta(o: Vector3) -> void:
 	_ords = range(J.entregas.size()); _ords.sort_custom(func(a, b): return ent(a).distance_squared_to(o) < ent(b).distance_squared_to(o)); _ords = _ords.slice(0, 3)
-	for i in 3: _poe_farol(_coleta[i], ent(_ords[i])); _coleta[i].visible = entrega.is_empty() and vivo.racha.is_empty()
+	for i in 3: _poe_farol(_coleta[i], ent(_ords[i])); _coleta[i].visible = oferece()
 const FRETES := ["um bolo de rolo", "vinte tapiocas", "a sombrinha da porta-bandeira", "um caldo de cana gelado", "o trombone da orquestra", "a fantasia do Homem da Meia-Noite", "um caranguejo cevado", "a cola da prova", "o bolo de casamento", "a máscara do Papangu", "um queijo coalho", "o estandarte do bloco"]
 func passo(dt: float) -> void:
 	_t += dt; var k: Kart = c.eu; var o := k.global_position
@@ -279,7 +295,7 @@ func _entregas(k: Kart, o: Vector3, dt: float) -> void:
 		feitas += 1; guardado(p.id).entregas = feitas; paga(8); k.moedas += 8; Som.toca("vitoria"); c.efe.estoura("chegada", Vector3(destino.x, base + 1.0, destino.z)); k.impulso(1.2, 1.3); c.hud.marco("Entregue!", "Sobraram %d segundos. Você ganhou 8 moedas." % int(restam)); Conquistas.soma("entregas"); Jogo.salva(); confere(); _acaba(o)
 	elif restam <= 0.0: Som.toca("clique", .6); c.hud.marco("Chegou tarde", "Já esfriou. Pegue outra entrega num facho azul."); _acaba(o)
 var _larguei := Vector3.INF      # o ponto da última entrega só vira coleta depois que a pessoa se afasta
-func _acaba(o: Vector3) -> void: _larguei = destino; entrega = {}; destino = Vector3.INF; _farol.visible = false; _perto_coleta(o)
+func _acaba(o: Vector3) -> void: _larguei = destino; entrega = {}; destino = Vector3.INF; _apaga_farol(); _perto_coleta(o)
 func _lugares(o: Vector3) -> void:
 	var g: Dictionary = guardado(p.id).lugares
 	for q in p.J.marcos:
@@ -288,7 +304,12 @@ func _lugares(o: Vector3) -> void:
 			c.vistos[q.nome] = 1; c.hud.marco(q.nome, q.texto)
 			if not g.has(q.nome): g[q.nome] = 1; paga(3); Jogo.salva(); confere()
 			return
-static func _artigo(n: String) -> String: return ("o " if n.split(" ")[0] in ["Cais", "Beco", "Largo", "Parque", "Pátio", "Viaduto"] else "a ") + n
+const MASC := ["Cais", "Beco", "Largo", "Parque", "Pátio", "Viaduto", "Córrego", "Corrego", "Alto", "Acesso", "Corredor", "Caminho", "Ramal", "Pontilhão", "Calçadão", "Conjunto", "Loteamento", "Campo", "Terminal", "TI", "T.I", "T.I.", "Mercado", "Girador", "Dique", "Camelódromo", "Curado", "Trecho", "Desembarque", "Retorno", "Túnel", "Elevado", "Jardim", "Sítio", "Engenho", "Passeio", "Bairro"]
+static func _artigo(n: String) -> String: return ("o " if n.split(" ")[0] in MASC else "a ") + n
+## O nível do chão sem calçada nem ponte, o que o painel conta e o nome do que a seta mostra: cada mundo tem os seus.
+func solo(_x: float, _z: float) -> float: return base
+func placar() -> String: var n: int = J.sombrinhas.size(); return "Sombrinhas: %d de %d" % [n - sombr.size(), n]
+func rotulo() -> String: return "Entrega"
 func _acha_rua(o: Vector2, ate := 16.0) -> String:
 	var n := ""; var md := ate * ate
 	for q in nomes:

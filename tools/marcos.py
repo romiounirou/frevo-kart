@@ -127,13 +127,15 @@ def arestas(p):
     return [(a,b) for a,b in zip(c,c[1:]) if math.hypot(*(b-a))>.05]
 def na_aresta(m,a,b,y):
     e=(b-a)/math.hypot(*(b-a)); ex=np.array([e[0],0,e[1]]); ez=np.cross(ex,[0,1,0]); return m.com(np.c_[ex,[0,1,0],ez],(a[0],y,a[1]))
-def telhado(m,p,y,col,beiral=.45,incl=.5,mat='telha'):
+def telhado(m,p,y,col,beiral=.45,incl=.5,mat='telha',voltas=1):
+    """telhado que sobe da beira para o meio. voltas: em quantos degraus medir a subida; mais de um para planta comprida e torta, em que a parte estreita ficaria reta"""
     o=p.simplify(.25).buffer(beiral,join_style='mitre',mitre_limit=2)
     for o in partes(o):
-        o=Polygon(o.exterior); r=shapely.length(shapely.maximum_inscribed_circle(o)); d=min(r*.96,5.5)
-        i=o.buffer(-d,join_style='mitre',mitre_limit=4); h=d*incl; anel=o.difference(i); t=triang(anel)
-        if len(t):
-            q=t.reshape(-1,2); dist=shapely.distance(shapely.points(q),o.exterior); yy=np.where(dist>d*.5,h,0.).reshape(-1,3); P=np.stack([t[:,:,0],yy+y,t[:,:,1]],-1)
+        o=Polygon(o.exterior); r=shapely.length(shapely.maximum_inscribed_circle(o)); d=min(r*.96,5.5); h=d*incl; f=o
+        for volta in range(1,voltas+1):
+            i=o.buffer(-d*volta/voltas,join_style='mitre',mitre_limit=4); anel=f.difference(i); f=i; t=triang(anel)
+            if not len(t): continue
+            q=t.reshape(-1,2); dist=shapely.distance(shapely.points(q),o.exterior); yy=(np.where(dist>d*.5,h,0.) if voltas==1 else np.minimum(np.round(dist/d*voltas)*d/voltas,d)*incl).reshape(-1,3); P=np.stack([t[:,:,0],yy+y,t[:,:,1]],-1)
             n=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]); hz=n[:,[0,2]]; l=np.linalg.norm(hz,axis=1,keepdims=True); hz=np.where(l>1e-6,hz/np.maximum(l,1e-6),[1,0]); tg=np.c_[-hz[:,1],hz[:,0]]
             U=np.einsum('ijk,ik->ij',t,tg); V=np.einsum('ijk,ik->ij',t,hz)*math.hypot(1,incl); m.tris(mat,P,col,np.stack([U,V],-1))
         m.chapa(mat,i,y+h,col); m.chapa('madeira',o,y-.02,'#6b4a33',baixo=True)
@@ -148,7 +150,7 @@ def igreja(m,poly,frente,y,H=11,torres=2,cp=BR,cd=PEDRA,cporta='#2d5a3f',adro=Tr
     f=min((curto,curto+2),key=lambda i:math.hypot(*(mid[i]-frente))); ct=np.asarray(r.centroid.coords[0]); ez=mid[f]-ct; ez/=math.hypot(*ez); W=min(L[f],24); prof=L[(f+1)%4]
     ex=np.array([ez[1],-ez[0]]); M=np.c_[[ex[0],0,ex[1]],[0,1,0],[ez[0],0,ez[1]]]; o=mid[f]
     with m.com(M,(o[0],y,o[1])):
-        tw=W*.21 if torres else 0; nw=W-2*tw; hn=H*k
+        tw=W*.21 if torres else 0; nw=W-torres*tw; cx=-tw/2 if torres==1 else 0.; hn=H*k      # com uma torre só, a frente da nave vai da torre até a outra ponta da parede
         m.caixa('reboco',(0,hn*.42,-prof/2-.3),(W*.98,hn*.84+2,prof-.6),cp,faces='xXz')
         with m.com(np.eye(3),(0,0,0)): telhado(m,box(-W*.49,-prof,W*.49,-.8),hn*.84+1,'#ecd0bc',.3,.55)
         for i in range(max(1,int(prof/5))):
@@ -157,21 +159,25 @@ def igreja(m,poly,frente,y,H=11,torres=2,cp=BR,cd=PEDRA,cporta='#2d5a3f',adro=Tr
             for s in(-1,1):
                 with m.com(rotY(s*math.pi/2),(s*W*.49,0,z)): esquadria(m,-.6,.6,hn*.45,hn*.7,.03,'#e8e0cf',False,2,3); moldura(m,-.6,.6,hn*.45,hn*.7,cd)
         # corpo central com portas e janelas do coro
-        with m.com(np.eye(3),(-nw/2,0,0)):
+        with m.com(np.eye(3),(cx-nw/2,0,0)):
             n=3 if nw>7 else 1; p=nw/n; v1=[((i+.5)*p-(.95 if i==n//2 else .7),(i+.5)*p+(.95 if i==n//2 else .7),.02,hn*(.36 if i==n//2 else .3)) for i in range(n)]; v2=[((i+.5)*p-.65,(i+.5)*p+.65,hn*.52,hn*.76) for i in range(n)]
             parede(m,nw,[(0,hn*.46,v1),(hn*.46,hn,v2)],cp,y_base=-3,fundo=-.35)
             for j,v in enumerate(v1+v2):
                 esquadria(m,*v,-.33,cporta if j<n else '#efe8d8',j<n,2,4); moldura(m,*v,cd,e=.24,p=.16,base=j>=n)
                 if j<n: m.perfil('pedra',Polygon([(-1.3,0),(1.3,0),(1.0,.35),(.4,.45),(0,.95),(-.4,.45),(-1.0,.35)]),((v[0]+v[1])/2,v[3]+.35,0),(1,0,0),(0,1,0),(0,0,1),.2,cd)
         for yy,pp in((hn*.46,.18),(hn,.32)): m.caixa('pedra',(0,yy,pp/2),(W+.2,.34,pp),cd,faces='xXYyZ'); m.caixa('pedra',(0,yy+.22,pp*.7),(W+.35,.14,pp*1.4),cd,faces='xXYyZ')
-        for x in(-nw/2,nw/2): m.caixa('pedra',(x,hn/2,.1),(.55,hn,.2),cd,faces='xXZ')
+        for x in(cx-nw/2,cx+nw/2): m.caixa('pedra',(x,hn/2,.1),(.55,hn,.2),cd,faces='xXZ')
         # frontão em volutas
-        a=nw/2; hh=nw*.5; t=np.linspace(0,1,14); e=[(a*(1-.42*u-.12*math.sin(u*math.pi*2)),hh*.55*u**1.2) for u in t]+[(a*.46*math.cos(u*math.pi/2)**.8,hh*(.55+.45*math.sin(u*math.pi/2))) for u in t[1:]]
-        out=Polygon(e+[(-x,q) for x,q in e[::-1]]+[(-a,0),(a,0)]).buffer(0); m.perfil('reboco',out,(0,hn+.28,-.6),(1,0,0),(0,1,0),(0,0,1),.6,cp); m.perfil('pedra',out.difference(out.buffer(-.28)).difference(box(-99,-9,99,.05)),(0,hn+.28,-.1),(1,0,0),(0,1,0),(0,0,1),.26,cd)
-        m.torno('pedra',[(.0,0),(hh*.17,0),(hh*.17,.12),(hh*.12,.16),(0,.16)],(0,hn+.28+hh*.5,0),cd,20) if False else m.perfil('pedra',Point(0,hh*.48).buffer(hh*.15).difference(Point(0,hh*.48).buffer(hh*.1)),(0,hn+.28,0),(1,0,0),(0,1,0),(0,0,1),.16,cd)
-        cruz(m,(0,hn+hh+.2,-.3),1.9)
+        a=nw/2; hh=min(nw*.5,hn*.4); t=np.linspace(0,1,14); e=[(a*(1-.42*u-.12*math.sin(u*math.pi*2)),hh*.55*u**1.2) for u in t]+[(a*.46*math.cos(u*math.pi/2)**.8,hh*(.55+.45*math.sin(u*math.pi/2))) for u in t[1:]]
+        out=Polygon(e+[(-x,q) for x,q in e[::-1]]+[(-a,0),(a,0)]).buffer(0); m.perfil('reboco',out,(cx,hn+.28,-.6),(1,0,0),(0,1,0),(0,0,1),.6,cp); m.perfil('pedra',out.difference(out.buffer(-.28)).difference(box(-99,-9,99,.05)),(cx,hn+.28,-.1),(1,0,0),(0,1,0),(0,0,1),.26,cd)
+        m.torno('pedra',[(.0,0),(hh*.17,0),(hh*.17,.12),(hh*.12,.16),(0,.16)],(0,hn+.28+hh*.5,0),cd,20) if False else m.perfil('pedra',Point(0,hh*.48).buffer(hh*.15).difference(Point(0,hh*.48).buffer(hh*.1)),(cx,hn+.28,0),(1,0,0),(0,1,0),(0,0,1),.16,cd)
+        cruz(m,(cx,hn+hh+.2,-.3),1.9)
+        # as costas da frente, que aparecem por cima do telhado para quem passa atrás da igreja
+        m.perfil('reboco',out,(cx,hn+.28,-.58),(-1,0,0),(0,1,0),(0,0,-1),.02,cp); m.caixa('reboco',(cx,hn*.9+.15,-.3),(nw,hn*.2+.3,.58),cp,faces='xXzY')
+        if torres<2: m.caixa('reboco',(-W/2+.3,(hn-3)/2,-.35),(.6,hn+3,.68),cp,faces='xz')
+        if torres<1: m.caixa('reboco',(W/2-.3,(hn-3)/2,-.35),(.6,hn+3,.68),cp,faces='Xz')
         for s in ([-1,1] if torres==2 else [1] if torres else []):
-            x=s*(nw/2+tw/2); ht=hn*1.32; m.caixa('reboco',(x,(ht-3)/2,-tw/2),(tw,ht+3,tw),cp,faces='xXzZ')
+            x=cx+s*(nw/2+tw/2); ht=hn*1.32; m.caixa('reboco',(x,(ht-3)/2,-tw/2),(tw,ht+3,tw),cp,faces='xXzZ')
             for sx in(-1,1): m.caixa('pedra',(x+sx*(tw/2-.2),ht/2,.05),(.45,ht,.12),cd,faces='xXZ')
             for q in range(4):
                 with m.com(rotY(q*math.pi/2),(x,0,-tw/2)): m.perfil('esq_escura',shapely.union_all([box(-tw*.17,hn*1.06,tw*.17,hn*1.2),Point(0,hn*1.2).buffer(tw*.17)]),(0,0,tw/2-.02),(1,0,0),(0,1,0),(0,0,1),.05,'#15110d')
@@ -180,7 +186,8 @@ def igreja(m,poly,frente,y,H=11,torres=2,cp=BR,cd=PEDRA,cporta='#2d5a3f',adro=Tr
             for sx in(-1,1):
                 for sz in(-1,1): m.torno('pedra',[(.2,0),(.26,.15),(.1,.3),(.2,.6),(0,1.2)],(x+sx*tw*.45,ht+.17,-tw/2+sz*tw*.45),cd,8)
             cruz(m,(x,ht+tw*1.2,-tw/2),1.2)
-        if adro: 
+        if adro:
+            m.caixa('pedra',(0,-.14,.64),(W*.7,.34,1.28),PEDRA,faces='xXYZ')      # o patamar encosta os degraus na porta
             for i in range(4): m.caixa('pedra',(0,-.3+i*.0-.15*i+.15,1.6+i*.35),(W*.7+i*.7,.3,.7),PEDRA)
 def malakoff(m,poly,frente,y):
     c=np.asarray(poly.centroid.coords[0]); r=poly.minimum_rotated_rectangle; q=np.asarray(r.exterior.coords)[:4]; e=max((q[1]-q[0],q[2]-q[1]),key=lambda v:math.hypot(*v)); L=max(18,min(34,math.hypot(*e))); e/=math.hypot(*e); d=frente-c; ez=np.array([-e[1],e[0]]); ez=ez if ez@d>0 else -ez; ex=np.array([ez[1],-ez[0]])
@@ -208,25 +215,6 @@ def malakoff(m,poly,frente,y):
                     for yy in(6.4,15.2,HT): m.caixa('pedra',(0,yy,z+.12),(T+.7,.32,.34),CR)
                     for i in range(7): m.caixa('reboco',(-T/2+.35+i*1.28,HT+.6,z-.15),(.7,.95,.45),CR)
             m.torno('reboco',[(3.1,0),(3.1,1.2),(3.3,1.25),(3.3,1.5),(3.1,1.6),(2.95,2.4),(2.4,3.4),(1.5,4.2),(.5,4.6),(0,4.7)],(0,HT,0),CR,24,duro=40); m.torno('metal',[(.3,0),(.15,.4),(.12,1.4),(.3,1.6),(0,2.2)],(0,HT+4.6,0),'#c9a24a',10)
-def teatro(m,poly,frente,y):
-    r=poly.minimum_rotated_rectangle; q=np.asarray(r.exterior.coords)[:4,:2]; mid=[(q[i]+q[(i+1)%4])/2 for i in range(4)]; Ls=[math.hypot(*(q[(i+1)%4]-q[i])) for i in range(4)]; s=0 if Ls[0]<Ls[1] else 1; f=min((s,s+2),key=lambda i:math.hypot(*(mid[i]-frente))); ct=np.asarray(r.centroid.coords[0]); ez=mid[f]-ct; ez/=math.hypot(*ez); W=Ls[f]; D=Ls[(f+1)%4]; ex=np.array([ez[1],-ez[0]]); RO='#e7a59a'; 
-    with m.com(np.c_[[ex[0],0,ex[1]],[0,1,0],[ez[0],0,ez[1]]],(mid[f][0],y,mid[f][1])):
-        H=14; Wc=min(W*.62,24); m.caixa('reboco',(0,H/2-1,-D/2-4),(W-.5,H+2,D-8),RO); telhado(m,box(-W/2,-D,W/2,-8),H,'#e2c5b0',.4,.35)
-        m.caixa('reboco',(0,H/2-1,-4),(Wc,H+2,8),RO)
-        for i in range(5):
-            x=(i-2)*Wc/5; 
-            g=shapely.union_all([box(x-1.35,.02,x+1.35,3.6),Point(x,3.6).buffer(1.35)]); m.perfil('esq_escura',g,(0,0,.02),(1,0,0),(0,1,0),(0,0,1),.03,'#2b1d18'); m.perfil('pedra',g.buffer(.3).difference(g).difference(box(-99,-9,99,0)),(0,0,2.6),(1,0,0),(0,1,0),(0,0,1),.3,BR)
-            esquadria(m,x-.8,x+.8,7,10.4,.04,BR,False,2,4); moldura(m,x-.8,x+.8,7,10.4,BR,e=.25,p=.18); sacada(m,x,6.9,2.4,.7,BR)
-        for i in range(6): x=(i-2.5)*Wc/5; m.caixa('pedra',(x,2.75,2.7),(.75,5.5,.75),BR); m.caixa('pedra',(x,9.4,.12),(.5,7,.24),BR)
-        m.caixa('pedra',(0,5.75,1.5),(Wc+1,.6,3.4),BR)
-        for i in range(26): m.torno('pedra',[(.1,0),(.15,.25),(.07,.5),(.12,.8)],(-Wc/2+i*Wc/25,6.05,3),BR,6)
-        m.caixa('pedra',(0,6.95,3),(Wc+.6,.16,.35),BR); m.caixa('pedra',(0,H,.25),(Wc+1.2,.6,1.2),BR); m.caixa('reboco',(0,H+.9,-.2),(Wc,1.4,.5),RO); m.perfil('pedra',Polygon([(-Wc*.28,0),(Wc*.28,0),(0,2.6)]),(0,H+1.6,-.4),(1,0,0),(0,1,0),(0,0,1),.5,BR)
-        for x in(-Wc/2+.5,-Wc/6,Wc/6,Wc/2-.5): m.torno('pedra',[(.25,0),(.35,.2),(.15,.5),(.4,1.1),(.2,1.6),(0,2)],(x,H+1.6,0),BR,10)
-        for sx in(-1,1):
-            w=(W-Wc)/2-.6
-            for i in range(max(1,int(w/3))):
-                x=sx*(Wc/2+(i+.5)*w/max(1,int(w/3))+.3); 
-                for y0,y1 in((1,4.4),(7,10.4)): esquadria(m,x-.7,x+.7,y0,y1,-7.96,BR,False,2,4); 
 def caixa_dagua(m,c,y):
     """Caixa d'Água do Alto da Sé: caixa modernista de cobogós sobre pilotis"""
     W,D,H=22,7.5,24

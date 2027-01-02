@@ -8,7 +8,7 @@ from shapely.geometry import Polygon, box, Point
 from malha import *
 from marcos import telhado
 from marcos_olinda import X, Y, Z, MO, TL, vao, ret, nasce, pano, lado
-from casario import anel, barras, folha
+from casario import anel, barras, folha, rasas
 BRA='#f4f1e8'; VIN='#6e2a24'; TIJ='#a4543f'; PISO='#9a4436'
 FREVO=('#e2332a','#f5c52a','#2456b8','#2f9b4a')
 def sombrinha(m,p,r,rg,incl=(.0,.0),aberta=True):
@@ -64,8 +64,9 @@ def ribeira(m):
         cr=('#d9b98a','#8fb7a5')[s>0]; P=[(s*(xc+.55),3.0-1.15*math.sin(math.pi*t),-1.15-2.0*t) for t in np.linspace(0,1,9)]
         for a,b in zip(P,P[1:]): q=[(a[0]-.32,a[1]+.10,a[2]),(b[0]-.32,b[1]+.10,b[2]),(b[0]+.32,b[1]+.10,b[2]),(a[0]+.32,a[1]+.10,a[2])]; m.quad('tecido',*q,cr); m.quad('tecido',*q[::-1],cr)
         # lado de fora e fundo (sem foto: parede lisa)
-        with lado(m,s,s*h,D): m.perfil('parede',ret(-D/2,-1.6,D/2,H),(0,0,-.3),X,Y,Z,.3,BRA)
+        with lado(m,s,s*h,D): m.perfil('parede',ret(-D/2,-1.6,D/2,H),(0,0,-.3),X,Y,Z,.3,BRA); rasas(m,-D/2,D/2,((1.75,2.95),),VIN,BRA,3.1,.95)      # janelas estimadas
         m.quad('parede',(x1,-1.6,-D),(x0,-1.6,-D),(x0,H,-D),(x1,H,-D),BRA)
+        with m.com(rotY(math.pi),(0,0,-D)): rasas(m,-x1,-x0,((1.75,2.95),),VIN,BRA,2.6,.95,1.2)
         telhado(m,box(x0,-D,x1,0),3.98,TL,.52,.46)
         a,b=sorted((s*(xi-.52),s*(h+.52))); m.caixa('madeira',((a+b)/2,3.88,.50),(b-a,.15,.05),VIN,faces='xXyYZ'); m.caixa('madeira',(s*(xi-.50),3.88,-D/2),(.05,.15,D+1.),VIN,faces='xXyYzZ')
     # muretas de rua com capa de tijolo
@@ -77,6 +78,9 @@ def ribeira(m):
         V=[vao(x,1.42,PT+.32,PT+3.02,'a','m',porta=True,fr='#e8c9b4',em=.16,fo='#8c2f28') for x in(-2.25,2.25)]; pano(m,ret(-xi,-.6,xi,4.25),V,BRA,E=.4); m.caixa('pedra',(0,PT+.10,.5),(2*xi-.4,.42,1.),'#9a9080',faces='YZ')
         for i in range(int(2*xi/.24)): m.tubo('telha',[(-xi+.12+.24*i,4.30,-.05),(-xi+.12+.24*i,4.27,.20)],.085,cor(TL,.86+.1*(i%3)),5,False)
         for s in(-1,1): m.quad('parede',*[(s*xi,y,z) for y,z in ((-.6,0),(-.6,-B),(4.25,-B),(4.25,0))][::-s],BRA)
+        with m.com(rotY(math.pi),(0,0,-B)): rasas(m,-xi,xi,((1.75,2.95),),VIN,'#e8c9b4',2.9,.95)
+        for s in(-1,1):
+            with lado(m,s,s*xi,B): rasas(m,-B/2,B/2,((1.75,2.95),),VIN,'#e8c9b4',2.6,.95)
         m.quad('parede',(xi,-.6,-B),(-xi,-.6,-B),(-xi,4.25,-B),(xi,4.25,-B),BRA); telhado(m,box(-xi,-B,xi,0),4.36,TL,.22,.62)
 def senado(m):
     """parede grossa que sobrou do Senado da Câmara, com a estrela de mármore; altura, largura e recorte são estimativa"""

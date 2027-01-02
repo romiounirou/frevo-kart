@@ -13,7 +13,7 @@ Os códigos de cada loja ficam em `dados/conquistas_lojas.json`. Código vazio q
 ## Passo a passo
 
 1. Abra a conta de desenvolvedor da loja e crie o jogo nela.
-2. Cadastre as 42 conquistas com o nome e o texto de `scripts/conquistas.gd`. As marcadas como secretas (último valor `true`) entram como ocultas.
+2. Cadastre as 45 conquistas com o nome e o texto de `scripts/conquistas.gd`. As marcadas como secretas (último valor `true`) entram como ocultas.
 3. No Play Games, as que pedem **cinco ou mais** são do tipo incremental, com o mesmo número de etapas. As outras são comuns.
 4. Instale o componente na pasta `addons/` (Steam e Android) ou `ios/plugins/` (iPhone) e ligue-o na exportação.
 5. Escreva os códigos em `dados/conquistas_lojas.json`.

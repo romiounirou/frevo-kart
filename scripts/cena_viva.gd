@@ -221,11 +221,12 @@ func _depois(x: float, f: Callable) -> void: _fila.append([x, f])
 func acontece(qual := "") -> String:
 	var k: Kart = c.humanos[_r.randi() % c.humanos.size()]; var lista := ["fogos", "papel", "bola", "rajada", "caramelo", "caramelo", "peixes", "cocos", "buzina", "bola"]
 	if p.id == "santo_amaro": lista = ["rajada", "caramelo"]      # sem festa nem barulho
-	if p.mundo and absf(k.lat) > p.meia(k.s) + 4.0: lista = ["fogos", "rajada", "buzina"]      # longe do circuito
+	var solta := p.id == "cidade"      # aqui não há circuito: as coisas acontecem à frente de quem joga
+	if p.mundo and (solta or absf(k.lat) > p.meia(k.s) + 4.0): lista = ["fogos", "rajada", "buzina"]      # longe do circuito
 	if qual != "": lista = [qual]
 	for t in 8:
 		var e: String = lista[_r.randi() % lista.size()]; if e == _ult and qual == "": continue
-		var ok := false; var fr := p.enrola(k.s + clampf(absf(k.vel) * 2.4, 26.0, 66.0)); var o := p.ponto(fr)
+		var ok := false; var fr := p.enrola(k.s + clampf(absf(k.vel) * 2.4, 26.0, 66.0)); var o := p.ponto(fr) if not solta else k.global_position + k.frente(k.mov) * clampf(absf(k.vel) * 2.4, 26.0, 66.0)
 		match e:
 			"fogos":
 				for i in 4: var q := o + Vector3(_r.randf_range(-26, 26), _r.randf_range(24, 38), _r.randf_range(-26, 26)); _depois(i * .55 + _r.randf() * .25, func(): _ouve("rojao", q - Vector3.UP * 24.0, -6.0)); _depois(i * .55 + .62, func(): c.efe.estoura("fogos", q))
@@ -242,7 +243,7 @@ func acontece(qual := "") -> String:
 				if l.size() and liv.size() > 1:
 					for i in 2: var b: Dictionary = liv[i]; var q: Vector3 = l[_r.randi() % l.size()]; var pr := p.projeta(q, p.ind(fr), 16); b.k = p.ind(pr.x); var lt := signf(pr.y) * (p.meia(pr.x) + _r.randf_range(.2, 1.4)); b.tr = Transform3D(Basis(), _chao(pr.x, lt) + Vector3.UP * (7.5 + i * 2.0)); _joga(b, -p.nrm[b.k] * signf(pr.y) * _r.randf_range(.5, 2.0))
 					ok = true
-			"rajada": _raj_t = 4.2; ok = true; for i in 3: var q := p.ponto(p.enrola(fr - 10.0 + i * 10.0), _r.randf_range(-4, 4)) + Vector3.UP * 1.5; _depois(i * .3, func(): c.efe.estoura("folhas", q, Vector3(1, .5, .3)))
+			"rajada": _raj_t = 4.2; ok = true; for i in 3: var q := (p.ponto(p.enrola(fr - 10.0 + i * 10.0), _r.randf_range(-4, 4)) if not solta else o + Vector3(_r.randf_range(-6, 6), 0, _r.randf_range(-6, 6))) + Vector3.UP * 1.5; _depois(i * .3, func(): c.efe.estoura("folhas", q, Vector3(1, .5, .3)))
 			"caramelo": ok = not p.id in ["via_mangue", "retornos"] and _late(k)
 			"peixes": ok = _salta_peixes(k)
 			"buzina": ok = true; for i in 2: _depois(i * .5, func(): Som.toca("buzina", _r.randf_range(.85, 1.15), -15.0))

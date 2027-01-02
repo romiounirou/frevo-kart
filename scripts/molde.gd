@@ -16,11 +16,12 @@ class Saco:
 ## As mesmas famílias de tools/importa_pista.gd: cada uma some de uma distância (Pista._alcances).
 const FAMILIA := {"moldura": "miudo", "ferro": "miudo", "gradil": "miudo", "esquadria": "miudo", "madeira": "miudo", "tecido": "miudo", "plastico": "medio", "metal": "medio", "metal_velho": "medio", "vidro_simples": "medio", "emissivo_letra": "letra"}
 var sacos := {}      # nó -> {material -> Saco}
+var g1 := 85.0; var g2 := 42.5
 var T := Transform3D.IDENTITY      # referencial do que está sendo desenhado
 var _no := ""; var _onde := Vector2i.ZERO; var _perto := Vector2i.ZERO; var _ja := {}
 func no(nome: String) -> void: _no = nome; _ja = {}
 ## Um prédio: o que ele tem se reparte entre o quarteirão (85 m) e os pedaços miúdos (42,5 m) onde está o meio dele.
-func predio(x: float, z: float) -> void: _no = ""; _onde = Vector2i(floori(x / 85.0), floori(z / 85.0)); _perto = Vector2i(floori(x / 42.5), floori(z / 42.5)); _ja = {}
+func predio(x: float, z: float) -> void: _no = ""; _onde = Vector2i(floori(x / g1), floori(z / g1)); _perto = Vector2i(floori(x / g2), floori(z / g2)); _ja = {}
 func saco(mat: String) -> Saco:
 	var s = _ja.get(mat)
 	if s != null: return s

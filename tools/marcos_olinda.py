@@ -4,7 +4,7 @@ import math, random, numpy as np, shapely, shapely.affinity
 from shapely.geometry import Polygon, box, Point, LineString
 from malha import *
 from marcos import telhado, texto
-from casario import X, Y, Z, MO, contorno, folha, anel, cimalha, barras, balaustres, sacada_ferro, telhas_borda, pinha
+from casario import X, Y, Z, MO, contorno, folha, anel, cimalha, barras, balaustres, sacada_ferro, telhas_borda, pinha, rasas
 TL='#f3dccb'      # telha de barro: a cor multiplica a textura
 def vao(x,w,a,b,arco='c',f='v',**k): return dict(x=x,w=w,a=a,b=b,arco=arco,f=f,**k)
 def ret(x0,y0,x1,y1): return box(min(x0,x1),min(y0,y1),max(x0,x1),max(y0,y1))
@@ -65,8 +65,8 @@ def ala_palacio(m,L,D):
         m.perfil('parede',ret(-L/2,11.4,L/2,12.1),(0,0,-.32),X,Y,Z,.32,CW); m.caixa(MO,(0,12.15,-.16),(L+.1,.13,.46),BR_,faces='xXYyzZ'); [sacada_ferro(m,x,y2,1.9,BR_,FE,.5,.98) for x in X_]
     face(L,(.5,),.5)
     with lado(m,-1,-h,D): face(D,(-2.5,2.5))
-    with lado(m,1,h,D): m.perfil('parede',ret(-D/2,-6,D/2,12.1),(0,0,-.32),X,Y,Z,.32,CW)
-    with m.com(rotY(math.pi),(0,0,-D)): m.perfil('parede',ret(-L/2,-6,L/2,12.1),(0,0,-.32),X,Y,Z,.32,CW)
+    with lado(m,1,h,D): m.perfil('parede',ret(-D/2,-6,D/2,12.1),(0,0,-.32),X,Y,Z,.32,CW); rasas(m,-D/2,D/2,((F+1.15,F+4.05),(7.3,9.98)),AZ,BR_,3.6,1.5)
+    with m.com(rotY(math.pi),(0,0,-D)): m.perfil('parede',ret(-L/2,-6,L/2,12.1),(0,0,-.32),X,Y,Z,.32,CW); rasas(m,-L/2,L/2,((F+1.15,F+4.05),(7.3,9.98)),AZ,BR_,3.4,1.5,1.2)
     telhado(m,box(-h+.4,-D+.4,h-.4,-.4),11.5,TL,.0,.36)
 def palacio(m,D):
     L=34.4; h=L/2; F=.95; CW='#f3dfb2'; BR_='#f7f5ef'; AZ='#28586a'; PE='#8a8378'; PO='#a89880'; FE='#c3c9cb'; y1=6.35; y2=6.86; t0=10.8; t1=11.62; tp=12.5; x2=7.55
@@ -114,6 +114,8 @@ def palacio(m,D):
             pano(m,ret(-D/2,-4,D/2,t0+.1),[dict(v,cr='#dfe8ea') for v in VL],CW,fr=BR_,fo=AZ,arq=True,em=.2); m.caixa('pedra',(0,F,.07),(D,.16,.16),PE,faces='xXYyZ'); cimalha(m,-D/2,D/2,y1,BR_,1.05); cimalha(m,-D/2,D/2+.02,t0,BR_,2.3); m.perfil('parede',ret(-D/2,t1-.1,D/2,tp),(0,0,-.32),X,Y,Z,.32,CW); m.caixa(MO,(0,tp+.05,-.16),(D,.13,.46),BR_,faces='xXYyzZ')
             if s<0: pilastra(m,D/2-.55,1.1,F+.1,y1,BR_); pilastra(m,D/2-.55,1.1,y2,t0-.02,BR_); bloco(m,D/2-.6,1.26,F-.02,F+1.65,0,.22,PE); [sacada_ferro(m,v['x'],y2,1.9,BR_,FE,.5,.98) for v in VL[3:]]
     m.quad('parede',(h,-4,-D),(-h,-4,-D),(-h,tp,-D),(h,tp,-D),CW)
+    with lado(m,1,h,D): rasas(m,-D/2,D/2,((F+1.15,F+4.05),(7.3,9.98)),AZ,BR_,3.9,1.5,1.8)
+    with m.com(rotY(math.pi),(0,0,-D)): rasas(m,-h,h,((F+1.15,F+4.05),(7.3,9.98)),AZ,BR_,4.1,1.5,1.9); cimalha(m,-h,h,y1,BR_,1.05); cimalha(m,-h,h,t0,BR_,2.3)
 # ------------------------------------------------------------------ Mercado Eufrásio Barbosa, Largo do Varadouro
 def galpao(m,x0,x1,z0,z1,yb,ab,col=TL,par='#e9e6dc',frente=True):
     """telhado de duas águas com a cumeeira para dentro do lote (perpendicular à fachada); ab = altura do beiral"""
@@ -180,6 +182,7 @@ def eufrasio(m):
         for x in(16.25,18.74,22.47,24.96,42.8): pil(x,4.62,.32)
         pilha([.5+i*4.24 for i in range(11)],5.45,6.1); comprido(m,0,L,-.05,16.,5.9,.16); lampiao(12.7,5.05); lampiao(31.9,5.05)
         m.quad('parede',(L,-4,-16.05),(0,-4,-16.05),(0,5.9,-16.05),(L,5.9,-16.05),CZ)
+        with m.com(rotY(math.pi),(0,0,-16.05)): rasas(m,-L,0,((2.9,4.3),),PT,BR_,4.3,1.5)
     # D: ponta sul, cinco portas entre pilastras e três oitões brancos atrás da platibanda, um para cada dobra da frente
     for i,(P,Q,n) in enumerate(((J3,A,1),(A,B,2),(B,C,2))):
         L,q=ala(P,Q)
@@ -189,6 +192,7 @@ def eufrasio(m):
             c=L/2; T=Polygon([(.1,H-.3),(L-.1,H-.3),(L-.1,H+.05),(c,7.55),(.1,H+.05)]); m.perfil('parede',T,(0,0,-1.1),X,Y,Z,.3,BR_); galpao(m,.1,L-.1,-.85,-17.,H+.03,7.57)
             for s in(-1,1): rampa_moldada(m,(c+s*(c-.02),H+.03),(c,7.57),-.8,AZ,.5)
             m.quad('parede',(L,-4,-17),(0,-4,-17),(0,H,-17),(L,H,-17),CZ)
+            with m.com(rotY(math.pi),(0,0,-17.)): rasas(m,-L,0,((2.9,4.2),),PT,BR_,3.4,1.2,1.0)
             if i==2:      # a empena do sul, branca, de janelinhas altas
                 m.quad('parede',(L,-4,0),(L,-4,-17),(L,H,-17),(L,H,0),'#ebe8df')
                 for z in(-4.5,-9.5,-14.): m.caixa('madeira',(L+.02,3.6,z),(.06,.7,1.0),'#3a2f2b',faces='XYyzZ')
@@ -226,7 +230,12 @@ def ala(m,L,H,D,V,col,fr,fo,telha=TL,yb=-4.,incl=.42,beira=.45,fundo=True,oit=(1
         z0,z1=(beira,-c) if s>0 else (-D-beira,-c); a,b=(-L/2,L/2) if s>0 else (L/2,-L/2); m.quad('telha',(a,yf,z0),(b,yf,z0),(b,yc,z1),(a,yc,z1),telha,[(a*s,h),(b*s,h),(b*s,0),(a*s,0)])
     m.tubo('telha',[(-L/2,yc+.03,-c),(L/2,yc+.03,-c)],.13,cor(telha,.92),6)
     if fundo: m.quad('parede',(L/2,yb,-D),(-L/2,yb,-D),(-L/2,H+.1,-D),(L/2,H+.1,-D),col,[(0,-yb),(L,-yb),(L,-H),(0,-H)])
+    R=sorted({(v['a'],v['b']) for v in V})
+    if fundo and R:
+        with m.com(rotY(math.pi),(0,0,-D)): rasas(m,-L/2,L/2,R,fo,fr,3.5,1.1,.8)
     for x,s,on in((-L/2,-1,oit[0]),(L/2,1,oit[1])):
+        if on and R:
+            with lado(m,s,x,D): rasas(m,-D/2,D/2,R,fo,fr,3.6,1.1,1.6)
         if on: q=[(x,yb,0),(x,yb,-D),(x,H+.1,-D),(x,yc,-c),(x,H+.1,0)]; m.tris('parede',[(p if s>0 else p[::-1]) for p in([q[0],q[1],q[2]],[q[0],q[2],q[4]],[q[4],q[2],q[3]])],col,[[(p[2],-p[1]) for p in (w if s>0 else w[::-1])] for w in([q[0],q[1],q[2]],[q[0],q[2],q[4]],[q[4],q[2],q[3]])])
 # ------------------------------------------------------------------ Mosteiro de São Bento: a fachada que fecha a Rua de São Bento e as alas que se veem da avenida
 def bento(m):
@@ -284,6 +293,7 @@ def bento(m):
     with m.com(np.eye(3),((a+t)/2,0,-.6)): galpao(m,-(t-a)/2,(t-a)/2,0,-41,11.6,14.2)
     for x,s in((a+.02,-1),(t,1)): q=[(x,-4,-.6),(x,-4,-41.6),(x,11.7,-41.6),(x,11.7,-.6)]; m.quad('parede',*(q if s>0 else q[::-1]),BR_)
     m.quad('parede',(t,-4,-41.6),(a,-4,-41.6),(a,11.7,-41.6),(t,11.7,-41.6),BR_)
+    with lado(m,1,t,41.,-.6): rasas(m,-20.5,20.5,((7.4,9.9),),VD,PE,6.2,1.35,4.)
     # alas do mosteiro
     def jan(L,H2=6.0,p=3.5,sac=()):
         n=int((L-1.6)/p); X_=[(i-(n-1)/2)*p for i in range(n)]; return [vao(x,1.05,1.9,3.25,'r','m') for x in X_]+[vao(x,1.15,H2,H2+2.0,'r','v') for x in X_]
@@ -396,6 +406,7 @@ def academia(m):
     for s in(-1,1):
         with lado(m,s,s*h,D): 
             q=[vao(i*3.6,1.05,a,b,'r','vg',em=0) for i in(-2,-1,0,1,2) for a,b in((.98,3.28),(4.98,7.35),(8.75,10.62))]; pano(m,ret(-D/2,-4,D/2,y[2]+.05),q,CR,fr=BR_,fo=VD); [cimalha(m,-D/2,D/2,k-.24,CR,.72) for k in y]; m.perfil('parede',ret(-D/2,y[2]-.05,D/2,11.85),(0,0,-.3),X,Y,Z,.3,CR); m.caixa(MO,(0,11.9,-.14),(D+.1,.11,.44),BR_,faces='xXYyzZ')
+    with m.com(rotY(math.pi),(0,0,-D)): rasas(m,-h,h,((.98,3.28),(4.98,7.35),(8.75,10.62)),VD,BR_,3.6,1.05,1.7); [cimalha(m,-h,h,k-.24,CR,.72) for k in y]
     m.quad('parede',(h,-4,-D),(-h,-4,-D),(-h,11.6,-D),(h,11.6,-D),CR); telhado(m,box(-h+.35,-D+.1,-2.4,-.35),11.25,TL,.0,.36); telhado(m,box(2.4,-D+.1,h-.35,-.35),11.25,TL,.0,.36); telhado(m,box(-3.2,-D+.1,3.2,-.35),11.2,TL,.0,.30)
 def letras(m,t,p,h,col,mat='metal'):
     """letreiro em relevo, centrado em p"""

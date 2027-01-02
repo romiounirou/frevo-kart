@@ -13,6 +13,7 @@ var dedos := {}; var manche := Vector2.ZERO; var sobe := 0; var _ut := 0; var _t
 static func entra() -> void:
 	if Jogo.modo == "livre": Jogo.modo = "passeio"
 	if antes.is_empty(): antes = {"pista": Jogo.pista, "hora": Jogo.hora}
+	Jogo.pista = Jogo.corrivel()
 	Jogo._troca("res://cenas/inspecao.tscn", "Modo secreto", Jogo.info(Jogo.pista)[0])
 func _ready() -> void:
 	quem = Jogo.piloto; rua = Jogo.pista; hora = Jogo.hora

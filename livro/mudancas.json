@@ -466,10 +466,42 @@
  {
   "quando": "01/01/2027",
   "titulo": "Curva fechada e aviso no mapa",
-  "texto": "Os pilotos da máquina passaram a frear pelo que o volante consegue fechar, e não só pelo pneu: na Volta do Mangue, as batidas caíram de 61 para 3. No mapa, um toque longe de qualquer rua agora avisa, em vez de não fazer nada.",
+  "texto": "Os pilotos da máquina passaram a frear pelo que o volante consegue fechar, e não só pelo pneu: na Volta do Mangue, as batidas caíram de 51 a 66 por corrida para 2 a 27. No mapa, um toque longe de qualquer rua agora avisa, em vez de não fazer nada.",
   "imagens": [
    "mudanca_56_curva_fechada_e_aviso_no_mapa_1.jpg",
    "mudanca_56_curva_fechada_e_aviso_no_mapa_2.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "Água, cais e pontes",
+  "texto": "O Capibaribe, os canais e o mar têm agora a mesma água das pistas, com muro de cais, barranco e ponte com guarda-corpo. Vale para a cidade inteira e para Corra na sua rua.",
+  "imagens": [
+   "mudanca_57_agua_cais_e_pontes_1.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "Teatro pelos quatro lados",
+  "texto": "O Teatro de Santa Isabel foi refeito por fotos de rua dos quatro lados. Os outros monumentos ganharam janelas nas paredes que estavam nuas; onde não havia foto, o desenho é estimado.",
+  "imagens": [
+   "mudanca_58_teatro_pelos_quatro_lados_1.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "A cidade inteira",
+  "texto": "O mundo aberto virou Recife e Olinda inteiros: 3.303 km de rua, 126 bairros e 44 lugares famosos, sem tela de carga no caminho. Recife Antigo e 13 de Maio entram como foram feitos à mão; em volta, a cidade é mais simples.",
+  "imagens": [
+   "mudanca_59_a_cidade_inteira_1.jpg"
+  ]
+ },
+ {
+  "quando": "02/01/2027",
+  "titulo": "Calçadão é calçada",
+  "texto": "No mapa, o calçadão de Boa Viagem é uma rua como as outras: a primeira foto da orla saiu com gente no asfalto e carro no passeio. Agora é calçada, sem trânsito, e ganhou coqueiros. A fileira existe; o lugar de cada um é estimado.",
+  "imagens": [
+   "mudanca_60_calcadao_e_calcada_1.jpg"
   ]
  }
 ]

@@ -9,6 +9,9 @@ const ZMIN := .034; const ZMAX := 3.2
 var c: Cidade
 var centro := Vector2(1500, -500); var escala := .045      # o que está no meio da tela, em metros da cidade, e quantos pontos vale um metro
 var volta := PackedVector2Array(); var rua := PackedVector2Array()      # a volta acesa e a rua escolhida
+var caminho := PackedVector2Array():      # a linha até o destino, em metros da cidade: passa por baixo dos nomes
+	set(v):
+		if v != caminho: caminho = v; _redes()
 var livre := Rect2(0, 0, 1, 1)      # parte da tela que os painéis não cobrem, em frações: é nela que a volta se enquadra
 var mexe := true      # aceita arrastar e aproximar
 var largada := Vector2.INF; var _t := 0.0
@@ -16,7 +19,7 @@ var _alvo := []; var _mat: Array[ShaderMaterial] = []; var _cam: Array[Control] 
 var _fila: Array = []; var _trava := Mutex.new(); var _sinal := Semaphore.new(); var _fio: Thread; var _fim := false; var _prontos: Array = []; var _pedidos := {}
 func _ready() -> void:
 	clip_contents = true; focus_mode = FOCUS_NONE; texture_filter = TEXTURE_FILTER_LINEAR
-	for i in 7:      # chão, casas, contorno das ruas, ruas pequenas, ruas grandes, volta e letras
+	for i in 7:      # chão, casas, contorno das ruas, ruas pequenas, ruas grandes, volta ou caminho, e letras
 		var k := Control.new(); k.mouse_filter = MOUSE_FILTER_IGNORE; k.set_anchors_and_offsets_preset(PRESET_FULL_RECT); k.draw.connect(_des.bind(i)); add_child(k); _cam.append(k); var m: ShaderMaterial = null
 		if i in [2, 3, 4]: m = ShaderMaterial.new(); m.shader = preload("res://shaders/mapa_linha.gdshader"); k.material = m
 		_mat.append(m)
@@ -137,7 +140,7 @@ func _process(d: float) -> void:
 		if escala > .55: for x in range(floori(w.position.x / c.tam), floori(w.end.x / c.tam) + 1): for y in range(floori(w.position.y / c.tam), floori(w.end.y / c.tam) + 1): if c.tem_quadra(Vector2i(x, y)) and not _casas.has(Vector2i(x, y)): _pede("casas", Vector2i(x, y))
 	_tn -= d
 	if _tn <= 0.0 and c: _tn = .12; _escolhe_nomes()
-	if volta.size(): _cam[5].queue_redraw()
+	if volta.size() or largada != Vector2.INF: _cam[5].queue_redraw()
 	for k in [[2, 1.5, Color("#0f2052")], [3, 0.0, Color("#6c86dc")], [4, 0.0, Color("#dfe7ff")]]:
 		_mat[k[0]].set_shader_parameter("escala", escala); _mat[k[0]].set_shader_parameter("extra", k[1]); _mat[k[0]].set_shader_parameter("cor", Color(k[2], clampf((escala - .11) / .07, 0.0, 1.0) if k[0] == 3 else 1.0)); _mat[k[0]].set_shader_parameter("minimo", .85 if k[0] == 4 else .55)
 func _visiveis(d: Dictionary, lado: float) -> Array:
@@ -161,8 +164,12 @@ func _des(i: int) -> void:
 			if escala > .8: for m in _visiveis(_ruas, TELHA): if m[1]: k.draw_mesh(m[1], null)
 		4:
 			for g in [1, 0]: if _grande.get(g): k.draw_mesh(_grande[g], null)
-		5: _des_volta(k)
+		5: _des_caminho(k); _des_volta(k); _des_alfinete(k)
 		6: _des_nomes(k)
+func _des_caminho(k: Control) -> void:
+	var v := PackedVector2Array(); var ult := Vector2(-999, -999)
+	for p in caminho: var q := na_tela(p); if q.distance_to(ult) > 3.0: v.append(q); ult = q
+	if v.size() > 1: k.draw_polyline(v, Des.TINTA, 10.0, true); k.draw_polyline(v, Des.OURO, 6.0, true)
 func _grossa() -> float: return clampf(escala * 9.0, 5.0, 16.0)
 func _des_volta(k: Control) -> void:
 	if volta.size() < 2: return
@@ -184,10 +191,12 @@ func _des_volta(k: Control) -> void:
 	if volta[0].distance_to(volta[-1]) > 1.0:      # de ponta a ponta: a bandeira da chegada
 		var p := v[-1]; var g := clampf(w * .62 + 4.0, 9.0, 15.0); Des.disco(k, p, g + 4.0, Des.TINTA); Des.disco(k, p, g + 1.5, Color.WHITE); var q := g * .62
 		for i in 3: for j in 3: if (i + j) % 2 == 0: k.draw_rect(Rect2(p + Vector2(i - 1.5, j - 1.5) * q, Vector2(q, q)), Des.TINTA)
-	if largada != Vector2.INF:
-		var p := na_tela(largada) + Vector2(0, -4.0 - absf(sin(_t * 3.0)) * 5.0)
-		for q in [[3.0, Des.TINTA], [0.0, Des.VERM]]: var g: float = q[0]; k.draw_colored_polygon(PackedVector2Array([p + Vector2(0, g * 1.6), p + Vector2(-9.5 - g, -17), p + Vector2(9.5 + g, -17)]), q[1]); Des.disco(k, p + Vector2(0, -21), 12.0 + g, q[1])
-		Des.disco(k, p + Vector2(0, -21), 5.0, Color.WHITE)
+## O alfinete do lugar escolhido: a largada da volta, o destino ou o ponto de onde sair.
+func _des_alfinete(k: Control) -> void:
+	if largada == Vector2.INF: return
+	var p := na_tela(largada) + Vector2(0, -4.0 - absf(sin(_t * 3.0)) * 5.0)
+	for q in [[3.0, Des.TINTA], [0.0, Des.VERM]]: var g: float = q[0]; Des.tri(k, PackedVector2Array([p + Vector2(0, g * 1.6), p + Vector2(-9.5 - g, -17), p + Vector2(9.5 + g, -17)]), q[1]); Des.disco(k, p + Vector2(0, -21), 12.0 + g, q[1])
+	Des.disco(k, p + Vector2(0, -21), 5.0, Color.WHITE)
 
 # ---------------------------------------------------------------- nomes de bairro e de rua
 func _escolhe_nomes() -> void:

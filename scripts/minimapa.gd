@@ -11,10 +11,12 @@ func _ready() -> void:
 	var l := 1024 if Jogo.avancado() else 768; _sv = SubViewport.new(); _sv.size = Vector2i(l, l); _sv.disable_3d = true; _sv.gui_disable_input = true; _sv.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(_sv)
 	_tudo = Node2D.new(); _sv.add_child(_tudo); _tudo.draw.connect(_des_mundo); _rota = Node2D.new(); _sv.add_child(_rota); _rota.draw.connect(_des_rota)
 	var t := TextureRect.new(); t.texture = _sv.get_texture(); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.set_anchors_and_offsets_preset(PRESET_FULL_RECT); t.mouse_filter = MOUSE_FILTER_IGNORE; _mat = ShaderMaterial.new(); _mat.shader = preload("res://shaders/mapa_redondo.gdshader"); t.material = _mat; add_child(t)
+	if corrida.pista.mundo is MundoCidade: corrida.pista.mundo.mudou_ruas.connect(func(): _tudo.queue_redraw(); _anc = Vector2.INF)
 	_mk = Control.new(); _mk.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _mk.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_mk); _mk.draw.connect(_marcas.bind(_mk))
 ## Tudo o que não muda durante a corrida, em metros: água, ilhas, ruas e o traçado.
 func _des_mundo() -> void:
-	var p: Pista = corrida.pista; var cx := Rect2(p.pts[0].x, p.pts[0].z, 0, 0)
+	var p: Pista = corrida.pista; if p.mundo is MundoCidade: _des_cidade(p.mundo); return
+	var cx := Rect2(p.pts[0].x, p.pts[0].z, 0, 0)
 	for v in p.pts: cx = cx.expand(Vector2(v.x, v.z))
 	cx = cx.grow(JAN * 2.5); _tudo.draw_rect(cx, Color("#1b4a8f"))
 	for a in p.J.agua: _pol(a, cx, Color("#3aa0dc"))
@@ -29,6 +31,10 @@ func _des_mundo() -> void:
 	for i in range(0, n + (4 if p.fechado else 0), 4): var v: Vector3 = p.pts[i % n if p.fechado else i]; t.append(Vector2(v.x, v.z))
 	_tudo.draw_polyline(t, Color("#0b1c40"), 21.0, true); _tudo.draw_polyline(t, Color.WHITE, 13.0, true)
 	var l := p.base_em(p.enrola(p.J.largada)); var a := Vector2(l.origin.x, l.origin.z); var r2 := Vector2(l.basis.x.x, l.basis.x.z) * 13; _tudo.draw_line(a - r2, a + r2, Visual.VM, 7.0, true)
+## Na cidade inteira entram só as ruas e a água de perto; o desenho se refaz quando a pessoa anda.
+func _des_cidade(mu: MundoCidade) -> void:
+	_tudo.draw_rect(Rect2(mu.meio_ruas - Vector2.ONE * 1400.0, Vector2.ONE * 2800.0), Color("#1b4a8f")); if mu.agua_mapa: _tudo.draw_mesh(mu.agua_mapa, null, Transform2D.IDENTITY, Color("#3aa0dc"))
+	for k in [2, 1, 0]: if mu.ruas_mapa[k].size(): _tudo.draw_multiline(mu.ruas_mapa[k], [Color.WHITE, Color("#dbe5fa"), Color("#8ea9d6")][k], [14.0, 9.0, 5.0][k])
 func _des_rota() -> void:
 	if corrida.pista.mundo == null: return
 	var li := PackedVector2Array(corrida.pista.mundo.vivo.resta_gps()); if li.size() > 1: _rota.draw_polyline(li, Color("#0b1c40"), 13.0, true); _rota.draw_polyline(li, Color("#ffb400"), 9.0, true)
@@ -60,17 +66,23 @@ func _marcas(c: Control) -> void:
 	if corrida.pista.mundo: _des_livre(c)
 	var m := size * Vector2(.5, .62); Des.tri(c, PackedVector2Array([m + Vector2(0, -15.5), m + Vector2(12, 12), m + Vector2(0, 6.4), m + Vector2(-12, 12)]), Color.WHITE); Des.tri(c, PackedVector2Array([m + Vector2(0, -12), m + Vector2(9, 9), m + Vector2(0, 4), m + Vector2(-9, 9)]), Visual.VM)
 ## entregas em azul, destino em amarelo, passagem em rosa, pontos famosos ainda não vistos em branco; o que está longe fica preso na borda
+var _borda := {}; var _tb := 0      # na cidade inteira, só os três lugares mais perto ficam presos na borda
 func _des_livre(c: Control) -> void:
-	var mu: Mundo = corrida.pista.mundo; var P := [[mu.passagem, Color("#ff4fa0"), 7.0]]
-	var g := Mundo.guardado(corrida.pista.id)
+	var mu: Mundo = corrida.pista.mundo; var P := []; var g := Mundo.guardado(corrida.pista.id); var inteira := mu is MundoCidade; var ja: Dictionary = g.lugares if inteira else corrida.vistos; _tb -= 1
+	if inteira and _tb <= 0:
+		_tb = 30; var l := []; for q in corrida.pista.J.marcos: if not ja.has(q.nome): l.append([Vector2(q.x, q.z).distance_squared_to(_meu), q.nome])
+		l.sort_custom(func(a, b): return a[0] < b[0]); _borda = {}; for e in l.slice(0, 3): _borda[e[1]] = true
+	for q in corrida.pista.J.marcos:      # os lugares vêm antes, por baixo de tudo o que mostra para onde ir
+		if ja.has(q.nome): continue
+		P.append([Vector3(q.x, 0, q.z), Color.WHITE, 5.0] if not inteira or _borda.has(q.nome) else [Vector3(q.x, 0, q.z), Color.WHITE, 5.0, 1])
+	if mu.passagem != Vector3.INF: P.append([mu.passagem, Color("#ff4fa0"), 7.0])
 	for i in mu.vivo.V.rampas.size(): if not g.saltos.has(str(i)): P.append([Vector3(mu.vivo.V.rampas[i][0], 0, mu.vivo.V.rampas[i][1]), Color("#ff8a2a"), 4.5, 1])
 	for i in mu.vivo.V.rodas.size(): if not g.rodas.has(str(i)): P.append([Vector3(mu.vivo.V.rodas[i][0], 0, mu.vivo.V.rodas[i][1]), Color("#c04cf0"), 4.5, 1])
 	if mu.vivo.racha.get("fase", "procura") != "procura": P.append([mu.vivo.racha.alvo, Color("#ffd21a"), 8.5])
-	elif mu.entrega.is_empty(): for i in mu._ords: P.append([mu.ent(i), Color("#35c8ff"), 6.5])
-	else: P.append([mu.destino, Color("#ffd21a"), 8.5])
-	for q in corrida.pista.J.marcos: if not corrida.vistos.has(q.nome): P.append([Vector3(q.x, 0, q.z), Color.WHITE, 5.0])
+	elif mu.oferece(): for i in mu._ords: if mu.ent(i) != Vector3.INF: P.append([mu.ent(i), Color("#35c8ff"), 6.5])
+	if mu.destino != Vector3.INF and mu.vivo.racha.get("fase", "procura") == "procura": P.append([mu.destino, Color("#ffd21a"), 8.5])
 	for q in P:
 		var v := _na_tela(q[0]) - size * .5
-		if q.size() > 3 and v.length() > size.x * .5: continue      # rampas e rodas só aparecem dentro do círculo
+		if q.size() > 3 and v.length() > size.x * .5: continue      # rampas, rodas e lugares distantes só aparecem dentro do círculo
 		v = v.limit_length(size.x * .5 - 9.0) + size * .5; Des.disco(c, v, q[2] + 2.0, Color("#0b1c40")); Des.disco(c, v, q[2], q[1])
 static func cor(id: String) -> Color: return {"passinho": Color("#ff2f92"), "governo": Color("#1747a6"), "passista": Color("#e4262c"), "amandinha": Color("#f08fb0"), "mel": Color("#e8c48a"), "capivara": Color("#2f8f6b"), "maestro": Color("#4a6fe0"), "boi": Color("#d6249a"), "cangaceira": Color("#c98d4a"), "caboclo": Color("#1f64d6"), "boneco": Color("#1c9a55"), "ursa": Color("#a4653a"), "galo": Color("#ffc713"), "tubarao": Color("#7fb2d6"), "caranguejo": Color("#ff6a3d"), "papangu": Color("#a94be0"), "quackbo": Color("#7f9150"), "sahur": Color("#c98a52")}[id]

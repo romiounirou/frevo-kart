@@ -4,7 +4,7 @@ As medidas foram lidas em fotos retificadas pelos pontos de fuga, com a escala p
 import math, random, numpy as np, shapely, shapely.affinity as af
 from shapely.geometry import Polygon, LineString, Point, box
 from malha import *
-from casario import contorno, folha, anel, cimalha, barras, telhas_borda, X, Y, Z, MO
+from casario import contorno, folha, anel, cimalha, barras, telhas_borda, rasas, X, Y, Z, MO
 PD='pedra'; RB='reboco'; PA='parede'; MD='madeira'; TE='#d9a98c'
 ESP=np.diag([-1.,1.,1.]); EU=np.eye(3)
 # ------------------------------------------------------------------ desenho no plano
@@ -403,6 +403,9 @@ def misericordia(m,asa_e=True,asa_d=True,adro=True,muro=True):
         c=(x0+x1)/2; w=(x1-x0)/2; bl(m,PA,x0,x1,-4,h,z0,z1,BR,'xXz')
         for s in(-1,1): agua(m,box(min(c,c+s*(w+.3)),z0-.3,max(c,c+s*(w+.3)),z1),(c,h+w*.45,0),(-s*.45,0))
         with m.com(rotY(math.pi),(0,0,z0)): rel(m,PA,Polygon([(-x1,h),(-x0,h),(-c,h+w*.45)]),-.02,0,BR)
+    # janelas dos lados e da capela-mor, que nenhuma foto mostra: estimadas
+    for l_,x,a,b in((lado_d,5.45,13.9,18.4),(lado_e,-5.5,-18.4,-7.4),(lado_d,3.6,18.4,24.),(lado_e,-2.7,-24.,-18.4)):
+        with l_(m,x): rasas(m,a,b,((5.0,6.8),),VD,PE,3.6,1.1,1.5)
     if asa_e: _ala_esquerda(m,BR,CZ,VD)
     if asa_d: _ala_direita(m,BR,CZ,VD)
     if adro: _adro(m,PS,asa_d)
@@ -471,6 +474,10 @@ def _ala_esquerda(m,BR,CZ,VD):
         with m.com(rotY(math.pi),(0,0,-6.)): rel(m,PA,box(6.36,-4,8.44,4.62),-.02,0,BR)
         # bloco branco mais alto, atrás (visto só na foto aérea: estimado)
         bl(m,PA,-5.2,-.2,-4,10.0,-17.,-11.4,BR,'xXzZ'); m.chapa('cimento',box(-5.2,-17,-.2,-11.4),9.75,'#9a9484'); [(rel(m,PD,box(a-.16,7.1,a+1.26,9.1).difference(box(a,7.3,a+1.1,8.9)),-11.41,-11.33,'#e9e6dc'),folha(m,box(a,7.3,a+1.1,8.9),-11.38,SJ,0.,2,3)) for a in(-4.4,-2.1)]
+        for l_,x,u,v in((lado_e,-5.2,-17.,-11.4),(lado_d,-.2,11.4,17.)):
+            with l_(m,x): rasas(m,u,v,((3.0,4.6),(7.3,8.9)),SJ,'#e9e6dc',2.6,1.1,1.3)
+        with m.com(rotY(math.pi),(0,0,-17.)): rasas(m,.2,5.2,((3.0,4.6),(7.3,8.9)),SJ,'#e9e6dc',2.4,1.1,1.3)
+        with m.com(rotY(math.pi),(0,0,-7.)): rasas(m,.1,6.38,((1.5,2.9),(4.3,5.6)),SJ,FR,2.6,1.0,1.6)
 def _muro_alto(m,adro):
     # Muro branco do pátio, à esquerda: 8,5 m de comprimento em diagonal para trás, 3,8 m acima do adro; e o muro baixo da rampa.
     P=[(-17.33,-2.3),(-19.3,-3.12),(-21.47,-4.07),(-22.7,-4.98),(-24.05,-6.05),(-24.3,-11.5)]; escorrido(m,P,-7.,3.5,'#cbccc4','#5a5951',8,f=.84,ny=12,du=.22); descasca(m,P,-3.,3.47,5,'#dddfd8','#55554d',(.10,.22,.26),(.26,.05,.06),e=.055,pe=.011); g=LineString(P[:-1]+[(-24.3,-11.5)]); q=g.buffer(-.34,single_sided=True,join_style='mitre'); q=q if q.centroid.x>g.centroid.x or q.centroid.y<g.centroid.y else g.buffer(.34,single_sided=True,join_style='mitre')
@@ -487,8 +494,8 @@ def _ala_direita(m,BR,CZ,VD):
     cimalha(m,x0,x1,h-.58,'#f6f4ec',1.3,z); cimalha(m,x0,x1,h-.23,'#f6f4ec',.8,z+.18); beira(m,x0,x1+.12,h+.05,z+.46); i_=.36
     xb=x1+.12; c=(x0+xb)/2; w=c-x0; za=z+.12; zb=z-13.4; y0=h+.19; yc=y0+w*i_; agua(m,Polygon([(x0,za),(xb,za),(c,za-w)]),(0,y0,za),(0,-i_)); agua(m,Polygon([(x0,zb),(xb,zb),(c,zb+w)]),(0,y0,zb),(0,i_)); agua(m,Polygon([(x0,za),(c,za-w),(c,zb+w),(x0,zb)]),(x0,y0,0),(i_,0)); agua(m,Polygon([(xb,za),(c,za-w),(c,zb+w),(xb,zb)]),(xb,y0,0),(-i_,0))
     for q in([(c,yc+.03,za-w),(c,yc+.03,zb+w)],[(xb,y0+.03,za),(c,yc+.03,za-w)],[(x0,y0+.03,za),(c,yc+.03,za-w)],[(xb,y0+.03,zb),(c,yc+.03,zb+w)]): m.tubo('telha',q,.12,cor(TE,.92),6,False)
-    with lado_d(m,x1,0): rel(m,PA,box(-z,-4,-z+13,h+.17),-.02,0,BR)
-    with m.com(rotY(math.pi),(0,0,z-13.)): rel(m,PA,box(-x1,-4,-x0,h+.28),-.02,0,BR)
+    with lado_d(m,x1,0): rel(m,PA,box(-z,-4,-z+13,h+.17),-.02,0,BR); rasas(m,-z,-z+13,((1.3,2.9),(5.1,7.0)),VD,PM,3.9,1.1,1.9)      # janelas estimadas
+    with m.com(rotY(math.pi),(0,0,z-13.)): rel(m,PA,box(-x1,-4,-x0,h+.28),-.02,0,BR); rasas(m,-x1,-x0,((1.3,2.9),(5.1,7.0)),VD,PM,3.4,1.1,1.6)
 def _adro(m,PS,asa_d):
     # Adro no nível da soleira, com o muro de arrimo que acompanha a rua (z de 3,9 m na ponta direita a 1,4 m no canto redondo da esquerda, x -18,7), o patamar e os degraus diante da nave e a mureta da direita.
     L=[(-3.12,3.94),(-6.,3.78),(-9.5,3.5),(-12.,3.27),(-13.8,3.08),(-15.3,2.88),(-16.5,2.62),(-17.5,2.33),(-18.15,2.05),(-18.55,1.75),(-18.72,1.42)]; HM=.72; l=LineString(L); g=l.buffer(.42,single_sided=True,join_style='mitre'); g=g if g.centroid.y<l.centroid.y else l.buffer(-.42,single_sided=True,join_style='mitre')
