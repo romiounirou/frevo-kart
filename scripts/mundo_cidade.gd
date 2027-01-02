@@ -4,7 +4,7 @@ class_name MundoCidade extends Mundo
 var ab: CidadeAberta; var ac: Acervo; var ob: Canteiro; var cid: Cidade; var O := Vector2.ZERO; var bairro := ""; var _rg := RandomNumberGenerator.new()
 const LD := Canteiro.LADO
 ## Quantos há para conhecer. Ficam escritos aqui para o menu não ter de abrir o mapa inteiro; o teste anda_cidade confere os dois.
-const BAIRROS := 126; const LUGARES := 44
+const BAIRROS := 126; const LUGARES := 58
 static func contas_daqui() -> Array:
 	var g := guardado("cidade"); var b := 0; if g.get("bairros") is Dictionary: b = g.bairros.size()
 	return [["Bairros", mini(b, BAIRROS), BAIRROS], ["Lugares famosos", mini(g.lugares.size(), LUGARES), LUGARES], ["Entregas", mini(int(g.entregas), META_ENT), META_ENT], ["Rachas vencidos", mini(int(g.rachas), META_RAC), META_RAC]]
@@ -120,7 +120,11 @@ func entrada(k: Kart) -> void:
 func comeca(corrida: Node) -> void:
 	c = corrida; feitas = int(guardado(p.id).entregas); passagem = Vector3.INF; _farol = _faz_farol(Color("#ffd21a")); _farol.visible = false
 	for i in 3: _coleta.append(_faz_farol(Color("#35c8ff"))); _ents.append(Vector3.INF)
-	_perto_coleta(Vector3(ab.inicio.x, 0, ab.inicio.y)); vivo.comeca(c); _monumentos(Vector3(ab.inicio.x, 0, ab.inicio.y))
+	_perto_coleta(Vector3(ab.inicio.x, 0, ab.inicio.y)); vivo.comeca(c); _monumentos(Vector3(ab.inicio.x, 0, ab.inicio.y)); sons = SonsCidade.new(self)
+var sons: SonsCidade
+## O narrador diz o nome do lugar na primeira vez e depois de um bom tempo longe dele; passar e voltar não vira ladainha.
+var _ditos := {}
+func diz_lugar(n: String, peso := 1) -> void: if _t > _ditos.get(n, -1.0) and Som.narra(n, peso, true): _ditos[n] = _t + 600.0
 func passo(dt: float) -> void:
 	_t += dt; var k: Kart = c.eu; var o := k.global_position; var ms := (1.6 if Jogo.movel() else 2.5) * clampf(get_process_delta_time() * 60.0, 1.0, 2.0)      # o quadro que demorou mais pode gastar mais, até o dobro
 	ob.passo(o, k.frente(k.mov) * k.vel, dt, ms * (.5 if enx.any(func(e): return e.ocupado()) else 1.0)); for e in enx: e.passo(Vector2(o.x, o.z), ms)
@@ -130,7 +134,7 @@ func passo(dt: float) -> void:
 	if _agua > 0.0: return
 	_cata(k, o); if vivo.racha.is_empty(): _entregas(k, o, dt)
 	_lugares(o); _segue(o); _tr -= dt
-	if _tr <= 0.0: _tr = .4; _onde(o); _monumentos(o); _anota(o); if entrega.is_empty(): _perto_coleta(o)
+	if _tr <= 0.0: _tr = .4; sons.passo(o, .4); _onde(o); _monumentos(o); _anota(o); if entrega.is_empty(): _perto_coleta(o)
 	if not _portas and vivo.rotas.pronto: _portas = true; _liga_portas()
 ## Com o mapa dos caminhos pronto, a porta de lugar famoso que caiu numa rua sem ligação com o resto passa para a rua ligada mais perto dele.
 var _portas := false
@@ -154,12 +158,13 @@ func _carimba(b: String, mun: String) -> void:
 	var g := guardado(p.id); if not g.get("bairros") is Dictionary: g["bairros"] = {}
 	var novo: bool = not g.bairros.has(b); if novo: g.bairros[b] = 1; paga(2); Jogo.salva(); confere()
 	c.hud.marco_depois(b, "%s. %s" % [mun, "Bairro novo! Você já conhece %d de %d." % [g.bairros.size(), BAIRROS] if novo else "Você já passou por aqui."])
+	diz_lugar("bairro_" + Cidade.limpa(b).replace(" ", "_")); Som.radio_bairro(b, p.noite > .4)
 ## Um lugar famoso vale quando se chega à rua dele: a porta é o ponto de rua mais perto (CidadeAberta._pista). O meio do prédio pode ficar longe de qualquer rua.
 func _lugares(o: Vector3) -> void:
 	var g: Dictionary = guardado(p.id).lugares; var v := Vector2(o.x, o.z)
 	for q in p.J.marcos:
 		if c.vistos.has(q.nome) or (q.porta as Vector2).distance_to(v) > 24.0 and Vector2(q.x, q.z).distance_to(v) > 48.0: continue
-		c.vistos[q.nome] = 1; c.hud.marco_depois(q.nome, q.texto)
+		c.vistos[q.nome] = 1; c.hud.marco_depois(q.nome, q.texto); diz_lugar("lugar_" + String(q.id))
 		if not g.has(q.nome): g[q.nome] = 1; paga(3); Jogo.salva(); confere()
 		return
 ## As ruas e a água que o minimapa mostra: as que estão a até 760 metros. A lista nasce em outra linha de execução.
@@ -185,6 +190,7 @@ func _segue(o: Vector3) -> void:
 	for a in p.planos: if absf(a.position.x - o.x) > 1200.0 or absf(a.position.z - o.z) > 1200.0: a.position.x = roundf(o.x / 400.0) * 400.0; a.position.z = roundf(o.z / 400.0) * 400.0
 func _exit_tree() -> void:
 	if _tar >= 0: WorkerThreadPool.wait_for_task_completion(_tar); _tar = -1
+	if sons: sons.fecha()
 	for id: String in _mon: if _mon[id] is bool: Jogo.larga_modelo("res://modelos/marcos/%s.glb" % id)
 	if c and is_instance_valid(c.eu): _anota(c.eu.position); Jogo.salva()
 ## Guarda onde se parou, em metros do mapa, para a próxima vez começar dali.
@@ -225,19 +231,19 @@ func _apaga_farol() -> void:
 	else: _poe_farol(_farol, destino)
 func _entregas(k: Kart, o: Vector3, dt: float) -> void:
 	if entrega.is_empty():
-		if destino != Vector3.INF and Vector2(destino.x - o.x, destino.z - o.z).length() < 16.0: Som.toca("item"); c.avisa(k, "Você chegou!"); marca(Vector3.INF); _perto_coleta(o)
+		if destino != Vector3.INF and Vector2(destino.x - o.x, destino.z - o.z).length() < 16.0: Som.toca("item"); Som.narra("chegou", 1, true); c.avisa(k, "Você chegou!"); marca(Vector3.INF); _perto_coleta(o)
 		if not oferece(): return
 		for i in 3:
 			var a := _ents[i]; if a == Vector3.INF or Vector2(a.x - o.x, a.z - o.z).length() > 3.4 or absf(k.vel) > 26.0: continue
 			var q := ponto_de_rua(Vector2(a.x, a.z), 450.0, 1500.0, false, true); if q.is_empty(): continue
 			destino = Vector3(q[0].x, ac.alt(q[0].x, q[0].y), q[0].y); var d := a.distance_to(destino); restam = d * 2.4 / 13.0 + 20.0; entrega = {"de": i, "para": q[1], "que": FRETES[_rg.randi() % FRETES.size()], "tot": restam, "certo": false}; _ents[i] = Vector3.INF; _poe_farol(_farol, destino); for f in _coleta: f.visible = false
-			Som.toca("item"); c.hud.marco("Entrega!", "Leve %s até %s, em %s." % [entrega.que, _artigo(cid.rua(q[1])), cid.bairro(q[1])]); break
+			Som.toca("item"); Som.narra("entrega", 1, true); c.hud.marco("Entrega!", "Leve %s até %s, em %s." % [entrega.que, _artigo(cid.rua(q[1])), cid.bairro(q[1])]); break
 		return
 	restam -= dt; var dd := Vector2(destino.x - o.x, destino.z - o.z).length()
 	if not entrega.certo and vivo.gps.size() and vivo._gps_alvo == destino: entrega.certo = true; var gasto: float = entrega.tot - restam; entrega.tot = Rotas.comp(vivo.gps) / 14.0 + 16.0; restam = entrega.tot - gasto      # com o caminho achado, o prazo passa a ser o dele
 	if dd < 3.8:
-		feitas += 1; guardado(p.id).entregas = feitas; paga(8); k.moedas += 8; Som.toca("vitoria"); c.efe.estoura("chegada", o + Vector3.UP); k.impulso(1.2, 1.3); c.hud.marco("Entregue!", "Sobraram %d segundos. Você ganhou 8 moedas." % int(restam)); Conquistas.soma("entregas"); Jogo.salva(); confere(); _acaba(o)
-	elif restam <= 0.0: Som.toca("clique", .6); c.hud.marco("Chegou tarde", "Já esfriou. Pegue outra entrega num facho azul."); _acaba(o)
+		feitas += 1; guardado(p.id).entregas = feitas; paga(8); k.moedas += 8; Som.toca("vitoria"); Som.narra("entregue", 1, true); c.efe.estoura("chegada", o + Vector3.UP); k.impulso(1.2, 1.3); c.hud.marco("Entregue!", "Sobraram %d segundos. Você ganhou 8 moedas." % int(restam)); Conquistas.soma("entregas"); Jogo.salva(); confere(); _acaba(o)
+	elif restam <= 0.0: Som.toca("clique", .6); Som.narra("atrasou", 1, true); c.hud.marco("Chegou tarde", "Já esfriou. Pegue outra entrega num facho azul."); _acaba(o)
 func _acaba(o: Vector3) -> void: entrega = {}; destino = Vector3.INF; _apaga_farol(); _perto_coleta(o)
 ## Um destino escolhido no mapa: a linha dourada leva até lá. Vector3.INF apaga.
 func marca(q: Vector3) -> void:

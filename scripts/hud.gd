@@ -308,6 +308,7 @@ func _process(_d: float) -> void:
 		elif _mapao: pass
 		elif _qf != Engine.get_process_frames(): pausa()
 	if principal and corrida.pista.mundo and Input.is_action_just_pressed("mapa") and _qf != Engine.get_process_frames() and not get_tree().paused: _abre_mapa()
+	if principal and corrida.pista.mundo and Input.is_action_just_pressed("radio") and not get_tree().paused: troca_radio()
 	if not _jogo.visible or eu == null: return
 	var e: Kart = eu; _fv = lerpf(_fv, e.frevo, 1.0 - exp(-9.0 * _d))
 	for q in e.ganhou: q[1] -= _d
@@ -394,11 +395,14 @@ func _virou(x: String) -> void:
 	if x != "" and not corrida.mostrou: aviso(x); _ta = 3.4
 	if _pausa and not _opc: _pausa.queue_free(); _pausa = null; _pausa_rede()
 	if _fr.size(): _monta_fim().grab_focus()
+## A rádio do kart: a próxima estação, e o nome dela por um instante.
+func troca_radio() -> void: aviso("Rádio: " + Som.radio_troca())
 ## O meio da pausa: na corrida, recomeçar; no mundo aberto, o mapa e a volta para a rua.
 func _meio(v: VBoxContainer) -> void:
 	var mu: Mundo = corrida.pista.mundo
 	if mu == null: v.add_child(_botao("Recomeçar", func(): Jogo.ir_corrida())); return
 	v.add_child(_botao("Mapa da cidade" if mu is MundoCidade else "Mapa do bairro", func(): _abre_mapa(true)))
+	var br := _botao("Rádio: " + Som.radio_nome(), func(): pass); br.pressed.connect(func(): Som.radio_troca(); br.text = "Rádio: " + Som.radio_nome(); br.queue_redraw()); v.add_child(br)
 	if not mu.vivo.racha.is_empty(): v.add_child(_botao("Desistir do racha", func(): pausa(); mu.vivo.desiste())); return
 	v.add_child(_botao("Voltar para a rua", func(): pausa(); mu.desvira(eu)))
 	if not mu.entrega.is_empty(): v.add_child(_botao("Desistir da entrega", func(): pausa(); mu.desiste()))

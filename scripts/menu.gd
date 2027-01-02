@@ -13,7 +13,7 @@ Os demais modelos, texturas, sons e músicas foram criados para este jogo. O tra
 
 Feito com Godot Engine (licença MIT)."""
 ## ação, teclado, teclado do jogador 2, controle
-const AJUDA := [["Acelerar", "W", "↑", "RT ou A"], ["Frear e ré", "S", "↓", "LT ou B"], ["Virar", "A  D", "←  →", "Analógico esquerdo"], ["Derrapar e pular", "Espaço  Shift", ",", "RB"], ["Usar item", "E", ".", "LB ou X"], ["Golpe especial", "F", "N", "Apertar o analógico esquerdo"], ["Olhar para trás", "Q", "/", "Y"], ["Trocar a câmera", "C", "M", "Apertar o analógico direito"], ["Falar com a sala, em rede", "G  1 a 8", "", "Direcional para baixo"], ["Pausa", "Esc", "Esc", "Start"]]
+const AJUDA := [["Acelerar", "W", "↑", "RT ou A"], ["Frear e ré", "S", "↓", "LT ou B"], ["Virar", "A  D", "←  →", "Analógico esquerdo"], ["Derrapar e pular", "Espaço  Shift", ",", "RB"], ["Usar item", "E", ".", "LB ou X"], ["Golpe especial", "F", "N", "Apertar o analógico esquerdo"], ["Olhar para trás", "Q", "/", "Y"], ["Trocar a câmera", "C", "M", "Apertar o analógico direito"], ["Música e mapa, no mundo aberto", "R  M", "", "Select e direcional para baixo"], ["Falar com a sala, em rede", "G  1 a 8", "", "Direcional para baixo"], ["Pausa", "Esc", "Esc", "Start"]]
 var _pag: Control
 var _t := 0.0
 var _prato: Node3D
@@ -191,7 +191,7 @@ const MODO_TX := {
 	"batalha": "Três balões por kart. Acerte os outros, proteja os seus e seja o último de pé.",
 	"moedas": "Dois minutos para juntar mais moedas do que todo mundo. Bateu, perdeu algumas.",
 	"passeio": "Sem rivais e sem pressa. Visite os pontos famosos do circuito e veja a cidade.",
-	"livre": "As contenções saem e a cidade inteira é sua: 126 bairros do Recife e de Olinda, entregas, rachas e 44 lugares famosos. No Recife Antigo e no Parque 13 de Maio há também rampas e sombrinhas escondidas.",
+	"livre": "As contenções saem e a cidade inteira é sua: 126 bairros do Recife e de Olinda, entregas, rachas e 58 lugares famosos. No Recife Antigo e no Parque 13 de Maio há também rampas e sombrinhas escondidas.",
 }
 func modos() -> void:
 	_limpa(inicio); _vitrine_visivel(false); _titulo("Dois jogadores" if Jogo.dois else "Escolha o modo"); var l: Array = Jogo.MODOS_DUPLA if Jogo.dois else Jogo.MODOS.keys(); var alt := 51.0 if l.size() > 9 else 57.0 if l.size() > 8 else 65.0 if l.size() > 5 else 96.0; var foco: Button
@@ -360,16 +360,16 @@ func aparelho() -> void:
 func ajuda() -> void:
 	_limpa(inicio); _vitrine_visivel(false); _titulo("Controles"); var c := Control.new(); c.mouse_filter = MOUSE_FILTER_IGNORE; _pag.add_child(c); c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	c.draw.connect(func():
-		var z := c.size; Des.quadro(c, Rect2(76, 102, z.x - 152, 374), Color("#1b3a96"), Color("#101f5c"), Color(1, 1, 1, .85), 3.0, true, .045); var X := [120.0, 420.0, 640.0, 850.0]
+		var z := c.size; Des.quadro(c, Rect2(76, 102, z.x - 152, 382), Color("#1b3a96"), Color("#101f5c"), Color(1, 1, 1, .85), 3.0, true, .045); var X := [120.0, 420.0, 640.0, 850.0]
 		for i in 4: Des.texto(c, Des.t(), Vector2(X[i], 142), ["Ação", "Teclado", "Jogador 2", "Controle"][i], 26, Des.OURO, {ow = 8, inc = .12})
 		for k in AJUDA.size():
-			var y := 149.0 + k * 32.0
-			if k % 2 == 0: Des.placa(c, Rect2(96, y + 1, z.x - 192, 32), Color(1, 1, 1, .07), Color(1, 1, 1, .07), 0.0)
-			Des.texto(c, Des.g(), Vector2(X[0], y + 26), AJUDA[k][0], 23, Color.WHITE, {ow = 6})
+			var y := 148.0 + k * 30.0
+			if k % 2 == 0: Des.placa(c, Rect2(96, y, z.x - 192, 30), Color(1, 1, 1, .07), Color(1, 1, 1, .07), 0.0)
+			Des.texto(c, Des.g(), Vector2(X[0], y + 23), AJUDA[k][0], 21, Color.WHITE, {ow = 6})
 			for q in [1, 2]:
 				var x: float = X[q]
-				for s: String in String(AJUDA[k][q]).split("  ", false): var w := maxf(34.0, Des.larg(Des.g(), s, 20) + 20); c.draw_style_box(Visual.caixa(Color("#aab4d6"), 6), Rect2(x, y + 4, w, 28)); c.draw_style_box(Visual.caixa(Color.WHITE, 6), Rect2(x, y + 3, w, 25)); Des.texto(c, Des.g(), Vector2(x + w * .5, y + 23), s, 20, Des.TINTA, {al = 1}); x += w + 8
-			Des.texto(c, Des.g(), Vector2(X[3], y + 26), AJUDA[k][3], 22, Color.WHITE, {ow = 6})
+				for s: String in String(AJUDA[k][q]).split("  ", false): var w := maxf(34.0, Des.larg(Des.g(), s, 20) + 20); c.draw_style_box(Visual.caixa(Color("#aab4d6"), 6), Rect2(x, y + 3, w, 26)); c.draw_style_box(Visual.caixa(Color.WHITE, 6), Rect2(x, y + 2, w, 24)); Des.texto(c, Des.g(), Vector2(x + w * .5, y + 21), s, 19, Des.TINTA, {al = 1}); x += w + 8
+			Des.texto(c, Des.g(), Vector2(X[3], y + 23), AJUDA[k][3], 21, Color.WHITE, {ow = 6})
 		var D := [["Turbo", "Derrape numa curva até a faísca mudar de cor e solte. São três níveis."], ["Largada e ladeira", "Pise no acelerador quando o 1 aparecer. Na subida o kart perde força; na descida, dispara."], ["Calor", "Pneu bom fica entre 60 e 90 graus. Sombra e caldo de cana refrescam."], ["Golpe especial", "Derrape, ultrapasse e acerte para encher o frevômetro. Cheio, solta o golpe do piloto."], ["Quem está perto", "No alto, a placa azul é de quem está à frente e a vermelha, de quem vem atrás, com a diferença em segundos."], ["Mundo aberto", "Mapa: M ou pausa. Toque numa rua e marque o destino. Luz azul é entrega. Encoste num conhecido e aperte Item: racha!"], ["Jogar em rede", "Uma pessoa abre a sala. No mesmo Wi-Fi ela aparece na lista; de outra casa, entre com o código ou cole o convite."], ["Dois na mesma tela", "Teclado dividido ou dois controles. Funciona em Corrida, Eliminação, Batalha e Caça às moedas."]]
 		if DisplayServer.is_touchscreen_available() or Jogo.args.has("toque"): D[7] = ["Na tela de toque", "Em Opções, Controles: vire deslizando, com setas ou inclinando o aparelho, e escolha se o kart acelera sozinho."]
 		for i in 8:

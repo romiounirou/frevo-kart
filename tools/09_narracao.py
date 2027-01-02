@@ -54,6 +54,7 @@ FALAS={
 'venceu':["Venceu! É campeão das ruas do Recife!","Cruzou em primeiro! Pode chamar a orquestra!"],'podio':["Subiu no pódio! Muito bem!","Está no pódio, visse!"],'perdeu_fim':["Não foi dessa vez, mas foi bonito!","Na próxima você pega!"],
 'recorde':["Novo recorde da pista!"],'eliminado':["Está fora!","Mais um que ficou no caminho!"],'copa':["É campeão! A taça é nossa!"],'foto':["Foi no detalhe! Quase um empate!"],
 }
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import falas_cidade; FALAS|=falas_cidade.falas()      # cidade aberta: bairros, lugares famosos, entregas
 RAPIDAS=["Oxe!","Eita!","Bora!","Toma!","Valeu!","Foi mal!","Arretado!","Peraí!"]      # a mesma ordem de FALAS em scripts/rede.gd; a altura de cada piloto está em VOZES, em scripts/som.gd
 # As falas que o reconhecedor de fala entendeu melhor noutro ritmo ou com o R mais raspado (x); as outras saem a 1,12 com o R soprado.
 JEITO={n:(v,r) for (v,r),l in {(1.0,'h'):'pista_via_mangue piloto_cangaceira piloto_quackbo escudo levou_3', (1.06,'h'):'pista_recife_antigo pista_casa_forte pista_bairro_novo pista_agamenon pista_apipucos pista_teimosa pista_rosa_silva gazeou_1 gazeou_2 piloto_mel piloto_maestro liberou_1 piloto_galo perdeu_1 virada_2 derrapou_3 toro tapete_1 tapete_2 por_do_sol podio_1 copa', (1.06,'x'):'largada_turbo_1 afogou_1 melamela pirangueiro', (1.12,'x'):'piloto_sahur lider_2 venceu_1'}.items() for n in l.split()}
@@ -62,8 +63,8 @@ TONS={n:t for t,l in {'[shouting with joy, opening a show] ':'titulo','[hushed a
  '[shouting, explosive, starting a race] ':'vai_1 vai_2 vai_3','[teasing, holding back laughter] ':'afogou_1 afogou_2 levou_1 levou_3 perdeu_1 perdeu_2 eliminado_1 eliminado_2 trancado','[kind, consoling, hopeful] ':'perdeu_fim_1 perdeu_fim_2',
  '[shouting, euphoric] ':'venceu_1 venceu_2 recorde virada_2 lider_1 lider_2 lider_3','[urgent, breathless] ':'ultima_1 ultima_2 reta_final grudados_1 grudados_2 rival foto esquentou','[alarmed, shouting a warning] ':'toro tubarao boneco galo melamela',
  '[deep, serious action movie trailer voice] ':'piloto_quackbo duelo','[spooky and playful] ':'piloto_sahur piloto_papangu','[relaxed, amused] ':'piloto_capivara','[mischievous, chanting] ':'pirangueiro piloto_ursa','[startled, loud and very clear] ':'levou_2 virada_1','[shouting with joy, very clear diction] ':'copa podio_2 tapete_2 passinho_2'}.items() for n in l.split()}
-ESCRITA={'titulo':'Frevo Kárti!'}      # como a ElevenLabs precisa ler para dizer certo
-TOMADAS=dict(recorde=1,podio_2=1,tapete_2=1,virada_1=3,pista_rua=1)      # falas que saíram confusas no pedido em grupo: vão sozinhas, e aqui fica o número da tomada que o reconhecedor de fala entendeu melhor
+ESCRITA={'titulo':'Frevo Kárti!',**falas_cidade.LER}      # como a ElevenLabs precisa ler para dizer certo
+TOMADAS=dict(recorde=1,podio_2=1,tapete_2=1,virada_1=3,pista_rua=1,**falas_cidade.TOMADAS)      # falas que saíram confusas no pedido em grupo: vão sozinhas, e aqui fica o número da tomada que o reconhecedor de fala entendeu melhor
 VOZES={'dora':'pf_dora','alex':'pm_alex','santa':'pm_santa'}
 def trata(x,sr,eco=.13):
     x=x-x.mean(); i=np.flatnonzero(np.abs(x)>.012); x=x[max(0,i[0]-int(.02*sr)):i[-1]+int(.09*sr)]

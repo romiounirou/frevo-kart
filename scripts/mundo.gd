@@ -238,6 +238,7 @@ func comeca(corrida: Node) -> void:
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mq; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.name = "moedas_livres"; add_child(mi)
 	_farol = _faz_farol(Color("#ffd21a")); _farol.visible = false
 	for i in 3: _coleta.append(_faz_farol(Color("#35c8ff")))
+	Som.ambiente({"rio": .30 if p.id == "recife_antigo" else 0.0, "aves": .55 if p.id == "treze_maio" and p.noite < .4 else .08 if p.noite < .4 else 0.0, "grilos": .5 if p.noite >= .4 else 0.0, "rua": .28})
 	_perto_coleta(c.eu.global_position); vivo.comeca(c); var pa := _faz_farol(Color("#ff4fa0"), 1.5); pa.position = Vector3(passagem.x, base, passagem.z)
 var _moe: MultiMesh
 func _faz_farol(cor: Color, esc := 1.0) -> MeshInstance3D:
@@ -288,12 +289,12 @@ func _entregas(k: Kart, o: Vector3, dt: float) -> void:
 			var a := ent(i); if a.is_equal_approx(_larguei) or Vector2(a.x - o.x, a.z - o.z).length() > 3.4 or absf(k.vel) > 26.0: continue
 			var para := posmod(i + 4 + feitas % 5, J.entregas.size()); if para == i: para = posmod(i + 1, J.entregas.size())
 			destino = ent(para); var d := a.distance_to(destino); restam = d * 1.75 / 13.0 + 12.0; entrega = {"de": i, "para": para, "que": FRETES[(i + feitas) % FRETES.size()], "tot": restam}; _poe_farol(_farol, destino); for f in _coleta: f.visible = false
-			Som.toca("item"); c.hud.marco("Entrega!", "Leve %s até %s." % [entrega.que, _artigo(_acha_rua(Vector2(destino.x, destino.z), 40.0))]); break
+			Som.toca("item"); Som.narra("entrega", 1, true); c.hud.marco("Entrega!", "Leve %s até %s." % [entrega.que, _artigo(_acha_rua(Vector2(destino.x, destino.z), 40.0))]); break
 		return
 	restam -= dt; var dd := Vector2(destino.x - o.x, destino.z - o.z).length()
 	if dd < 3.8:
-		feitas += 1; guardado(p.id).entregas = feitas; paga(8); k.moedas += 8; Som.toca("vitoria"); c.efe.estoura("chegada", Vector3(destino.x, base + 1.0, destino.z)); k.impulso(1.2, 1.3); c.hud.marco("Entregue!", "Sobraram %d segundos. Você ganhou 8 moedas." % int(restam)); Conquistas.soma("entregas"); Jogo.salva(); confere(); _acaba(o)
-	elif restam <= 0.0: Som.toca("clique", .6); c.hud.marco("Chegou tarde", "Já esfriou. Pegue outra entrega num facho azul."); _acaba(o)
+		feitas += 1; guardado(p.id).entregas = feitas; paga(8); k.moedas += 8; Som.toca("vitoria"); Som.narra("entregue", 1, true); c.efe.estoura("chegada", Vector3(destino.x, base + 1.0, destino.z)); k.impulso(1.2, 1.3); c.hud.marco("Entregue!", "Sobraram %d segundos. Você ganhou 8 moedas." % int(restam)); Conquistas.soma("entregas"); Jogo.salva(); confere(); _acaba(o)
+	elif restam <= 0.0: Som.toca("clique", .6); Som.narra("atrasou", 1, true); c.hud.marco("Chegou tarde", "Já esfriou. Pegue outra entrega num facho azul."); _acaba(o)
 var _larguei := Vector3.INF      # o ponto da última entrega só vira coleta depois que a pessoa se afasta
 func _acaba(o: Vector3) -> void: _larguei = destino; entrega = {}; destino = Vector3.INF; _apaga_farol(); _perto_coleta(o)
 func _lugares(o: Vector3) -> void:

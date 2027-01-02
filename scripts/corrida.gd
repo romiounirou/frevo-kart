@@ -76,10 +76,10 @@ func _ready() -> void:
 	restam = vez_elim if Jogo.modo == "eliminacao" else dura
 	if Jogo.modo == "moedas": _mais_moedas()
 	if pista.mundo: pista.mundo.comeca(self); pista.mundo.entrada(eu); Conquistas.soma("mundo")
-	_tc = 6.5; if not Jogo.args.has("foto"): _depois(.7, "pista_" + Jogo.pista, 2)
+	_tc = 6.5; if not Jogo.args.has("foto"): _depois(.7, "pista_" + Jogo.pista if Jogo.pista != "cidade" else "cidade_oi", 2)
 	if Jogo.args.has("foto"): _tc = .01; for v in String(Jogo.args.foto).split(","): _fotos.append(float(v))
-	Som.musica(Jogo.pista)
-	if pista.mundo: _solta()
+	if pista.mundo: Som.radio_liga(String(pista.J.bairro), pista.noite > .4); _solta()
+	else: Som.musica(Jogo.pista)
 	if rd: rd.pronta()
 
 ## Uma tela por pessoa: sozinho usa a janela; em dupla, duas vistas empilhadas do mesmo mundo.

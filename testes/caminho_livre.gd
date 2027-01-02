@@ -1,13 +1,15 @@
 extends Node
 ## Mundo aberto na cidade: nada pode ficar no caminho. Ergue as quadras em volta de vários lugares e anda por todas as ruas delas, no meio e nas duas faixas.
-## godot --headless res://testes/caminho_livre.tscn -- [--em="rua x;rua y"] [--n=12] [--semente=1] [--raio=170]
+## godot --headless res://testes/caminho_livre.tscn -- [--em="rua x;rua y"] [--marcos=penha,castelo] [--n=12] [--semente=1] [--raio=170]
 func _ready() -> void:
 	var cid := Cidade.eu(); Fachadas.prepara_letras(); for q in "0123456789%": Fachadas.letra(q)
 	var l := []; var rg := RandomNumberGenerator.new(); rg.seed = int(Jogo.args.get("semente", "1")); var t0 := Time.get_ticks_msec()
 	for e: String in String(Jogo.args.get("em", "")).split(";", false):
 		var r := cid.acha(e, 1)
 		if r.size(): l.append([e, cid.meio(r[0].t)])
-	while l.size() < int(Jogo.args.get("n", "12")) and not Jogo.args.has("em"):
+	var ma: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://dados/marcos.json"))
+	for e: String in String(Jogo.args.get("marcos", "")).split(",", false): l.append([e, Vector2(ma[e].x, ma[e].z)])
+	while l.size() < int(Jogo.args.get("n", "12")) and not Jogo.args.has("em") and not Jogo.args.has("marcos"):
 		var t := rg.randi() % cid.de.size()
 		if cid.corre(t): l.append(["%s, %s" % [cid.rua(t), cid.bairro(t)], cid.meio(t)])
 	var tot := 0; var mal := 0; var tipos := {}; var quad := 0; var degr := 0; var pior := 0.0; var presas := {}

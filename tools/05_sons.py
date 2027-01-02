@@ -100,7 +100,7 @@ def corda(f,d,v=1.,br=.5,s=1):
     return out*v*np.minimum(1,(n-np.arange(n))/(SR*.01))
 def guitarra(f,d,v=1.):
     x=corda(f,d,1,.4)+corda(f*1.4983,d,.8,.4,2)+corda(f*2,d,.6,.4,3); return filt(np.tanh(x*7),110,3600)*v*.5
-def tuba(f,d,v=1.): t=T(d+.05); a=np.minimum(t/.02,1)*np.where(t>d,np.exp(-(t-d)/.02),np.exp(-t/.7)); return (np.sin(2*np.pi*f*t)+.55*np.sin(4*np.pi*f*t)+.28*np.sin(6*np.pi*f*t)+.1*np.sin(8*np.pi*f*t))*a*v
+def tuba(f,d,v=1.): t=T(d+.09); a=np.minimum(t/.02,1)*np.exp(-np.minimum(t,d)/.7)*np.exp(-np.maximum(t-d,0)/.02); return (np.sin(2*np.pi*f*t)+.55*np.sin(4*np.pi*f*t)+.28*np.sin(6*np.pi*f*t)+.1*np.sin(8*np.pi*f*t))*a*v
 _C={}
 def perc(n):
     if n in _C: return _C[n]

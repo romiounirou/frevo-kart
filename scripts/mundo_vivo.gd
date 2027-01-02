@@ -191,8 +191,8 @@ func _achou(r: PackedVector2Array) -> void:
 	while i < mini(30, r.size() - 60) and (m.dist(r[i].x, r[i].y) < 2.7 or m.tipo(r[i].x, r[i].y) != 0 or absf((r[i + 1] - r[i]).angle_to(r[i + 5] - r[i + 4])) > .2): i += 1
 	r = r.slice(i); var u := (r[2] - r[0]).normalized(); var la := Vector2(-u.y, u.x); var a := atan2(-u.x, -u.y); var L := minf(1.35, m.dist(r[0].x, r[0].y) - 1.0); var eu: Kart = c.eu; var k: Kart = racha.k
 	m.poe(eu, Vector3(r[0].x - la.x * L, 0, r[0].y - la.y * L), a); m.poe(k, Vector3(r[0].x + la.x * L, 0, r[0].y + la.y * L), a); var n := _de(k); n.rota = r; n.i = 0; n.desvio = 0.0; n.preso = 0.0; n.total = 0.0; n.pede = false
-	racha.rota = r; racha.fase = "conta"; racha.t = 3.6; racha.tot = Rotas.comp(r); racha.meu = 0; var fim := r[-1]; racha.alvo = Vector3(fim.x, m.base, fim.y); segura = true; _ncont = 9; m._poe_farol(m._farol, racha.alvo); for f in m._coleta: f.visible = false
-	gps = r; _gps_i = 0; _gps_alvo = racha.alvo; Som.toca("sineta", 1.0, -4.0); Som.narra("piloto_" + k.id, 1); c.hud.marco("Racha com %s" % Jogo.PILOTOS[k.id][0], "Chegada: %s. Vale qualquer caminho; a linha dourada mostra um." % m._acha_rua(fim, 40.0))
+	racha.rota = r; racha.fase = "conta"; racha.t = 5.7; racha.tot = Rotas.comp(r); racha.meu = 0; var fim := r[-1]; racha.alvo = Vector3(fim.x, m.base, fim.y); segura = true; _ncont = 9; m._poe_farol(m._farol, racha.alvo); for f in m._coleta: f.visible = false
+	gps = r; _gps_i = 0; _gps_alvo = racha.alvo; Som.toca("sineta", 1.0, -4.0); Som.narra("racha", 2); c.hud.marco("Racha com %s" % Jogo.PILOTOS[k.id][0], "Chegada: %s. Vale qualquer caminho; a linha dourada mostra um." % m._acha_rua(fim, 40.0))
 func _falta_dele() -> float: return (racha.rota.size() - 1 - _de(racha.k).i) * Rotas.CEL
 func _falta_minha() -> float: return (racha.rota.size() - 1 - int(racha.get("meu", 0))) * Rotas.CEL
 func _anda_racha(dt: float) -> void:

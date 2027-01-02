@@ -36,7 +36,7 @@ const LISTA := {
 	"bairros": ["Filho da terra", "Complete tudo nos dois bairros do mundo aberto.", "bairros", 2, false],
 	"cidade_dez": ["Pé na estrada", "Conheça dez bairros na cidade aberta.", "bairros_cidade", 10, false],
 	"cidade_toda": ["De ponta a ponta", "Conheça os 126 bairros do Recife e de Olinda.", "bairros_cidade", 126, false],
-	"guia": ["Guia da cidade", "Passe por todos os 44 lugares famosos da cidade aberta.", "lugares_cidade", 44, false],
+	"guia": ["Guia da cidade", "Passe por todos os 58 lugares famosos da cidade aberta.", "lugares_cidade", 58, false],
 	"passagem": ["Duas margens", "Atravesse de um bairro a outro sem voltar ao menu.", "passagens", 1, true],
 	"mergulho": ["Banho de rio", "Caia na água no mundo aberto.", "mergulhos", 1, true],
 	"caramelo": ["Amigo do caramelo", "Seja perseguido dez vezes pelo vira-lata.", "caramelo", 10, true],

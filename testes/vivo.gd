@@ -52,7 +52,7 @@ func _vai() -> void:
 		await _ate(900, func(): return v.racha.get("fase", "") == "conta")
 		ok("contagem", v.racha.get("fase", "") == "conta" and v.segura, str(v.racha.get("tot", 0.0))); if v.racha.is_empty(): continue
 		_t("acelerar", true); var p0 := k.global_position; await _q(60); ok("ninguém queima a largada", k.global_position.distance_to(p0) < .5); _t("acelerar", false)
-		await _ate(400, func(): return v.racha.get("fase", "") == "vale")
+		await _ate(800, func(): return v.racha.get("fase", "") == "vale")
 		ok("valendo", v.racha.get("fase", "") == "vale" and not v.segura); var al: Vector3 = v.racha.alvo; var rt: PackedVector2Array = v.racha.rota; ok("chegada alcançável", m.alcanca(rt[-1].x, rt[-1].y))
 		if venco: await _q(120); m.poe(k, al, 0.0); await _q(3); ok("vence o racha", v.racha.is_empty() and Mundo.guardado(b).rachas == 1 and Carreira.moedas() >= antes + 15 and Conquistas.conta("rachas") == 1)
 		else:

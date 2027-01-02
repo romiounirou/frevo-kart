@@ -66,22 +66,70 @@ func narra(n: String, peso := 0, espera := false) -> bool:
 	var a: String = o.pick_random(); if o.size() > 1 and a == _dita.get(n + "?", ""): a = o[(o.find(a) + 1) % o.size()]
 	if _some: _some.kill(); _some = null; _loc.volume_db = 0.0
 	_fila = ""; _dita[n] = ag; _dita[n + "?"] = a; _loc.stream = load(a); _loc.play(); _peso = peso; _livre = ag + _loc.stream.get_length() + 4.5; return true
+var _mb := -5.0      # volume da música sem contar a passagem de uma para outra
 func _process(d: float) -> void:      # a música abaixa enquanto a voz fala
 	if _fila != "" and not _loc.playing: var n := _fila; _fila = ""; if Time.get_ticks_msec() * .001 < _fila_ate: narra(n, 1)
-	var alvo := -12.0 if _loc.playing else -5.0; _mus.volume_db = lerpf(_mus.volume_db, alvo, 1.0 - exp(-(9.0 if _loc.playing else 2.5) * d))
+	var alvo := -12.0 if _loc.playing else -5.0; _mb = lerpf(_mb, alvo, 1.0 - exp(-(9.0 if _loc.playing else 2.5) * d)); _radio_anda(d); _mus.volume_db = _mb + _mf
+	if _amb.size() or _amb_q.size(): _anda_ambiente(d)
+
+# ------------------------------------------------------------------ a rádio do kart, no mundo aberto
+## As músicas se revezam, e quem dirige troca quando quiser (ação "radio"). A última estação é o silêncio: fica só o som da cidade.
+const RADIO := [["musica_frevo", "Frevo"], ["musica_maracatu", "Maracatu"], ["musica_ciranda", "Ciranda"], ["musica_coco", "Coco de roda"], ["musica_brega", "Brega"], ["musica_mangue", "Mangue"], ["musica_noite", "Choro da noite"]]
+## Onde cada ritmo mora: entrar num destes bairros puxa a música dele, se quem dirige não tiver escolhido outra há pouco.
+const DO_BAIRRO := {"Bairro do Recife": 0, "Santo Antônio": 0, "São José": 0, "Carmo": 0, "Varadouro": 0, "Amparo": 0, "Bomba do Hemetério": 0, "Alto José do Pinho": 1, "Águas Compridas": 1, "Pina": 1, "Boa Viagem": 2, "Brasília Teimosa": 2, "Bairro Novo": 2, "Casa Caiada": 2, "Rio Doce": 2, "Amaro Branco": 3, "Guadalupe": 3, "Casa Amarela": 4, "Água Fria": 4, "Ibura": 4, "Nova Descoberta": 4, "Afogados": 4, "Cabanga": 5, "Ilha do Leite": 5, "Joana Bezerra": 5, "Imbiribeira": 5, "Poço da Panela": 6, "Apipucos": 6, "Casa Forte": 6}
+var no_ar := -1; var _rt := 0.0; var _rmao := 0.0; var _rprox := -1; var _mf := 0.0
+func radio_ligada() -> bool: return no_ar >= 0
+func radio_nome() -> String: var i := _rprox if _rprox >= 0 else no_ar; return RADIO[i][1] if i >= 0 and i < RADIO.size() else "Só a cidade"
+## Liga na estação do lugar e da hora; quem desligou a música da última vez continua sem ela.
+func radio_liga(bairro := "", noite := false) -> void: _rmao = 0.0; _rprox = -1; _mf = 0.0; _poe_radio(RADIO.size() if not Jogo.cfg.get("radio", true) else DO_BAIRRO.get(bairro, 6 if noite else 0))
+func _poe_radio(i: int) -> void:
+	no_ar = i; _rt = 0.0; _mus.pitch_scale = 1.0; _mus.stop(); var s := _som(RADIO[i][0], true) if i < RADIO.size() else null
+	if s: _mus.stream = s; _mus.play()
+func radio_troca() -> String:
+	if no_ar < 0: return ""
+	_rprox = ((_rprox if _rprox >= 0 else no_ar) + 1) % (RADIO.size() + 1); _rmao = 240.0; Jogo.cfg["radio"] = _rprox < RADIO.size(); return radio_nome()
+func radio_bairro(b: String, noite := false) -> void:
+	if no_ar < 0 or no_ar >= RADIO.size() or _rprox >= 0 or _rmao > 0.0 or _rt < 40.0: return
+	var i: int = DO_BAIRRO.get(b, 6 if noite and _rt > 90.0 else -1); if i >= 0 and i != no_ar: _rprox = i
+func _radio_anda(d: float) -> void:
+	if no_ar < 0: _mf = 0.0; return
+	_rt += d; _rmao = maxf(0.0, _rmao - d)
+	if _rprox < 0 and no_ar < RADIO.size() and _mus.stream and _rt > _mus.stream.get_length() * 2.0 - 1.2: _rprox = (no_ar + 1) % RADIO.size()      # cada uma toca duas vezes
+	if _rprox >= 0:
+		_mf -= d * 42.0; if _mf <= -34.0 or not _mus.playing: var i := _rprox; _rprox = -1; _mf = -14.0; _poe_radio(i)
+	else: _mf = minf(0.0, _mf + d * 22.0)
+
+# ------------------------------------------------------------------ o som do lugar
+## Quem sabe onde se está (scripts/sons_cidade.gd) diz o volume de cada um, de 0 a 1, e eles chegam lá devagar.
+var _amb := {}; var _amb_q := {}
+func ambiente(q: Dictionary) -> void: _amb_q = q
+func _anda_ambiente(d: float) -> void:
+	for n: String in _amb_q:
+		if _amb_q[n] < .02 or _amb.has(n): continue
+		var s := _som("amb_" + n, true); if s == null: continue
+		var p := AudioStreamPlayer.new(); p.bus = "Efeitos"; p.stream = s; p.volume_db = -60.0; add_child(p); p.play(randf() * s.get_length()); _amb[n] = [p, 0.0]
+	for n: String in _amb.keys():
+		var e: Array = _amb[n]; var q := float(_amb_q.get(n, 0.0)); e[1] = lerpf(e[1], q, 1.0 - exp(-1.4 * d)); e[0].volume_db = linear_to_db(maxf(e[1], .001)) - 1.0
+		if q < .02 and e[1] < .015: e[0].queue_free(); _amb.erase(n)
+## Um som que acontece uma vez, num ponto da cidade, e vem do lado certo.
+func la(pai: Node, n: String, onde: Vector3, db := 0.0, longe := 240.0, tom := 1.0) -> void:
+	var s := _som(n); if s == null: return
+	var p := AudioStreamPlayer3D.new(); p.stream = s; p.bus = "Efeitos"; p.volume_db = db; p.pitch_scale = tom; p.unit_size = longe * .14; p.max_distance = longe; p.max_db = 0.0; p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED; p.position = onde; pai.add_child(p); p.finished.connect(p.queue_free); p.play()
 func cala() -> void: _fila = ""; _loc.stop()
 ## Quem pula a apresentação ou troca de piloto não ouve a fala cortada no meio da palavra: ela some em um quinto de segundo. Com menos de um instante faltando, termina sozinha.
 func afasta(falta := 1.0) -> void:
 	_fila = ""; if falta < .05 or not _loc.playing or _some: return
 	_some = create_tween(); _some.tween_property(_loc, "volume_db", -40.0, .2); _some.tween_callback(func(): _loc.stop(); _loc.volume_db = 0.0; _some = null)
 func musica(p: String) -> void:
-	var s := _som(MUSICA.get(p, "musica_frevo"), true)
+	no_ar = -1; _rprox = -1; _mf = 0.0; ambiente({}); var s := _som(MUSICA.get(p, "musica_frevo"), true)
 	if s == null or (_mus.playing and _mus.stream == s): return
 	_mus.stream = s; _mus.pitch_scale = 1.0; _mus.play()
 func acelera(f: float) -> void: _mus.pitch_scale = f
 func para_tudo() -> void:
-	_mus.stop(); _mus.pitch_scale = 1.0
+	_mus.stop(); _mus.pitch_scale = 1.0; no_ar = -1; _rprox = -1; _mf = 0.0; _amb_q = {}
 	for v in _voz: v.stop()
+	for n in _amb: _amb[n][0].queue_free()
+	_amb.clear()
 	cala()
 
 func bolinha() -> Texture2D:

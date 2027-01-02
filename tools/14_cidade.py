@@ -43,6 +43,35 @@ def passeios(E):
         for p in g.interpolate((np.arange(k) + .5) / k, normalized=True): cola += any(ru[j][0].distance(p) - ru[j][1] < 5.4 for j in tr.query(p.buffer(13)))
         if e[4].startswith('Calçadão') or (g.length > 20 and cola > .5 * k): e[3] = CLASSES.index('promenade'); n += 1; m += g.length
     diz('passeios colados numa rua:', n, 'com', round(m), 'm')
+ACESSOS = [(-8.06592, -34.96382)]         # lugar famoso no fim de um caminho particular: o Castelo da Várzea
+def acessos(E, X):
+    """Há lugar famoso longe de qualquer rua, no fim de um caminho de serviço, em que o jogo não corre. O caminho mais curto que liga as ruas a ele vira rua também; fica fora da procura de ruas."""
+    import heapq
+    SERV = CLASSES.index('service'); viz = collections.defaultdict(list); rua = collections.defaultdict(list); R = set()
+    for j, e in enumerate(E):
+        if e[3] <= SERV: k = float(np.hypot(*np.diff(e[2], axis=0).T).sum()); viz[e[0]].append((e[1], j, k)); viz[e[1]].append((e[0], j, k))
+        if e[3] < CORRE: rua[e[0]].append(e[1]); rua[e[1]].append(e[0])
+    liga = set(); falta = set(rua)      # a maior rede de ruas ligadas entre si: há pedaços soltos no mapa
+    while falta:
+        ilha = {falta.pop()}; f = list(ilha)
+        while f:
+            for w in rua[f.pop()]:
+                if w in falta: falta.discard(w); ilha.add(w); f.append(w)
+        liga = max(liga, ilha, key=len)
+    for lat, lon in ACESSOS:
+        p = np.array([(lon - O[0]) * KX, -(lat - O[1]) * KY]); ini = min(viz, key=lambda q: np.hypot(*(np.asarray(X[q]) - p))); d = {ini: 0.}; veio = {}; f = [(0., ini)]
+        while f:
+            a, v = heapq.heappop(f)
+            if a > d[v]: continue
+            if v in liga: break
+            for w, j, k in viz[v]:
+                if a + k < d.get(w, 1e18): d[w] = a + k; veio[w] = (v, j); heapq.heappush(f, (a + k, w))
+        else: raise SystemExit('lugar famoso sem caminho até as ruas')
+        L = d[v]
+        while v != ini:
+            v, j = veio[v]
+            if E[j][3] == SERV: E[j][3] = CLASSES.index('unclassified'); E[j].append('acesso'); R.add(E[j][4])
+        diz('caminho até o lugar famoso:', round(L), 'm,', sorted(R), 'a', round(float(np.hypot(*(np.asarray(X[ini]) - p)))), 'm dele')
 def ruas(cid, area, bairros):
     cols = ['names', 'class', 'subtype', 'road_flags', 'connectors', 'access_restrictions']; (nm, cl, st, fl, cn, ar), g = le('segment', cols)
     perto = shapely.intersects(g, area.buffer(250)); shapely.prepare(area)
@@ -89,7 +118,7 @@ def ruas(cid, area, bairros):
     E = [e for e, v in zip(E, vivo) if v]; diz('depois de juntar', len(E), '(', n_, 'emendas )')
     for e in E:      # alisa o desenho sem mexer nas pontas
         if len(e[2]) > 3: q = np.asarray(shapely.simplify(shapely.LineString(e[2]), .35).coords); e[2] = q if len(q) > 1 else e[2]
-    passeios(E)
+    passeios(E); acessos(E, X)
     # renumera os nós usados, em ordem de lugar: fica perto na memória o que é perto na rua
     us = sorted({e[0] for e in E} | {e[1] for e in E}, key=lambda q: (int(X[q][0] // 256), int(X[q][1] // 256))); idx = {q: i for i, q in enumerate(us)}; N = np.array([X[q] for q in us]); E.sort(key=lambda e: idx[e[0]])
     # bairro de cada trecho: o menor contorno que contém o meio dele
@@ -135,7 +164,7 @@ def grava_ruas(R):
         m = np.average(R['meio'][js], axis=0, weights=comp[js]); return min(js, key=lambda j: np.hypot(*(R['meio'][j] - m)) - .5 * comp[j])
     g = collections.defaultdict(list)
     for j, e in enumerate(E):
-        if e[4] and e[3] < CORRE and R['dentro'][j]: g[(e[4], int(R['eb'][j]))].append(j)
+        if e[4] and e[3] < CORRE and R['dentro'][j] and len(e) == 6: g[(e[4], int(R['eb'][j]))].append(j)      # o sétimo valor marca os caminhos de acessos()
     comp = np.array([np.hypot(*np.diff(e[2], axis=0).T).sum() for e in E]); L = []
     for (n, b), js in sorted(g.items(), key=lambda t: (t[0][0], t[0][1])): L.append((R['ni'][n], b, entrada(js), 1 if R['olinda'][js[0]] else 0, int(comp[js].sum())))
     S['procura'] = np.array(L, '<i4').tobytes(); S['textos'] = json.dumps(dict(nomes=[''] + R['nomes'], bairros=[''] + R['bairros'], chaves=[''] + [limpa(n) for n in R['nomes']], classes=CLASSES), ensure_ascii=False).encode()

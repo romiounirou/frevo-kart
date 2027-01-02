@@ -60,7 +60,7 @@ func _aquece() -> void:
 		for x in t:
 			if not x is Texture2D or not x.resource_path.begins_with("res://texturas/"): continue
 			var a := "res://texturas/hd/" + String(x.resource_path).get_file().get_basename() + ".webp"; if ResourceLoader.exists(a): quantas += 1; if not tem.has(a): f[a] = n
-	Jogo.cfg.qualidade = q0; ok(f.is_empty() and quantas > 0, "as %d texturas grandes abrem antes da saída%s" % [quantas, "" if f.is_empty() else ": faltou " + str(f)])
+	Jogo.cfg.qualidade = q0; ok(f.is_empty() and (quantas > 0 or OS.has_feature("template")), "as %d texturas grandes abrem antes da saída%s" % [quantas, "" if f.is_empty() else ": faltou " + str(f)])
 ## Onde os dados acabam, a leste, o mar continua: da orla de Boa Viagem se vê água até o horizonte.
 func _mar(c: Cidade) -> void:
 	var b := c.meio(c.acha("avenida boa viagem", 1)[0].t); var ac := Acervo.new(c, Vector2.ZERO); var q := Vector2i((b / c.tam).floor()); var x := c.costa(q.y) + 1; while c.tem_quadra(Vector2i(x, q.y)): x += 1

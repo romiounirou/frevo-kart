@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Frevo Kart</title>
-<meta name="claude:search" content="Página de lançamento do Frevo Kart, jogo de corrida de kart pelas ruas do Recife e de Olinda que sai em breve. Dá para procurar uma rua pelo nome, ouvir o narrador apresentar pilotos e pistas, ver a cena de abertura e conhecer os bastidores. Visual de cartaz de carnaval em azul, amarelo e vermelho. Também: site do jogo, landing page.">
+<meta name="claude:search" content="Página de lançamento do Frevo Kart, jogo de corrida de kart pelas ruas do Recife e de Olinda que sai em breve. Dá para andar num mapa com as 11.150 ruas do jogo, girar os pilotos e os monumentos, mudar a hora do dia, mexer numa mesa de som com as músicas e o narrador e ver, etapa por etapa, como uma rua do mapa vira pista. Visual de cartaz de carnaval em azul, amarelo e vermelho. Também: site do jogo, landing page.">
 <meta name="description" content="Corrida de kart pelas ruas de verdade do Recife e de Olinda. Em breve para Android, Mac, Windows e Linux.">
 <meta property="og:title" content="Frevo Kart">
 <meta property="og:description" content="Corrida de kart pelas ruas de verdade do Recife e de Olinda. Em breve.">
@@ -13,165 +13,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Lilita+One&display=swap">
-<style>
-:root{color-scheme:light dark;--noite:#0f1f57;--tinta:#0a1030;--azul:#1d5fd0;--ouro:#ffd21a;--verm:#e4262c;--verde:#15803a;--papel:light-dark(#fff9ea,#0c1743);--letra:light-dark(#0a1030,#f7f4ea);--clara:light-dark(#3d4670,#c3cbec)}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:76px}
-body{margin:0;background:var(--papel);color:var(--letra);font:500 17px/1.5 Barlow,"Barlow Semi Condensed",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,.gorda{font-family:"Lilita One","Arial Black",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
-h2{font-size:clamp(32px,5.2vw,52px)}
-h3{font-size:clamp(22px,2.6vw,28px)}
-p{margin:0;max-width:62ch}
-img,video{display:block;max-width:100%;height:auto}
-a{color:inherit}
-button,input{font:inherit;color:inherit}
-button{cursor:pointer}
-:focus-visible{outline:4px solid var(--ouro);outline-offset:3px}
-.faixa{padding:clamp(56px,8vw,112px) max(5vw,16px)}
-.dentro{max-width:1240px;margin-inline:auto;display:grid;gap:clamp(22px,3vw,40px)}
-.azul{background:var(--azul);color:#fff}.azul :focus-visible{outline-color:var(--ouro)}
-.noite{background:var(--noite);color:#fff}
-.ouro{background:var(--ouro);color:var(--tinta)}.ouro :focus-visible{outline-color:var(--verm)}
-.verm{background:var(--verm);color:#fff}
-.nota{font-size:15px}
-
-/* topo */
-.topo{position:sticky;top:0;z-index:9;background:var(--noite);color:#fff;display:flex;align-items:center;gap:8px 26px;padding:10px max(5vw,16px);flex-wrap:wrap}
-.topo .gorda{font-size:24px;text-decoration:none;margin-right:auto}
-.topo nav{display:flex;gap:4px;overflow-x:auto}
-.topo nav a{padding:10px 11px;text-decoration:none;font-weight:600;white-space:nowrap;border-radius:6px}
-.topo nav a:hover{background:#ffffff24}
-@media(max-width:560px){.topo{position:static;padding-block:8px}.topo nav{width:100%;justify-content:space-between}.topo nav a{padding:9px 4px;font-size:15px}}
-
-/* capa */
-.capa{background:var(--noite);color:#fff;overflow:hidden}
-.capa>img{width:100%;height:min(70vh,52vw);min-height:360px;object-fit:cover;object-position:37% 12%}
-.frente{position:relative;padding:0 max(5vw,16px) clamp(26px,3.2vw,44px)}
-.frente>div{max-width:1240px;margin-inline:auto;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:20px 40px}
-.logo{margin-top:-.95em;font-size:clamp(76px,11vw,156px);line-height:.86;letter-spacing:-.01em;color:#fff;-webkit-text-stroke:clamp(8px,1.3vw,18px) var(--noite);paint-order:stroke fill;filter:drop-shadow(0 6px 0 #0a1030)}
-.frente p{font-size:clamp(18px,1.7vw,22px);line-height:1.35;max-width:41ch;font-weight:600}
-.placa{display:inline-flex;align-items:center;background:linear-gradient(#ffdf3d,#ff9d1a);color:var(--tinta);border:3px solid #fff;transform:skewX(-9deg);box-shadow:5px 6px 0 #0a103099;padding:9px 24px 11px;font-size:clamp(26px,3vw,38px)}
-.placa span{transform:skewX(9deg)}
-.frente .lado{display:flex;flex-wrap:wrap;gap:18px 34px;align-items:center}
-.frente .lado>div:last-child{display:grid;gap:5px}
-.frente p.nota{font-size:16px;color:#c9d4f6}
-
-/* números */
-.numeros{padding-block:clamp(26px,3.4vw,44px)}
-.numeros .dentro{grid-template-columns:repeat(4,1fr);gap:20px 28px}
-.numeros p{line-height:1.25;font-weight:600}
-.numeros b{display:block;font-size:clamp(38px,5.4vw,66px)}
-@media(max-width:760px){.numeros .dentro{grid-template-columns:1fr 1fr}}
-
-/* sua rua */
-.duas{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center}
-@media(max-width:820px){.duas{grid-template-columns:minmax(0,1fr)}}
-.coluna{display:grid;gap:18px;align-content:start}
-label{font-weight:700}
-#busca{display:block;width:100%;height:58px;margin-top:6px;padding:0 18px;font-size:21px;font-weight:600;border:3px solid #fff;border-radius:0;background:#fff;color:var(--tinta)}
-#busca:focus{outline:4px solid var(--ouro);outline-offset:2px}
-#achadas{list-style:none;margin:0;padding:0;display:grid;gap:10px;align-content:start}
-@media(min-width:821px){#achadas{min-height:322px}}
-#achadas button{width:100%;min-height:54px;text-align:left;display:flex;align-items:center;gap:14px;padding:7px 16px;background:var(--noite);color:#fff;border:3px solid #ffffff2e;line-height:1.2}
-#achadas button b{display:block;font-size:19px}
-#achadas button span{flex:1}
-#achadas button i{font-style:normal;font-weight:700;white-space:nowrap}
-#achadas button:hover{border-color:#fff}
-#achadas button[aria-pressed=true]{background:var(--ouro);color:var(--tinta);border-color:#fff}
-#mapa{position:relative;aspect-ratio:1/1.08;overflow:hidden;border:4px solid #fff;background:#0f1f57}
-#mapa img{position:absolute;left:0;top:0;width:100%;max-width:none;transform-origin:0 0;transition:transform .9s cubic-bezier(.3,.7,.2,1)}
-#alvo{position:absolute;width:30px;height:30px;margin:-15px;border-radius:50%;background:var(--verm);border:5px solid #fff;box-shadow:0 0 0 7px #e4262c55;transition:left .9s cubic-bezier(.3,.7,.2,1),top .9s cubic-bezier(.3,.7,.2,1)}
-figure{margin:0;display:grid;gap:10px}
-figcaption{font-size:15px;line-height:1.4}
-
-/* cidade */
-.larga{background:var(--noite);color:#fff}
-.larga>img{width:100%;max-height:78vh;object-fit:cover}
-
-.larga figure img{width:100%;aspect-ratio:16/9;object-fit:cover}
-
-/* pilotos */
-.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
-.grade button{position:relative;padding:12px 0 0;border:0;color:#fff;display:grid;justify-items:center;overflow:hidden;text-align:center;line-height:1.15}
-.grade img{width:100%;aspect-ratio:1;object-fit:contain;transition:transform .18s}
-.grade b{background:var(--noite);width:100%;padding:9px 6px 10px;font-weight:700;min-height:58px;display:grid;place-items:center}
-.grade button:hover img,.grade [data-toca] img{transform:translateY(-5px) scale(1.05)}
-.grade [data-toca]{box-shadow:0 0 0 5px var(--ouro)}
-#fala{position:sticky;bottom:14px;z-index:2;justify-self:start;max-width:100%;background:var(--noite);color:#fff;border:3px solid var(--ouro);padding:11px 24px 13px;font-size:clamp(19px,2.2vw,26px);line-height:1.25;transform:skewX(-7deg)}
-#fala:empty{display:none}
-#fala span{display:block;transform:skewX(7deg)}
-@media(max-width:460px){.grade{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grade b{font-size:14px;min-height:50px;padding-inline:3px}.grade button{padding-top:6px}}
-
-/* pistas */
-.cabeca{display:flex;flex-wrap:wrap;gap:16px 30px;align-items:end;justify-content:space-between}
-.setas{display:flex;gap:10px}
-.setas button{width:56px;height:50px;border:3px solid #fff;background:var(--noite);color:#fff;transform:skewX(-9deg);font-size:22px}
-.setas button:hover{background:var(--ouro);color:var(--tinta)}
-.trilho{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px max(5vw,16px,calc((100vw - 1240px)/2)) 18px;margin-inline:calc(-1*max(5vw,16px));scroll-padding-inline:max(5vw,16px,calc((100vw - 1240px)/2))}
-.trilho button{flex:0 0 min(340px,80vw);scroll-snap-align:start;padding:0;border:4px solid #fff;background:var(--noite);color:#fff;text-align:left;display:flex;flex-direction:column;line-height:1.35}
-.trilho button>img{width:100%;aspect-ratio:16/9;object-fit:cover}
-.trilho button>span{padding:13px 15px 16px;display:grid;gap:5px;font-size:16px;width:100%}
-.trilho .gorda{font-size:23px}
-.trilho small{font-size:15px;color:#ffe680}
-.trilho [data-toca]{border-color:var(--ouro)}
-
-/* calor */
-.barras{display:grid;gap:10px}
-.barras div{display:grid;grid-template-columns:108px minmax(0,1fr);gap:14px;align-items:center;font-weight:600}
-.barras i{display:flex;align-items:center;justify-content:flex-end;height:44px;padding-right:14px;font-style:normal;font-size:20px;background:var(--verm);color:#fff}
-
-/* bastidores */
-.historia{display:grid;gap:clamp(18px,2.4vw,30px);padding-top:clamp(26px,3.6vw,46px);border-top:3px solid var(--letra)}
-.historia>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px 40px}
-.fotos{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}
-.fotos.par{grid-template-columns:repeat(2,minmax(0,1fr))}
-.fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;background:#a9bac6}
-.fotos.par img{aspect-ratio:16/9}
-.fotos figcaption{color:var(--clara)}
-@media(max-width:700px){.historia>div:first-child{grid-template-columns:minmax(0,1fr)}.fotos{grid-template-columns:1fr 1fr;gap:12px}.fotos.par{grid-template-columns:minmax(0,1fr)}.fotos:not(.par)>:last-child{grid-column:1/-1}}
-#perfil{display:block;width:100%;font-family:"Lilita One",system-ui,sans-serif}
-#onda{position:relative}
-#onda img{width:100%;min-height:150px;object-fit:fill}
-#onda i{position:absolute;inset:0 auto 0 0;width:4px;background:#fff;box-shadow:0 0 0 2px #0a1030}
-.ouvir{justify-self:start;min-height:50px;padding:8px 22px;border:3px solid var(--letra);background:var(--ouro);color:var(--tinta);font-weight:700;transform:skewX(-9deg)}
-.ouvir span{display:inline-block;transform:skewX(9deg)}
-.ouvir:hover,.ouvir[data-toca]{background:var(--verm);color:#fff}
-
-/* no jogo */
-.lista{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:24px 36px;margin:0;padding:0;list-style:none}
-.lista b{display:block;font-size:21px;margin-bottom:3px}
-video{width:100%;background:#000;border:4px solid #fff;aspect-ratio:16/9}
-
-/* fim */
-.fim{position:relative;overflow:hidden;color:#fff;background:repeating-conic-gradient(from 0deg at 50% 108%,var(--verm) 0 11.25deg,var(--ouro) 0 22.5deg,var(--azul) 0 33.75deg,#1fa34a 0 45deg);padding:clamp(60px,8vw,110px) 16px 0;text-align:center}
-.fim .placa{font-size:clamp(44px,9vw,104px);padding:10px clamp(28px,5vw,64px) 18px;border-width:6px}
-.fim p{margin:26px auto 0;background:var(--noite);padding:10px 20px;width:fit-content;max-width:100%;font-weight:700;font-size:clamp(17px,2vw,21px)}
-.turma{display:flex;justify-content:center;align-items:end;margin-top:10px}
-.turma img{width:min(40vw,310px);margin-inline:max(-4vw,-30px)}
-.turma img:nth-child(2){width:min(46vw,400px);z-index:1}
-.turma img:first-child{mask-image:linear-gradient(90deg,#000 80%,#0000 98%)}
-footer{background:var(--tinta);color:#d9def2;padding:30px max(5vw,16px) 40px;font-size:15px}
-footer div{max-width:1240px;margin:auto;display:grid;gap:10px}
-footer p{max-width:100ch}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+<link rel="stylesheet" href="pagina/estilo.css">
 </head>
 <body>
 <header class="topo">
-  <a class="gorda" href="#inicio">Frevo Kart</a>
-  <nav aria-label="Seções"><a href="#rua">Sua rua</a><a href="#pilotos">Pilotos</a><a href="#pistas">Pistas</a><a href="#bastidores">Bastidores</a></nav>
+  <a class="marca" href="#inicio" aria-label="Frevo Kart, início"></a>
+  <nav aria-label="Seções"><a href="#rua">Ruas</a><a href="#dia">Calor</a><a href="#pilotos">Pilotos</a><a href="#pistas">Pistas</a><a href="#sons">Sons</a><a href="#bastidores">Bastidores</a></nav>
 </header>
 <main>
 
 <section id="inicio" class="capa">
-  <img src="misericordia.jpg" width="1600" height="900" fetchpriority="high" alt="A Passista salta de kart na ladeira da Misericórdia, em Olinda, com a igreja ao fundo">
+  <video id="filme" autoplay muted loop playsinline poster="pagina/capa.jpg" src="pagina/capa.mp4" aria-label="Trechos de corrida do jogo: a ladeira da Misericórdia, a orla de Boa Viagem, as pontes à noite e o Recife Antigo"></video>
+  <canvas id="confete" aria-hidden="true"></canvas>
   <div class="frente"><div>
-    <h1 class="logo">Frevo<br>Kart</h1>
+    <h1 class="logo" id="logo"><span class="so-leitor">Frevo Kart</span></h1>
     <div class="lado">
       <div class="placa gorda"><span>Em breve</span></div>
       <div><p>Corrida de kart pelas ruas de verdade do Recife e de Olinda, com ladeira, frevo e calor.</p><p class="nota">Android, Mac, Windows e Linux</p></div>
+      <div class="comandos"><button class="ouvir" id="frevo"><span>Tocar o frevo</span></button><button class="ouvir fraco" id="para"><span>Parar o filme</span></button></div>
     </div>
   </div></div>
 </section>
@@ -179,60 +38,138 @@ footer p{max-width:100ch}
 <section class="faixa ouro numeros" aria-label="O jogo em números"><div class="dentro">
   <p><b class="gorda">22</b>pistas desenhadas uma a uma</p>
   <p><b class="gorda">18</b>pilotos, do maracatu ao mangue</p>
-  <p><b class="gorda">3.303 km</b>de rua no mundo aberto</p>
+  <p><b class="gorda">3.304 km</b>de rua no mundo aberto</p>
   <p><b class="gorda">8</b>pessoas na mesma corrida</p>
 </div></section>
 
-<section id="rua" class="faixa azul"><div class="dentro duas">
-  <div class="coluna">
+<section id="rua" class="faixa azul"><div class="dentro">
+  <div class="cabeca">
     <h2>Sua rua está no jogo?</h2>
-    <p>Em Corra na sua rua, você toca num ponto do mapa e o jogo ergue o lugar na hora, com os prédios, as árvores e as ladeiras onde eles ficam. A corrida é ali. Procure a sua.</p>
-    <label>Nome da rua<input id="busca" type="search" autocomplete="off" spellcheck="false" value="Rua da Aurora"></label>
-    <ul id="achadas" aria-live="polite"></ul>
+    <p>Este é o mapa que o jogo usa, com 11.150 ruas, e cada uma rende uma corrida. Procure a sua, ou toque nela: o kart percorre o traçado e mostra as ladeiras.</p>
   </div>
-  <figure>
-    <div id="mapa"><img src="pagina/mapa.webp" alt="Mapa das ruas do Recife e de Olinda que existem no jogo"><i id="alvo"></i></div>
-    <figcaption>São 11.150 ruas, contadas por bairro. Cada uma foi testada: todas rendem uma corrida.</figcaption>
-  </figure>
+  <div class="ruas">
+    <div class="coluna">
+      <label>Nome da rua<input id="busca" type="search" autocomplete="off" spellcheck="false" value="Ladeira da Misericórdia"></label>
+      <ul id="achadas" aria-live="polite"></ul>
+      <div id="ficha">
+        <h3 id="f_nome"></h3>
+        <p id="f_onde"></p>
+        <svg id="f_perfil" role="img"></svg>
+        <div class="comandos"><button class="ouvir" id="f_ouvir"><span>Ouvir o bairro</span></button><button class="ouvir fraco" id="f_corre"><span>Correr de novo</span></button></div>
+      </div>
+    </div>
+    <figure>
+      <div id="mapa"><canvas tabindex="0" role="application" aria-label="Mapa das ruas do Recife e de Olinda. Setas andam, mais e menos aproximam."></canvas>
+        <div class="lentes"><button id="perto" aria-label="Aproximar">+</button><button id="longe" aria-label="Afastar">−</button><button id="tudo">Tudo</button></div></div>
+      <figcaption><span><i class="tr"></i>As 22 pistas</span> <span><i class="lg"></i>Lugares famosos</span> <span>Arraste para andar pelo mapa.</span></figcaption>
+    </figure>
+  </div>
 </div></section>
 
-<section class="larga">
+<section id="dia" class="noite">
+  <div id="ceus"></div>
+  <div class="faixa"><div class="dentro"><div class="painel">
+    <h2>O calor também corre</h2>
+    <p>O horário muda o kart. Arraste o sol e veja.</p>
+    <input type="range" id="hora" min="0" max="4" step="1" value="1" aria-label="Hora da corrida">
+    <div class="marcas" id="marcas"></div>
+    <div class="termo"><b class="gorda" id="grau"></b><div><p class="gorda" id="h_nome"></p><p id="h_texto" aria-live="polite"></p></div></div>
+    <p class="nota">Temperatura do asfalto estimada para um dia de verão no Recife.</p>
+  </div></div></div>
+</section>
+
+<section id="cidade" class="larga">
   <img src="cidade.jpg" width="1600" height="900" loading="lazy" alt="O Teatro de Santa Isabel e a Praça da República vistos de cima, com o centro do Recife em volta">
   <div class="faixa"><div class="dentro duas">
     <div class="coluna">
-    <h2>A cidade inteira, sem mureta</h2>
-    <p>No mundo aberto, 126 bairros se ligam pelas ruas de verdade, sem tela de carga no caminho. Há 44 lugares famosos para achar, entregas contra o relógio, rachas e trânsito que freia para você passar.</p>
-    <p>O Recife Antigo e o Parque 13 de Maio foram feitos à mão. No resto, o contorno das casas vem do mapa, e a altura delas, as árvores e as ladeiras, de satélite. Janelas e cores são inventadas.</p>
+      <h2>A cidade inteira, sem mureta</h2>
+      <p>No mundo aberto, 126 bairros se ligam pelas ruas de verdade, sem tela de carga no caminho. Há <span id="n_lug">58</span> lugares famosos para achar, entregas contra o relógio, rachas e trânsito que freia para você passar.</p>
+      <p>O Recife Antigo e o Parque 13 de Maio foram feitos à mão. No resto, o contorno das casas vem do mapa, e a altura delas, as árvores e as ladeiras, de satélite. Janelas e cores são inventadas.</p>
+      <p>Os monumentos foram modelados um a um, com fotos como referência. O que foto nenhuma mostra foi estimado.</p>
+      <div class="fichas" id="marcos" role="group" aria-label="Monumentos"></div>
     </div>
-    <figure><img src="pagina/orla.jpg" loading="lazy" alt="Avenida Boa Viagem no mundo aberto, com calçadão e coqueiros"><figcaption>Avenida Boa Viagem, às oito e meia da manhã.</figcaption></figure>
+    <div class="coluna">
+      <div class="gira" id="g_marco"><canvas width="840" height="560" tabindex="0" role="img"></canvas></div>
+      <p id="m_texto" aria-live="polite"></p>
+    </div>
   </div></div>
 </section>
 
 <section id="pilotos" class="faixa"><div class="dentro">
-  <div class="coluna"><h2>Dezoito pilotos</h2><p>Oito já chegam prontos. Os outros dez se conquistam nos duelos da carreira. Toque num deles para ouvir o narrador.</p></div>
-  <div class="grade" id="grade"></div>
-  <p class="gorda" id="fala" aria-live="polite"></p>
+  <div class="cabeca"><h2>Dezoito pilotos</h2><p>Oito já chegam prontos. Os outros dez se conquistam nos duelos da carreira.</p></div>
+  <div class="elenco">
+    <div class="palco" id="palco">
+      <div class="gira" id="g_piloto"><canvas width="840" height="760" tabindex="0" role="img"></canvas></div>
+      <div class="quem">
+        <h3 id="p_nome"></h3>
+        <p id="p_diz"></p>
+        <p id="p_golpe"></p>
+        <div class="forca" id="p_forca"></div>
+        <button class="ouvir" id="p_ouvir"><span>Ouvir o narrador</span></button>
+      </div>
+    </div>
+    <div class="grade" id="grade"></div>
+  </div>
 </div></section>
 
-<section id="pistas" class="faixa verm" style="padding-bottom:clamp(36px,4.5vw,64px)"><div class="dentro">
+<section id="pistas" class="faixa verm"><div class="dentro">
   <div class="cabeca">
-    <div class="coluna"><h2>Vinte e duas pistas</h2><p>Todas seguem o traçado da rua. Toque numa delas para ouvir a apresentação.</p></div>
+    <div><h2>Vinte e duas pistas</h2><p>Todas seguem o traçado da rua. Toque numa delas para ouvir a apresentação.</p></div>
     <div class="setas"><button id="antes" aria-label="Pistas anteriores">◀</button><button id="depois" aria-label="Próximas pistas">▶</button></div>
   </div></div>
-  <div class="trilho" id="trilho" tabindex="0" aria-label="Lista de pistas" style="margin-top:26px"></div>
+  <div class="trilho" id="trilho" tabindex="0" aria-label="Lista de pistas"></div>
 </section>
 
-<section class="faixa ouro"><div class="dentro duas">
-  <div class="coluna">
-    <h2>O calor também corre</h2>
-    <p>O horário muda o kart. Pneu frio ou quente demais escorrega, e o motor perde força quando passa do ponto. Sombra de prédio, chuva e chão molhado ajudam. Um caldo de cana esfria o motor na hora.</p>
-    <p class="nota">As temperaturas são estimativas para um dia de verão no Recife.</p>
+<section id="sons" class="faixa ouro"><div class="dentro">
+  <div class="cabeca"><h2>A cidade tem som</h2><p>Tudo o que toca aqui está no jogo. As músicas foram escritas para ele e saem de um programa, nota por nota.</p></div>
+  <div class="mesa">
+    <article class="radio">
+      <h3>O rádio do kart</h3>
+      <canvas id="r_barras" width="960" height="260" aria-hidden="true"></canvas>
+      <div class="sintonia" id="r_botoes" role="group" aria-label="Estações"></div>
+      <p id="r_texto" aria-live="polite"></p>
+    </article>
+    <article class="naipes">
+      <h3>O frevo por dentro</h3>
+      <p>Ligue e desligue cada naipe da orquestra.</p>
+      <div id="n_botoes" role="group" aria-label="Naipes"></div>
+      <button class="ouvir" id="n_toca"><span>Tocar a orquestra</span></button>
+    </article>
+    <article class="lugares">
+      <h3>O som de cada lugar</h3>
+      <p>No mundo aberto, ele muda conforme você anda. Aqui dá para misturar.</p>
+      <div class="fichas" id="l_botoes" role="group" aria-label="Sons de lugar"></div>
+    </article>
+    <article class="volante">
+      <h3>No volante</h3>
+      <label>Acelerador<input type="range" id="gas" min="0" max="100" value="0"></label>
+      <div class="fichas" id="v_botoes" role="group" aria-label="Sons do kart"></div>
+    </article>
+    <article class="bairros">
+      <h3>O narrador sabe onde você está</h3>
+      <p>Entrou num bairro, ele avisa. São 126 falas.</p>
+      <div class="escolhe"><label>Bairro<select id="b_lista"></select></label><button class="ouvir" id="b_ouvir"><span>Ouvir</span></button></div>
+      <p class="gorda" id="b_diz" aria-live="polite"></p>
+    </article>
   </div>
-  <div class="barras" id="barras" role="group" aria-label="Temperatura do asfalto em cada horário"></div>
 </div></section>
 
 <section id="bastidores" class="faixa"><div class="dentro">
-  <div class="coluna"><h2>Como foi feito</h2><p>O livro de arte do jogo já passou de duzentas páginas, com os acertos e os tropeços. Aqui vão quatro histórias dele.</p></div>
+  <div class="cabeca"><h2>Como foi feito</h2><p>O livro de arte do jogo já passou de duzentas páginas, com os acertos e os tropeços. Aqui vão cinco histórias dele, e algumas páginas.</p></div>
+
+  <article class="historia">
+    <div><h3>Do mapa à corrida</h3><p id="e_texto" aria-live="polite"></p></div>
+    <div class="etapas">
+      <div id="e_fotos"></div>
+      <input type="range" id="etapa" min="0" max="400" value="0" aria-label="Etapa da construção">
+      <div class="marcas" id="e_marcas"></div>
+    </div>
+  </article>
+
+  <article class="historia">
+    <div><h3>A ladeira foi medida</h3><p>O mapa diz por onde a rua passa, mas não quanto ela sobe. Na pista da Ladeira da Sé, a altura saiu de fotos de rua, reconstruídas em 3D; só na subida da Sé quem manda é o satélite. Na Misericórdia, o chão cai 28 metros em 160. É por isso que o kart decola ali.</p></div>
+    <figure><svg id="perfil" role="img" aria-label="Perfil da pista Ladeira da Sé: sobe do Carmo ao Alto da Sé, a 57 metros, e despenca na Misericórdia"></svg><figcaption>Uma volta na Ladeira da Sé: 2,8 km. No desenho, a altura está esticada <span id="vezes">seis</span> vezes.</figcaption></figure>
+  </article>
 
   <article class="historia">
     <div><h3>La Ursa, três vezes</h3><p>A primeira foi montada com cilindros e bolas, como brinquedo de encaixe, e não assustava ninguém. A segunda já era escultura. A terceira ganhou o que faltava: olhos caídos, bocarra e o corpo de pelo solto, como as máscaras de papel machê que saem no carnaval.</p></div>
@@ -241,11 +178,6 @@ footer p{max-width:100ch}
       <figure><img src="pagina/ursa_2.jpg" loading="lazy" alt="La Ursa esculpida, com máscara preta e boca vermelha"><figcaption>Primeira escultura</figcaption></figure>
       <figure><img src="pagina/ursa_3.jpg" loading="lazy" alt="La Ursa final, com o corpo coberto de tiras"><figcaption>A que corre</figcaption></figure>
     </div>
-  </article>
-
-  <article class="historia">
-    <div><h3>A ladeira foi medida</h3><p>O mapa diz por onde a rua passa, mas não quanto ela sobe. Na pista da Ladeira da Sé, a altura saiu de fotos de rua, reconstruídas em 3D; só na subida da Sé quem manda é o satélite. Na Misericórdia, o chão cai 28 metros em 160. É por isso que o kart decola ali.</p></div>
-    <figure><svg id="perfil" role="img" aria-label="Perfil da pista Ladeira da Sé: sobe do Carmo ao Alto da Sé, a 57 metros, e despenca na Misericórdia"></svg><figcaption>Uma volta na Ladeira da Sé: 2,8 km. No desenho, a altura está esticada <span id="vezes">seis</span> vezes.</figcaption></figure>
   </article>
 
   <article class="historia">
@@ -259,16 +191,21 @@ footer p{max-width:100ch}
 
   <article class="historia">
     <div><h3>O calçadão que era rua</h3><p>Nos dados do mapa, o calçadão de Boa Viagem é uma rua como as outras. A primeira foto da orla saiu com gente passeando no asfalto. O programa aprendeu a diferença, e os coqueiros foram para o lado do mar.</p></div>
-    <div class="fotos par">
-      <figure><img src="pagina/orla_antes.jpg" loading="lazy" alt="Pessoas andando no meio do asfalto da orla"><figcaption>Antes: a placa diz calçadão, e o povo está na pista.</figcaption></figure>
-      <figure><img src="pagina/orla.jpg" loading="lazy" alt="A mesma avenida com calçadão largo, gente na calçada e coqueiros"><figcaption>Depois: cada um no seu lugar.</figcaption></figure>
-    </div>
+    <figure>
+      <div class="antes" id="calcadao"><img src="pagina/orla.jpg" loading="lazy" alt="Depois: a avenida com calçadão largo, gente na calçada e coqueiros"><img src="pagina/orla_antes.jpg" loading="lazy" alt="Antes: a mesma avenida com pessoas andando no meio do asfalto"><i></i><input type="range" min="0" max="100" value="50" aria-label="Comparar antes e depois"></div>
+      <figcaption>À esquerda, antes: a placa diz calçadão, e o povo está na pista. À direita, depois. Arraste a linha.</figcaption>
+    </figure>
+  </article>
+
+  <article class="historia">
+    <div><h3>Um livro que cresce junto</h3><p>Cada mudança no jogo ganha uma página, com o que deu errado também.</p></div>
+    <div class="paginas" id="paginas" tabindex="0" aria-label="Páginas do livro de arte"></div>
   </article>
 </div></section>
 
 <section class="faixa noite"><div class="dentro">
-  <div class="coluna"><h2>Como tudo começa</h2><p>A cena de abertura, feita com os modelos e as vozes do próprio jogo.</p></div>
-  <video controls preload="none" playsinline poster="pagina/abertura.jpg" src="pagina/abertura.mp4"></video>
+  <div class="cabeca"><h2>Como tudo começa</h2><p>A cena de abertura, feita com os modelos e as vozes do próprio jogo.</p></div>
+  <video class="moldura" controls preload="none" playsinline poster="pagina/abertura.jpg" src="pagina/abertura.mp4"></video>
   <ul class="lista">
     <li><b class="gorda">Carreira</b>Dez capítulos de carnaval, com duelos, pilotos novos e peças para montar o kart.</li>
     <li><b class="gorda">Quatro copas</b>Das pontes do Capibaribe ao coração do Recife, em quatro cilindradas.</li>
@@ -280,6 +217,7 @@ footer p{max-width:100ch}
 </div></section>
 
 <section class="fim">
+  <div class="logo" id="logo2" aria-hidden="true"></div>
   <div class="placa gorda"><span>Em breve</span></div>
   <p>Android, Mac, Windows e Linux</p>
   <div class="turma"><img src="pagina/pilotos/quackbo.webp" alt="Quackbo"><img src="pagina/pilotos/passista.webp" alt="Passista"><img src="pagina/pilotos/ursa.webp" alt="La Ursa"></div>
@@ -287,10 +225,15 @@ footer p{max-width:100ch}
 </main>
 <footer><div>
   <p>As imagens são do jogo em desenvolvimento e podem mudar até o lançamento. Frevo Kart é uma obra independente, sem ligação com prefeituras, marcas ou outros jogos.</p>
-  <p>Ruas, prédios e rios: © colaboradores do OpenStreetMap (licença ODbL), via Overture Maps Foundation. Altura dos prédios: Open Buildings 2.5D Temporal, do Google (CC BY 4.0). Relevo: Copernicus WorldDEM-30 © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, cedido no programa COPERNICUS pela União Europeia e pela ESA. Vozes sintéticas, da ElevenLabs. Tung Tung Tung Sahur é um meme da internet, aqui como homenagem. Feito no Godot.</p>
+  <p>Ruas, prédios e rios: © colaboradores do OpenStreetMap (licença ODbL), via Overture Maps Foundation. Altura dos prédios: Open Buildings 2.5D Temporal, do Google (CC BY 4.0). Copas das árvores: Canopy Height Maps v2, da Meta e do World Resources Institute (CC BY 4.0). Relevo: Copernicus WorldDEM-30 © DLR e.V. 2010-2014 e © Airbus Defence and Space GmbH 2014-2018, cedido no programa COPERNICUS pela União Europeia e pela ESA. Vozes sintéticas e sons de ambiente da ElevenLabs. Tung Tung Tung Sahur é um meme da internet, aqui como homenagem. Feito no Godot.</p>
 </div></footer>
+<script src="pagina/logo.js"></script>
 <script src="pagina/perfil.js"></script>
 <script src="pagina/ruas.js"></script>
+<script src="pagina/mapa.js"></script>
+<script src="pagina/sons.js"></script>
 <script src="pagina/pagina.js"></script>
+<script src="pagina/mapa_vivo.js"></script>
+<script src="pagina/mesa.js"></script>
 </body>
 </html>

@@ -30,6 +30,8 @@ O jogo é feito e conferido em um servidor Linux sem placa de vídeo: as imagens
 | Golpe especial | F | Apertar o analógico esquerdo, ou direcional para cima |
 | Olhar para trás | Q | Y |
 | Trocar a câmera | C | Apertar o analógico direito |
+| Trocar a música, na cidade aberta | R | Select |
+| Mapa, no mundo aberto | M | Direcional para baixo |
 | Pausa | Esc ou P | Start |
 
 **Dois jogadores.** A tela se divide e o teclado também:
@@ -47,7 +49,7 @@ O primeiro controle é do jogador 1 e o segundo, do jogador 2. Os dois não pode
 
 **Câmera.** São quatro visões: perto, longe, rente ao chão e dentro do kart, com as mãos no volante.
 
-**Tela de toque.** À direita ficam Derrapar, Item, Golpe e Freio; a pausa fica no alto, e o botão voltar do Android também pausa. Em Opções, Controles, você escolhe:
+**Tela de toque.** À direita ficam Derrapar, Item, Golpe e Freio; a pausa fica no alto, e o botão voltar do Android também pausa. No mundo aberto, tocar no mapinha abre o mapa; na cidade aberta, a nota musical troca a música. Em Opções, Controles, você escolhe:
 
 | Opção | Escolhas |
 |---|---|
@@ -246,8 +248,11 @@ Recife e Olinda ligados pelas ruas de verdade: 126 bairros, do cais ao morro. As
 
 - **De onde sair:** onde você parou da última vez, um dos lugares conhecidos ou qualquer rua, tocando no mapa.
 - **Mapa e caminho:** tecla **M**, direcional para baixo no controle, ou pela pausa. Toque numa rua e escolha **Marcar destino**: uma linha dourada mostra o caminho pelas ruas, respeitando a mão de cada uma, e a seta no alto diz quanto falta. Aos lugares que você já visitou dá para ir direto, em **Ir até lá**.
-- **Para achar:** 44 lugares famosos, com o monumento no lugar certo, e os 126 bairros. Quem acha tudo ganha duzentas moedas.
+- **Para achar:** 58 lugares famosos, com o monumento no lugar certo, e os 126 bairros. Quem acha tudo ganha duzentas moedas.
 - **Pelo caminho:** entregas, rachas com os conhecidos, moedas, trânsito que anda pela mão certa e freia para você, e gente na calçada. Nas ruas de pedestre do centro passa o kart, mas nenhum carro.
+- **Narrador:** diz o nome do bairro na primeira vez que você entra nele, apresenta cada lugar famoso quando você chega à porta e dá o recado das entregas e dos rachas.
+- **Som de cada lugar:** mar na orla, rio nas pontes, sapo no mangue, passarinho nos parques, vozes perto dos mercados, torcida nos estádios, sino perto das igrejas, metrô nas estações, navio no porto e avião perto do aeroporto. De noite entram os grilos e a coruja.
+- **Rádio:** a música acompanha o bairro: frevo no centro, ciranda na orla, maracatu no Alto José do Pinho, coco em Amaro Branco, brega em Casa Amarela, mangue no Cabanga e choro em Casa Forte. De noite, choro em quase toda a cidade. **R**, Select, a nota musical ou a pausa trocam a estação; a última opção é "Só a cidade", sem música.
 
 Contorno e altura das casas, árvores, postes e ladeiras vêm dos mesmos mapas de Corra na sua rua, e as fachadas são inventadas do mesmo jeito. **Recife Antigo e o entorno do Parque 13 de Maio aparecem ali na versão feita à mão**, prédio por prédio: quem vem de fora entra neles pelas pontes, sem perceber a troca.
 
@@ -449,8 +454,11 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 |---|---|
 | `01_baixar_mapa.py` | Baixa ruas, prédios, água e verde do Overture Maps |
 | `14_cidade.py` | As duas cidades inteiras num arquivo só, `dados/cidade.bin`, para o Corra na sua rua. Antes dele: `01_baixar_mapa.py pasta --cidade` e `14_cidade_fontes.py` (alturas, copas e relevo; precisa de rasterio, pyproj e scipy) |
+| `17_lugares.py` e a pasta `lugares/` | Lugares famosos que não estão em nenhuma pista, um arquivo para cada: o modelo, o contorno no mapa, o que o narrador e a placa dizem. `17_lugares.py id` refaz um; `--junta` põe todos em `dados/marcos.json`. Depois: importar, olhar com `testes/marco_lados.tscn` e rodar os testes da cidade |
+| `18_radio.py` | As músicas da cidade aberta, nota por nota: maracatu, coco, brega e choro. Para a página, os trechos do rádio e o frevo separado por naipe |
+| `19_ambiente.py` | Os sons de lugar da cidade aberta: mar, rio, mangue, aves, rua, feira, torcida, grilos, sino, navio, avião, trem e coruja |
 | `15_marcos.py` | Tira os monumentos das pistas prontas para o Corra na sua rua: um modelo de cada em `modelos/marcos/`, e o lugar, o contorno e o chão em volta em `dados/marcos.json`. Mudou um monumento numa pista? Rode de novo |
-| `16_pagina.py` | Tira do próprio jogo as ruas, as fotos e os sons da página de lançamento (`docs/index.html`) e os põe em `docs/pagina/`. Mudou a cidade, um piloto, um postal ou uma fala do narrador? Rode de novo |
+| `16_pagina.py` | Tira do próprio jogo a logo, o mapa das ruas, as fotos e os sons da página de lançamento (`docs/index.html`) e os põe em `docs/pagina/`. Mudou a cidade, um piloto, um postal, uma música ou uma fala do narrador? Rode de novo. Os pilotos e monumentos de girar vêm de `testes/giro.tscn`; o filme da capa, de `testes/filme.tscn`; as etapas da construção, de `testes/etapas.tscn` |
 | `02_gerar_pistas.py` | Monta uma pista a partir do mapa. `gerar_tudo.sh` faz todas e a linha de corrida |
 | `retornos.py`, `bairros.py`, `ruas_vivas.py`, `objetos.py` | Usados pelo anterior: a volta fechada da Via Mangue, os marcos dos bairros, a vida das ruas e seus objetos |
 | `ladeira_se.py`, `casario.py`, `murais.py`, `alto_da_se.py`, `igrejas_olinda.py`, `marcos_olinda.py`, `ribeira_olinda.py`, `barracas.py` | Usados pelo gerador na Ladeira da Sé: a altura da rua, as casas uma a uma (descritas em `fontes/ladeira_se_casas.txt`, com o formato explicado no alto do `casario.py`), as pinturas de parede, os marcos e as barracas |
@@ -472,6 +480,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `formas.py` | Folha de discos e anéis dos painéis (`texturas/formas.png`). A de itens vem de `testes/icones_itens.tscn` |
 | `08_mapa_geral.py` | Mapa das duas cidades na seleção de pistas |
 | `09_narracao.py` | Falas do narrador e frases rápidas dos pilotos, com as vozes da ElevenLabs anotadas em `dados/voz.json` (ou com o Kokoro, de graça) |
+| `falas_cidade.py` | O que o narrador diz na cidade aberta: 126 bairros, cada lugar famoso, entregas e rachas. Usado pelo anterior |
 | `sotaque.py` | O sotaque do Recife para o Kokoro: S chiado, T e D secos em "noite" e "dia", R soprado, "ou" e "ei" curtos |
 | `10_sombras.py` | Modelos leves dos karts, usados só para a sombra |
 | `comprime_cenas.py` | Encolhe as pistas e os outros modelos na exportação, sem perda. Precisa de `pip install zstandard brotli`. Na primeira vez leva uns quinze minutos; depois, só refaz o que mudou |
@@ -589,6 +598,7 @@ godot --headless --fixed-fps 60 res://testes/marco_rua.tscn                    #
 godot --headless --fixed-fps 60 res://testes/caminhos.tscn -- --n=40           # cidade aberta: toda rota sorteada tem de ter caminho
 godot --headless --fixed-fps 60 res://testes/presas.tscn                       # cidade aberta: ruas dos dois bairros feitos à mão com peça na faixa; com -- --grava, refaz a lista
 python3 testes/saida.py --cidade                                              # fecha o jogo com a cidade subindo e andando por ela; com --desenha, com desenho de verdade
+godot --headless --fixed-fps 60 res://testes/sons_cidade.tscn                  # cidade aberta: cada lugar com o som dele, o narrador e o rádio
 godot --headless --fixed-fps 60 res://testes/telas_cidade.tscn                 # cidade aberta: o mapa e a escolha de onde sair
 godot --headless --fixed-fps 60 res://testes/porta_cidade.tscn                 # cidade aberta: entra pelo menu, passa pela tela de carga e volta, várias vezes, sem deixar nada na memória
 godot --headless res://testes/anda_cidade.tscn -- "--de=rua da aurora" "--ate=avenida caxanga"   # dirige sozinho pela cidade, em tempo real
@@ -670,7 +680,7 @@ Dá para acrescentar imagens no fim do comando.
 ## Créditos
 
 - **Mapa:** © OpenStreetMap contributors (licença ODbL), via Overture Maps Foundation.
-- **Fotos de rua usadas como referência (nenhuma está no jogo):** colaboradores do Mapillary (CC BY-SA 4.0) e do Wikimedia Commons, nas páginas do Parque 13 de Maio, da Faculdade de Direito, da Avenida Rosa e Silva, do Cemitério de Santo Amaro e de Olinda (Carmo, São Pedro, Alto da Sé, Misericórdia, Ribeira, São Bento, Prefeitura e Mercado Eufrásio Barbosa). No Mapillary, a maior parte das fotos de Olinda é de kaart_4, Kaart_Local, jpguimas11, raphaelmirc, raphaelmirc2022, gweber e janvanbekkum.
+- **Fotos de rua usadas como referência (nenhuma está no jogo):** colaboradores do Mapillary (CC BY-SA 4.0) e do Wikimedia Commons, nas páginas do Parque 13 de Maio, da Faculdade de Direito, da Avenida Rosa e Silva, do Cemitério de Santo Amaro e de Olinda (Carmo, São Pedro, Alto da Sé, Misericórdia, Ribeira, São Bento, Prefeitura e Mercado Eufrásio Barbosa). Os catorze lugares novos da cidade aberta (`tools/lugares/`) também foram medidos em fotos do Mapillary, menos o Castelo da Várzea, que nenhuma mostra. No Mapillary, a maior parte das fotos de Olinda é de kaart_4, Kaart_Local, jpguimas11, raphaelmirc, raphaelmirc2022, gweber e janvanbekkum.
 - **Mercado da Ribeira:** além das fotos, a descrição publicada pelo [Diario de Pernambuco](https://www.diariodepernambuco.com.br/vida-urbana/2026/04/11712870-mpf-investiga-risco-de-desabamento-no-mercado-da-ribeira-em-olinda-laudos-de-iphan-e-defesa-civil-apontam-irregularidades-ha-anos.html) e pela [Folha de Pernambuco](https://www.folhape.com.br/noticias/olinda-lanca-edital-para-restauracao-do-mercado-da-ribeira/486162/).
 - **Torre de Cristal:** fotos usadas como referência, nenhuma está no jogo: "Torre de Cristal - Parque de Esculturas Francisco Brennand", de A. Júnior (CC BY 2.0), e "Crystal column sculture in Recife, Brazil" (CC0), as duas do Wikimedia Commons.
 - **Relevo:** AWS Terrain Tiles (Mapzen/Tilezen).
@@ -679,6 +689,6 @@ Dá para acrescentar imagens no fim do comando.
 - **Letras:** Lilita One e Barlow Semi Condensed, licença SIL OFL, em `fontes/OFL.txt`.
 - **Quackbo:** personagem original do autor do jogo, com modelo 3D feito em Gemini Nano Banana e Hyper3D.
 - **Tung Tung Tung Sahur:** personagem de um meme da internet, criado por terceiros. **Verifique os direitos antes de vender ou publicar o jogo comercialmente**, ou retire o personagem.
-- **Demais modelos, texturas, sons e músicas:** criados para este jogo.
+- **Demais modelos, texturas, sons e músicas:** criados para este jogo. Parte dos sons de lugar da cidade aberta foi gerada com a ElevenLabs, em plano pago; o resto, as músicas incluídas, sai dos programas em `tools/`.
 - **Vozes:** sintéticas, da ElevenLabs, geradas em plano pago por `tools/09_narracao.py` e `tools/12_abertura.py`. O narrador, a Passista e a La Ursa têm vozes criadas para este jogo, com sotaque do Recife. O menino usa uma voz pronta do serviço. No coro do "Pirangueiro!", metade das vozes foi criada para o jogo e metade vem da biblioteca da ElevenLabs. Até a versão 2.0 a narração era do Kokoro (modelo aberto, licença Apache 2.0), que continua como alternativa gratuita nas ferramentas.
 - **Motor:** Godot Engine, licença MIT.
