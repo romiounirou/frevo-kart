@@ -450,6 +450,7 @@ Tudo é gerado por código, em `tools/`. Depois de rodar qualquer um destes, imp
 | `01_baixar_mapa.py` | Baixa ruas, prédios, água e verde do Overture Maps |
 | `14_cidade.py` | As duas cidades inteiras num arquivo só, `dados/cidade.bin`, para o Corra na sua rua. Antes dele: `01_baixar_mapa.py pasta --cidade` e `14_cidade_fontes.py` (alturas, copas e relevo; precisa de rasterio, pyproj e scipy) |
 | `15_marcos.py` | Tira os monumentos das pistas prontas para o Corra na sua rua: um modelo de cada em `modelos/marcos/`, e o lugar, o contorno e o chão em volta em `dados/marcos.json`. Mudou um monumento numa pista? Rode de novo |
+| `16_pagina.py` | Tira do próprio jogo as ruas, as fotos e os sons da página de lançamento (`docs/index.html`) e os põe em `docs/pagina/`. Mudou a cidade, um piloto, um postal ou uma fala do narrador? Rode de novo |
 | `02_gerar_pistas.py` | Monta uma pista a partir do mapa. `gerar_tudo.sh` faz todas e a linha de corrida |
 | `retornos.py`, `bairros.py`, `ruas_vivas.py`, `objetos.py` | Usados pelo anterior: a volta fechada da Via Mangue, os marcos dos bairros, a vida das ruas e seus objetos |
 | `ladeira_se.py`, `casario.py`, `murais.py`, `alto_da_se.py`, `igrejas_olinda.py`, `marcos_olinda.py`, `ribeira_olinda.py`, `barracas.py` | Usados pelo gerador na Ladeira da Sé: a altura da rua, as casas uma a uma (descritas em `fontes/ladeira_se_casas.txt`, com o formato explicado no alto do `casario.py`), as pinturas de parede, os marcos e as barracas |

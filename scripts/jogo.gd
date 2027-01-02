@@ -73,7 +73,7 @@ const MODOS := {
 	"batalha": ["Batalha de balões", "Três balões por kart. Acerte os outros e proteja os seus."],
 	"moedas": ["Caça às moedas", "Dois minutos para juntar mais moedas do que todo mundo."],
 	"passeio": ["Passeio", "Sem rivais e sem pressa: visite os pontos famosos do circuito."],
-	"livre": ["Mundo aberto", "O bairro inteiro, sem contenções. Vá para onde quiser."],
+	"livre": ["Mundo aberto", "Recife e Olinda inteiros, sem contenções. Vá para onde quiser."],
 }
 const MODOS_DUPLA := ["rapida", "rua", "eliminacao", "batalha", "moedas"]
 var modo := "rapida"

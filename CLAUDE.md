@@ -20,6 +20,7 @@ Corrida de kart em Godot 4.6 (Forward+, Vulkan) pelas ruas reais do Recife e de 
 - **Mundo aberto** (`scripts/mundo.gd`, `tools/livre.py`): regenerou `treze_maio` ou `recife_antigo`? Rode `python3 tools/linha.py treze_maio recife_antigo` e `python3 tools/livre_vivo.py` (calçadas, rodas, rampas e barracas), importe (os dois `livre_*.glb` ficam sem níveis de detalhe no `.import`) e passe os testes `livre` e `vivo`. Quem anda, dança e corre racha está em `scripts/mundo_vivo.gd`, `rotas.gd` e `vida.gd`; o mapa, em `mapa_grande.gd`.
 - **Conquista nova** entra em `Conquistas.LISTA`, em `dados/conquistas_lojas.json` (três lojas) e precisa de alguém que a conte. Teste: `conquistas`.
 - **Abertura** (`scripts/abertura.gd`): o som manda no tempo. Mudou um tempo? Só em `tools/12_abertura.py`. Fotos por instante: `testes/abertura.tscn -- --em=3,13`. Vídeo: `tools/filme_abertura.sh saida.mp4`.
+- **Página de lançamento** (`docs/index.html`, com as peças em `docs/pagina/`): diz só "em breve", sem data, preço, loja ou endereço do repositório, e só conta o que é verdade no jogo. Mudou a cidade, um piloto, um postal ou uma fala? Rode `tools/16_pagina.py` e confira os números do texto.
 - **Novo Cais** é o projeto pronto, com uma única torre em obras. No **cemitério**, nada de plateia, ambulante, letreiro ou nome em túmulo.
 
 ## Corra na sua rua
